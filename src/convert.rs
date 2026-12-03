@@ -1,9 +1,9 @@
 //! One mod (a jar, a jar renamed to .zip, or a data/resource pack zip) into one crate.
 use crate::{
-    archive, decompile,
+    analyze, archive, blocks, decompile, extras,
     generate::{self, Content, Plan},
     hooks, meta,
-    porting::{self, Logic, Row},
+    porting::{self, Findings, Logic, Row},
     scan,
 };
 use horizon_port_pack::{carry, check, jar};
@@ -127,6 +127,8 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
     let meta = meta::read(jar);
     let catalog = hooks::catalog();
     let refs = scan::scan(jar, &catalog)?;
+    let analysis = analyze::read(jar)?;
+    let jar_names = archive::names(&archive::open(jar)?)?;
     prepare(&dir, opts.force)?;
 
     let carried = work.0.join("carry");
@@ -141,9 +143,33 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
     if outside_dir.is_dir() {
         decompile::copy_tree(&outside_dir, &dir.join("outside"))?;
         files_under(&outside_dir, &outside_dir, &mut outside);
+        outside.sort();
+        // The mod's own `c:` tag files are loader convention data the game reads: keep them in `data/`.
+        for f in outside.iter().filter(|f| f.starts_with("data/c/tags/")) {
+            let to = dir.join(f);
+            fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+            fs::copy(outside_dir.join(f), &to).map_err(|e| format!("{}: {e}", to.display()))?;
+            copied += 1;
+        }
+        outside.retain(|f| !f.starts_with("data/c/tags/"));
+    }
+    let mut findings = Findings {
+        junk: extras::remove_junk(&dir),
+        detected: match (info.minecraft.as_str(), info.loader.as_str()) {
+            ("", "") => String::new(),
+            (m, l) => format!(
+                "Minecraft {}, loader {}",
+                if m.is_empty() { "unknown" } else { m },
+                if l.is_empty() { "unknown" } else { l }
+            ),
+        },
+        ..Findings::default()
+    };
+    if !findings.detected.is_empty() {
+        eprintln!("{}: {}", mod_id(jar)?, findings.detected);
     }
     // The carry's manifest lists the namespaces besides the id that the content uses.
-    let namespaces = fs::read_to_string(carried.join("horizon-mod.toml"))
+    let namespaces: Vec<String> = fs::read_to_string(carried.join("horizon-mod.toml"))
         .ok()
         .and_then(|t| toml::from_str::<toml::Table>(&t).ok())
         .and_then(|t| t.get("namespaces")?.as_array().cloned())
@@ -154,7 +180,57 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
         })
         .unwrap_or_default();
 
+    let lang = Content::read(&dir, &id).lang_keys;
+    findings.block_notes = blocks::refine(&dir, &analysis);
+    findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis);
+    findings.menus = extras::menus(&dir, &id, &analysis);
+    let mut own_ns = namespaces.clone();
+    own_ns.push(id.clone());
+    own_ns.push(info.mod_id.clone());
+    let (own_types, foreign_types) = extras::recipe_types(&dir, &own_ns);
+    findings.recipe_own = own_types;
+    findings.recipe_foreign = foreign_types;
+    findings.recipe_classes = analysis.recipe_classes.iter().cloned().collect();
+    findings.conv_tags = extras::convention_tags(&dir);
+    findings.light_values = analysis.light_values.iter().copied().collect();
+    let (overrides, mixins, mut extra_stubs) = extras::behaviour(&analysis);
+    findings.overrides = overrides;
+    findings.mixins = mixins;
+    for c in &analysis.menus {
+        for h in ["menu_still_valid", "menu_slot_rules"] {
+            extra_stubs.entry(h.into()).or_default().push(format!("menu `{c}`"));
+        }
+    }
+    let config = (!analysis.config_classes.is_empty()).then(|| generate::ConfigSkeleton {
+        file: analysis
+            .config_files
+            .iter()
+            .next()
+            .cloned()
+            .unwrap_or_else(|| format!("{}-common.toml", info.mod_id)),
+        kind: match analysis.config_kinds.iter().next().map(String::as_str) {
+            Some("CLIENT") => "Client",
+            Some("SERVER") => "Server",
+            Some("STARTUP") => "Startup",
+            _ => "Common",
+        }
+        .into(),
+        options: extras::config_options(&info.mod_id, &lang),
+    });
+    findings.config = config.as_ref().map(|c| {
+        format!(
+            "`src/config.rs`: skeleton for `{}` ({} config, kind from the class constants; {} option names from lang keys). Register it with the commented `register_configs` stub; parse with `toml` / `serde_json` (add them to Cargo.toml).",
+            c.file,
+            c.kind,
+            c.options.len()
+        )
+    });
+    findings.nested = extras::nested_jars(&jar_names);
+
     let plan = Plan {
+        recipe_types: findings.recipe_own.keys().cloned().collect(),
+        config,
+        extra_stubs,
         id: id.clone(),
         name: info.name.clone(),
         // A data pack states no version; Horizon's manifest needs one.
@@ -204,6 +280,17 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
         let to = dir.join("decompiled");
         let _ = fs::remove_dir_all(&to);
         decompile::decompile(jar, &to, &vineflower)?;
+        // Libraries packed inside (jar-in-jar) go to their own subfolder each.
+        let mut zip = archive::open(jar)?;
+        let mut budget = horizon_port_pack::entry::Budget::archive();
+        for nested in &findings.nested {
+            let bytes = archive::read(&mut zip, nested, &mut budget, archive::MAX_JAR)?;
+            let stem = nested.rsplit('/').next().unwrap_or(nested).trim_end_matches(".jar");
+            let tmp = work.0.join(format!("nested-{stem}.jar"));
+            fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
+            decompile::decompile(&tmp, &to.join(carry::folder_id(stem).unwrap_or_else(|| "lib".into())), &vineflower)?;
+        }
+        findings.nested_decompiled = !findings.nested.is_empty();
         logic.from = "`decompiled/` (Vineflower output; see the notice above)".into();
         logic.files = sorted_files(&to, ".java")
             .into_iter()
@@ -228,10 +315,19 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
     write(&dir.join("horizon-mod.toml"), &manifest)?;
     write(&dir.join("src/lib.rs"), &generate::lib_rs(&plan))?;
     write(&dir.join("src/content.rs"), &generate::content_rs(&plan))?;
+    if let Some(c) = &plan.config {
+        write(
+            &dir.join("src/config.rs"),
+            &format!(
+                "//! The original config skeleton (generated by horizon-mod-porter).\npub const DEFAULT_TOML: &str = {};\n",
+                generate::quote(&c.toml())
+            ),
+        )?;
+    }
     write(&dir.join(".gitignore"), generate::gitignore())?;
     write(
         &dir.join("PORTING.md"),
-        &porting::porting_md(&plan, &check, &logic, &outside),
+        &porting::porting_md(&plan, &check, &logic, &outside, &findings),
     )?;
     let covered = plan
         .neoforge

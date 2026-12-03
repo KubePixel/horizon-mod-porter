@@ -23,7 +23,38 @@ fn cell(s: &str) -> String {
     s.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
-pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String]) -> String {
+/// What the converter found beyond the stubs; every guess is marked as one.
+#[derive(Debug, Default)]
+pub struct Findings {
+    pub block_notes: Vec<String>,
+    pub conv_tags: Vec<crate::extras::ConvTag>,
+    pub recipe_own: std::collections::BTreeMap<String, usize>,
+    pub recipe_foreign: std::collections::BTreeMap<String, usize>,
+    pub recipe_classes: Vec<String>,
+    pub tab: Option<String>,
+    pub menus: Vec<String>,
+    pub config: Option<String>,
+    pub overrides: Vec<String>,
+    pub mixins: Vec<String>,
+    pub light_values: Vec<i32>,
+    pub nested: Vec<String>,
+    pub nested_decompiled: bool,
+    pub junk: Vec<String>,
+    /// The Minecraft version and loader the jar says it targets (horizon-port-pack's `JarInfo`).
+    pub detected: String,
+}
+
+fn section(o: &mut String, title: &str, intro: &str, lines: &[String]) {
+    if lines.is_empty() {
+        return;
+    }
+    *o += &format!("\n## {title}\n\n{intro}\n\n");
+    for l in lines {
+        *o += &format!("- {}\n", l.replace(char::is_control, " "));
+    }
+}
+
+pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String], f: &Findings) -> String {
     let stubs = generate::stubs(plan);
     let name = if plan.name.is_empty() {
         &plan.id
@@ -48,6 +79,7 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String])
             },
         ),
         ("Minecraft (declared)", &plan.minecraft),
+        ("Detected source", &f.detected),
         (
             "Licence",
             if plan.license.is_empty() {
@@ -98,9 +130,75 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String])
     }
     if !outside.is_empty() {
         o += &format!(
-            "\n{} files are in `outside/` for review (other namespaces, or files the game would refuse); they are not packed.\n",
+            "\n{} files are in `outside/` for review (other namespaces, or files the game would refuse); they are not packed:\n\n",
             outside.len()
         );
+        for p in outside {
+            o += &format!("- `outside/{}`\n", cell(p));
+        }
+    }
+    if !f.junk.is_empty() {
+        o += &format!("\nNot carried (source art no resource pack reads): {}.\n", f.junk.iter().map(|j| format!("`{j}`")).collect::<Vec<_>>().join(", "));
+    }
+    section(
+        &mut o,
+        "Block declarations (derived from the jar's data)",
+        "Template, state properties, shapes and tool hints come from each block's blockstate, models and tags, and from block classes whose name matches the block. Everything here is a GUESS to check against the original: hardness, resistance, sounds, map colour and light level are in code and are not carried (a block keeps its template's).",
+        &f.block_notes,
+    );
+    if !f.light_values.is_empty() {
+        o += &format!("\nThe classes set light levels in code (constant lambdas returning {:?}); which block each belongs to is not resolved, so no `light` was written.\n", f.light_values);
+    }
+    if !f.conv_tags.is_empty() {
+        o += "\n## `c:` convention tags used\n\nHorizon has a built-in `c:` tag set; none is generated here. The mod's own `c:` tag files are carried into `data/c/tags/`. Check each tag exists in Horizon's set:\n\n| Tag | Files using it | Mod carries a tag file |\n|---|---:|---|\n";
+        for t in &f.conv_tags {
+            o += &format!("| `#{}` | {} | {} |\n", t.tag, t.uses, if t.carried { "yes" } else { "no" });
+        }
+    }
+    if !f.recipe_own.is_empty() || !f.recipe_foreign.is_empty() || !f.recipe_classes.is_empty() {
+        o += "\n## Recipe types and serializers\n\n";
+        if !f.recipe_own.is_empty() {
+            o += "The mod's own types are registered raw in `register` (`content::RECIPE_TYPES`: `register_recipe_type` + `register_raw_recipe_serializer`), so their carried files load; the machines read them with `host.recipes_of_type(..)`:\n\n";
+            for (t, n) in &f.recipe_own {
+                o += &format!("- `{t}`: {n} recipes\n");
+            }
+        }
+        if !f.recipe_foreign.is_empty() {
+            o += "\nTypes of other mods (their own port must register them):\n\n";
+            for (t, n) in &f.recipe_foreign {
+                o += &format!("- `{t}`: {n} recipes\n");
+            }
+        }
+        if !f.recipe_classes.is_empty() {
+            o += &format!("\nRecipe and serializer classes in the jar: {}.\n", f.recipe_classes.iter().map(|c| format!("`{c}`")).collect::<Vec<_>>().join(", "));
+        }
+    }
+    let mut decl = f.menus.clone();
+    decl.extend(f.tab.clone());
+    decl.extend(f.config.clone());
+    section(&mut o, "Creative tab, menu and config declarations", "Generated from the jar's class names and lang keys; check each against the original.", &decl);
+    section(
+        &mut o,
+        "Vanilla methods the classes override",
+        "Each override with where it goes in Horizon (hooks are stubbed, commented out, in `src/lib.rs`):",
+        &f.overrides,
+    );
+    section(
+        &mut o,
+        "Mixins",
+        "Targets and injections from the jar's `@Mixin` annotations:",
+        &f.mixins,
+    );
+    if !f.nested.is_empty() {
+        o += "\n## Libraries packed in the jar\n\n";
+        for n in &f.nested {
+            o += &format!("- `{n}`\n");
+        }
+        o += &if f.nested_decompiled {
+            "\nDecompiled with the mod into `decompiled/<library>/`, one subfolder each.\n".to_owned()
+        } else {
+            "\nNot decompiled: run `convert --decompile` to get them in `decompiled/<library>/`.\n".to_owned()
+        };
     }
     o += &format!(
         "\n## Referenced loader APIs\n\nFrom the jar's constant pools (no class body read), looked up in the hook catalog of Horizon `{}`. \

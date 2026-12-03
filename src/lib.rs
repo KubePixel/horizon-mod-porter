@@ -1,7 +1,11 @@
 //! horizon-mod-porter: a NeoForge or Fabric mod jar (or a zip of them, or a modpack) into
 //! Horizon native Rust mod crates: content carried, registrations and hook stubs generated,
 //! and a PORTING.md for the agent or person who ports the logic from the author's own source.
+pub mod analyze;
 pub mod archive;
+pub mod blocks;
+pub mod classfile;
+pub mod extras;
 pub mod convert;
 pub mod decompile;
 pub mod generate;

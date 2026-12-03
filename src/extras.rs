@@ -1,0 +1,419 @@
+//! Everything the converter derives beside the stubs: `c:` convention tags used, the mod's own
+//! recipe types, creative tab / menu / config declarations, vanilla-method and Mixin mappings,
+//! nested libraries and junk assets. Each function returns what PORTING.md reports.
+use crate::{analyze::Analysis, hooks};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
+
+fn json_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            json_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "json") {
+            out.push(p);
+        }
+    }
+}
+
+/// A `c:` convention tag the mod's data uses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConvTag {
+    pub tag: String,
+    pub uses: usize,
+    /// Whether the carried `data/c/tags/` has a file for it (the mod's own tag files are carried).
+    pub carried: bool,
+}
+
+fn tag_refs(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::String(s) => {
+            if let Some(t) = s.strip_prefix("#c:") {
+                out.push(format!("c:{t}"));
+            }
+        }
+        Value::Object(o) => {
+            if let Some(t) = o.get("tag").and_then(Value::as_str).and_then(|t| t.strip_prefix("c:")) {
+                out.push(format!("c:{t}"));
+            }
+            o.values().for_each(|v| tag_refs(v, out));
+        }
+        Value::Array(a) => a.iter().for_each(|v| tag_refs(v, out)),
+        _ => {}
+    }
+}
+
+/// Every `c:` tag the carried recipes, tags and loot name. Horizon is gaining a built-in `c:` set,
+/// so nothing is generated for them; the report says which the mod relies on.
+pub fn convention_tags(dir: &Path) -> Vec<ConvTag> {
+    let mut files = vec![];
+    json_files(&dir.join("data"), &mut files);
+    let mut uses: BTreeMap<String, usize> = BTreeMap::new();
+    for f in &files {
+        let Some(v) = fs::read(f).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else {
+            continue;
+        };
+        let mut found = vec![];
+        tag_refs(&v, &mut found);
+        for t in found.into_iter().collect::<BTreeSet<_>>() {
+            *uses.entry(t).or_default() += 1;
+        }
+    }
+    let carried = |tag: &str| {
+        let path = tag.trim_start_matches("c:");
+        fs::read_dir(dir.join("data/c/tags"))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|r| r.path().join(format!("{path}.json")).is_file())
+    };
+    uses.into_iter()
+        .map(|(tag, uses)| ConvTag { carried: carried(&tag), tag, uses })
+        .collect()
+}
+
+/// Recipe types of the carried recipes: the mod's own (namespace in `own`) and others, with counts.
+pub fn recipe_types(dir: &Path, own: &[String]) -> (BTreeMap<String, usize>, BTreeMap<String, usize>) {
+    let mut files = vec![];
+    json_files(&dir.join("data"), &mut files);
+    let (mut mine, mut foreign) = (BTreeMap::new(), BTreeMap::new());
+    for f in files {
+        let in_recipe = f.components().any(|c| c.as_os_str() == "recipe");
+        let ty = fs::read(&f)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            .and_then(|v| v["type"].as_str().map(str::to_owned));
+        let Some(ty) = ty.filter(|_| in_recipe) else { continue };
+        let ns = ty.split(':').next().unwrap_or("");
+        if ns == "minecraft" {
+            continue;
+        }
+        let m = if own.iter().any(|o| o == ns) { &mut mine } else { &mut foreign };
+        *m.entry(ty).or_default() += 1;
+    }
+    (mine, foreign)
+}
+
+fn snake(s: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if c.is_ascii_uppercase() {
+            if i > 0 {
+                out.push('_');
+            }
+            out.push(c.to_ascii_lowercase());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Writes `data/<id>/horizon/creative_tab/<name>.json` when the jar registers a tab or the lang
+/// names one; returns a PORTING.md line.
+pub fn creative_tab(dir: &Path, id: &str, title: &str, lang: &[String], a: &Analysis) -> Option<String> {
+    let prefix = format!("itemGroup.{id}");
+    let key = lang.iter().find(|k| *k == &prefix || k.starts_with(&format!("{prefix}.")));
+    if !a.creative_tab && key.is_none() {
+        return None;
+    }
+    let (name, title_key) = match key.and_then(|k| k.strip_prefix(&format!("{prefix}."))) {
+        Some(n) if !n.contains('.') => (n.to_owned(), format!("{prefix}.{n}")),
+        _ if key.is_some() => (id.to_owned(), prefix.clone()),
+        _ => (id.to_owned(), title.to_owned()),
+    };
+    let file = dir.join(format!("data/{id}/horizon/creative_tab/{name}.json"));
+    if file.exists() {
+        return None;
+    }
+    let mut items = vec![];
+    let decls = |sub: &str| {
+        let mut files = vec![];
+        json_files(&dir.join(format!("data/{id}/horizon/{sub}")), &mut files);
+        files.sort();
+        files
+    };
+    for (sub, only_with_item) in [("block", true), ("item", false)] {
+        let root = dir.join(format!("data/{id}/horizon/{sub}"));
+        for f in decls(sub) {
+            let v: Value = fs::read(&f).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
+            if only_with_item && v["item"] == json!(false) {
+                continue;
+            }
+            let rel = f.strip_prefix(&root).ok()?.with_extension("");
+            items.push(format!("{id}:{}", rel.to_string_lossy().replace('\\', "/")));
+        }
+    }
+    let icon = items.first()?.clone();
+    let v = json!({"title": title_key, "icon": icon, "items": items});
+    fs::create_dir_all(file.parent()?).ok()?;
+    fs::write(&file, serde_json::to_string_pretty(&v).ok()?).ok()?;
+    Some(format!(
+        "`creative_tab/{name}.json`: title `{title_key}`, icon `{icon}` (its first item: a guess), all {} items in declaration order. Set the icon and order from the original's `displayItems`.",
+        items.len()
+    ))
+}
+
+/// Writes `data/<id>/horizon/menu/<name>.json` for each menu class; returns a line each.
+pub fn menus(dir: &Path, id: &str, a: &Analysis) -> Vec<String> {
+    let mut out = vec![];
+    for class in &a.menus {
+        let simple = class.rsplit('/').next().unwrap_or(class);
+        let name = snake(simple.strip_suffix("Menu").unwrap_or(simple));
+        let file = dir.join(format!("data/{id}/horizon/menu/{name}.json"));
+        if file.exists() {
+            continue;
+        }
+        let _ = fs::create_dir_all(file.parent().unwrap());
+        let _ = fs::write(&file, "{\n  \"slots\": 1,\n  \"data_slots\": 0\n}");
+        out.push(format!(
+            "`menu/{name}.json` from `{class}`: GUESS `slots` 1, `data_slots` 0. Set them from the menu's `addSlot` / `addDataSlots` calls and its `MenuType` registration."
+        ));
+    }
+    out
+}
+
+/// Option names from the lang file's `<id>.configuration.*` keys.
+pub fn config_options(id: &str, lang: &[String]) -> Vec<String> {
+    let prefix = format!("{id}.configuration.");
+    let mut v: Vec<String> = lang
+        .iter()
+        .filter_map(|k| k.strip_prefix(&prefix))
+        .filter(|k| !k.contains('.') && !k.ends_with(".tooltip") && !matches!(*k, "title" | "section"))
+        .map(str::to_owned)
+        .collect();
+    v.sort();
+    v
+}
+
+/// Where a vanilla method override goes in Horizon.
+pub enum Answer {
+    Hook(&'static [&'static str]),
+    Data(&'static str),
+    None(&'static str),
+}
+
+fn family(vanilla: &str) -> &'static str {
+    if vanilla.starts_with("net/minecraft/world/level/block/entity/") {
+        "blockentity"
+    } else if vanilla.starts_with("net/minecraft/world/level/block/") {
+        "block"
+    } else if vanilla.starts_with("net/minecraft/world/item/") {
+        "item"
+    } else if vanilla.starts_with("net/minecraft/world/inventory/") {
+        "menu"
+    } else if vanilla.starts_with("net/minecraft/world/entity/") {
+        "entity"
+    } else {
+        "other"
+    }
+}
+
+pub fn override_answer(vanilla: &str, method: &str) -> Answer {
+    use Answer::*;
+    match (family(vanilla), method) {
+        ("block", "onPlace" | "onRemove" | "affectNeighborsAfterRemoval") => Hook(&["on_block_state_change"]),
+        ("block", "useWithoutItem") => Hook(&["use_without_item"]),
+        ("block", "useItemOn") => Hook(&["use_item_on"]),
+        ("block", "neighborChanged") => Hook(&["neighbor_changed"]),
+        ("block", "randomTick") => Hook(&["random_tick"]),
+        ("block", "tick") => Hook(&["tick_block"]),
+        ("block", "updateShape") => Hook(&["update_shape"]),
+        ("block", "canSurvive") => Hook(&["can_survive"]),
+        ("block", "entityInside") => Hook(&["entity_inside"]),
+        ("block", "getStateForPlacement") => Hook(&["state_for_placement"]),
+        ("block", "getAnalogOutputSignal") => Hook(&["analog_output"]),
+        ("block", "hasAnalogOutputSignal") => Hook(&["has_analog_output"]),
+        ("block", "getSignal" | "getDirectSignal") => Hook(&["block_signal"]),
+        ("block", "isSignalSource") => Hook(&["is_signal_source"]),
+        ("block", "playerDestroy" | "playerWillDestroy") => Hook(&["on_destroyed_by_player"]),
+        ("block", "getCloneItemStack") => Hook(&["clone_item_stack"]),
+        ("block", "getTicker") => Hook(&["block_entity_tick", "block_entity_ticks"]),
+        ("block", "newBlockEntity") => Hook(&["block_entity"]),
+        ("block", "getLightEmission") => Data("`properties.light` / `state_light` (or `BlockPart::light_emission` with `dynamic_light`)"),
+        ("block", "getShape" | "getCollisionShape" | "getInteractionShape" | "getVisualShape") => {
+            Data("`shapes` / `collision_shapes` in the block declaration")
+        }
+        ("block", "getFluidState") => Data("a `waterlogged` state property (declaration or template)"),
+        ("block", "getRenderShape") => Data("`render_shape` in the declaration"),
+        ("block", "createBlockStateDefinition" | "registerDefaultState") => Data("`state_properties` / `default_state`"),
+        ("block", "propagatesSkylightDown" | "useShapeForLightOcclusion" | "getShadeBrightness" | "skipRendering") => {
+            Data("`occludes` and the template's light rules")
+        }
+        ("block", "animateTick") => None("no Horizon hook (client particle tick); see GAPS.md of the Horizon repo"),
+        ("blockentity", "preRemoveSideEffects") => Hook(&["pre_remove_side_effects"]),
+        ("blockentity", "getUpdateTag") => Hook(&["block_entity_update_tag"]),
+        ("blockentity", "handleUpdateTag") => Hook(&["block_entity_receive_tag"]),
+        ("blockentity", "onLoad") => Hook(&["block_entity_on_load"]),
+        ("item", "use") => Hook(&["use_item"]),
+        ("item", "useOn") => Hook(&["use_on"]),
+        ("item", "hurtEnemy") => Hook(&["hurt_enemy"]),
+        ("item", "inventoryTick") => Hook(&["inventory_tick"]),
+        ("item", "appendHoverText") => Hook(&["tooltip"]),
+        ("item", "getUseDuration") => Hook(&["use_duration"]),
+        ("item", "getUseAnimation") => Hook(&["use_animation"]),
+        ("item", "onUseTick") => Hook(&["on_use_tick"]),
+        ("item", "releaseUsing") => Hook(&["release_using"]),
+        ("item", "interactLivingEntity") => Hook(&["item_interact_mob"]),
+        ("item", "isBarVisible" | "getBarWidth" | "getBarColor") => Hook(&["item_bar"]),
+        ("menu", "stillValid") => Hook(&["menu_still_valid"]),
+        ("menu", "quickMoveStack") => Hook(&["menu_transfer"]),
+        ("entity", "tick") => Hook(&["general_entity_tick"]),
+        _ => None("no Horizon answer yet"),
+    }
+}
+
+/// Hooks for a Mixin injection into a vanilla class, when one exists.
+pub fn mixin_hooks(target: &str, method: &str, at: &str) -> Vec<&'static str> {
+    let class = target.rsplit('/').next().unwrap_or(target);
+    let head = at.contains("HEAD");
+    match (class, method) {
+        ("MinecraftServer", "tickServer") => vec!["server_tick"],
+        ("TitleScreen" | "Screen", "init") if head => vec!["screen_init_pre"],
+        ("LivingEntity", "hurt" | "actuallyHurt") => vec!["living_incoming_damage"],
+        ("Player" | "ServerPlayer", "tick") => vec![if head { "player_tick_pre" } else { "player_tick_post" }],
+        ("ServerLevel", "tick") => vec![if head { "level_tick_pre" } else { "level_tick_post" }],
+        ("Entity", "tick") => vec![if head { "entity_tick_pre" } else { "entity_tick_post" }],
+        _ => vec![],
+    }
+    .into_iter()
+    .filter(|h| hooks::get(h).is_some())
+    .collect()
+}
+
+/// PORTING.md lines for the vanilla overrides and Mixins, and the hooks to stub.
+pub fn behaviour(a: &Analysis) -> (Vec<String>, Vec<String>, BTreeMap<String, Vec<String>>) {
+    let mut stubs: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut overrides = vec![];
+    for o in &a.overrides {
+        let simple = o.class.rsplit('/').next().unwrap_or(&o.class);
+        let van = o.vanilla.rsplit('/').next().unwrap_or(&o.vanilla);
+        let mut parts = vec![];
+        for m in &o.methods {
+            let text = match override_answer(&o.vanilla, m) {
+                Answer::Hook(h) => {
+                    let h: Vec<&&str> = h.iter().filter(|n| hooks::get(n).is_some()).collect();
+                    for n in &h {
+                        stubs
+                            .entry(n.to_string())
+                            .or_default()
+                            .push(format!("`{simple}.{m}` (vanilla override)"));
+                    }
+                    if h.is_empty() {
+                        "no Horizon answer yet".to_owned()
+                    } else {
+                        h.iter()
+                            .map(|n| format!("`{}::{}`", hooks::get(n).unwrap().owner, n))
+                            .collect::<Vec<_>>()
+                            .join(" / ")
+                    }
+                }
+                Answer::Data(d) => format!("data: {d}"),
+                Answer::None(n) => n.to_owned(),
+            };
+            let extra = if m == "getRenderShape" && !o.render_shapes.is_empty() {
+                format!(" (names {})", o.render_shapes.join(", "))
+            } else {
+                String::new()
+            };
+            parts.push(format!("`{m}` -> {text}{extra}"));
+        }
+        overrides.push(format!("`{simple}` (extends `{van}`): {}", parts.join("; ")));
+    }
+    let mut mixins = vec![];
+    for m in &a.mixins {
+        let simple = m.class.rsplit('/').next().unwrap_or(&m.class);
+        let targets = m.targets.join(", ");
+        let mut inj = vec![];
+        for (kind, method, at) in &m.injections {
+            let hooks: Vec<&str> = m
+                .targets
+                .iter()
+                .flat_map(|t| mixin_hooks(t, method, at))
+                .collect();
+            for h in &hooks {
+                stubs
+                    .entry(h.to_string())
+                    .or_default()
+                    .push(format!("Mixin `{simple}` ({targets}.{method} {at})"));
+            }
+            inj.push(format!(
+                "{kind} `{method}`{} -> {}",
+                if at.is_empty() { String::new() } else { format!(" at {at}") },
+                if hooks.is_empty() {
+                    "no mapped hook: needs a native mixin or a lookup".to_owned()
+                } else {
+                    hooks.iter().map(|h| format!("`{h}`")).collect::<Vec<_>>().join(", ")
+                }
+            ));
+        }
+        mixins.push(format!("`{simple}` targets `{targets}`: {}", inj.join("; ")));
+    }
+    (overrides, mixins, stubs)
+}
+
+/// Source-art files no resource pack reads, removed from the carried `assets/`.
+pub fn remove_junk(dir: &Path) -> Vec<String> {
+    const JUNK: &[&str] = &[
+        "psd", "xcf", "kra", "blend", "ase", "aseprite", "pdn", "afdesign", "svg", "bak", "db", "ds_store",
+    ];
+    let mut removed = vec![];
+    fn walk(d: &Path, base: &Path, removed: &mut Vec<String>) {
+        for e in fs::read_dir(d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, base, removed);
+            } else if p
+                .extension()
+                .and_then(|x| x.to_str())
+                .is_some_and(|x| JUNK.contains(&x.to_ascii_lowercase().as_str()))
+                && fs::remove_file(&p).is_ok()
+            {
+                removed.push(p.strip_prefix(base).unwrap_or(&p).to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    walk(&dir.join("assets"), dir, &mut removed);
+    removed.sort();
+    removed
+}
+
+/// The jars packed inside: NeoForge's `META-INF/jarjar/`, Fabric's `META-INF/jars/`.
+pub fn nested_jars(names: &[String]) -> Vec<String> {
+    names
+        .iter()
+        .filter(|n| {
+            (n.starts_with("META-INF/jarjar/") || n.starts_with("META-INF/jars/")) && n.ends_with(".jar")
+        })
+        .cloned()
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tag_refs_find_both_spellings() {
+        let v = json!({"ingredient": "#c:gems/ruby", "k": [{"tag": "c:dyes/red"}, "minecraft:stick", "#minecraft:logs"]});
+        let mut out = vec![];
+        tag_refs(&v, &mut out);
+        out.sort();
+        assert_eq!(out, ["c:dyes/red", "c:gems/ruby"]);
+    }
+
+    #[test]
+    fn overrides_map_where_a_hook_exists() {
+        let b = "net/minecraft/world/level/block/Block";
+        assert!(matches!(override_answer(b, "onPlace"), Answer::Hook(["on_block_state_change"])));
+        assert!(matches!(override_answer(b, "animateTick"), Answer::None(_)));
+        assert_eq!(mixin_hooks("net/minecraft/server/MinecraftServer", "tickServer", "TAIL"), ["server_tick"]);
+        for (f, m) in [("block", "x")] {
+            let _ = (f, m);
+        }
+    }
+}
