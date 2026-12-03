@@ -21,6 +21,9 @@ Code map:
 | `src/main.rs` | The CLI (`convert`, `report`, options) |
 | `src/input.rs` | What an input is (by contents, never extension); zips of jars and modpacks |
 | `src/convert.rs` | One mod into one crate: carry, scan, generate, safe overwrite |
+| `src/classfile.rs`, `src/analyze.rs` | A small class-file reader (descriptors, bodies of constant lambdas, annotations, string constants) and what it finds: vanilla overrides, Mixins, menus, config specs, block classes |
+| `src/blocks.rs` | Block declarations derived from blockstates, models and tags (template choice, `state_properties`, shapes, air-like blocks) |
+| `src/extras.rs` | `c:` tags used, recipe types, creative tab / menu / config declarations, override and Mixin to hook mappings, junk assets, packed libraries |
 | `src/scan.rs` | Loader APIs a jar references (constant pools and member names, via horizon-port-pack) |
 | `src/hooks.rs`, `src/hooks.tsv` | Hook signatures (snapshot) and the hook catalog's answer per NeoForge name |
 | `src/generate.rs` | The generated `Cargo.toml`, `horizon-mod.toml`, `src/lib.rs`, `src/content.rs` |
@@ -57,8 +60,11 @@ subfolder per mod id (`<source>/<modid>/`).
    links its Horizon docs. Move the Java listener's behaviour into the stub. Per-block or per-item
    behaviour goes into the generated Part (`ModBlockPart`, `ModItemPart`...), attached in `register`
    to the keys in `src/content.rs` (`r.block_part(keys.blocks.glow_block, ModBlockPart)`). APIs
-   answered by the mod API (capabilities) go into `register`. Delete stubs that end up unused: an
-   implemented hook subscribes the mod to it.
+   answered by the mod API (capabilities) go into `register`. Stubs are commented out with `//~ `
+   (an implemented hook subscribes the mod, so a fresh crate subscribes to nothing): remove the prefix of
+   the ones you port and leave the rest. `PORTING.md` also lists block declarations to check (every one is
+   a marked guess), the mod's recipe types (already registered raw in `register`), `c:` tags, Mixins and
+   vanilla overrides with their hooks, and any libraries packed in the jar.
 5. **Check.** `cargo check` (and `cargo test` if you added tests) in the crate. To build against a
    local Horizon checkout instead of the git dependency, use the commented `path` line in its
    `Cargo.toml`, or `cargo check --config 'patch."https://github.com/KubePixel/horizon".horizon-mod-api.path="../horizon-src/crates/horizon-mod-api"'`.
@@ -116,5 +122,6 @@ subfolder per mod id (`<source>/<modid>/`).
 - Moving to a newer Horizon: update the `rev` in `Cargo.toml` and `src/horizon_rev.txt`, build any crate
   that depends on `horizon-mod-api` from that checkout, then
   `cargo run --example snapshot_hooks -- <checkout> <target>/debug/build/horizon-mod-vocab-*/out/mod_api_generated.rs`
-  and run `cargo test -- --ignored every_hook_stub_cargo_checks`.
+  and run `cargo test -- --ignored every_hook_stub_cargo_checks`. Not done yet: remapping Forge 1.20.1-1.20.4
+  SRG and Fabric intermediary names to Mojang names (it needs downloaded mappings with pinned hashes).
 - Commits: plain messages, no co-author trailers.

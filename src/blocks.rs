@@ -127,7 +127,8 @@ pub fn state_props(bs: &Value) -> StateProps {
 
 /// Picks the template: returns it and the properties it lacks (to declare).
 fn choose<'a>(name: &str, props: &'a StateProps) -> (&'static str, Vec<&'a str>) {
-    let mut best: Option<((usize, usize, bool, bool, usize), &Cand, Vec<&str>)> = None;
+    type Score = (usize, usize, bool, bool, usize);
+    let mut best: Option<(Score, &Cand, Vec<&str>)> = None;
     for (i, c) in CANDS.iter().enumerate() {
         let mut missing = vec![];
         let mut matched = 0;
@@ -245,9 +246,11 @@ fn first_model(v: &Value) -> Option<&Value> {
 }
 
 /// Every variant's key properties and box (`None` inside: empty model). `None` when a model is unknown.
-fn variant_boxes(assets: &Path, bs: &Value) -> Option<Vec<(BTreeMap<String, String>, Option<Box6>)>> {
+type Variant = (BTreeMap<String, String>, Option<Box6>);
+
+fn variant_boxes(assets: &Path, bs: &Value) -> Option<Vec<Variant>> {
     let mut out = vec![];
-    let one = |key: &str, v: &Value| -> Option<(BTreeMap<String, String>, Option<Box6>)> {
+    let one = |key: &str, v: &Value| -> Option<Variant> {
         let v = first_model(v)?;
         let b = model_box(assets, v["model"].as_str()?)?;
         let b = b.map(|b| rotate(b, v["x"].as_i64().unwrap_or(0), v["y"].as_i64().unwrap_or(0)));
@@ -287,7 +290,7 @@ fn box_json(b: &Box6) -> Value {
 }
 
 /// The `shapes` declaration for the variants, or None when they are one full cube.
-fn shapes(vars: &[(BTreeMap<String, String>, Option<Box6>)]) -> Option<(Value, bool)> {
+fn shapes(vars: &[Variant]) -> Option<(Value, bool)> {
     let first = vars.first()?.1?;
     let full = |b: &Box6| b.iter().zip([0., 0., 0., 1., 1., 1.]).all(|(x, y)| (x - y).abs() < 1e-6);
     if vars.iter().all(|v| same(&v.1, &Some(first))) {

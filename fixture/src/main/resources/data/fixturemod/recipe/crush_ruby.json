@@ -1,0 +1,5 @@
+{
+  "type": "fixturemod:crushing",
+  "ingredients": [ "#c:gems/ruby" ],
+  "result": { "id": "minecraft:redstone", "count": 2 }
+}

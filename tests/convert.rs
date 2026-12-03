@@ -80,6 +80,16 @@ fn fixture_jar(tmp: &Path) -> Option<PathBuf> {
     files(&classes.join("com"), &classes, &mut entries);
     let resources = fixture().join("src/main/resources");
     files(&resources, &resources, &mut entries);
+    // A library packed inside, as jar-in-jar does.
+    let nested = tmp.join("nestedlib-1.0.jar");
+    zip(
+        &nested,
+        &[(
+            "com/example/fixturemod/FixtureMod.class".into(),
+            classes.join("com/example/fixturemod/FixtureMod.class"),
+        )],
+    );
+    entries.push(("META-INF/jarjar/nestedlib-1.0.jar".into(), nested));
     let jar = tmp.join("fixturemod-1.2.3.jar");
     zip(&jar, &entries);
     Some(jar)
@@ -313,6 +323,9 @@ fn check_decompiled(opts: Options) {
         );
     }
     assert!(read(out.join("fixturemod/PORTING.md")).contains("## Decompiled code"));
+    // Create issue 3: the jar-in-jar library is decompiled into its own subfolder.
+    assert!(dir.join("nestedlib-1_0/com/example/fixturemod/FixtureMod.java").is_file());
+    assert!(read(out.join("fixturemod/PORTING.md")).contains("`decompiled/<library>/`"));
 }
 
 #[test]
@@ -399,7 +412,91 @@ fn every_hook_stub_cargo_checks() {
         ..generate::Plan::default()
     };
     fs::write(dir.join("Cargo.toml"), generate::cargo_toml(&plan)).unwrap();
-    fs::write(dir.join("src/lib.rs"), generate::lib_rs(&plan)).unwrap();
+    // Stubs are commented out (`//~ `) in generated crates: switch them all on for this check.
+    fs::write(dir.join("src/lib.rs"), generate::lib_rs(&plan).replace("//~ ", "")).unwrap();
     fs::write(dir.join("src/content.rs"), generate::content_rs(&plan)).unwrap();
     cargo_check(&dir);
+}
+
+#[test]
+fn blocks_menus_tabs_config_and_hooks_are_derived() {
+    let tmp = Scratch::new("test").unwrap();
+    let Some(jar) = fixture_jar(&tmp.0) else {
+        return;
+    };
+    let out = tmp.0.join("out");
+    convert(&jar, &out, Options::default());
+    let dir = out.join("fixturemod");
+    let json = |p: &str| -> serde_json::Value { serde_json::from_str(&read(dir.join(p))).unwrap() };
+
+    // Create issue 1: six-way facing plus waterlogged keeps up/down (never stairs or a pumpkin).
+    let crank = json("data/fixturemod/horizon/block/crank.json");
+    assert_eq!(crank["template"], "minecraft:waxed_lightning_rod", "{crank}");
+    assert!(crank.get("state_properties").is_none());
+    assert_eq!(crank["shapes"]["properties"][0], "facing");
+    assert_eq!(crank["shapes"]["values"]["up"][0][4], 0.5);
+    assert_eq!(crank["shapes"]["values"]["down"][0][1], 0.5);
+    assert_eq!(crank["properties"]["requires_tool"], true);
+    // ... and a block class whose renderer draws it.
+    assert_eq!(crank["properties"]["render_shape"], "ENTITYBLOCK_ANIMATED");
+    // Create issue 2: an axis block is not a log (no stripping) and gets a shape per axis.
+    let shaft = json("data/fixturemod/horizon/block/shaft.json");
+    assert_eq!(shaft["template"], "minecraft:basalt");
+    assert_eq!(shaft["shapes"]["properties"][0], "axis");
+    assert_eq!(shaft["shapes"]["values"]["y"][0][0], 0.375);
+    assert_eq!(shaft["shapes"]["values"]["x"][0][0], 0.0);
+    // Torchmaster issue 2: an empty model (and an AirBlock class) is air with no item.
+    let ghost = json("data/fixturemod/horizon/block/ghost.json");
+    assert_eq!(ghost["template"], "minecraft:air");
+    assert_eq!(ghost["item"], false);
+    assert_eq!(ghost["properties"]["render_shape"], "INVISIBLE");
+    // A full cube stays a plain template.
+    assert!(json("data/fixturemod/horizon/block/glow_block.json").get("shapes").is_none());
+    // Torchmaster issue 8: source art is not carried.
+    assert!(!dir.join("assets/fixturemod/textures/block/glow_block_source.psd").exists());
+
+    // Torchmaster issues 5 and 6: creative tab and menu declarations.
+    let tab = json("data/fixturemod/horizon/creative_tab/fixturemod.json");
+    assert_eq!(tab["title"], "itemGroup.fixturemod");
+    assert!(tab["items"].as_array().unwrap().iter().all(|i| i != "fixturemod:ghost"));
+    assert!(tab["items"].as_array().unwrap().iter().any(|i| i == "fixturemod:crank"));
+    assert_eq!(json("data/fixturemod/horizon/menu/fixture.json")["slots"], 1);
+
+    // Torchmaster issue 12: a config skeleton, with the stubs commented out.
+    let config = read(dir.join("src/config.rs"));
+    assert!(config.contains("glow_radius") && !config.contains("title"));
+    let lib = read(dir.join("src/lib.rs"));
+    assert!(lib.contains("mod config;"));
+    assert!(lib.contains("//~ fn register_configs(") && lib.contains("fixturemod-common.toml"));
+    // Create issues 6 and 7: a public Mod; no hook is subscribed (every stub is commented).
+    assert!(lib.contains("pub struct Mod"));
+    assert!(lib.contains("//~ fn server_tick(&self"));
+    assert!(!lib.lines().any(|l| l.trim_start().starts_with("fn ") && !l.contains("fn register(")));
+    // Create issue 5: the mod's own recipe type is registered.
+    assert!(lib.contains("register_raw_recipe_serializer"));
+    assert!(read(dir.join("src/content.rs")).contains("\"fixturemod:crushing\""));
+
+    // Torchmaster issues 10, 11, 13: overrides and Mixins mapped to hooks.
+    assert!(lib.contains("//~ fn on_block_state_change("), "{lib}");
+    let porting = read(dir.join("PORTING.md"));
+    for want in [
+        "`onPlace` -> `BlockPart::on_block_state_change`",
+        "`animateTick` -> no Horizon hook",
+        "`getShape` -> data: `shapes`",
+        "`getRenderShape` -> data: `render_shape` in the declaration (names ENTITYBLOCK_ANIMATED)",
+        "targets `net/minecraft/server/MinecraftServer`: Inject `tickServer` at TAIL -> `server_tick`",
+        "`#c:gems/ruby` | 1 | yes",
+        "- `fixturemod:crushing`: 1 recipes",
+        "constant lambdas returning [15]",
+        "menu/fixture.json",
+        "creative_tab/fixturemod.json",
+        "`src/config.rs`",
+        "- `META-INF/jarjar/nestedlib-1.0.jar`",
+        "Detected source | Minecraft 1.21.1, loader neoforge",
+        "`fixturemod:crank`: template `minecraft:waxed_lightning_rod`",
+    ] {
+        assert!(porting.contains(want), "PORTING.md lacks {want}:\n{porting}");
+    }
+    // The mod's own c: tag is carried, not generated from vanilla.
+    assert!(dir.join("data/c/tags/item/gems/ruby.json").is_file());
 }

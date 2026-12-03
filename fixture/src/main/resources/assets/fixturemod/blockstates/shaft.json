@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=x": { "model": "fixturemod:block/shaft", "x": 90, "y": 90 },
+    "axis=y": { "model": "fixturemod:block/shaft" },
+    "axis=z": { "model": "fixturemod:block/shaft", "x": 90 }
+  }
+}

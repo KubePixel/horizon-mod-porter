@@ -288,7 +288,11 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
             let stem = nested.rsplit('/').next().unwrap_or(nested).trim_end_matches(".jar");
             let tmp = work.0.join(format!("nested-{stem}.jar"));
             fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
-            decompile::decompile(&tmp, &to.join(carry::folder_id(stem).unwrap_or_else(|| "lib".into())), &vineflower)?;
+            let folder: String = stem
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '_' })
+                .collect();
+            decompile::decompile(&tmp, &to.join(folder), &vineflower)?;
         }
         findings.nested_decompiled = !findings.nested.is_empty();
         logic.from = "`decompiled/` (Vineflower output; see the notice above)".into();

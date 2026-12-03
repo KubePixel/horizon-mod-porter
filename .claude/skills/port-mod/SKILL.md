@@ -15,7 +15,7 @@ The workflow is defined once, in `AGENTS.md`, section "Port a mod"; read it and 
    Horizon answer, what is missing, the checklist.
 3. Port the logic file by file from `<source>` (else from `out/<modid>/decompiled/` if present, never
    from anywhere else) into the stubs of `out/<modid>/src/lib.rs` and the generated Parts, attaching
-   Parts in `register` to the keys in `src/content.rs`. Keep behaviour identical; delete unused stubs.
+   Parts in `register` to the keys in `src/content.rs`. Stubs are commented out (`//~ `): un-comment only the ones you port. Check the guessed block declarations, recipe types, `c:` tags, Mixins and overrides that PORTING.md lists. Keep behaviour identical.
 4. `cargo check` in `out/<modid>/` (see AGENTS.md for building against a local Horizon checkout).
 5. Tick the checklist in PORTING.md and report what is done, what is missing and why.
 

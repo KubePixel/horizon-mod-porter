@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "facing=up,waterlogged=false": { "model": "fixturemod:block/crank" },
+    "facing=up,waterlogged=true": { "model": "fixturemod:block/crank" },
+    "facing=down,waterlogged=false": { "model": "fixturemod:block/crank", "x": 180 },
+    "facing=down,waterlogged=true": { "model": "fixturemod:block/crank", "x": 180 },
+    "facing=north,waterlogged=false": { "model": "fixturemod:block/crank", "x": 90 },
+    "facing=north,waterlogged=true": { "model": "fixturemod:block/crank", "x": 90 },
+    "facing=south,waterlogged=false": { "model": "fixturemod:block/crank", "x": 90, "y": 180 },
+    "facing=south,waterlogged=true": { "model": "fixturemod:block/crank", "x": 90, "y": 180 },
+    "facing=east,waterlogged=false": { "model": "fixturemod:block/crank", "x": 90, "y": 90 },
+    "facing=east,waterlogged=true": { "model": "fixturemod:block/crank", "x": 90, "y": 90 },
+    "facing=west,waterlogged=false": { "model": "fixturemod:block/crank", "x": 90, "y": 270 },
+    "facing=west,waterlogged=true": { "model": "fixturemod:block/crank", "x": 90, "y": 270 }
+  }
+}

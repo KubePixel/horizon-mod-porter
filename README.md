@@ -43,8 +43,10 @@ por Mojang, Microsoft, NeoForge, Fabric ni ningún autor de mods.
 | `horizon-mod.toml` | The Horizon manifest: id, name, version, authors, licence, description from the jar's metadata; `ported_from`; the `[native]` pin |
 | `assets/`, `data/` | The mod's content, carried and upgraded to 26.3 formats by horizon-port-pack: blocks, items, models, textures, recipes, loot tables, tags, lang, worldgen |
 | `src/content.rs` | A registration (registry key) for every block and item, plus the ids of its blockstates, item definitions, loot tables, recipes, tags and translation keys |
-| `src/lib.rs` | The `Hooks` impl: `register`, and one stub per NeoForge event, capability or extension method (and Fabric API callback) the jar references, with the Horizon hook's exact signature, a do-nothing default body and a link to its docs |
-| `PORTING.md` | Identity, what was carried, every referenced API with its Horizon equivalent and coverage, what is missing, and a checklist of logic to port |
+| `src/lib.rs` | A public `Mod` and its `Hooks` impl: `register` (with the mod's own recipe types registered raw), and one stub per NeoForge event, capability or extension method (and Fabric API callback, vanilla-method override and Mixin target that maps to a hook), with the Horizon hook's exact signature and a link to its docs. Stubs are **commented out** (`//~ `): remove the prefix of one to port it, so a fresh crate subscribes to nothing |
+| `src/config.rs` | A config skeleton (file name, kind, option names from lang keys), when the jar registers a `ModConfigSpec` |
+| `data/<id>/horizon/{creative_tab,menu}/` | A creative tab (from the jar's tab and `itemGroup.*` lang) and a menu declaration per menu class; the menu's slot counts are a marked guess |
+| `PORTING.md` | Identity (with the Minecraft version and loader the jar targets), what was carried, every block declaration's derivation, `c:` tags used, recipe types, vanilla overrides and Mixins mapped to hooks, packed libraries, every referenced API with its Horizon equivalent and coverage, what is missing, and a checklist of logic to port |
 | `outside/` | Files the carry could not place (other namespaces, files the game would refuse), for review |
 
 - **Data-only mods** (blocks, items, recipes, worldgen... and no behaviour in code) convert fully.
@@ -127,10 +129,24 @@ file by file into the generated hooks → `cargo check` → run it in Horizon.
   and kept only when the hook catalog knows the name.
 - Fabric: content and identity convert; Fabric API classes are matched to hooks that list them as
   counterparts, others are reported for a lookup by behaviour.
-- Mods for Minecraft before 1.21: their data is carried with horizon-port-pack's upgrades; Forge
-  (SRG) and Fabric (intermediary) names are not remapped yet, so their API report and decompiled code
-  use obfuscated member names.
-- Blocks take the closest vanilla block's shape, hardness and sounds (horizon-port-pack's carry).
+- Mods for Minecraft before 1.21: their data is carried with horizon-port-pack's upgrades, and `PORTING.md`
+  and the run print the detected Minecraft version and loader. Forge (SRG) and Fabric (intermediary) names
+  are **not remapped yet**, so their API report and decompiled code use obfuscated member names.
+- Block declarations come from the jar's data, not its code: the blockstate's properties choose a vanilla
+  template that has all of them (six-way `facing`, `axis`, `waterlogged`; properties no template has are
+  declared with `state_properties`; axis blocks use `basalt`, never a log), models give shapes (element
+  boxes, rotated per variant) and invisibility (an empty model or an `AirBlock` class gives `minecraft:air`
+  with no item), tags give `requires_tool` and the tool hint, and a block class whose name matches the
+  block (`FooBlock` for `foo`) gives `waterlogged`, `ENTITYBLOCK_ANIMATED` and air. Hardness, resistance,
+  sounds, map colour and light level live in code and are not carried (light constants are listed). Every
+  derivation is a marked guess in `PORTING.md`.
+- `c:` convention tags: the mod's own `data/c/tags/` files are carried; the tags its recipes and tags use
+  are listed in `PORTING.md` and nothing is generated for them (Horizon has a built-in `c:` set).
+- Menu slot counts, the creative tab icon and order, and config option defaults are not in the class
+  files' structure: they are marked guesses or skeletons. Block entity type ids and the blocks they
+  cover are not read (they are data built in code).
+- `--decompile` also decompiles the jar-in-jar libraries (`META-INF/jarjar/`, `META-INF/jars/`), each into
+  `decompiled/<library>/`; without it they are listed.
 
 ## Licence
 

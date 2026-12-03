@@ -1,3 +1,9 @@
 {
-  "block.fixturemod.glow_block": "Glow Block"
+  "block.fixturemod.glow_block": "Glow Block",
+  "block.fixturemod.crank": "Crank",
+  "block.fixturemod.shaft": "Shaft",
+  "block.fixturemod.ghost": "Ghost",
+  "itemGroup.fixturemod": "Fixture Mod",
+  "fixturemod.configuration.glow_radius": "Glow radius",
+  "fixturemod.configuration.title": "Fixture Mod Configuration"
 }

@@ -412,8 +412,5 @@ mod tests {
         assert!(matches!(override_answer(b, "onPlace"), Answer::Hook(["on_block_state_change"])));
         assert!(matches!(override_answer(b, "animateTick"), Answer::None(_)));
         assert_eq!(mixin_hooks("net/minecraft/server/MinecraftServer", "tickServer", "TAIL"), ["server_tick"]);
-        for (f, m) in [("block", "x")] {
-            let _ = (f, m);
-        }
     }
 }
