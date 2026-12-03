@@ -1,0 +1,9 @@
+/target/
+/out/
+*.jar
+*.zip
+*.mrpack
+# Local path overrides for a Horizon checkout (machine-specific paths).
+/.cargo/config.toml
+# Resolved against local overrides; `cargo install --git` resolves its own.
+Cargo.lock

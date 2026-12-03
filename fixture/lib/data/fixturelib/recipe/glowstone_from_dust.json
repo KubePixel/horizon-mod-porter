@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": ["minecraft:glowstone_dust", "minecraft:glowstone_dust", "minecraft:glowstone_dust", "minecraft:glowstone_dust"],
+  "result": { "id": "minecraft:glowstone", "count": 1 }
+}

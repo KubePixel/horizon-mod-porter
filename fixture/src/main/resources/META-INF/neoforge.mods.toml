@@ -1,0 +1,24 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+issueTrackerURL = "https://example.com/fixturemod/issues"
+
+[[mods]]
+modId = "fixturemod"
+version = "1.2.3"
+displayName = "Fixture Mod"
+displayURL = "https://example.com/fixturemod"
+authors = "Fixture Author"
+description = '''A tiny mod for horizon-mod-porter's tests.'''
+
+[[dependencies.fixturemod]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+side = "BOTH"
+
+[[dependencies.fixturemod]]
+modId = "fixturelib"
+type = "required"
+versionRange = "[1,)"
+side = "BOTH"

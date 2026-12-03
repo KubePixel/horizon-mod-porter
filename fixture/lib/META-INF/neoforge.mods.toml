@@ -1,0 +1,9 @@
+modLoader = "lowcodefml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "fixturelib"
+version = "1.0.0"
+displayName = "Fixture Lib"
+description = '''A data-only library mod for horizon-mod-porter's zip tests.'''

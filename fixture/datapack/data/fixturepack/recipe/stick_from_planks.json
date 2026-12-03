@@ -1,0 +1,5 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": ["#minecraft:planks"],
+  "result": { "id": "minecraft:stick", "count": 2 }
+}

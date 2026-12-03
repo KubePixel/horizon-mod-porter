@@ -1,0 +1,17 @@
+//! horizon-mod-porter: a NeoForge or Fabric mod jar (or a zip of them, or a modpack) into
+//! Horizon native Rust mod crates: content carried, registrations and hook stubs generated,
+//! and a PORTING.md for the agent or person who ports the logic from the author's own source.
+pub mod archive;
+pub mod convert;
+pub mod decompile;
+pub mod generate;
+pub mod hooks;
+pub mod input;
+pub mod meta;
+pub mod porting;
+pub mod scan;
+
+pub use convert::Options;
+
+/// One line pointing to the disclaimer, printed by `--help` and every run.
+pub const DISCLAIMER: &str = "DISCLAIMER: provided as-is, without warranty; you alone are responsible for having the rights to convert, modify and distribute the mods you process. See README.md#disclaimer.";
