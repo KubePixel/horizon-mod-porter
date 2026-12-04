@@ -113,7 +113,8 @@ fn method_of(lines: &[String], e: usize) -> Option<(usize, usize)> {
             break;
         }
         // leaving the impl/trait block: not in a method
-        if s == 0 || (is_code(&lines[s]) && indent(&lines[s]) == 0) {
+        let top = |l: &str| l == "}" || l.starts_with("impl") || l.starts_with("pub ") || l.starts_with("use ") || l.starts_with("#[");
+        if s == 0 || (is_code(&lines[s]) && indent(&lines[s]) == 0 && top(&lines[s])) {
             return None;
         }
         s -= 1;
@@ -172,6 +173,31 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
     if l.trim_start().starts_with("use ") && l.trim_end().ends_with(';') {
         lines[e.line] = format!("{ind}//~ quarantined (rustc {}): {}", e.code, l.trim());
         return Some((1, 0, e.line, e.line));
+    }
+    let head = l.trim_start();
+    // an impl block whose header fails (a bound that does not hold): the whole block becomes comments
+    if indent(&l) == 0 && head.starts_with("impl") && head.trim_end().ends_with('{') {
+        let end = (e.line..lines.len()).find(|&i| lines[i] == "}").unwrap_or(e.line);
+        for k in e.line..=end {
+            if !lines[k].trim_start().starts_with("//") {
+                lines[k] = format!("//~ quarantined (rustc {}): {}", if k == e.line { e.code.as_str() } else { "-" }, lines[k]);
+            }
+        }
+        return Some((0, 1, e.line, end));
+    }
+    // a struct that contains itself (Java holds references): the bare-struct fields become `Option<Box<..>>`
+    if e.code == "E0072" && indent(&l) == 0 && head.starts_with("pub struct ") {
+        let end = (e.line..lines.len()).find(|&i| lines[i] == "}").unwrap_or(e.line);
+        for k in e.line + 1..end {
+            let f = lines[k].clone();
+            if let Some((a, ty)) = f.trim_end().strip_suffix(',').and_then(|x| x.split_once(": ")) {
+                let bare = ty.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && ty.chars().all(|c| c.is_alphanumeric() || c == '_') && !matches!(ty, "String" | "JavaType");
+                if bare {
+                    lines[k] = format!("{a}: Option<Box<{ty}>>,");
+                }
+            }
+        }
+        return Some((1, 0, e.line, end));
     }
     // a struct field whose type does not exist
     if indent(&l) == 4 && l.trim_start().starts_with("pub ") && l.trim_end().ends_with(',') && !l.contains("fn ") {
@@ -248,6 +274,7 @@ pub fn run(dir: &Path) -> Result<CheckReport, String> {
         }
         rep.rounds = round + 1;
         rep.remaining = errs.len();
+        eprintln!("check: round {}: {} errors", round + 1, errs.len());
         if round == 0 && std::env::var_os("HMP_CHECK_LOG").is_some() {
             // development aid: each first-round error with the generated line it points at
             for e in &errs {

@@ -257,7 +257,7 @@ fn collect_decls<'t>(src: &str, pkg: &str, parent: Option<(&str, &str)>, n: Node
             let name = c.child_by_field_name("name").map(|x| text(src, x).to_string()).unwrap_or_default();
             let (rust, fqn) = match parent {
                 Some((pr, pf)) => (format!("{pr}{name}"), format!("{pf}.{name}")),
-                None => (name.clone(), if pkg.is_empty() { name.clone() } else { format!("{pkg}.{name}") }),
+                None => (if map::RESERVED.contains(&name.as_str()) { format!("Java{name}") } else { name.clone() }, if pkg.is_empty() { name.clone() } else { format!("{pkg}.{name}") }),
             };
             let idx = out.len();
             out.push(Decl { node: c, name, rust: rust.clone(), fqn: fqn.clone() });
@@ -635,7 +635,7 @@ fn walk_java(dir: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn alias_ok(n: &str) -> bool {
-    !n.is_empty() && !map::RESERVED.contains(&n)
+    !n.is_empty() && n != "JavaType" && n != "Self"
 }
 
 /// Translates every decompiled class of the crate at `dir`. Runs on a big stack: decompiled code
@@ -1160,7 +1160,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let (rty, _) = with_ctx!(true, false, |c| c.rt(&fi.ty));
                     ext.extend(std::iter::empty());
                     if fi.is_static {
-                        let rn = nm.to_string();
+                        let rn = expr::name_const(nm, false);
                         match (dc.child_by_field_name("value"), fi.konst) {
                             (Some(v), true) => {
                                 let (e, st) = with_ctx!(true, false, |c| c.expr(v).code);

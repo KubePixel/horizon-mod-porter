@@ -63,6 +63,8 @@ pub struct Ctx<'a> {
     pub host_edges: RefCell<Vec<(String, usize)>>,
     /// The method being translated has `host` as its first parameter.
     pub takes_host: bool,
+    /// Indentation depth of the statement being translated (a lambda's block nests one deeper).
+    pub cur_depth: usize,
     /// The Java return type of the method being translated (`Optional` when it can return null).
     pub ret_ty: JType,
     /// Type parameters of the method being translated.
@@ -152,6 +154,7 @@ impl<'a> Ctx<'a> {
             cond_ok: false,
             erased: Default::default(),
             ret_ty: JType::default(),
+            cur_depth: 0,
             pending_after: vec![],
             tmp: 0,
         }
@@ -901,7 +904,7 @@ impl<'a> Ctx<'a> {
         }
         let body = n.child_by_field_name("body").unwrap();
         let code = if body.kind() == "block" {
-            format!("|{}| {}", names.join(", "), self.block(body, 1))
+            format!("|{}| {}", names.join(", "), self.block(body, self.cur_depth + 1))
         } else {
             let e = self.expr(body);
             format!("|{}| {}", names.join(", "), e.code)
@@ -1138,7 +1141,9 @@ impl<'a> Ctx<'a> {
 
     pub fn stmt(&mut self, n: Node, out: &mut String, depth: usize) {
         let p0 = self.pending_after.len();
+        let saved_depth = std::mem::replace(&mut self.cur_depth, depth);
         self.stmt_inner(n, out, depth);
+        self.cur_depth = saved_depth;
         if n.kind() != "if_statement" {
             self.pending_after.truncate(p0);
         }

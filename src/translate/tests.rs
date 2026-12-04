@@ -313,3 +313,22 @@ fn check_quarantines_the_statement_a_rustc_error_points_at() {
     assert_eq!(r.map(|x| (x.0, x.1)), Some((0, 1)));
     assert!(lines[1..=10].iter().all(|l| l.trim_start().starts_with("//")), "{lines:#?}");
 }
+
+#[test]
+fn check_handles_impl_headers_recursive_structs_and_lambda_blocks() {
+    use super::check::quarantine_text;
+    // an impl whose header fails becomes comments
+    let mut lines: Vec<String> = "impl A for B {\n    fn f(&mut self) {}\n}\nimpl B {}\n".lines().map(str::to_string).collect();
+    quarantine_text(&mut lines, 0, "E0277", "bound").unwrap();
+    assert!(lines[0..3].iter().all(|l| l.starts_with("//~ quarantined")) && lines[3] == "impl B {}", "{lines:#?}");
+    // a struct that holds itself boxes its bare struct fields
+    let mut lines: Vec<String> = "pub struct A {\n    pub b: B,\n    pub n: i32,\n    pub s: String,\n}\n".lines().map(str::to_string).collect();
+    quarantine_text(&mut lines, 0, "E0072", "recursive").unwrap();
+    assert_eq!(lines[1], "    pub b: Option<Box<B>>,");
+    assert_eq!(lines[2], "    pub n: i32,");
+    // a lambda block closes at column 0 in older output: it is not the end of the method
+    let src = "impl X {\n    pub fn f(&mut self) {\n        run(|x| {\n    foo(x);\n}));\n        bar();\n    }\n}\n";
+    let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    let r = quarantine_text(&mut lines, 5, "E0425", "bar");
+    assert_eq!(r.map(|x| (x.0, x.1)), Some((1, 0)), "{lines:#?}");
+}
