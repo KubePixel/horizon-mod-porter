@@ -130,6 +130,8 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
     let analysis = analyze::read(jar)?;
     let jar_names = archive::names(&archive::open(jar)?)?;
     prepare(&dir, opts.force)?;
+    let gi = opts.out.join(".gitignore");
+    write(&gi, &generate::out_gitignore(&fs::read_to_string(&gi).unwrap_or_default()))?;
 
     let carried = work.0.join("carry");
     let mut copied = 0;
@@ -330,6 +332,11 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
     }
     write(&dir.join(".gitignore"), generate::gitignore())?;
     let horizon = crate::settings::Settings::resolve(&dir, &Default::default()).horizon();
+    // Against a local Horizon checkout the crate itself builds against it too (not just the runner).
+    if let crate::kit::Horizon::Path(src) = &horizon {
+        fs::create_dir_all(dir.join(".cargo")).map_err(|e| e.to_string())?;
+        write(&dir.join(".cargo/config.toml"), &generate::cargo_patch_config(src))?;
+    }
     crate::kit::write_runner(&dir, &id, &plan.version, &horizon)?;
     write(
         &dir.join("PORTING.md"),

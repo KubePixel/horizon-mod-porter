@@ -58,6 +58,8 @@ struct Args {
     over: Overrides,
     verify: verify::Options,
     pin: Option<String>,
+    /// `server --bots N`: the same as a first `@bots N` step.
+    bots: Option<u32>,
 }
 
 /// The profile `verify` builds: the same default as `build` (debug); `--release` is opt-in.
@@ -79,6 +81,8 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
             "--resources" => a.over.resources = Some(val("--resources")?.into()),
             "--horizon-src" => a.over.horizon_src = Some(val("--horizon-src")?.into()),
             "--horizon-ctl" => a.over.horizon_ctl = Some(val("--horizon-ctl")?.into()),
+            "--horizon-bots" => a.over.horizon_bots = Some(val("--horizon-bots")?.into()),
+            "--bots" => a.bots = Some(val("--bots")?.parse::<u32>().ok().filter(|n| (1..=64).contains(n)).ok_or("--bots needs a count 1..64")?),
             "--target-dir" => a.over.target_dir = Some(val("--target-dir")?.into()),
             "--ignore" => a.verify.ignore.push(val("--ignore")?),
             "--pin" => a.pin = Some(val("--pin")?),
@@ -100,13 +104,17 @@ pub fn resolve_script(crate_dir: &std::path::Path, f: &std::path::Path) -> PathB
 }
 
 fn steps(a: &Args, crate_dir: &std::path::Path, default: &str) -> Result<Vec<script::Step>, String> {
-    match &a.script {
+    let mut v = match &a.script {
         Some(f) => {
             let f = resolve_script(crate_dir, f);
-            script::parse(&fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?)
+            script::parse(&fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?)?
         }
-        None => script::parse(default),
+        None => script::parse(default)?,
+    };
+    if let Some(n) = a.bots {
+        v.insert(0, script::Step::Bots(n, vec![]));
     }
+    Ok(v)
 }
 
 /// Runs a kit command; Ok(exit code).

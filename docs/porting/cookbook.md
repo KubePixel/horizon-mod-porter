@@ -171,6 +171,26 @@ Menu type (declaration) `data/<modid>/horizon/menu/<name>.json`:
 | `VillageSiegeEvent` | `village_siege`: `event.cancelled = true; return Flow::Cancel` |
 | entity category (`MobCategory`) | `host.entity_type_category(id)` |
 
+### Prove a spawn with a bot (one `.server` scenario)
+
+A natural spawn needs a player nearby; `@bots` starts one (a headless Horizon bot that echoes the server's mod list), `@count` counts the result in a box:
+
+```
+# scenarios/spawn.server
+@world normal
+@difficulty hard
+@gamerule doMobSpawning true
+@time midnight
+@bots 1 --goto 0.5,80,0.5          # waits until the server logged "joined the game"
+@wait 60                           # game time to spawn in; add more for rarer mobs
+@count minecraft:zombie -40 60 -40 40 100 40 >=1      # prints COUNT type=minecraft:zombie box=... n=3; fails when n < 1
+@count #minecraft:undead -40 60 -40 40 100 40         # a tag works too; no check = just print
+```
+
+For a spawn rule you ported (a hook that blocks or allows), run the same scenario twice (rule on, rule off) and compare the `n=` values, or assert `=0` with the rule on.
+A mod's own `log::info!` lines are in the output too (`[mod_<id>] ...`), so `@expect "[mod_tm] blocked zombie"` works. Chunk-generation spawns (mob packs when a chunk is generated)
+are not the same path as natural spawns around a player: do not use them as the proof of a position check.
+
 Keep "who may be blocked" decisions in `logic.rs` with an enum for the reason (`Natural`, `Spawner`, `Command`...) and a
 table test for the mapping from `SpawnReason`. Natural vs intentional spawns is the usual edge case.
 

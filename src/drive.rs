@@ -10,7 +10,11 @@ use std::{
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::mpsc::{self, Receiver, RecvTimeoutError},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, RecvTimeoutError},
+    },
     time::{Duration, Instant},
 };
 
@@ -95,7 +99,8 @@ pub fn patch_args(h: &Horizon) -> Vec<String> {
 /// `cargo test` in the converted crate.
 pub fn crate_tests(p: &Project, s: &Settings) -> Result<(), String> {
     let mut c = Command::new("cargo");
-    c.arg("test").args(patch_args(&s.horizon())).current_dir(&p.dir);
+    // The shared target folder: Horizon is already compiled there (a second target costs a cold ~4 min build).
+    c.arg("test").args(patch_args(&s.horizon())).env("CARGO_TARGET_DIR", &s.target_dir).current_dir(&p.dir);
     run_logged(c, &p.test().join("cargo-test.log"), Duration::from_secs(3600))
 }
 
@@ -158,7 +163,9 @@ pub struct ServerRun {
     pub total: Duration,
 }
 
-const PROPERTIES: &str = "difficulty=peaceful\ngamemode=creative\nlevel-type=minecraft\\:flat\ngenerate-structures=false\nonline-mode=false\n\
+// The whitelist is off (a bot or a second client could never join otherwise) and creative flight is forced (bots fly).
+const PROPERTIES: &str = "difficulty=peaceful\ngamemode=creative\nforce-gamemode=true\nallow-flight=true\nwhite-list=false\nenforce-whitelist=false\n\
+    level-type=minecraft\\:flat\ngenerate-structures=false\nonline-mode=false\n\
     spawn-protection=0\nview-distance=6\nsimulation-distance=6\nserver-port=25590\nquery.port=25590\nenable-status=true\n";
 
 /// `PROPERTIES` with the setup directives' keys replaced (or added).
@@ -207,14 +214,65 @@ pub fn expect_failure(log: &[String], from: usize, after: Option<&str>, text: &s
     Some(format!("@expect {text:?}: not in the output since {what} (one command's output only; re-run the command for each @expect on a later burst). Last lines of that output:\n{last}"))
 }
 
-fn pipe_lines<R: std::io::Read + Send + 'static>(r: R, tx: mpsc::Sender<String>) {
+/// Forwards the lines of `r` to `tx` and, when `log` is given, appends each to that file as it arrives
+/// (so `server.log` can be read while the scenario still runs).
+fn pipe_lines<R: std::io::Read + Send + 'static>(r: R, tx: mpsc::Sender<String>, log: Option<fs::File>) {
     std::thread::spawn(move || {
+        let mut log = log;
         for l in BufReader::new(r).split(b'\n').map_while(Result::ok) {
-            if tx.send(String::from_utf8_lossy(&l).trim_end().to_owned()).is_err() {
+            let line = String::from_utf8_lossy(&l).trim_end().to_owned();
+            if let Some(f) = log.as_mut() {
+                let _ = writeln!(f, "{line}");
+            }
+            if tx.send(line).is_err() {
                 break;
             }
         }
     });
+}
+
+/// Records of native mods (target `mod_<id>`, `log::info!`) go to `logs/latest.log` only, never to the
+/// console Horizon prints; this thread follows that file and forwards those lines like console output.
+/// Stops after one last pass once `stop` is set.
+fn tail_mod_log(path: PathBuf, tx: mpsc::Sender<String>, log: Option<fs::File>, stop: Arc<AtomicBool>, seen: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        let (mut pos, mut log) = (0u64, log);
+        loop {
+            let last = stop.load(Ordering::SeqCst);
+            if let Ok(bytes) = fs::read(&path) {
+                if (bytes.len() as u64) < pos {
+                    pos = 0;
+                }
+                let new = &bytes[pos as usize..];
+                let end = new.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
+                for l in String::from_utf8_lossy(&new[..end]).lines() {
+                    if is_mod_line(l) {
+                        seen.store(true, Ordering::SeqCst);
+                        if let Some(f) = log.as_mut() {
+                            let _ = writeln!(f, "{l}");
+                        }
+                        if tx.send(l.trim_end().to_owned()).is_err() {
+                            return;
+                        }
+                    }
+                }
+                pos += end as u64;
+            }
+            if last {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+    });
+}
+
+/// `[12:00:00] [Server thread/INFO]: [mod_x] text`: a record of a native mod's crate.
+pub fn is_mod_line(l: &str) -> bool {
+    l.split_once("]: ").is_some_and(|(head, msg)| head.starts_with('[') && head.contains('/') && msg.starts_with("[mod_"))
+}
+
+fn append_file(path: &Path) -> Option<fs::File> {
+    fs::OpenOptions::new().create(true).append(true).open(path).ok()
 }
 
 /// Collects lines into `log` until `pred` matches one (Ok(true)), the child's output ends
@@ -252,10 +310,18 @@ struct Live {
     child: Child,
     stdin: std::process::ChildStdin,
     rx: Receiver<String>,
+    /// Horizon bots started by `@bots`; killed before the server stops.
+    bots: Vec<Child>,
+    /// Stops the `logs/latest.log` follower; set once the server exited.
+    stop: Arc<AtomicBool>,
+    /// A line of a mod's own log was seen (commands then wait a moment for the file-borne lines).
+    mod_lines: Arc<AtomicBool>,
 }
 
 fn start_server(p: &Project, resources: &Path, dir: &Path, home: &Path, boot_timeout: Duration, log: &mut Vec<String>) -> Result<(Live, Duration), String> {
     let start = Instant::now();
+    // The previous run's log file would be read as this run's.
+    let _ = fs::remove_file(dir.join("logs/latest.log"));
     let mut child = Command::new(p.exe())
         .arg("--resources")
         .arg(resources)
@@ -268,10 +334,13 @@ fn start_server(p: &Project, resources: &Path, dir: &Path, home: &Path, boot_tim
         .spawn()
         .map_err(|e| format!("cannot start {}: {e}", p.exe().display()))?;
     let (tx, rx) = mpsc::channel();
-    pipe_lines(child.stdout.take().unwrap(), tx.clone());
-    pipe_lines(child.stderr.take().unwrap(), tx);
+    let log_file = p.test().join("server.log");
+    let (stop, mod_lines) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+    pipe_lines(child.stdout.take().unwrap(), tx.clone(), append_file(&log_file));
+    pipe_lines(child.stderr.take().unwrap(), tx.clone(), append_file(&log_file));
+    tail_mod_log(dir.join("logs/latest.log"), tx, append_file(&log_file), stop.clone(), mod_lines.clone());
     let stdin = child.stdin.take().unwrap();
-    let mut live = Live { child, stdin, rx };
+    let mut live = Live { child, stdin, rx, bots: vec![], stop, mod_lines };
     let (deadline, mut crashed) = (start + boot_timeout, None::<Instant>);
     let reason = loop {
         if let Ok(l) = live.rx.recv_timeout(Duration::from_millis(250)) {
@@ -301,26 +370,101 @@ fn start_server(p: &Project, resources: &Path, dir: &Path, home: &Path, boot_tim
         }
     };
     let _ = live.child.kill();
-    let file = p.test().join("server.log");
-    let _ = fs::write(&file, log.join("\n"));
-    Err(boot_failure(&reason, log, &file))
+    live.stop.store(true, Ordering::SeqCst);
+    Err(boot_failure(&reason, log, &p.test().join("server.log")))
 }
 
 /// Sends `stop` and waits for the process; true when it exited with success.
 fn stop_server(mut live: Live, log: &mut Vec<String>) -> bool {
+    for b in &mut live.bots {
+        let _ = b.kill();
+        let _ = b.wait();
+    }
     let _ = writeln!(live.stdin, "stop");
     let _ = live.stdin.flush();
     let ok = wait_exit(&mut live.child, Duration::from_secs(60)).unwrap_or_else(|| {
         let _ = live.child.kill();
         false
     });
+    live.stop.store(true, Ordering::SeqCst);
+    std::thread::sleep(Duration::from_millis(300));
     while let Ok(l) = live.rx.try_recv() {
         log.push(l);
     }
     ok
 }
 
+/// Sends one console command and waits for its answer (a `say` marker comes after everything it
+/// printed); returns where its output starts in `log`.
+fn console(live: &mut Live, log: &mut Vec<String>, n: &mut usize, c: &str) -> Result<usize, String> {
+    *n += 1;
+    let (marker, from) = (format!("@@done{n}"), log.len());
+    writeln!(live.stdin, "{c}\nsay {marker}").and_then(|_| live.stdin.flush()).map_err(|e| format!("server stdin: {e}"))?;
+    drain(&live.rx, log, Duration::from_secs(20), |l| l.contains(&marker) && !l.contains("say "));
+    if live.mod_lines.load(Ordering::SeqCst) {
+        // A mod's own log lines come through its log file a few milliseconds after the console.
+        drain(&live.rx, log, Duration::from_millis(150), |_| false);
+    }
+    Ok(from)
+}
+
+/// The `horizon-bots` arguments for `@bots n extra...`: the server's address, the mod-list echo the
+/// kit's mod needs, a long run (the kit kills the bots), a report, and `stand` unless a behaviour is asked for.
+pub fn bots_args(port: &str, n: u32, extra: &[String], report: &Path) -> Vec<String> {
+    let mut a: Vec<String> = ["--server".to_owned(), format!("127.0.0.1:{port}"), "--bots".into(), n.to_string(), "--accept-server-mods".into(), "--seconds".into(), "3600".into(), "--report".into(), report.to_string_lossy().into_owned()].into();
+    if !extra.iter().any(|x| x == "--behaviour") {
+        a.extend(["--behaviour".into(), if extra.iter().any(|x| x == "--goto") { "goto" } else { "stand" }.into()]);
+    }
+    a.extend(extra.iter().cloned());
+    a
+}
+
+/// Starts `n` bots against the running server and waits until the server logged their joins
+/// (a bot that exits early is started again, up to 3 tries).
+fn start_bots(p: &Project, s: &Settings, live: &mut Live, log: &mut Vec<String>, port: &str, n: u32, extra: &[String]) -> Result<(), String> {
+    let exe = s.bots()?;
+    let (report, out) = (p.test().join("bots.json"), p.test().join("bots.log"));
+    let mut why = String::new();
+    for attempt in 1..=3 {
+        let from = log.len();
+        let f = fs::File::create(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+        let mut child = Command::new(&exe)
+            .args(bots_args(port, n, extra, &report))
+            .stdin(Stdio::null())
+            .stdout(f.try_clone().map_err(|e| e.to_string())?)
+            .stderr(f)
+            .spawn()
+            .map_err(|e| format!("cannot start {}: {e}", exe.display()))?;
+        let end = Instant::now() + Duration::from_secs(45);
+        let joined = |log: &[String]| log[from..].iter().filter(|l| l.contains("joined the game")).count() as u32;
+        let ok = loop {
+            drain(&live.rx, log, Duration::from_millis(300), |_| false);
+            if joined(log) >= n {
+                break true;
+            }
+            if let Ok(Some(st)) = child.try_wait() {
+                why = format!("the bots exited ({st}) before joining");
+                break false;
+            }
+            if Instant::now() > end {
+                why = format!("{} of {n} bots joined within 45 s", joined(log));
+                let _ = child.kill();
+                break false;
+            }
+        };
+        if ok {
+            live.bots.push(child);
+            return Ok(());
+        }
+        let _ = child.wait();
+        eprintln!("bots: attempt {attempt} failed ({why})");
+        std::thread::sleep(Duration::from_secs(2));
+    }
+    Err(format!("@bots {n}: {why}; bots output ({}):\n{}", out.display(), tail(&read_lines_lossy(&out), 15)))
+}
+
 /// Starts the packaged dedicated server in `<crate>/test/server`, runs `steps`, stops it.
+/// `server.log` is written as lines arrive, so it can be read (or waited on) while the scenario runs.
 pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Duration) -> Result<ServerRun, String> {
     let (setup, steps) = script::split_setup(steps);
     let steps = &steps[..];
@@ -338,19 +482,18 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
     if !dir.join("server.properties").exists() || !setup.props.is_empty() {
         fs::write(dir.join("server.properties"), properties(&setup)).map_err(|e| e.to_string())?;
     }
+    let port = setup.props.iter().rev().find(|(k, _)| k == "server-port").map_or("25590", |(_, v)| v.as_str()).to_owned();
     let crash_dir = dir.join("crash-reports");
     let before = fs::read_dir(&crash_dir).map(|d| d.count()).unwrap_or(0);
     let start = Instant::now();
     let mut run = ServerRun::default();
+    fs::write(p.test().join("server.log"), "").map_err(|e| e.to_string())?;
     let (mut live, boot) = start_server(p, resources, &dir, &home, boot_timeout, &mut run.log)?;
     run.boot = Some(boot);
     run.clean_exit = true;
     let mut n = 0;
     for c in &setup.commands {
-        n += 1;
-        let (marker, from) = (format!("@@done{n}"), run.log.len());
-        writeln!(live.stdin, "{c}\nsay {marker}").and_then(|_| live.stdin.flush()).map_err(|e| format!("server stdin: {e}"))?;
-        drain(&live.rx, &mut run.log, Duration::from_secs(20), |l| l.contains(&marker) && !l.contains("say "));
+        let from = console(&mut live, &mut run.log, &mut n, c)?;
         if let Some(bad) = run.log[from..].iter().find(|l| crate::verify::looks_failed(l) && !l.contains("@@done")) {
             run.failures.push(format!("setup `{c}` failed: {bad}"));
         }
@@ -377,19 +520,58 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
             }
             Step::Restart => {
                 (window, after) = (run.log.len(), Some("@restart".to_owned()));
+                if !live.bots.is_empty() {
+                    run.log.push("@restart: the bots were disconnected; start them again with @bots".into());
+                }
                 run.clean_exit &= stop_server(live, &mut run.log);
                 (live, _) = start_server(p, resources, &dir, &home, boot_timeout, &mut run.log)?;
             }
-            Step::Shot(_) | Step::Click(..) | Step::Key(_) => return Err("@shot, @click and @key are for client scripts".into()),
+            Step::Bots(count, extra) => {
+                let from = run.log.len();
+                (window, after) = (from, Some(format!("@bots {count}")));
+                match start_bots(p, s, &mut live, &mut run.log, &port, *count, extra) {
+                    Ok(()) => {
+                        let lines = run.log[from..].iter().filter(|l| l.contains("joined the game")).cloned().collect();
+                        run.results.push(CmdResult { cmd: format!("@bots {count}"), lines });
+                    }
+                    Err(e) => {
+                        run.failures.push(e);
+                        break;
+                    }
+                }
+            }
+            Step::Count(c) => {
+                let from = console(&mut live, &mut run.log, &mut n, &script::count_command(c))?;
+                (window, after) = (from, Some(format!("@count {}", c.what)));
+                let mut lines: Vec<String> = run.log[from..].iter().filter(|l| !l.contains("@@done")).cloned().collect();
+                match script::parse_count_answer(&lines) {
+                    Some(k) => {
+                        let (a, b) = (c.a, c.b);
+                        let line = format!("COUNT type={} box={},{},{}..{},{},{} n={k}", c.what, a[0], a[1], a[2], b[0], b[1], b[2]);
+                        run.log.push(line.clone());
+                        lines.push(line);
+                        if let Some((op, want)) = &c.check {
+                            let ok = match op.as_str() {
+                                ">=" => k >= *want,
+                                "<=" => k <= *want,
+                                _ => k == *want,
+                            };
+                            if !ok {
+                                run.failures.push(format!("@count {}: counted {k}, wanted {op}{want}", c.what));
+                            }
+                        }
+                    }
+                    None => run.failures.push(format!("@count {}: the server did not answer with a count (is the type right?): {}", c.what, lines.join(" | "))),
+                }
+                run.results.push(CmdResult { cmd: format!("@count {}", c.what), lines });
+            }
+            Step::Shot(_) | Step::Click(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) => {
+                return Err("@shot, @click, @click-ui, @key, @look-block and @stage are for client scripts".into());
+            }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => unreachable!("split_setup took them"),
             Step::Cmd(c) => {
-                n += 1;
-                let marker = format!("@@done{n}");
-                let from = run.log.len();
+                let from = console(&mut live, &mut run.log, &mut n, c)?;
                 (window, after) = (from, Some(c.clone()));
-                writeln!(live.stdin, "{c}\nsay {marker}").and_then(|_| live.stdin.flush()).map_err(|e| format!("server stdin: {e}"))?;
-                // The marker answers after everything the command printed.
-                drain(&live.rx, &mut run.log, Duration::from_secs(20), |l| l.contains(&marker) && !l.contains("say "));
                 let lines = run.log[from..].iter().filter(|l| !l.contains("@@done")).cloned().collect();
                 run.results.push(CmdResult { cmd: c.clone(), lines });
             }
@@ -406,7 +588,6 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
     if after.len() > before {
         run.crash_reports = after;
     }
-    fs::write(p.test().join("server.log"), run.log.join("\n")).map_err(|e| e.to_string())?;
     Ok(run)
 }
 

@@ -32,7 +32,7 @@ rendering", "Menus and screens", "Particles", "Sounds"), `out/<modid>/assets/`, 
 4. `horizon-mod-porter client out/<modid> scenarios/<unit>.client` (joins a server, takes named screenshots). **Open every PNG** and write what you see against what
    the scenario expects: textured not pink/black (the missing-texture check: also scan the client log for "missing texture", "unknown model", raw `key.` / `block.` text),
    correct orientation for each `facing`, nothing drawn through walls, text translated, buttons framed, particles visible, item in all four views.
-5. A scenario that cannot click (`@click` missing in the CLI) uses the nearest proxy (`data merge block ... {Open:1b}`) and says so.
+5. Clicks: `@click X Y` (= `click-at`) takes **GUI pixels at the current GUI scale** (a 1280x720 window has scale 3, so 426x240 GUI pixels; a mod screen's click hook gets coordinates relative to the screen); `@click-ui X Y` takes screen pixels of the window and the driver divides by the scale. `ui` and `screen` list widget bounds in GUI pixels. Aim at a block with `@look-block X Y Z` (its centre, re-aimed after a pause) and use `@stage` (or `@world flat`) for a stone stage at y=200 instead of the terrain world. A click that still cannot be done uses the nearest proxy (`data merge block ... {Open:1b}`) and says so.
 6. After 6 loops on one failure stop and report `blocked` with screenshot paths and the log lines.
 
 ## Definition of done
