@@ -132,6 +132,20 @@ fn method_of(lines: &[String], e: usize) -> Option<(usize, usize)> {
 /// The statement containing line `e` inside a method body whose lines are `lo..=hi`.
 fn stmt_span(lines: &[String], e: usize, lo: usize) -> (usize, usize) {
     let mut s = e;
+    // an error on a line that only closes (`}));`): the statement starts at the line that opens it
+    if delta(&lines[e]) < 0 && !lines[e].trim_start().starts_with("} else") {
+        let mut total = 0;
+        for i in (lo..=e).rev() {
+            total += delta(&lines[i]);
+            let starts = (lo..i).rev().find(|&k| is_code(&lines[k])).is_none_or(|k| ends_stmt(&lines[k]));
+            if total >= 0 && starts && is_code(&lines[i]) {
+                if total == 0 {
+                    return (i, e);
+                }
+                break;
+            }
+        }
+    }
     while s > lo {
         let p = (lo..s).rev().find(|&i| is_code(&lines[i]));
         match p {
@@ -141,8 +155,8 @@ fn stmt_span(lines: &[String], e: usize, lo: usize) -> (usize, usize) {
     }
     let mut d = 0;
     let first_closes = lines[s].trim_start().starts_with('}');
-    for t in s..lines.len() {
-        let mut l = lines[t].as_str();
+    for (t, line) in lines.iter().enumerate().skip(s) {
+        let mut l = line.as_str();
         if t == s && first_closes {
             l = l.trim_start().trim_start_matches('}');
         }
@@ -151,7 +165,7 @@ fn stmt_span(lines: &[String], e: usize, lo: usize) -> (usize, usize) {
             // the block that holds the statement closed: the statement ended on the line before
             return (s, t - 1);
         }
-        if d <= 0 && ends_stmt(&lines[t]) && is_code(&lines[t]) {
+        if d <= 0 && ends_stmt(line) && is_code(line) {
             return (s, t);
         }
     }
@@ -178,9 +192,9 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
     // an impl block whose header fails (a bound that does not hold): the whole block becomes comments
     if indent(&l) == 0 && head.starts_with("impl") && head.trim_end().ends_with('{') {
         let end = (e.line..lines.len()).find(|&i| lines[i] == "}").unwrap_or(e.line);
-        for k in e.line..=end {
-            if !lines[k].trim_start().starts_with("//") {
-                lines[k] = format!("//~ quarantined (rustc {}): {}", if k == e.line { e.code.as_str() } else { "-" }, lines[k]);
+        for (k, line) in lines.iter_mut().enumerate().take(end + 1).skip(e.line) {
+            if !line.trim_start().starts_with("//") {
+                *line = format!("//~ quarantined (rustc {}): {}", if k == e.line { e.code.as_str() } else { "-" }, line);
             }
         }
         return Some((0, 1, e.line, end));
@@ -188,38 +202,46 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
     // a struct that contains itself (Java holds references): the bare-struct fields become `Option<Box<..>>`
     if e.code == "E0072" && indent(&l) == 0 && head.starts_with("pub struct ") {
         let end = (e.line..lines.len()).find(|&i| lines[i] == "}").unwrap_or(e.line);
-        for k in e.line + 1..end {
-            let f = lines[k].clone();
+        for line in lines.iter_mut().take(end).skip(e.line + 1) {
+            let f = line.clone();
             if let Some((a, ty)) = f.trim_end().strip_suffix(',').and_then(|x| x.split_once(": ")) {
                 let bare = ty.chars().next().is_some_and(|c| c.is_ascii_uppercase()) && ty.chars().all(|c| c.is_alphanumeric() || c == '_') && !matches!(ty, "String" | "JavaType");
                 if bare {
-                    lines[k] = format!("{a}: Option<Box<{ty}>>,");
+                    *line = format!("{a}: Option<Box<{ty}>>,");
                 }
             }
         }
         return Some((1, 0, e.line, end));
     }
     // a struct field whose type does not exist
-    if indent(&l) == 4 && l.trim_start().starts_with("pub ") && l.trim_end().ends_with(',') && !l.contains("fn ") {
-        if let Some((a, _)) = l.split_once(": ") {
-            lines[e.line] = format!("{a}: JavaType,");
-            return Some((1, 0, e.line, e.line));
-        }
+    if indent(&l) == 4
+        && l.trim_start().starts_with("pub ")
+        && l.trim_end().ends_with(',')
+        && !l.contains("fn ")
+        && let Some((a, _)) = l.split_once(": ")
+    {
+        lines[e.line] = format!("{a}: JavaType,");
+        return Some((1, 0, e.line, e.line));
     }
-    let Some((ms, me)) = method_of(lines, e.line) else { return None };
+    let (ms, me) = method_of(lines, e.line)?;
     // an `else if` condition keeps its block
     let tl = l.trim_start();
     if tl.starts_with("} else if ") && l.trim_end().ends_with('{') && e.line > ms {
         lines[e.line] = format!("{ind}}} else if {t} {{");
         return Some((1, 0, e.line, e.line));
     }
+    if tl.starts_with("else if ") && l.trim_end().ends_with('{') && e.line > ms {
+        lines[e.line] = format!("{ind}else if {t} {{");
+        return Some((1, 0, e.line, e.line));
+    }
     if e.line == ms {
         // the signature (or a one-line method): a one-liner keeps its signature, others become comments
-        if lines[ms].trim_end().ends_with('}') && ms == me {
-            if let (Some(a), Some(_)) = (l.find(" { "), l.rfind(" }")) {
-                lines[ms] = format!("{} {{ {t} }}", &l[..a]);
-                return Some((1, 0, ms, ms));
-            }
+        if lines[ms].trim_end().ends_with('}')
+            && ms == me
+            && let (Some(a), Some(_)) = (l.find(" { "), l.rfind(" }"))
+        {
+            lines[ms] = format!("{} {{ {t} }}", &l[..a]);
+            return Some((1, 0, ms, ms));
         }
         for (k, line) in lines.iter_mut().enumerate().take(me + 1).skip(ms) {
             if !line.trim_start().starts_with("//") {
@@ -229,11 +251,11 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
         return Some((0, 1, ms, me));
     }
     // a one-line method with the error in its body
-    if ms == me {
-        if let (Some(a), Some(_)) = (l.find(" { "), l.rfind(" }")) {
-            lines[ms] = format!("{} {{ {t} }}", &l[..a]);
-            return Some((1, 0, ms, ms));
-        }
+    if ms == me
+        && let (Some(a), Some(_)) = (l.find(" { "), l.rfind(" }"))
+    {
+        lines[ms] = format!("{} {{ {t} }}", &l[..a]);
+        return Some((1, 0, ms, ms));
     }
     let (s, end) = stmt_span(lines, e.line, ms + 1);
     let first = lines[s].trim_start().to_string();
@@ -298,7 +320,7 @@ pub fn run(dir: &Path) -> Result<CheckReport, String> {
             let Ok(text) = std::fs::read_to_string(&path) else { continue };
             let crlf = text.contains("\r\n");
             let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
-            es.sort_by(|a, b| b.line.cmp(&a.line));
+            es.sort_by_key(|e| std::cmp::Reverse(e.line));
             es.dedup_by(|a, b| a.line == b.line);
             let mut floor = usize::MAX; // lines at or after this were rewritten
             for e in es {

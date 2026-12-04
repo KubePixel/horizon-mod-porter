@@ -745,7 +745,7 @@ impl<'a> Ctx<'a> {
             return self.todo(&format!("?.{name}"), text, &g);
         }
         let usable = |row: &&super::map::Row| !row.template.contains("format!($*)") || args.first().is_some_and(|f| f.is_str_lit);
-        if let Some((row_owner, row)) = self.map.call_owner(&owner, name, argc).filter(|(_, row)| usable(&row)) {
+        if let Some((row_owner, row)) = self.map.call_owner(&owner, name, argc).filter(|(_, row)| usable(row)) {
             // an Entity row on a Player, LivingEntity, Mob or ItemEntity handle goes through `.entity()`
             let recv = if row_owner == "Entity" && owner != "Entity" && !r.is_type && matches!(owner.as_str(), "Player" | "ServerPlayer" | "LocalPlayer" | "LivingEntity" | "Mob" | "ItemEntity") {
                 format!("{recv}.entity()")
@@ -782,11 +782,11 @@ impl<'a> Ctx<'a> {
             let m = h.item;
             self.used.borrow_mut().insert(h.owner);
             if m.is_static {
-                let code = format!("{}::{}({})", self.owner_path(h.owner), m.rust, self.own_args(name, argc, &argcode, &m.ptypes));
+                let code = format!("{}::{}({})", self.owner_path(h.owner), m.rust, self.own_args(name, argc, argcode, &m.ptypes));
                 return Some(Ex { code, ty: m.ret.clone(), ..Default::default() });
             }
             if !self.is_static {
-                let code = format!("{}.{}({})", self.self_path(h.hops), m.rust, self.own_args(name, argc, &argcode, &m.ptypes));
+                let code = format!("{}.{}({})", self.self_path(h.hops), m.rust, self.own_args(name, argc, argcode, &m.ptypes));
                 return Some(Ex { code, ty: m.ret.clone(), ..Default::default() });
             }
         }
@@ -796,7 +796,7 @@ impl<'a> Ctx<'a> {
                 && h.item.is_static
             {
                 self.used.borrow_mut().insert(h.owner);
-                let code = format!("{}::{}({})", self.owner_path(h.owner), h.item.rust, self.own_args(name, argc, &argcode, &h.item.ptypes));
+                let code = format!("{}::{}({})", self.owner_path(h.owner), h.item.rust, self.own_args(name, argc, argcode, &h.item.ptypes));
                 return Some(Ex { code, ty: h.item.ret.clone(), ..Default::default() });
             }
             o = self.idx.classes[oi].outer_idx;
@@ -810,7 +810,7 @@ impl<'a> Ctx<'a> {
                     && h.item.is_static
                 {
                     self.used.borrow_mut().insert(h.owner);
-                    let code = format!("{}::{}({})", self.idx.classes[h.owner].static_owner(), h.item.rust, self.own_args(name, argc, &argcode, &h.item.ptypes));
+                    let code = format!("{}::{}({})", self.idx.classes[h.owner].static_owner(), h.item.rust, self.own_args(name, argc, argcode, &h.item.ptypes));
                     return Some(Ex { code, ty: h.item.ret.clone(), ..Default::default() });
                 }
             } else {

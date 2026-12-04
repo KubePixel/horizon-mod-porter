@@ -72,18 +72,26 @@ fn run() -> Result<(), String> {
         };
     }
     if command == "translate" {
-        let (mut dir, mut opts, mut maps) = (None, horizon_mod_porter::translate::Opts::default(), vec![]);
+        let (mut dir, mut opts, mut maps, mut check_only) = (None, horizon_mod_porter::translate::Opts::default(), vec![], false);
         while let Some(a) = args.next() {
             match a.as_str() {
                 "--force" => opts.force = true,
                 "--include-skipped" => opts.include_skipped = true,
                 "--check" => opts.check = true,
+                "--check-only" => check_only = true,
                 "--map" => maps.push(PathBuf::from(args.next().ok_or("--map needs a file")?)),
                 f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
                 _ => dir = Some(PathBuf::from(a)),
             }
         }
-        return translate(&dir.ok_or("which crate? (translate <out/modid>)")?, &opts, &maps);
+        let dir = dir.ok_or("which crate? (translate <out/modid>)")?;
+        if check_only {
+            // the check loop on a crate that is already translated (the tool's own, or an older one's)
+            let c = horizon_mod_porter::translate::check::run(&dir)?;
+            println!("check: {} rustc errors, {} rounds, {} statements and {} methods quarantined, {} errors left", c.errors_before, c.rounds, c.quarantined_statements, c.quarantined_methods, c.remaining);
+            return Ok(());
+        }
+        return translate(&dir, &opts, &maps);
     }
     let mut translate_after = false;
     let mut opts = Options {

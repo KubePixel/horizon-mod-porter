@@ -137,6 +137,9 @@ pub struct FileCtx {
     pub local: std::cell::RefCell<HashMap<String, usize>>,
 }
 
+/// A method in the host-threading graph: its (name, arity), whether it uses `host`, the methods it calls.
+pub type HostNode = ((String, usize), bool, Vec<(String, usize)>);
+
 #[derive(Default)]
 pub struct Index {
     pub classes: Vec<ClassInfo>,
@@ -145,7 +148,7 @@ pub struct Index {
     /// (name, arity) of the methods that take the hook's `host` as first parameter: those that use it, and those that call one.
     pub host_methods: HashSet<(String, usize)>,
     /// Per method (name, arity): uses `host` directly, the own-class methods it calls. Filled by emission.
-    pub host_graph: std::cell::RefCell<Vec<((String, usize), bool, Vec<(String, usize)>)>>,
+    pub host_graph: std::cell::RefCell<Vec<HostNode>>,
     by_fqn: HashMap<String, usize>,
     by_simple: HashMap<String, Vec<usize>>,
 }
@@ -1457,7 +1460,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let vname = t(cn.child_by_field_name("name").unwrap());
                     let args: Vec<Node> = cn.child_by_field_name("arguments").map(kids).unwrap_or_default();
                     let from_ctor = ctors.iter().find(|c| c.child_by_field_name("parameters").map_or(0, |p| kids(p).len()) == args.len()).and_then(|c| {
-                        let params: Vec<&str> = kids(c.child_by_field_name("parameters")?).iter().filter_map(|p| p.child_by_field_name("name")).map(|x| t(x)).collect();
+                        let params: Vec<&str> = kids(c.child_by_field_name("parameters")?).iter().filter_map(|p| p.child_by_field_name("name")).map(t).collect();
                         kids(c.child_by_field_name("body")?).into_iter().filter(|s| s.kind() == "expression_statement").find_map(|s| {
                             let a = kids(s).into_iter().next().filter(|a| a.kind() == "assignment_expression")?;
                             let (l, r) = (a.child_by_field_name("left")?, a.child_by_field_name("right")?);
