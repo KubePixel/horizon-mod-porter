@@ -44,10 +44,6 @@ type	Predicate		1	Box<dyn Fn($1) -> bool>
 type	Runnable			Box<dyn Fn()>
 # --- Minecraft value types with a Horizon form
 type	BlockPos			[i32; 3]
-type	Vec3			[f64; 3]
-type	Vec3i			[i32; 3]
-type	ItemStack			mod_api::ItemStack
-type	Direction			mod_api::Direction
 type	ResourceLocation			String
 type	Identifier			String
 type	InteractionResult			mod_api::InteractionResult
@@ -225,18 +221,7 @@ call	BlockPos	offset	3	[$0[0] + $1, $0[1] + $2, $0[2] + $3]	BlockPos
 call	BlockPos	above	0	[$0[0], $0[1] + 1, $0[2]]	BlockPos
 call	BlockPos	below	0	[$0[0], $0[1] - 1, $0[2]]	BlockPos
 call	BlockPos	immutable	0	$0	BlockPos
-call	BlockPos	new	3	[$1, $2, $3]	BlockPos
-call	Vec3	x	0	$0[0]	double
-call	Vec3	y	0	$0[1]	double
-call	Vec3	z	0	$0[2]	double
-call	Vec3	new	3	[$1, $2, $3]	Vec3
-call	Vec3	add	3	[$0[0] + $1, $0[1] + $2, $0[2] + $3]	Vec3
-call	Vec3	scale	1	[$0[0] * $1, $0[1] * $1, $0[2] * $1]	Vec3
 # --- Minecraft: items, players, entities
-call	ItemStack	getCount	0	$0.count()	int
-call	ItemStack	isEmpty	0	$0.is_empty()	boolean
-call	ItemStack	getItem	0	$0.item()	Item
-call	ItemStack	copy	0	$0.clone()	ItemStack
 call	Player	isCreative	0	$0.is_creative(host)	boolean
 call	Player	causeFoodExhaustion	1	$0.add_exhaustion(host, $1)
 call	Entity	position	0	$0.position(host)	Vec3
@@ -246,22 +231,11 @@ call	Entity	discard	0	$0.discard(host)
 call	Entity	blockPosition	0	$0.block_pos(host)	BlockPos
 call	Entity	level	0	host.level(host.dimension())	Level
 call	Entity	getUUID	0	$0.uuid()	UUID
-call	Direction	getOpposite	0	$0.opposite()	Direction
-call	Direction	getStepX	0	$0.step()[0]	int
-call	Direction	getStepY	0	$0.step()[1]	int
-call	Direction	getStepZ	0	$0.step()[2]	int
-field	Direction	UP		mod_api::Direction::Up
-field	Direction	DOWN		mod_api::Direction::Down
-field	Direction	NORTH		mod_api::Direction::North
-field	Direction	SOUTH		mod_api::Direction::South
-field	Direction	EAST		mod_api::Direction::East
-field	Direction	WEST		mod_api::Direction::West
 field	InteractionResult	SUCCESS		mod_api::InteractionResult::Success
 field	InteractionResult	PASS		mod_api::InteractionResult::Pass
 field	InteractionResult	FAIL		mod_api::InteractionResult::Fail
 field	InteractionResult	CONSUME		mod_api::InteractionResult::Consume
 field	InteractionResult	SUCCESS_NO_ITEM_USED		mod_api::InteractionResult::Success
-field	ItemStack	EMPTY		mod_api::ItemStack::default()
 # --- Minecraft: text, logging, ids
 call	Component	translatable		mod_api::Text::translate($*, vec![])
 call	Component	literal	1	mod_api::Text::literal($1)
@@ -273,3 +247,60 @@ call	ResourceLocation	parse	1	$1	ResourceLocation
 call	ResourceLocation	withDefaultNamespace	1	format!("minecraft:{}", $1)	ResourceLocation
 call	ResourceLocation	getPath	0	$0.split(':').last().unwrap().to_string()	String
 call	ResourceLocation	getNamespace	0	$0.split(':').next().unwrap().to_string()	String
+call	Logger	debug		host.messages().console_log("mod", mod_api::ConsoleLevel::Info, &format!($*))
+call	Logger	trace		host.messages().console_log("mod", mod_api::ConsoleLevel::Info, &format!($*))
+type	Vec3			mod_api::Vec3
+type	Vec3i			[i32; 3]
+type	Direction			[i32; 3]
+type	ItemStack			mod_api::ItemStack
+field	Vec3	x		$0.x	double
+field	Vec3	y		$0.y	double
+field	Vec3	z		$0.z	double
+field	Vec3	ZERO		mod_api::Vec3::ZERO	Vec3
+call	Vec3	x	0	$0.x	double
+call	Vec3	y	0	$0.y	double
+call	Vec3	z	0	$0.z	double
+call	Vec3	new	3	mod_api::Vec3::new($*)	Vec3
+call	Vec3	add	3	mod_api::Vec3::new($0.x + $1, $0.y + $2, $0.z + $3)	Vec3
+call	Vec3	add	1	mod_api::Vec3::new($0.x + $1.x, $0.y + $1.y, $0.z + $1.z)	Vec3
+call	Vec3	subtract	1	mod_api::Vec3::new($0.x - $1.x, $0.y - $1.y, $0.z - $1.z)	Vec3
+call	Vec3	scale	1	mod_api::Vec3::new($0.x * $1, $0.y * $1, $0.z * $1)	Vec3
+call	Vec3	atLowerCornerOf	1	mod_api::Vec3::new($1[0] as f64, $1[1] as f64, $1[2] as f64)	Vec3
+call	Vec3	atCenterOf	1	mod_api::Vec3::new($1[0] as f64 + 0.5, $1[1] as f64 + 0.5, $1[2] as f64 + 0.5)	Vec3
+call	Vec3	distanceToSqr	3	(($0.x - $1).powi(2) + ($0.y - $2).powi(2) + ($0.z - $3).powi(2))	double
+call	Vec3	distanceToSqr	1	(($0.x - $1.x).powi(2) + ($0.y - $1.y).powi(2) + ($0.z - $1.z).powi(2))	double
+call	BlockPos	new	3	[$1, $2, $3]	BlockPos
+call	BlockPos	relative	1	[$0[0] + $1[0], $0[1] + $1[1], $0[2] + $1[2]]	BlockPos
+call	BlockPos	relative	2	[$0[0] + $1[0] * $2, $0[1] + $1[1] * $2, $0[2] + $1[2] * $2]	BlockPos
+call	BlockPos	offset	1	[$0[0] + $1[0], $0[1] + $1[1], $0[2] + $1[2]]	BlockPos
+call	Direction	getOpposite	0	[-$0[0], -$0[1], -$0[2]]	Direction
+call	Direction	getStepX	0	$0[0]	int
+call	Direction	getStepY	0	$0[1]	int
+call	Direction	getStepZ	0	$0[2]	int
+call	Direction	getNormal	0	$0	Direction
+call	Direction	values	0	[[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]].to_vec()	List
+field	Direction	DOWN		[0, -1, 0]	Direction
+field	Direction	UP		[0, 1, 0]	Direction
+field	Direction	NORTH		[0, 0, -1]	Direction
+field	Direction	SOUTH		[0, 0, 1]	Direction
+field	Direction	WEST		[-1, 0, 0]	Direction
+field	Direction	EAST		[1, 0, 0]	Direction
+call	ItemStack	getCount	0	$0.count() as i32	int
+call	ItemStack	getItem	0	$0.item()	Item
+call	ItemStack	copy	0	$0.clone()	ItemStack
+call	Supplier	get	0	($0)()
+call	Function	apply	1	($0)($1)
+call	BiFunction	apply	2	($0)($1, $2)
+call	Consumer	accept	1	($0)($1)
+call	BiConsumer	accept	2	($0)($1, $2)
+call	Predicate	test	1	($0)($1)	boolean
+call	Runnable	run	0	($0)()
+call	List	forEach	1	$0.iter().cloned().for_each($1)
+call	Collection	forEach	1	$0.iter().cloned().for_each($1)
+call	Optional	ifPresent	1	if let Some(v) = $0 { ($1)(v) }
+call	Optional	map	1	$0.map($1)	Optional
+call	Optional	isPresent	0	$0.is_some()	boolean
+field	SoundSource	BLOCKS		mod_api::SoundSource::Blocks
+field	SoundSource	PLAYERS		mod_api::SoundSource::Players
+field	SoundSource	NEUTRAL		mod_api::SoundSource::Neutral
+field	SoundSource	HOSTILE		mod_api::SoundSource::Hostile

@@ -277,7 +277,7 @@ fn pass1(p: &Parsed, decls: &[Decl], index: &mut Index, pkg_dirs: &HashSet<Strin
                         ci.variants.push(text(src, nm).to_string());
                     }
                 }
-                "field_declaration" => {
+                "field_declaration" | "constant_declaration" => {
                     let md = mods(src, m);
                     let is_static = has_word(md, "static") || kind == Kind::Interface;
                     let is_final = has_word(md, "final") || kind == Kind::Interface;
@@ -325,8 +325,9 @@ fn pass1(p: &Parsed, decls: &[Decl], index: &mut Index, pkg_dirs: &HashSet<Strin
             if let Some(ps) = n.child_by_field_name("parameters") {
                 let comps = kids(ps);
                 for c in &comps {
-                    let nm = text(src, c.child_by_field_name("name").unwrap()).to_string();
-                    let ty = jt(c.child_by_field_name("type").unwrap());
+                    let (Some(nmn), Some(tn)) = (c.child_by_field_name("name"), c.child_by_field_name("type")) else { continue };
+                    let nm = text(src, nmn).to_string();
+                    let ty = jt(tn);
                     ci.methods.entry(nm.clone()).or_default().push(MethodInfo { arity: 0, ret: ty.clone(), is_static: false, rust: rust_ident(&snake(&nm)) });
                     ci.fields.insert(nm, FieldInfo { ty, is_static: false, konst: false });
                 }
@@ -477,8 +478,20 @@ fn alias_ok(n: &str) -> bool {
     !n.is_empty() && !map::RESERVED.contains(&n)
 }
 
-/// Translates every decompiled class of the crate at `dir`.
+/// Translates every decompiled class of the crate at `dir`. Runs on a big stack: decompiled code
+/// has deep expression chains and the translation recurses on them.
 pub fn run(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary, String> {
+    let (d, m) = (dir.to_path_buf(), extra_maps.to_vec());
+    std::thread::Builder::new()
+        .stack_size(1 << 30)
+        .spawn(move || run_inner(&d, force, &m))
+        .map_err(|e| e.to_string())?
+        .join()
+        .map_err(|_| "translate panicked".to_string())?
+}
+
+#[allow(clippy::too_many_lines)]
+fn run_inner(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary, String> {
     let dec = dir.join("decompiled");
     if !dec.is_dir() {
         return Err(format!("{}: no decompiled/ folder (run convert with --decompile first)", dir.display()));
@@ -797,7 +810,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
     let mut traitbody = String::new();
     let is_iface = ci.kind == Kind::Interface;
     let has_finit = mem.iter().any(|m| {
-        m.kind() == "field_declaration" && !has_word(mods(src, *m), "static") && kids(*m).iter().any(|d| d.kind() == "variable_declarator" && d.child_by_field_name("value").is_some())
+        !is_iface && matches!(m.kind(), "field_declaration" | "constant_declaration") && !has_word(mods(src, *m), "static") && kids(*m).iter().any(|d| d.kind() == "variable_declarator" && d.child_by_field_name("value").is_some())
     });
 
     // a context for one body
@@ -836,7 +849,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
         let md = mods(src, *m);
         let is_static = has_word(md, "static");
         match m.kind() {
-            "field_declaration" => {
+            "field_declaration" | "constant_declaration" => {
                 let ty = Ctx::jtype_free(src, m.child_by_field_name("type").unwrap());
                 for dc in kids(*m).into_iter().filter(|c| c.kind() == "variable_declarator") {
                     let nm = t(dc.child_by_field_name("name").unwrap());
@@ -916,9 +929,11 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     }
                     let body_code = match body {
                         Some(b) => {
-                            let before = c.stats.clone();
-                            let blk = c.block(b, 2);
-                            let _ = before;
+                            let mut blk = c.block(b, 2);
+                            if blk.contains("host") {
+                                // templates use the hook's `host` argument: bind it where the body starts
+                                blk = blk.replacen("{\n", "{\n        let host: &dyn mod_api::Host = todo!(\"thread the hook's host argument through\");\n", 1);
+                            }
                             if is_ctor {
                                 let init = if !has_finit { "Self::default()".to_string() } else { "Self::field_defaults()".to_string() };
                                 format!("{{\n        let mut this = {init};\n        {}\n        this\n    }}", blk.trim_start_matches("{\n").trim_end_matches("    }").trim_start())
@@ -987,8 +1002,9 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let mut s = String::new();
                     if let Some(ps) = ps {
                         for p in kids(ps) {
-                            let nm = t(p.child_by_field_name("name").unwrap());
-                            let ty = c.jtype(p.child_by_field_name("type").unwrap());
+                            let (Some(nmn), Some(tn)) = (p.child_by_field_name("name"), p.child_by_field_name("type")) else { continue };
+                            let nm = t(nmn);
+                            let ty = c.jtype(tn);
                             s.push_str(&format!("    pub {}: {},\n", rust_ident(&snake(nm)), c.rt(&ty)));
                             names.push(rust_ident(&snake(nm)));
                         }

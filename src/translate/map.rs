@@ -155,7 +155,7 @@ impl JavaMap {
             "void" => "()".into(),
             "" | "var" | "?" => "JavaType".into(),
             n => {
-                if let Some(r) = self.types.get(n) {
+                if let Some(r) = self.types.get(n).filter(|r| !r.template.is_empty()) {
                     let mut s = r.template.clone();
                     for i in (1..=4).rev() {
                         let a = t.args.get(i - 1).map_or("JavaType".to_string(), |a| self.rust_type(a, is_mod, ext));

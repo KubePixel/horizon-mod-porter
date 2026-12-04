@@ -415,7 +415,7 @@ impl<'a> Ctx<'a> {
         }
         if let Some(r) = self.map.field(&owner, field) {
             self.mapped(&format!("{owner}.{field}"));
-            return Ex { code: r.template.clone(), ty: JType::named(&r.ret), ..Default::default() };
+            return Ex { code: fill(&r.template, &[atom(&o.code)]), ty: JType::named(&r.ret), ..Default::default() };
         }
         self.todo(&format!("{owner}.{field}"), text, "unmapped (field)")
     }
@@ -480,6 +480,9 @@ impl<'a> Ctx<'a> {
         if let Some(row) = self.map.call(&owner, name, argc) {
             let mut a = vec![if r.is_type { String::new() } else { recv }];
             a.extend(argcode);
+            if row.template.contains("format!($*)") && args.first().is_some_and(|f| f.is_str_lit) {
+                a[1] = a[1].trim_end_matches(".to_string()").to_string();
+            }
             let code = fill(&row.template, &a);
             let ty = elem_ret(&r.ty, name, argc, &row.ret);
             self.mapped(&format!("{owner}.{name}"));
