@@ -106,13 +106,13 @@ pub fn build_runner(p: &Project, s: &Settings, profile: Profile) -> Result<PathB
     // A checkout's own target folder already holds Horizon's dependencies, built with the same profiles.
     let target = match &horizon {
         Horizon::Path(src) => src.join("target"),
-        Horizon::Git => p.dir.join("runner/target"),
+        Horizon::Git => kit::kit_dir(&p.dir).join("runner/target"),
     };
     let mut c = Command::new("cargo");
     c.arg("build")
         .args(profile.args())
         .arg("--manifest-path")
-        .arg(p.dir.join("runner/Cargo.toml"))
+        .arg(kit::kit_dir(&p.dir).join("runner/Cargo.toml"))
         .env("CARGO_TARGET_DIR", &target);
     run_logged(c, &p.test().join("build-runner.log"), Duration::from_secs(7200))?;
     let exe = target.join(profile.dir()).join(format!("{}-runner{}", p.id, std::env::consts::EXE_SUFFIX));
@@ -131,7 +131,6 @@ pub fn build(p: &Project, s: &Settings, profile: Profile) -> Result<(), String> 
 pub struct CmdResult {
     pub cmd: String,
     pub lines: Vec<String>,
-    pub expect_failed: Option<String>,
 }
 
 #[derive(Debug, Default)]
@@ -141,6 +140,8 @@ pub struct ServerRun {
     pub boot: Option<Duration>,
     pub clean_exit: bool,
     pub crash_reports: Vec<String>,
+    /// Failed `@expect` and `@reject` steps.
+    pub failures: Vec<String>,
     pub total: Duration,
 }
 
@@ -188,6 +189,56 @@ fn wait_exit(child: &mut Child, timeout: Duration) -> Option<bool> {
     None
 }
 
+struct Live {
+    child: Child,
+    stdin: std::process::ChildStdin,
+    rx: Receiver<String>,
+}
+
+fn start_server(p: &Project, resources: &Path, dir: &Path, home: &Path, boot_timeout: Duration, log: &mut Vec<String>) -> Result<(Live, Duration), String> {
+    let start = Instant::now();
+    let mut child = Command::new(p.exe())
+        .arg("--resources")
+        .arg(resources)
+        .args(["--dedicated", "--nogui"])
+        .current_dir(dir)
+        .env("HORIZON_HOME", home)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("cannot start {}: {e}", p.exe().display()))?;
+    let (tx, rx) = mpsc::channel();
+    pipe_lines(child.stdout.take().unwrap(), tx.clone());
+    pipe_lines(child.stderr.take().unwrap(), tx);
+    let stdin = child.stdin.take().unwrap();
+    let mut live = Live { child, stdin, rx };
+    if !drain(&live.rx, log, boot_timeout, |l| l.contains("Done (")) {
+        let _ = live.child.kill();
+        let _ = fs::write(p.test().join("server.log"), log.join("\n"));
+        return Err(format!(
+            "the server did not print `Done (` within {boot_timeout:?}; log: {}\n{}",
+            p.test().join("server.log").display(),
+            tail(log, 20)
+        ));
+    }
+    Ok((live, start.elapsed()))
+}
+
+/// Sends `stop` and waits for the process; true when it exited with success.
+fn stop_server(mut live: Live, log: &mut Vec<String>) -> bool {
+    let _ = writeln!(live.stdin, "stop");
+    let _ = live.stdin.flush();
+    let ok = wait_exit(&mut live.child, Duration::from_secs(60)).unwrap_or_else(|| {
+        let _ = live.child.kill();
+        false
+    });
+    while let Ok(l) = live.rx.try_recv() {
+        log.push(l);
+    }
+    ok
+}
+
 /// Starts the packaged dedicated server in `<crate>/test/server`, runs `steps`, stops it.
 pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Duration) -> Result<ServerRun, String> {
     let resources = s.need_resources()?;
@@ -206,69 +257,47 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
     let crash_dir = dir.join("crash-reports");
     let before = fs::read_dir(&crash_dir).map(|d| d.count()).unwrap_or(0);
     let start = Instant::now();
-    let mut child = Command::new(p.exe())
-        .arg("--resources")
-        .arg(resources)
-        .args(["--dedicated", "--nogui"])
-        .current_dir(&dir)
-        .env("HORIZON_HOME", &home)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("cannot start {}: {e}", p.exe().display()))?;
-    let (tx, rx) = mpsc::channel();
-    pipe_lines(child.stdout.take().unwrap(), tx.clone());
-    pipe_lines(child.stderr.take().unwrap(), tx);
-    let mut stdin = child.stdin.take().unwrap();
     let mut run = ServerRun::default();
-    if !drain(&rx, &mut run.log, boot_timeout, |l| l.contains("Done (")) {
-        let _ = child.kill();
-        run.total = start.elapsed();
-        let _ = fs::write(p.test().join("server.log"), run.log.join("\n"));
-        return Err(format!("the server did not print `Done (` within {boot_timeout:?}; log: {}\n{}", p.test().join("server.log").display(), tail(&run.log, 20)));
-    }
-    run.boot = Some(start.elapsed());
+    let (mut live, boot) = start_server(p, resources, &dir, &home, boot_timeout, &mut run.log)?;
+    run.boot = Some(boot);
+    run.clean_exit = true;
     let mut n = 0;
+    let mut since_expect = run.log.len();
     for step in steps {
         match step {
             Step::Wait(sec) => {
-                drain(&rx, &mut run.log, Duration::from_secs_f64(*sec), |_| false);
+                drain(&live.rx, &mut run.log, Duration::from_secs_f64(*sec), |_| false);
             }
-            Step::Shot(_) => return Err("@shot is for client scripts".into()),
             Step::Expect(text) => {
-                if let Some(r) = run.results.last_mut()
-                    && !r.lines.iter().any(|l| l.contains(text.as_str()))
-                {
-                    r.expect_failed = Some(text.clone());
+                if !run.log[since_expect..].iter().any(|l| l.contains(text.as_str())) {
+                    run.failures.push(format!("@expect {text:?}: not in the log since the previous @expect"));
+                }
+                since_expect = run.log.len();
+            }
+            Step::Reject(text) => {
+                if let Some(l) = run.log.iter().find(|l| l.contains(text.as_str())) {
+                    run.failures.push(format!("@reject {text:?}: found `{l}`"));
                 }
             }
+            Step::Restart => {
+                run.clean_exit &= stop_server(live, &mut run.log);
+                (live, _) = start_server(p, resources, &dir, &home, boot_timeout, &mut run.log)?;
+                since_expect = run.log.len();
+            }
+            Step::Shot(_) | Step::Click(..) | Step::Key(_) => return Err("@shot, @click and @key are for client scripts".into()),
             Step::Cmd(c) => {
                 n += 1;
                 let marker = format!("@@done{n}");
                 let from = run.log.len();
-                writeln!(stdin, "{c}\nsay {marker}").and_then(|_| stdin.flush()).map_err(|e| format!("server stdin: {e}"))?;
+                writeln!(live.stdin, "{c}\nsay {marker}").and_then(|_| live.stdin.flush()).map_err(|e| format!("server stdin: {e}"))?;
                 // The marker answers after everything the command printed.
-                drain(&rx, &mut run.log, Duration::from_secs(20), |l| l.contains(&marker) && !l.contains("say "));
+                drain(&live.rx, &mut run.log, Duration::from_secs(20), |l| l.contains(&marker) && !l.contains("say "));
                 let lines = run.log[from..].iter().filter(|l| !l.contains("@@done")).cloned().collect();
-                run.results.push(CmdResult { cmd: c.clone(), lines, expect_failed: None });
+                run.results.push(CmdResult { cmd: c.clone(), lines });
             }
         }
     }
-    let _ = writeln!(stdin, "stop");
-    let _ = stdin.flush();
-    let ended = !drain(&rx, &mut run.log, Duration::from_secs(60), |l| l.contains("Stopping server") && false);
-    let _ = ended;
-    run.clean_exit = match wait_exit(&mut child, Duration::from_secs(60)) {
-        Some(ok) => ok,
-        None => {
-            let _ = child.kill();
-            false
-        }
-    };
-    while let Ok(l) = rx.try_recv() {
-        run.log.push(l);
-    }
+    run.clean_exit &= stop_server(live, &mut run.log);
     run.total = start.elapsed();
     let after: Vec<String> = fs::read_dir(&crash_dir)
         .into_iter()

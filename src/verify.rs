@@ -91,14 +91,14 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
         checks.push(skipped("crate tests", "--skip-tests"));
     } else {
         let r = drive::crate_tests(p, s);
-        checks.push(check("crate tests", r.is_ok(), r.err().unwrap_or_else(|| format!("`cargo test` passed (log: test/cargo-test.log)")), t));
+        checks.push(check("crate tests", r.is_ok(), r.err().unwrap_or_else(|| format!("`cargo test` passed (log: target/kit/test/cargo-test.log)")), t));
     }
 
     let t = Instant::now();
     let profile = o.profile.unwrap_or(Profile::Release);
     let built = drive::build(p, s, profile);
     let ok = built.is_ok();
-    checks.push(check("build runner and package", ok, built.err().unwrap_or_else(|| format!("{} profile; package in `run/`", profile.dir())), t));
+    checks.push(check("build runner and package", ok, built.err().unwrap_or_else(|| format!("{} profile; package in `target/kit/run/`", profile.dir())), t));
     if !ok {
         return Ok(checks);
     }
@@ -133,7 +133,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
             let bad: Vec<String> = run
                 .results
                 .iter()
-                .filter(|r| r.lines.iter().any(|l| looks_failed(l)) || r.expect_failed.is_some())
+                .filter(|r| r.lines.iter().any(|l| looks_failed(l)))
                 .map(|r| format!("{} -> {}", r.cmd, r.lines.join(" | ")))
                 .collect();
             checks.push(check(
@@ -147,7 +147,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
             checks.push(check(
                 "server log: recipes, tags, models, mod errors",
                 finds.is_empty(),
-                if finds.is_empty() { format!("{} log lines, none flagged (log: test/server.log)", run.log.len()) } else { some(&lines, 25) },
+                if finds.is_empty() { format!("{} log lines, none flagged (log: target/kit/test/server.log)", run.log.len()) } else { some(&lines, 25) },
                 t,
             ));
             checks.push(check(
@@ -165,7 +165,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
         return Ok(checks);
     }
     let t = Instant::now();
-    let shots_dir = p.test().join("shots");
+    let shots_dir = p.dir.join("verify/screenshots");
     let _ = fs::remove_dir_all(&shots_dir);
     let steps = script::parse(&sc.client)?;
     match drive::run_client(p, s, &steps, &shots_dir) {
@@ -176,7 +176,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
                 "client boots and runs the scenario",
                 failed.is_empty() && run.shots.len() == sc.shots.len(),
                 if failed.is_empty() && run.shots.len() == sc.shots.len() {
-                    format!("world ready after {:.1}s; {} screenshots in `test/shots/`; every command answered", run.boot.as_secs_f64(), run.shots.len())
+                    format!("world ready after {:.1}s; {} screenshots in `verify/screenshots/`; every command answered", run.boot.as_secs_f64(), run.shots.len())
                 } else {
                     format!("{} of {} screenshots; failed replies:\n{}", run.shots.len(), sc.shots.len(), some(&failed, 20))
                 },
@@ -190,7 +190,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
                     Subject::Items(_) => hotbar(w, h),
                 };
                 match png_size(&f).and_then(|(w, h)| texcheck::analyze_png(&f, Some(region(w, h)))) {
-                    Ok(r) if r.flagged => bad.push(format!("{}: {:?} (magenta {} px, {} checker edges; test/shots/{}.png)", shot.name, shot.subject, r.magenta, r.checker_edges, shot.name)),
+                    Ok(r) if r.flagged => bad.push(format!("{}: {:?} (magenta {} px, {} checker edges; verify/screenshots/{}.png)", shot.name, shot.subject, r.magenta, r.checker_edges, shot.name)),
                     Ok(_) => {}
                     Err(e) => bad.push(format!("{}: {e}", shot.name)),
                 }
@@ -206,13 +206,72 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
             checks.push(check(
                 "client log: models, textures, lang, errors",
                 finds.is_empty(),
-                if finds.is_empty() { format!("{} log lines, none flagged (log: test/client.log)", run.log.len()) } else { some(&lines, 25) },
+                if finds.is_empty() { format!("{} log lines, none flagged (log: target/kit/test/client.log)", run.log.len()) } else { some(&lines, 25) },
                 t,
             ));
             let _ = Kind::Crash;
         }
     }
+    checks.extend(user_scenarios(p, s, &ns, o));
     Ok(checks)
+}
+
+/// Every `<crate>/scenarios/*.server` and `*.client` the porters wrote, one check each.
+fn user_scenarios(p: &Project, s: &Settings, ns: &[String], o: &Options) -> Vec<Check> {
+    let mut files: Vec<_> = fs::read_dir(p.dir.join("scenarios"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|f| f.extension().is_some_and(|x| x == "server" || (x == "client" && !o.no_client)))
+        .collect();
+    files.sort();
+    let mut out = Vec::new();
+    for f in files {
+        let t = Instant::now();
+        let name = format!("scenario {}", f.file_name().unwrap().to_string_lossy());
+        let steps = match fs::read_to_string(&f).map_err(|e| e.to_string()).and_then(|x| script::parse(&x)) {
+            Ok(x) => x,
+            Err(e) => {
+                out.push(check(&name, false, e, t));
+                continue;
+            }
+        };
+        let (ok, evidence) = if f.extension().is_some_and(|x| x == "server") {
+            match drive::run_server(p, s, &steps, Duration::from_secs(300)) {
+                Err(e) => (false, e),
+                Ok(run) => {
+                    let mut bad = run.failures.clone();
+                    bad.extend(logscan::scan(&run.log, ns, &o.ignore).iter().map(|f| format!("[{}] {}", f.kind.word(), f.line)));
+                    if !run.clean_exit || !run.crash_reports.is_empty() {
+                        bad.push("the server did not stop cleanly".into());
+                    }
+                    let answers: Vec<String> = run.results.iter().map(|r| format!("{} -> {}", r.cmd, r.lines.join(" | "))).collect();
+                    if bad.is_empty() { (true, format!("{} commands; answers:
+{}", run.results.len(), some(&answers, 15))) } else { (false, some(&bad, 25)) }
+                }
+            }
+        } else {
+            let dir = p.dir.join("verify/screenshots");
+            match drive::run_client(p, s, &steps, &dir) {
+                Err(e) => (false, e),
+                Ok(run) => {
+                    let mut bad: Vec<String> = run.replies.iter().filter(|l| looks_failed(l)).cloned().collect();
+                    for shot in &run.shots {
+                        if let Ok(r) = texcheck::analyze_png(shot, None)
+                            && r.flagged
+                        {
+                            bad.push(format!("missing texture in {}", shot.display()));
+                        }
+                    }
+                    bad.extend(logscan::scan(&run.log, ns, &o.ignore).iter().map(|f| format!("[{}] {}", f.kind.word(), f.line)));
+                    if bad.is_empty() { (true, format!("{} screenshots in `verify/screenshots/`", run.shots.len())) } else { (false, some(&bad, 25)) }
+                }
+            }
+        };
+        out.push(check(&name, ok, evidence, t));
+    }
+    out
 }
 
 fn png_size(path: &std::path::Path) -> Result<(u32, u32), String> {

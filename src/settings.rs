@@ -138,10 +138,10 @@ impl Project {
         })
     }
     pub fn run(&self) -> PathBuf {
-        self.dir.join("run")
+        crate::kit::kit_dir(&self.dir).join("run")
     }
     pub fn test(&self) -> PathBuf {
-        self.dir.join("test")
+        crate::kit::kit_dir(&self.dir).join("test")
     }
     pub fn exe(&self) -> PathBuf {
         self.run().join(format!("{}-runner{}", self.id, std::env::consts::EXE_SUFFIX))

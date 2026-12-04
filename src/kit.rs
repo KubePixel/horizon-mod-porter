@@ -46,7 +46,7 @@ pub fn runner_cargo_toml(id: &str, horizon: &Horizon) -> String {
         ", default-features = false, features = [\"index\"]",
     );
     out += &dep("horizon-mod-host", "");
-    out += &format!("modcrate = {{ path = \"..\", package = \"mod-{id}\" }}\n\n[workspace]\n\n");
+    out += &format!("modcrate = {{ path = \"../../..\", package = \"mod-{id}\" }}\n\n[workspace]\n\n");
     match horizon {
         Horizon::Git => {
             out += "[patch.crates-io]\n";
@@ -109,9 +109,15 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Writes `<dir>/runner/` for the converted crate in `dir`.
+/// The kit folder of a converted crate: `target/` is never packaged into the `.hmod` (the package
+/// refuses stray `.rs` and `.toml` files elsewhere) nor committed.
+pub fn kit_dir(dir: &Path) -> PathBuf {
+    dir.join("target/kit")
+}
+
+/// Writes `<crate>/target/kit/runner/` for the converted crate in `dir`.
 pub fn write_runner(dir: &Path, id: &str, version: &str, horizon: &Horizon) -> Result<(), String> {
-    let r = dir.join("runner");
+    let r = kit_dir(dir).join("runner");
     write(&r.join("Cargo.toml"), &runner_cargo_toml(id, horizon))?;
     write(&r.join("src/main.rs"), &runner_main_rs(id, version))?;
     write(&r.join("build.rs"), RUNNER_BUILD_RS)
@@ -285,7 +291,7 @@ mod tests {
     #[test]
     fn runner_manifest_links_the_mod() {
         let g = runner_cargo_toml("tm", &Horizon::Git);
-        assert!(g.contains("modcrate = { path = \"..\", package = \"mod-tm\" }"));
+        assert!(g.contains("modcrate = { path = \"../../..\", package = \"mod-tm\" }"));
         assert!(g.contains("horizon-mod-host = { git ="));
         toml::from_str::<toml::Table>(&g).unwrap();
         let p = runner_cargo_toml("tm", &Horizon::Path(PathBuf::from("/nonexistent/horizon-src")));

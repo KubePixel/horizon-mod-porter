@@ -37,7 +37,7 @@ fn run() -> Result<(), String> {
         print!("{HELP}{}\n{DISCLAIMER}\n", horizon_mod_porter::kitcli::HELP);
         return Ok(());
     }
-    if matches!(command.as_str(), "build" | "server" | "client" | "verify") {
+    if matches!(command.as_str(), "build" | "server" | "client" | "verify" | "package") {
         return match horizon_mod_porter::kitcli::run(&command, args.collect())? {
             0 => Ok(()),
             n => std::process::exit(n),

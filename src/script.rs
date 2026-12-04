@@ -7,8 +7,21 @@ use std::path::Path;
 pub enum Step {
     Wait(f64),
     Shot(String),
+    /// Server: TEXT must have appeared in the log since the previous `@expect` (or the start).
     Expect(String),
+    /// Server: TEXT must not appear in the log so far.
+    Reject(String),
+    /// Server: `stop` and start again, to test persistence.
+    Restart,
+    /// Client: a click at GUI pixel x y.
+    Click(String, String),
+    /// Client: tap a key.
+    Key(String),
     Cmd(String),
+}
+
+fn unquote(s: &str) -> String {
+    s.trim().trim_matches('"').to_owned()
 }
 
 pub fn parse(text: &str) -> Result<Vec<Step>, String> {
@@ -32,12 +45,23 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                     .filter(|s| (0.0..=3600.0).contains(s))
                     .ok_or_else(|| at("@wait needs seconds (0..3600)"))?,
             ),
-            "shot" if !arg.is_empty() && arg.chars().all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c)) => {
+            "shot" | "screenshot"
+                if !arg.is_empty() && arg.chars().all(|c| c.is_ascii_alphanumeric() || "_-.".contains(c)) =>
+            {
                 Step::Shot(arg.to_owned())
             }
-            "shot" => return Err(at("@shot needs a name of letters, digits, _ - .")),
-            "expect" if !arg.is_empty() => Step::Expect(arg.to_owned()),
+            "shot" | "screenshot" => return Err(at("@shot needs a name of letters, digits, _ - .")),
+            "expect" if !arg.is_empty() => Step::Expect(unquote(arg)),
             "expect" => return Err(at("@expect needs text")),
+            "reject" if !arg.is_empty() => Step::Reject(unquote(arg)),
+            "reject" => return Err(at("@reject needs text")),
+            "restart" => Step::Restart,
+            "click" => match arg.split_whitespace().collect::<Vec<_>>()[..] {
+                [x, y] if x.parse::<f64>().is_ok() && y.parse::<f64>().is_ok() => Step::Click(x.into(), y.into()),
+                _ => return Err(at("@click needs X Y")),
+            },
+            "key" if !arg.is_empty() && !arg.contains(char::is_whitespace) => Step::Key(arg.to_owned()),
+            "key" => return Err(at("@key needs one key name")),
             other => return Err(at(&format!("unknown directive @{other}"))),
         });
     }
@@ -54,7 +78,11 @@ pub fn ctl_script(steps: &[Step], shots: &Path) -> Result<String, String> {
                 out += &format!("screenshot {}\n", shots.join(format!("{name}.png")).to_string_lossy().replace('\\', "/"))
             }
             Step::Cmd(c) => out += &format!("{c}\n"),
-            Step::Expect(_) => return Err("@expect is for server scripts".into()),
+            Step::Click(x, y) => out += &format!("click-at {x} {y}\n"),
+            Step::Key(k) => out += &format!("key {k} tap\n"),
+            Step::Expect(_) | Step::Reject(_) | Step::Restart => {
+                return Err("@expect, @reject and @restart are for server scripts".into());
+            }
         }
     }
     Ok(out)

@@ -13,9 +13,10 @@ use std::{
 
 pub const HELP: &str = "
 BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
-    horizon-mod-porter build  <crate> [--release|--fast]     crate tests' dependencies and the runner, package in <crate>/run/
-    horizon-mod-porter server <crate> [--script file]        packaged dedicated server in <crate>/test/server, console script
-    horizon-mod-porter client <crate> [--script file] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
+    horizon-mod-porter build  <crate> [--release|--fast]     crate tests' dependencies and the runner, package in <crate>/target/kit/run/
+    horizon-mod-porter server <crate> [script]        packaged dedicated server in <crate>/target/kit/test/server, console script
+    horizon-mod-porter client <crate> [script] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
+    horizon-mod-porter package <crate>                       the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated
     horizon-mod-porter verify <crate> [--debug|--fast] [--no-client] [--skip-tests] [--ignore TEXT]   writes <crate>/VERIFY.md
 
     --resources <dir>    prepared Horizon resources (or HORIZON_RESOURCES, or `resources` in horizon-porter.toml)
@@ -55,6 +56,7 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
             "--skip-tests" => a.verify.skip_tests = true,
             f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
             _ if a.dir.is_none() => a.dir = Some(x.into()),
+            _ if a.script.is_none() => a.script = Some(x.into()),
             _ => return Err(format!("unexpected argument {x}")),
         }
     }
@@ -89,8 +91,8 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
                 r.lines.iter().for_each(|l| println!("{l}"));
             }
             let mut bad = 0;
-            for r in run.results.iter().filter(|r| r.expect_failed.is_some()) {
-                eprintln!("FAIL: `{}` did not answer {:?}", r.cmd, r.expect_failed.as_deref().unwrap());
+            for f in &run.failures {
+                eprintln!("FAIL: {f}");
                 bad += 1;
             }
             for f in logscan::scan(&run.log, std::slice::from_ref(&p.id), &[]) {
@@ -105,7 +107,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             Ok(i32::from(bad > 0))
         }
         "client" => {
-            let shots = a.shots.clone().unwrap_or_else(|| p.test().join("shots"));
+            let shots = a.shots.clone().unwrap_or_else(|| p.dir.join("verify/screenshots"));
             let st = steps(&a, "@wait 2\n@shot start\n")?;
             let run = drive::run_client(&p, &s, &st, &shots)?;
             run.replies.iter().for_each(|l| println!("{l}"));
@@ -125,6 +127,11 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             println!("client: boot {:.1}s, total {:.1}s, log {}", run.boot.as_secs_f64(), run.total.as_secs_f64(), p.test().join("client.log").display());
             Ok(i32::from(bad > 0))
         }
+        "package" => {
+            let f = pack(&p)?;
+            println!("packed and validated {}", f.display());
+            Ok(0)
+        }
         "verify" => {
             a.verify.profile = a.profile;
             let checks = verify::run(&p, &s, &a.verify)?;
@@ -139,6 +146,25 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
         }
         _ => Err(format!("unknown command {command}")),
     }
+}
+
+/// The mod's `.hmod` at `<crate>/target/horizon-mod/<id>.hmod`, packed and read back with
+/// horizon-mod-package's own checks (manifest, native pins, content files, dependencies).
+pub fn pack(p: &Project) -> Result<PathBuf, String> {
+    use horizon_mod_package::{Content, Package};
+    let package = Package::read(&p.dir)?;
+    Content::read(&p.dir, &package.manifest).map_err(|e| format!("content: {e}"))?;
+    let bytes = Package::pack_directory_with(&p.dir, None)?;
+    let dir = p.dir.join("target/horizon-mod");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join(format!("{}.hmod", package.manifest.id));
+    fs::write(&file, &bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+    let back = Package::read_stream(std::io::Cursor::new(bytes))
+        .map_err(|e| format!("the packed .hmod does not read back: {e}"))?;
+    if back.manifest.native.is_none() {
+        return Err("the packed .hmod lost its [native] table".into());
+    }
+    Ok(file)
 }
 
 fn png_region(f: &std::path::Path) -> Result<texcheck::Report, String> {
