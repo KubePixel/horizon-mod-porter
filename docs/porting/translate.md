@@ -46,6 +46,7 @@ this translation never holds as an `Option`. Ternaries are `if .. else ..`, stri
   collects; `ConfigSpec::to_toml` is the file skeleton), `AsAny` and `JavaType`. Handle types map to `mod_api::LevelRef`,
   `EntityRef`, `PlayerRef`, `BlockEntityRef`..., and their methods to the generated `impl LevelRef`... (checked in
   `crates/horizon-mod-vocab`, including the argument lists).
+* `docs/porting/java-map.hopper.tsv` / `java-map.hopper.unverified.tsv`: rows imported from Hopper (MIT, see THIRD-PARTY-NOTICES.md) by `tools/import_hopper.py` and checked against the Horizon fork; loaded BEFORE `java-map.tsv`, so our hand rows win. The last column is the provenance (`hopper:<path>`). `docs/porting/event-map.tsv` and `mixin-map.tsv` (same origin) map Fabric event fields, NeoForge events and Mixin targets to hooks: `X.EVENT.register(lambda)` in a method names the hook and puts the method in its stub as a candidate.
 * `docs/porting/java-map.unverified.tsv`: guesses not checked yet. Never applied: the todo text shows them as
   "unverified guess". Move a row to the verified table after reading the Horizon signature. A crate-local
   `java-map.tsv` / `java-map.unverified.tsv` extends each.

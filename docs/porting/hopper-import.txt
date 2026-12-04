@@ -1,0 +1,39 @@
+entries read: 1518
+  area:config: 48
+  area:draw: 144
+  area:events: 188
+  area:generated: 661
+  area:gui: 13
+  area:keys: 12
+  area:missing: 6
+  area:mixins: 134
+  area:types: 312
+generated entries already covered by our tables (skipped): 35; new: 626
+call rows verified (java-map.hopper.tsv): 196; type rows verified: 77
+call hints, name found but arguments/receiver unchecked: 327; name/type found, template is a todo: 73; NOT found in the fork: 47
+hook entries: verified 673, not in the fork 0 ()
+mixin-map.tsv rows: 338; event-map.tsv rows: 406
+missing entries: 18
+conflicts with our rows (ours kept): 7; duplicates inside Hopper: 4
+conflict sample:
+  Player.isCreative/0
+    ours:   $0.is_creative(host)
+    hopper: host.player_is_creative($0)   [hopper:library/draw/abilities-instabuild.toml]
+  Level.getFluidState/1
+    ours:   $0.fluid_state(host, $1)
+    hopper: host.level_fluid_state($0, $1)   [hopper:library/draw/level-fluid-state.toml]
+  Level.getBlockEntity/1
+    ours:   host.block_entity($0, $1)
+    hopper: host.block_entity($0, $1)   [hopper:library/draw/level-get-block-entity.toml]
+  Level.getEntities/2
+    ours:   $0.entities_in(host, $1, $2)
+    hopper: host.level_entities_in($0, $1, $2)   [hopper:library/draw/level-get-entities-of-class.toml]
+  Level.removeBlock/2
+    ours:   $0.remove_block(host, $1, false)
+    hopper: host.level_remove_block($0, $1, $2)   [hopper:library/draw/level-remove-block.toml]
+  Entity.getEyePosition/0
+    ours:   { let p = $0.eye_position(host).unwrap_or_default(); mod_api::Vec3::new(p[0], p[1], p[2]) }
+    hopper: host.entity_eye_position($0)   [hopper:library/draw/server-player-eye-position.toml]
+  Entity.getUUID/0
+    ours:   $0.uuid()
+    hopper: host.entity_uuid($0)   [hopper:library/types/server-player-get-uuid.toml]

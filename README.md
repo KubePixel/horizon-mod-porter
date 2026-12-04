@@ -208,3 +208,5 @@ not needed.
 ## Licence
 
 LGPL-3.0-or-later, like Horizon. See [LICENSE](LICENSE).
+
+Part of the mapping data (`docs/porting/*hopper*`, `mixin-map.tsv`, `event-map.tsv`, `wanted-apis.md`) is imported from [Hopper](https://github.com/hopper-rust/hopper) (MIT, (c) 2026 selfmonoraque5 and the Hopper contributors); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

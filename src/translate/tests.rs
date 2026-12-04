@@ -406,3 +406,19 @@ fn place_candidates_puts_the_block_under_the_stub_signature() {
     assert!(!lib.contains("java: tick") && !lib.contains("horizon: hook x"), "{lib}");
     assert_eq!(strip_candidates(&lib), stub);
 }
+
+#[test]
+fn fabric_event_registration_becomes_a_hook_candidate() {
+    let java = r#"package a;
+public class Ticker {
+    private int ticks;
+    public void init() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> { this.ticks = this.ticks + 1; });
+    }
+}
+"#;
+    let (rs, _, dir) = translate(&[("a/Ticker.java", java)], None);
+    assert!(rs.contains("//~ horizon: Fabric event `ServerTickEvents.END_SERVER_TICK` -> hook `server_tick`"), "{rs}");
+    let lib = fs::read_to_string(dir.join("src/lib.rs")).unwrap();
+    assert!(lib.contains("translated candidate") && lib.contains("server_tick"), "{lib}");
+}
