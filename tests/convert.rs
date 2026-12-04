@@ -500,3 +500,46 @@ fn blocks_menus_tabs_config_and_hooks_are_derived() {
     // The mod's own c: tag is carried, not generated from vanilla.
     assert!(dir.join("data/c/tags/item/gems/ruby.json").is_file());
 }
+
+#[test]
+fn convert_writes_the_runner_and_the_package_validates() {
+    let tmp = Scratch::new("kit").unwrap();
+    let Some(jar) = fixture_jar(&tmp.0) else {
+        return;
+    };
+    let out = tmp.0.join("out");
+    convert(&jar, &out, Options::default());
+    let dir = out.join("fixturemod");
+    let runner = dir.join("target/kit/runner");
+    let cargo = read(runner.join("Cargo.toml"));
+    assert!(cargo.contains("name = \"fixturemod-runner\""));
+    assert!(cargo.contains("package = \"mod-fixturemod\""));
+    assert!(read(runner.join("src/main.rs")).contains("modcrate::Mod::default()"));
+    assert!(runner.join("build.rs").is_file());
+    // The kit lives under target/, which the package never includes.
+    let project = horizon_mod_porter::settings::Project::open(&dir).unwrap();
+    assert!(horizon_mod_porter::kitcli::pack(&project, None).unwrap().is_file());
+    // A pinned package (a local Horizon build) is also unpacked as a folder for the launcher.
+    let pin = "1".repeat(40);
+    horizon_mod_porter::kitcli::pack(&project, Some(&pin)).unwrap();
+    let staged = read(dir.join("target/horizon-mod/staged/fixturemod/horizon-mod.toml"));
+    assert!(staged.contains(&format!("horizon = \"{pin}\"")));
+    assert!(horizon_mod_porter::kitcli::pack(&project, Some("zz")).is_err());
+}
+
+/// The whole flow on the fixture mod: needs a Horizon checkout (HORIZON_SRC or ../horizon-src),
+/// its horizon-ctl build and prepared resources (HORIZON_RESOURCES); takes minutes.
+#[test]
+#[ignore]
+fn verify_runs_end_to_end_on_the_fixture() {
+    let tmp = Scratch::new("e2e").unwrap();
+    let Some(jar) = fixture_jar(&tmp.0) else {
+        return;
+    };
+    let out = tmp.0.join("out");
+    convert(&jar, &out, Options::default());
+    let dir = out.join("fixturemod");
+    let args = vec![dir.display().to_string(), "--skip-tests".into()];
+    let code = horizon_mod_porter::kitcli::run("verify", args).unwrap();
+    assert_eq!(code, 0, "{}", read(dir.join("VERIFY.md")));
+}

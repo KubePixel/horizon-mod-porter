@@ -329,6 +329,8 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
         )?;
     }
     write(&dir.join(".gitignore"), generate::gitignore())?;
+    let horizon = crate::settings::Settings::resolve(&dir, &Default::default()).horizon();
+    crate::kit::write_runner(&dir, &id, &plan.version, &horizon)?;
     write(
         &dir.join("PORTING.md"),
         &porting::porting_md(&plan, &check, &logic, &outside, &findings),
