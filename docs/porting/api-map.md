@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `58f3fd64a1` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -84,7 +84,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-916 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+917 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -746,6 +746,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla Block.affectNeighborsAfterRemoval; NeoForge adds no event or extension for it)` | `affect_neighbors_after_removal` | server | block | `Block.affectNeighborsAfterRemoval` for a mod's block: |
 | `none (vanilla Block.bounceOn; IBlockExtension.getBounceRestitution only returns a factor)` | `bounce_on` | server | block | An entity bounced off a block state this part is attached to (`Block.bounceOn`), after falling `event.fall_distance` blocks. |
 | `none (vanilla Block.entityInside; NeoForge adds no event or extension for it)` | `entity_inside` | server | block | An entity's block sweep crossed a block state this part is attached to (`Block.entityInside`), and the part is told mid-sweep, where vanilla runs the block's own `entityInside`. |
+| `none (vanilla Block.entityInside; NeoForge adds no event or extension for it)` | `entity_inside_after` | server | block | An entity's block sweep crossed a block state this part is attached to (the moment `Block.entityInside` runs), told again once the entity's batch has ticked, with a `&mut dyn ServerHost` and the entity's `EntityRef` (`ev |
 | `none (vanilla Block.getJumpFactor; NeoForge adds no event or extension for it)` | `block_jump_factor` | both | block |  |
 | `none (vanilla Block.getSpeedFactor; NeoForge adds no event or extension for it)` | `block_speed_factor` | both | block | The speed factor of a block state this part is attached to (`Block.getSpeedFactor`, which `Entity.getBlockSpeedFactor` reads for the player, mobs, boats and minecarts where vanilla reads it) is being read; vanilla's valu |
 | `none (vanilla Block.getStateForPlacement; NeoForge adds no event or extension for it)` | `state_for_placement` | server | block | A block is about to take the state it is placed in (`Block.getStateForPlacement(BlockPlaceContext)`), `state` the block's own default state. |

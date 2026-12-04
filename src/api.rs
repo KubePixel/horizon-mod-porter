@@ -1,0 +1,462 @@
+//! `horizon-mod-porter api <query>`: the signatures of the CURRENT Horizon checkout. Reads the mod
+//! vocabulary's Rust source (hooks, host methods, Part methods, types) and, when it is fresh, the
+//! compiled `mod_api_generated.rs` (the exact trait methods and event structs a mod implements).
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Item {
+    pub kind: &'static str,
+    pub name: String,
+    /// The enclosing `trait`/`impl` (`Hooks`, `BlockPart`, `LevelHost`...).
+    pub owner: Option<String>,
+    pub file: String,
+    pub line: usize,
+    pub doc: String,
+    /// `side`, `scope`, `neoforge`... of a `#[hook(...)]`.
+    pub attr: String,
+    pub text: String,
+    pub generated: bool,
+}
+
+/// `line` without its `//` comment and with string contents blanked, for brace counting.
+fn code(line: &str) -> String {
+    let (mut out, mut s, mut esc) = (String::new(), false, false);
+    let b: Vec<char> = line.chars().collect();
+    let mut i = 0;
+    while i < b.len() {
+        let c = b[i];
+        if s {
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == '"' {
+                s = false;
+                out.push('"');
+            }
+        } else if c == '"' {
+            s = true;
+            out.push('"');
+        } else if c == '/' && b.get(i + 1) == Some(&'/') {
+            break;
+        } else if c == '\'' && b.get(i + 2) == Some(&'\'') {
+            i += 2; // a char literal such as '{'
+        } else {
+            out.push(c);
+        }
+        i += 1;
+    }
+    out
+}
+
+fn delta(c: &str) -> i32 {
+    c.chars().map(|ch| match ch { '{' => 1, '}' => -1, _ => 0 }).sum()
+}
+
+fn strip_vis(mut t: &str) -> &str {
+    loop {
+        let before = t;
+        if let Some(r) = t.strip_prefix("pub(") {
+            t = r.split_once(')').map_or(r, |x| x.1).trim_start();
+        }
+        for p in ["pub ", "unsafe ", "async ", "extern \"C\" "] {
+            t = t.strip_prefix(p).unwrap_or(t);
+        }
+        if t.starts_with("const fn ") || t.starts_with("const unsafe ") {
+            t = &t[6..];
+        }
+        if t == before {
+            return t;
+        }
+    }
+}
+
+fn ident(s: &str) -> String {
+    s.trim_start_matches(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .chars()
+        .take_while(|c| c.is_alphanumeric() || *c == '_')
+        .collect()
+}
+
+fn attr_summary(attr: &str) -> String {
+    ["side", "scope", "contract", "neoforge"]
+        .iter()
+        .filter_map(|k| {
+            let i = attr.find(&format!("{k} = \""))? + k.len() + 4;
+            Some(format!("{k}={}", attr[i..].split('"').next()?))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The items declared in one Rust file, with their docs.
+pub fn scan_source(text: &str, file: &str, generated: bool) -> Vec<Item> {
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let (mut items, mut owners): (Vec<Item>, Vec<(i32, String)>) = (vec![], vec![]);
+    let (mut depth, mut i) = (0i32, 0usize);
+    let (mut doc, mut attr) = (String::new(), String::new());
+    while i < lines.len() {
+        let t = lines[i].trim();
+        let c = code(&lines[i]);
+        // Only members of the file or of a trait/impl are items (not locals of a fn body).
+        let member = owners.last().is_none_or(|o| o.0 == depth) && (owners.is_empty() && depth == 0 || !owners.is_empty());
+        if let Some(d) = t.strip_prefix("///") {
+            doc += d.strip_prefix(' ').unwrap_or(d);
+            doc.push('\n');
+            i += 1;
+            continue;
+        }
+        if t.starts_with("#[") {
+            let (mut a, mut bal, mut rest) = (String::new(), 0i32, String::new());
+            while i < lines.len() {
+                let l = lines[i].trim();
+                let mut cut = None;
+                for (k, ch) in l.char_indices() {
+                    match ch {
+                        '[' => bal += 1,
+                        ']' => {
+                            bal -= 1;
+                            if bal == 0 {
+                                cut = Some(k + 1);
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                a += &l[..cut.unwrap_or(l.len())];
+                a.push(' ');
+                if let Some(k) = cut {
+                    rest = l[k..].trim().to_owned();
+                    break;
+                }
+                i += 1;
+            }
+            attr += &a;
+            if rest.is_empty() {
+                i += 1;
+            } else {
+                // `#[doc(hidden)] fn ...` on one line: the code after the attribute is the item.
+                lines[i] = rest;
+            }
+            continue;
+        }
+        let rest = strip_vis(t);
+        let kind = [("fn ", "fn"), ("struct ", "struct"), ("enum ", "enum"), ("trait ", "trait"), ("type ", "type"), ("const ", "const"), ("static ", "static"), ("union ", "union")]
+            .iter()
+            .find(|(p, _)| rest.starts_with(p))
+            .map(|x| x.1)
+            .or_else(|| (rest.starts_with("impl") && rest[4..].starts_with([' ', '<'])).then_some("impl"))
+            .or_else(|| rest.starts_with("mod ").then_some("mod"));
+        let Some(kind) = kind.filter(|_| member && !t.is_empty()) else {
+            if !t.is_empty() {
+                doc.clear();
+                attr.clear();
+            }
+            depth += delta(&c);
+            while owners.last().is_some_and(|o| depth < o.0) {
+                owners.pop();
+            }
+            i += 1;
+            continue;
+        };
+        // Header: up to the first `{` or a `;` with balanced parentheses.
+        let start = i;
+        let mut head = String::new();
+        loop {
+            let hc = code(&lines[i]);
+            head += lines[i].trim();
+            head.push('\n');
+            let balanced = head.matches('(').count() <= head.matches(')').count();
+            if (hc.contains('{') || (hc.trim_end().ends_with(';') && balanced)) || i + 1 >= lines.len() {
+                break;
+            }
+            i += 1;
+        }
+        let opens = code(&head).contains('{');
+        let name_part = rest.split_once(' ').map_or("", |x| x.1);
+        let name = match kind {
+            "impl" => {
+                let h = head.trim_start().trim_start_matches("pub ").trim_start_matches("unsafe ");
+                let h = h.strip_prefix("impl").unwrap_or(h).trim_start();
+                let h = if h.starts_with('<') { h.split_once("> ").map_or(h, |x| x.1) } else { h };
+                let h = h.split(" where").next().unwrap_or(h).split('{').next().unwrap_or(h);
+                ident(h.split(" for ").next().unwrap_or(h).trim_start_matches("dyn ").trim_start_matches('&'))
+            }
+            _ => ident(name_part),
+        };
+        // Bodies of fn, struct, enum: keep the whole struct/enum, skip the fn body.
+        let mut end = i;
+        let mut d = delta(&code(&head));
+        let body_wanted = matches!(kind, "struct" | "enum" | "union");
+        if opens && matches!(kind, "fn" | "struct" | "enum" | "union" | "const" | "static" | "type") {
+            while d > 0 && end + 1 < lines.len() {
+                end += 1;
+                d += delta(&code(&lines[end]));
+            }
+        }
+        let text = if body_wanted {
+            lines[start..=end].iter().take(40).map(|l| l.trim_end()).collect::<Vec<_>>().join("\n")
+        } else {
+            head.trim_end().trim_end_matches('{').trim_end().to_owned()
+        };
+        if !name.is_empty() && !matches!(kind, "impl" | "mod") {
+            items.push(Item {
+                kind,
+                name: name.clone(),
+                owner: owners.last().map(|o| o.1.clone()).filter(|o| !o.is_empty()),
+                file: file.to_owned(),
+                line: start + 1,
+                doc: std::mem::take(&mut doc),
+                attr: attr_summary(&std::mem::take(&mut attr)),
+                text,
+                generated,
+            });
+        }
+        doc.clear();
+        attr.clear();
+        if opens && matches!(kind, "trait" | "impl" | "mod") {
+            let owner = if kind == "mod" { owners.last().map(|o| o.1.clone()).unwrap_or_default() } else { name.clone() };
+            depth += 1;
+            owners.push((depth, owner));
+            i += 1;
+            continue;
+        }
+        i = end + 1;
+    }
+    items
+}
+
+fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            rs_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+fn mtime(p: &Path) -> Option<SystemTime> {
+    fs::metadata(p).ok()?.modified().ok()
+}
+
+/// The newest compiled `mod_api_generated.rs` under the checkout's `target/`, if it is newer than
+/// every vocabulary source file (otherwise it describes an older API).
+pub fn fresh_generated(src: &Path, vocab: &[PathBuf]) -> Option<PathBuf> {
+    let newest_src = vocab.iter().filter_map(|f| mtime(f)).max()?;
+    let mut files = vec![];
+    for profile in fs::read_dir(src.join("target")).into_iter().flatten().flatten() {
+        let build = profile.path().join("build");
+        for krate in fs::read_dir(&build).into_iter().flatten().flatten() {
+            if !krate.file_name().to_string_lossy().starts_with("horizon-mod-vocab") {
+                continue;
+            }
+            let mut hashes = vec![krate.path()];
+            hashes.extend(fs::read_dir(krate.path()).into_iter().flatten().flatten().map(|h| h.path()));
+            files.extend(hashes.into_iter().map(|h| h.join("out/mod_api_generated.rs")).filter(|f| f.is_file()));
+        }
+    }
+    files.into_iter().filter_map(|f| Some((mtime(&f)?, f))).filter(|(t, _)| *t >= newest_src).max().map(|x| x.1)
+}
+
+pub fn load(src: &Path) -> Result<Vec<Item>, String> {
+    let vocab_dir = src.join("crates/horizon-mod-vocab/src");
+    if !vocab_dir.is_dir() {
+        return Err(format!("{} is not a Horizon checkout (no crates/horizon-mod-vocab/src); set HORIZON_SRC or --horizon-src", src.display()));
+    }
+    let mut files = vec![];
+    rs_files(&vocab_dir, &mut files);
+    files.sort();
+    let mut items = vec![];
+    if let Some(g) = fresh_generated(src, &files) {
+        let text = fs::read_to_string(&g).map_err(|e| format!("{}: {e}", g.display()))?;
+        items = scan_source(&text, &format!("{} (compiled API)", g.file_name().unwrap().to_string_lossy()), true);
+    }
+    for f in &files {
+        if let Ok(text) = fs::read_to_string(f) {
+            let rel = f.strip_prefix(src).unwrap_or(f).to_string_lossy().replace('\\', "/");
+            items.extend(scan_source(&text, &rel, false));
+        }
+    }
+    Ok(items)
+}
+
+/// Types such as `BlockPos` or `Direction` live in the core crates the vocabulary re-exports.
+fn load_core(src: &Path) -> Vec<Item> {
+    let mut files = vec![];
+    for c in ["horizon-core", "horizon-mod-api"] {
+        rs_files(&src.join("crates").join(c).join("src"), &mut files);
+    }
+    files.sort();
+    files
+        .iter()
+        .filter_map(|f| {
+            let rel = f.strip_prefix(src).unwrap_or(f).to_string_lossy().replace('\\', "/");
+            Some(scan_source(&fs::read_to_string(f).ok()?, &rel, false))
+        })
+        .flatten()
+        .collect()
+}
+
+/// Matches of `query` (`name`, `Owner::name`, or a NeoForge name), best first.
+pub fn find<'a>(items: &'a [Item], query: &str) -> Vec<&'a Item> {
+    let q = query.to_ascii_lowercase().replace('_', "");
+    let (owner, name) = q.rsplit_once("::").map_or((None, q.as_str()), |(o, n)| (Some(o.rsplit("::").next().unwrap_or(o)), n));
+    let mut hits: Vec<(u8, &Item)> = items
+        .iter()
+        .filter(|it| owner.is_none_or(|o| it.owner.as_deref().is_some_and(|x| x.to_ascii_lowercase().contains(o))))
+        .filter_map(|it| {
+            let n = it.name.to_ascii_lowercase().replace('_', "");
+            let tier = if n == name {
+                0
+            } else if n.contains(name) {
+                1
+            } else if it.attr.to_ascii_lowercase().replace('_', "").contains(name) {
+                2
+            } else {
+                return None;
+            };
+            Some((tier * 2 + u8::from(!it.generated), it))
+        })
+        .collect();
+    hits.sort_by_key(|h| h.0);
+    // A compiled item and its source twin (same kind, owner, name) show once; `answer` merges the twin's summary.
+    let mut seen: Vec<(&str, Option<&str>, &str)> = vec![];
+    hits.into_iter()
+        .filter(|(_, it)| {
+            let key = (it.kind, it.owner.as_deref(), it.name.as_str());
+            let dup = seen.contains(&key);
+            seen.push(key);
+            !dup
+        })
+        .map(|h| h.1)
+        .collect()
+}
+
+/// The text for `query`: each match with file:line, doc and signature.
+pub fn answer(items: &[Item], query: &str, max: usize) -> String {
+    let hits = find(items, query);
+    if hits.is_empty() {
+        return format!("nothing named `{query}`. Try a shorter word, `Owner::name`, or the NeoForge name (`addHitEffects`).\n");
+    }
+    let mut out = String::new();
+    for it in hits.iter().take(max) {
+        let owner = it.owner.as_ref().map(|o| format!("{o}::")).unwrap_or_default();
+        out += &format!("== {} {owner}{}   [{}:{}]\n", it.kind, it.name, it.file, it.line);
+        let twin = items.iter().find(|x| !x.generated && x.kind == it.kind && x.owner == it.owner && x.name == it.name);
+        let attr = if it.attr.is_empty() { twin.map_or("", |t| t.attr.as_str()) } else { it.attr.as_str() };
+        if !attr.is_empty() {
+            out += &format!("   ({attr})\n");
+        }
+        if let Some(t) = twin.filter(|_| it.generated) {
+            out += &format!("   source: {}:{}\n", t.file, t.line);
+        }
+        for l in it.doc.lines() {
+            out += &format!("   /// {l}\n");
+        }
+        out += &format!("{}\n\n", it.text);
+    }
+    if hits.len() > max {
+        out += &format!("... {} more; narrow the query (`Owner::name`)\n", hits.len() - max);
+    }
+    out
+}
+
+/// Prints the answer for `query` from the checkout at `src`.
+pub fn run(src: &Path, query: &str) -> Result<String, String> {
+    let mut items = load(src)?;
+    if find(&items, query).is_empty() {
+        items = load_core(src);
+    }
+    let rev = fs::read_to_string(src.join(".git/HEAD")).ok().and_then(|h| {
+        let h = h.trim();
+        match h.strip_prefix("ref: ") {
+            Some(r) => fs::read_to_string(src.join(".git").join(r)).ok().map(|x| x.trim().to_owned()),
+            None => Some(h.to_owned()),
+        }
+    });
+    let head = format!("# Horizon checkout {} @ {}\n\n", src.display(), rev.as_deref().map_or("unknown rev", |r| &r[..r.len().min(12)]));
+    Ok(head + &answer(&items, query, 20))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SRC: &str = r#"
+/// Client block hit particles.
+pub trait Hooks {
+    /// Asked before the crumb particle.
+    /// Second line.
+    #[hook(
+        side = "client",
+        neoforge = "IClientBlockExtensions.addHitEffects"
+    )]
+    fn add_hit_effects(state: BlockState, cancel: &mut bool);
+    fn other(x: u8) -> u8 { let _y = "{"; x }
+}
+/// A block position.
+#[derive(Clone)]
+pub struct Pos {
+    pub x: i32,
+}
+impl LevelRef {
+    /// Reads a block.
+    pub fn block_state(&self,
+        pos: BlockPos) -> BlockState { todo!() }
+}
+fn free() {}
+"#;
+
+    #[test]
+    fn finds_hooks_types_and_methods_with_docs() {
+        let items = scan_source(SRC, "x.rs", false);
+        let h = find(&items, "add_hit_effects");
+        assert_eq!(h.len(), 1);
+        assert_eq!(h[0].owner.as_deref(), Some("Hooks"));
+        assert!(h[0].doc.contains("crumb") && h[0].doc.contains("Second line"));
+        assert!(h[0].attr.contains("side=client") && h[0].attr.contains("neoforge=IClientBlockExtensions.addHitEffects"));
+        assert_eq!(find(&items, "addHitEffects").len(), 1);
+        let p = find(&items, "Pos");
+        assert!(p[0].text.contains("pub x: i32") && p[0].doc.contains("block position"));
+        let m = find(&items, "LevelRef::block_state");
+        assert_eq!(m.len(), 1);
+        assert!(m[0].text.contains("pos: BlockPos) -> BlockState"));
+        assert!(find(&items, "Hooks::free").is_empty());
+    }
+
+    #[test]
+    fn code_on_the_attribute_line_still_counts_and_camel_names_match() {
+        let src = "pub trait T {\n#[doc(hidden)] fn a(&self) -> u8 { if true { 1 } else { 2 } }\n}\n#[derive(Clone)] pub struct After {\npub x: u8,\n}\n#[doc(hidden)] pub fn d() { if x { return; }\n let y = Z { a }; }\npub struct AfterD;\n";
+        let items = scan_source(src, "x.rs", false);
+        for n in ["a", "After", "d", "AfterD"] {
+            assert!(!find(&items, n).is_empty(), "{n}: {items:?}");
+        }
+        let src = "/// d\n#[hook(neoforge = \"X.addHitEffects\")]\nfn add_hit_effects();\n";
+        let items = scan_source(src, "x.rs", false);
+        assert!(!find(&items, "addHitEffects").is_empty() && !find(&items, "addhiteffects").is_empty());
+    }
+
+    #[test]
+    fn the_generated_docs_come_from_the_pinned_rev() {
+        let rev = crate::hooks::rev();
+        for (name, doc) in [("api-map.md", include_str!("../docs/porting/api-map.md")), ("host-methods.md", include_str!("../docs/porting/host-methods.md"))] {
+            assert!(doc.lines().take(4).any(|l| l.contains(rev)), "{name} was not generated from {rev}: run `python tools/gen_api_map.py <horizon-src>` at that commit");
+        }
+    }
+
+    #[test]
+    fn exact_beats_substring() {
+        let items = scan_source("fn get() {}\nfn get_block() {}\n", "x.rs", false);
+        assert_eq!(find(&items, "get")[0].name, "get");
+        assert_eq!(find(&items, "get").len(), 2);
+        assert!(answer(&items, "zzz", 5).contains("nothing named"));
+    }
+
+}

@@ -4,13 +4,15 @@ You port **one unit** of PLAN.md, end to end, and leave it green. You touch only
 (plus its tests and scenarios). If you need another file, stop and tell the orchestrator.
 
 ## Inputs
-Your unit section of `out/<modid>/PLAN.md`; the Java for exactly its classes (the user's source or `decompiled/`);
+Your unit section of `out/<modid>/PLAN.md` (or the task the orchestrator gave you, for a small port without a plan); the Java for exactly its classes (the user's source or `decompiled/`);
 `docs/porting/{api-map,cookbook,pitfalls}.md`; `out/<modid>/PORTING.md`.
 
 ## Loop
 0. If `out/<modid>/src/ported/` has your classes, start there: open `src/ported/<package>/<class>.rs`, read each `//~ java:` line against its translation, fix the `todo!`s (the message names the Java call and the best guess; add a row to `java-map.tsv` when the fix is a reusable mapping), move the code into the hooks and Parts the `//~ horizon:` notes name, and enable the module with the `ported` feature when it compiles (`cargo check --features ported`). Do not rewrite what is already translated; check it.
 1. Read the unit's Java classes. Note every constant, tick cadence, clamp, NBT key, translation key.
-2. Map every call through `api-map.md` (grep the Java method or event name). Not found there: grep the Horizon checkout
+2. **First lookup, always: `horizon-mod-porter api <hook | method | Type | Owner::method | NeoForge name>`.** It prints the exact signature and
+   doc comment from the current Horizon checkout; the generated tables of `api-map.md` only say which hook answers a Java name and can lag.
+   Map the Java call through `api-map.md` (grep its name), then confirm the signature with `api` before you write code. Not found: grep the Horizon checkout
    (`crates/horizon-mod-vocab/src/{hooks,host}`). Still not found: it is a gap; follow `.agents/roles/gap-reporter.md`
    (hand it over, or write the GAPS.md entry yourself if you work alone), implement the documented workaround, move on.
    Never invent behaviour.

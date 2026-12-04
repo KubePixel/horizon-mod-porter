@@ -9,6 +9,7 @@ pub struct Overrides {
     pub resources: Option<PathBuf>,
     pub horizon_src: Option<PathBuf>,
     pub horizon_ctl: Option<PathBuf>,
+    pub target_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone)]
@@ -16,6 +17,14 @@ pub struct Settings {
     pub resources: Option<PathBuf>,
     pub horizon_src: Option<PathBuf>,
     pub horizon_ctl: Option<PathBuf>,
+    /// The cargo target folder every mod's runner builds in, so Horizon compiles once.
+    pub target_dir: PathBuf,
+}
+
+/// The default shared target folder: `.target` beside the crate folders (`out/.target` for `out/<mod id>`).
+pub fn default_target_dir(project: &Path) -> PathBuf {
+    let abs = crate::kit::canon(project).unwrap_or_else(|_| project.to_owned());
+    abs.parent().unwrap_or(&abs).join(".target")
 }
 
 fn env_path(name: &str) -> Option<PathBuf> {
@@ -55,6 +64,12 @@ impl Settings {
             .chain(std::env::current_dir().ok().map(|c| c.join("../horizon-src")))
             .find(|p| p.join("crates/horizon-client").is_dir());
         Settings {
+            target_dir: o
+                .target_dir
+                .clone()
+                .or_else(|| env_path("HORIZON_PORTER_TARGET"))
+                .or_else(|| from_cfg("target_dir"))
+                .unwrap_or_else(|| default_target_dir(project)),
             resources: o
                 .resources
                 .clone()
@@ -160,9 +175,21 @@ mod tests {
         std::fs::write(t.0.join("asset-index.json"), "{}").unwrap();
         let s = Settings::resolve(&t.0, &Overrides { resources: Some(t.0.clone()), ..Overrides::default() });
         assert!(s.need_resources().is_ok());
-        let none = Settings { resources: None, horizon_src: None, horizon_ctl: None };
+        let none = Settings { resources: None, horizon_src: None, horizon_ctl: None, target_dir: t.0.join(".target") };
         assert!(none.need_resources().unwrap_err().contains("--resources"));
         assert_eq!(none.horizon(), Horizon::Git);
+    }
+
+    #[test]
+    fn the_target_folder_is_shared_beside_the_crates_unless_overridden() {
+        let t = crate::convert::Scratch::new("tgt").unwrap();
+        let krate = t.0.join("out/tm");
+        std::fs::create_dir_all(&krate).unwrap();
+        let d = Settings::resolve(&krate, &Overrides::default()).target_dir;
+        assert_eq!(d.file_name().unwrap(), ".target");
+        assert_eq!(d.parent().unwrap().file_name().unwrap(), "out");
+        let o = Settings::resolve(&krate, &Overrides { target_dir: Some(t.0.join("T")), ..Overrides::default() });
+        assert_eq!(o.target_dir, t.0.join("T"));
     }
 
     #[test]

@@ -25,6 +25,7 @@ Code map:
 | `src/blocks.rs` | Block declarations derived from blockstates, models and tags (template choice, `state_properties`, shapes, air-like blocks) |
 | `src/extras.rs` | `c:` tags used, recipe types, creative tab / menu / config declarations, override and Mixin to hook mappings, junk assets, packed libraries |
 | `src/scan.rs` | Loader APIs a jar references (constant pools and member names, via horizon-port-pack) |
+| `src/api.rs` | `api <query>`: signatures and docs read from the current Horizon checkout (vocab source plus the compiled `mod_api_generated.rs` when fresh) |
 | `src/hooks.rs`, `src/hooks.tsv` | Hook signatures (snapshot) and the hook catalog's answer per NeoForge name |
 | `src/generate.rs` | The generated `Cargo.toml`, `horizon-mod.toml`, `src/lib.rs`, `src/content.rs` |
 | `src/porting.rs` | `PORTING.md` and the multi-mod summary |
@@ -76,7 +77,7 @@ setup allows). **One source of truth for each role:** `.agents/roles/*.md` (core
    **Teach the table:** when you learn a mapping, add a row to `docs/porting/java-map.tsv` (shared) or to `out/<modid>/java-map.tsv` (this mod only):
    `call<TAB>Owner<TAB>method<TAB>arity<TAB>template<TAB>result type<TAB>note`, template with `$0` receiver, `$1..$9` arguments, `$*` all arguments,
    `host` the hook's host argument; `type`, `field` and `super` rows are described in the file's header. `translate --force` then redoes the rest.
-2. **Plan** (role `planner`). With `TRANSLATION.md`: split units by package/subsystem (its "By package" table), cluster by route and by todo load. Read the Java by feature and write `out/<modid>/PLAN.md`: independent **work units**, each with the Rust and data
+2. **Plan** (role `planner`; optional for a port of 5 units or fewer: list the units in the reply and write only the scenarios). With `TRANSLATION.md`: split units by package/subsystem (its "By package" table), cluster by route and by todo load. Read the Java by feature and write `out/<modid>/PLAN.md`: independent **work units**, each with the Rust and data
    files it touches, its dependencies, and a verify scenario (`out/<modid>/scenarios/<unit>.server|client`). Units that touch the same file are
    ordered or merged. Gaps (no Horizon route) are marked now. Mixins go through `mixin-porter` first, libraries are looked up in `docs/porting/libraries.md`, and each unit has a `kind` (`logic`, `client`, `content`) that names its owner role.
 3. **Port the units** (role `worker`, one unit each). **Start from `src/ported/<class>.rs`, do not write the system from the Java:** read the `//~ java:`
@@ -123,8 +124,9 @@ Drawing is 0% without a screenshot; a unit is `done` only with tests plus its sc
 
 ### Parallelism and build budget
 
-- **Shared target directories.** Each mod has one `CARGO_TARGET_DIR` (for example `out/.target/<modid>`), reused by its units and worktrees one at a time; two mods
-  never share one. Dependencies compile once per target dir, so more dirs cost disk and time: the cap below counts builds, not agents.
+- **One shared target folder.** The kit builds every mod's runner in the same folder (default `<out>/.target`; `--target-dir`, `HORIZON_PORTER_TARGET` or `target_dir` in
+  `horizon-porter.toml` change it), so Horizon compiles once (first build ~6-15 min, later 20-45 s; `horizon-mod-porter warm` does the first one on its own).
+  Builds in one folder queue on cargo's lock, so run one build at a time per folder; a second folder costs a second cold build. Do not edit the crate while a build runs.
 - **`CARGO_BUILD_JOBS`.** Set it to about cores divided by the number of concurrent builds (default budget: 2 builds). Reading, planning, triage and
   screenshots are not builds and may run freely.
 - **Never two builds of the same crate at once** (same target dir or same worktree): they block on the directory lock and waste the slot. Never build the Horizon
@@ -173,7 +175,9 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
 ### Look up a NeoForge method's Horizon equivalent
 
 1. `PORTING.md` already answers every name the jar references.
-2. For another name, search the hook declarations for it:
+2. For another name, run `horizon-mod-porter api <name>` (a hook, host method, Part method, type, `Owner::method` or the NeoForge name): it prints the signature
+   and doc comment from the CURRENT Horizon checkout and is the authoritative reference (the generated `api-map.md`/`host-methods.md` are pinned to the rev at their top). Without
+   it, search the hook declarations for it:
    `grep -rn "neoforge = \".*ServerTickEvent" crates/horizon-mod-vocab/src/hooks` in a Horizon checkout
    (or GitHub code search in `KubePixel/horizon`). The `fn` after the match is the hook; its doc comment
    says when it fires, which side, and how to cancel or answer.
@@ -194,10 +198,10 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
   ```
 - `cargo test` runs the unit and fixture tests. `cargo test -- --ignored` also `cargo check`s generated
   crates against `HORIZON_SRC` (default `../horizon-src`) and downloads Vineflower.
-- Moving to a newer Horizon: update the `rev` in `Cargo.toml` and `src/horizon_rev.txt`, build any crate
+- Moving to a newer Horizon: update the `rev` in `Cargo.toml` and `src/horizon_rev.txt` (it must be a commit on `KubePixel/horizon`), build any crate
   that depends on `horizon-mod-api` from that checkout, then
-  `cargo run --example snapshot_hooks -- <checkout> <target>/debug/build/horizon-mod-vocab-*/out/mod_api_generated.rs`
-  and run `cargo test -- --ignored every_hook_stub_cargo_checks`. Not done yet: remapping Forge 1.20.1-1.20.4
+  `cargo run --example snapshot_hooks -- <checkout> <target>/debug/build/horizon-mod-vocab/*/out/mod_api_generated.rs` (the newest one)
+  and run `cargo test -- --ignored every_hook_stub_cargo_checks`. `python tools/gen_api_map.py <checkout>` pins the same rev at the top of the docs; a test checks they agree. Not done yet: remapping Forge 1.20.1-1.20.4
   SRG and Fabric intermediary names to Mojang names (it needs downloaded mappings with pinned hashes).
 - Commits: plain messages, no co-author trailers.
 - After moving to a newer Horizon, regenerate the API map: `python tools/gen_api_map.py <horizon-src>` and commit `docs/porting/`.

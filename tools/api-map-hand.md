@@ -1,3 +1,14 @@
+**First lookup for ANY signature: `horizon-mod-porter api <query>`** (`api animate_tick`, `api BlockPart::use_on`, `api LevelRef`,
+`api Compound`, `api addHitEffects`). It reads the CURRENT Horizon checkout (`HORIZON_SRC` or `../horizon-src`) and prints the doc
+comment, `file:line` and the exact signature (the compiled `mod_api_generated.rs`, with the event structs, when it is newer than the
+sources). The tables below are generated from the pinned rev named at the top and can lag a newer checkout; `api` cannot.
+Without the tool: `grep -rn "fn <name>" <horizon-src>/crates/horizon-mod-vocab/src` finds a declaration, and
+`ls -t <horizon-src>/target/debug/build/horizon-mod-vocab/*/out/mod_api_generated.rs | head -1` is the exact trait the mod implements.
+
+Renames to know (26.x): game rules are snake case (`doMobSpawning` is `spawn_mobs`, `doDaylightCycle` is `advance_time`,
+`doWeatherCycle` is `advance_weather`); `Direction` has no `name()`; `Compound` keys are `JavaString`; a block declaration's `sounds`
+is the id of a block whose sound type is used (`"minecraft:oak_planks"`), not a sound-type name.
+
 Everything here was used by a real port (Torchmaster, a Create slice). Names are the `mod_api` names; the shape of the
 call is shown with a generic example. If a name does not compile, `grep -rn "fn <name>" <horizon-src>/crates/horizon-mod-vocab/src`
 (or look it up in [host-methods.md](host-methods.md)). In every hook the `host` argument is a `ServerHost` (server, can write),

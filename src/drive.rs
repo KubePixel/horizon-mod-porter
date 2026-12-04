@@ -100,23 +100,36 @@ pub fn crate_tests(p: &Project, s: &Settings) -> Result<(), String> {
 }
 
 /// Builds the runner crate (rewriting its generated files first) and returns the executable.
+/// Every mod's runner builds in the one shared `s.target_dir`, so Horizon compiles once.
 pub fn build_runner(p: &Project, s: &Settings, profile: Profile) -> Result<PathBuf, String> {
     let horizon = s.horizon();
     kit::write_runner(&p.dir, &p.id, &p.version, &horizon)?;
-    // A checkout's own target folder already holds Horizon's dependencies, built with the same profiles.
-    let target = match &horizon {
-        Horizon::Path(src) => src.join("target"),
-        Horizon::Git => kit::kit_dir(&p.dir).join("runner/target"),
-    };
+    let target = &s.target_dir;
     let mut c = Command::new("cargo");
     c.arg("build")
         .args(profile.args())
         .arg("--manifest-path")
         .arg(kit::kit_dir(&p.dir).join("runner/Cargo.toml"))
-        .env("CARGO_TARGET_DIR", &target);
+        .env("CARGO_TARGET_DIR", target);
+    eprintln!("building the runner ({} profile) in {} (first build ~6-15 min, later 20-45 s); log: {}", profile.dir(), target.display(), p.test().join("build-runner.log").display());
     run_logged(c, &p.test().join("build-runner.log"), Duration::from_secs(7200))?;
     let exe = target.join(profile.dir()).join(format!("{}-runner{}", p.id, std::env::consts::EXE_SUFFIX));
     exe.is_file().then_some(exe.clone()).ok_or(format!("{} was not produced", exe.display()))
+}
+
+/// Pre-builds the runner's dependencies (Horizon itself) in the shared target folder, without
+/// the mod crate, so the first real `build` of every mod only compiles the mod.
+pub fn warm(p: &Project, s: &Settings, profile: Profile) -> Result<(), String> {
+    let horizon = s.horizon();
+    kit::write_runner(&p.dir, &p.id, &p.version, &horizon)?;
+    let mut c = Command::new("cargo");
+    c.arg("build")
+        .args(profile.args())
+        .arg("--manifest-path")
+        .arg(kit::kit_dir(&p.dir).join("runner/Cargo.toml"))
+        .args(["-p", "horizon-client", "-p", "horizon-mod-host", "-p", "horizon-mod-api", "-p", "horizon-mod-package"])
+        .env("CARGO_TARGET_DIR", &s.target_dir);
+    run_logged(c, &p.test().join("warm.log"), Duration::from_secs(7200))
 }
 
 /// Runner plus package under `<crate>/run/`.
@@ -147,6 +160,52 @@ pub struct ServerRun {
 
 const PROPERTIES: &str = "difficulty=peaceful\ngamemode=creative\nlevel-type=minecraft\\:flat\ngenerate-structures=false\nonline-mode=false\n\
     spawn-protection=0\nview-distance=6\nsimulation-distance=6\nserver-port=25590\nquery.port=25590\nenable-status=true\n";
+
+/// `PROPERTIES` with the setup directives' keys replaced (or added).
+fn properties(setup: &script::Setup) -> String {
+    let mut lines: Vec<String> = PROPERTIES.lines().map(str::to_owned).collect();
+    for (k, v) in &setup.props {
+        let line = format!("{k}={v}");
+        match lines.iter_mut().find(|l| l.split('=').next() == Some(k.as_str())) {
+            Some(l) => *l = line,
+            None => lines.push(line),
+        }
+    }
+    lines.join("\n") + "\n"
+}
+
+/// Why a server did not come up: the reason, the lines that look like the cause, the last 40 log lines.
+pub fn boot_failure(reason: &str, log: &[String], log_file: &Path) -> String {
+    // The loader's own "content not loaded: <file>: <why>" lines first (a bad content value), then flagged lines.
+    let root = |l: &String| {
+        let l = l.to_ascii_lowercase();
+        l.contains("horizon:") && ["not loaded", "unknown field", "invalid", "expected", "failed"].iter().any(|w| l.contains(w))
+    };
+    let mut causes: Vec<String> = log.iter().filter(|l| root(l)).map(|l| format!("  {l}")).collect();
+    causes.extend(crate::logscan::scan(log, &[], &[]).into_iter().map(|f| format!("  {}", f.line)));
+    causes.dedup();
+    causes.truncate(6);
+    let mut out = reason.to_owned();
+    if !causes.is_empty() {
+        out += &format!("\nlikely cause (first error lines):\n{}", causes.join("\n"));
+    }
+    out + &format!("\nlast 40 lines of the server log ({}):\n{}", log_file.display(), tail(log, 40))
+}
+
+/// None when `text` is in `log[from..]`; else why not, with the last lines of that output.
+pub fn expect_failure(log: &[String], from: usize, after: Option<&str>, text: &str) -> Option<String> {
+    let window = &log[from.min(log.len())..];
+    if window.iter().any(|l| l.contains(text)) {
+        return None;
+    }
+    let what = after.map_or("the start of the script".to_owned(), |c| format!("`{c}`"));
+    let last = if window.is_empty() {
+        "  (no output)".to_owned()
+    } else {
+        window[window.len().saturating_sub(8)..].iter().map(|l| format!("  {l}")).collect::<Vec<_>>().join("\n")
+    };
+    Some(format!("@expect {text:?}: not in the output since {what} (one command's output only; re-run the command for each @expect on a later burst). Last lines of that output:\n{last}"))
+}
 
 fn pipe_lines<R: std::io::Read + Send + 'static>(r: R, tx: mpsc::Sender<String>) {
     std::thread::spawn(move || {
@@ -213,16 +272,38 @@ fn start_server(p: &Project, resources: &Path, dir: &Path, home: &Path, boot_tim
     pipe_lines(child.stderr.take().unwrap(), tx);
     let stdin = child.stdin.take().unwrap();
     let mut live = Live { child, stdin, rx };
-    if !drain(&live.rx, log, boot_timeout, |l| l.contains("Done (")) {
-        let _ = live.child.kill();
-        let _ = fs::write(p.test().join("server.log"), log.join("\n"));
-        return Err(format!(
-            "the server did not print `Done (` within {boot_timeout:?}; log: {}\n{}",
-            p.test().join("server.log").display(),
-            tail(log, 20)
-        ));
-    }
-    Ok((live, start.elapsed()))
+    let (deadline, mut crashed) = (start + boot_timeout, None::<Instant>);
+    let reason = loop {
+        if let Ok(l) = live.rx.recv_timeout(Duration::from_millis(250)) {
+            let done = l.contains("Done (");
+            if crashed.is_none() && crate::logscan::scan(std::slice::from_ref(&l), &[], &[]).iter().any(|f| f.kind == crate::logscan::Kind::Crash) {
+                crashed = Some(Instant::now());
+            }
+            log.push(l);
+            if done {
+                return Ok((live, start.elapsed()));
+            }
+        }
+        if let Ok(Some(st)) = live.child.try_wait() {
+            while let Ok(l) = live.rx.try_recv() {
+                log.push(l);
+            }
+            if log.iter().any(|l| l.contains("Done (")) {
+                return Ok((live, start.elapsed()));
+            }
+            break format!("the server exited ({st}) after {:.0}s, before it printed `Done (`", start.elapsed().as_secs_f64());
+        }
+        if crashed.is_some_and(|t| t.elapsed() > Duration::from_secs(5)) {
+            break "the server crashed during start and did not exit".to_owned();
+        }
+        if Instant::now() > deadline {
+            break format!("the server did not print `Done (` within {boot_timeout:?}");
+        }
+    };
+    let _ = live.child.kill();
+    let file = p.test().join("server.log");
+    let _ = fs::write(&file, log.join("\n"));
+    Err(boot_failure(&reason, log, &file))
 }
 
 /// Sends `stop` and waits for the process; true when it exited with success.
@@ -241,6 +322,8 @@ fn stop_server(mut live: Live, log: &mut Vec<String>) -> bool {
 
 /// Starts the packaged dedicated server in `<crate>/test/server`, runs `steps`, stops it.
 pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Duration) -> Result<ServerRun, String> {
+    let (setup, steps) = script::split_setup(steps);
+    let steps = &steps[..];
     let resources = s.need_resources()?;
     if !p.exe().is_file() {
         return Err(format!("{} is missing: run `horizon-mod-porter build {}` first", p.exe().display(), p.dir.display()));
@@ -251,8 +334,9 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
     fs::create_dir_all(&home).map_err(|e| e.to_string())?;
     // The test folder accepts the EULA so the server can start; the user-facing package never does.
     fs::write(dir.join("eula.txt"), "eula=true\n").map_err(|e| e.to_string())?;
-    if !dir.join("server.properties").exists() {
-        fs::write(dir.join("server.properties"), PROPERTIES).map_err(|e| e.to_string())?;
+    // Directives rewrite the properties; without them a hand-edited file is kept.
+    if !dir.join("server.properties").exists() || !setup.props.is_empty() {
+        fs::write(dir.join("server.properties"), properties(&setup)).map_err(|e| e.to_string())?;
     }
     let crash_dir = dir.join("crash-reports");
     let before = fs::read_dir(&crash_dir).map(|d| d.count()).unwrap_or(0);
@@ -262,17 +346,29 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
     run.boot = Some(boot);
     run.clean_exit = true;
     let mut n = 0;
-    let mut since_expect = run.log.len();
+    for c in &setup.commands {
+        n += 1;
+        let (marker, from) = (format!("@@done{n}"), run.log.len());
+        writeln!(live.stdin, "{c}\nsay {marker}").and_then(|_| live.stdin.flush()).map_err(|e| format!("server stdin: {e}"))?;
+        drain(&live.rx, &mut run.log, Duration::from_secs(20), |l| l.contains(&marker) && !l.contains("say "));
+        if let Some(bad) = run.log[from..].iter().find(|l| crate::verify::looks_failed(l) && !l.contains("@@done")) {
+            run.failures.push(format!("setup `{c}` failed: {bad}"));
+        }
+    }
+    // `@expect` looks at the output since the previous command (`@wait` does not move the window).
+    let (mut window, mut after) = (0usize, None::<String>);
     for step in steps {
         match step {
             Step::Wait(sec) => {
                 drain(&live.rx, &mut run.log, Duration::from_secs_f64(*sec), |_| false);
             }
             Step::Expect(text) => {
-                if !run.log[since_expect..].iter().any(|l| l.contains(text.as_str())) {
-                    run.failures.push(format!("@expect {text:?}: not in the log since the previous @expect"));
+                run.failures.extend(expect_failure(&run.log, window, after.as_deref(), text));
+            }
+            Step::RejectSince(text) => {
+                if let Some(l) = run.log[window.min(run.log.len())..].iter().find(|l| l.contains(text.as_str())) {
+                    run.failures.push(format!("@reject-since {text:?}: found `{l}` in the output since {}", after.as_deref().unwrap_or("the start")));
                 }
-                since_expect = run.log.len();
             }
             Step::Reject(text) => {
                 if let Some(l) = run.log.iter().find(|l| l.contains(text.as_str())) {
@@ -280,15 +376,17 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                 }
             }
             Step::Restart => {
+                (window, after) = (run.log.len(), Some("@restart".to_owned()));
                 run.clean_exit &= stop_server(live, &mut run.log);
                 (live, _) = start_server(p, resources, &dir, &home, boot_timeout, &mut run.log)?;
-                since_expect = run.log.len();
             }
             Step::Shot(_) | Step::Click(..) | Step::Key(_) => return Err("@shot, @click and @key are for client scripts".into()),
+            Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => unreachable!("split_setup took them"),
             Step::Cmd(c) => {
                 n += 1;
                 let marker = format!("@@done{n}");
                 let from = run.log.len();
+                (window, after) = (from, Some(c.clone()));
                 writeln!(live.stdin, "{c}\nsay {marker}").and_then(|_| live.stdin.flush()).map_err(|e| format!("server stdin: {e}"))?;
                 // The marker answers after everything the command printed.
                 drain(&live.rx, &mut run.log, Duration::from_secs(20), |l| l.contains(&marker) && !l.contains("say "));
@@ -391,4 +489,43 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     }
     let _ = fs::write(p.test().join("client.log"), run.log.join("\n"));
     Ok(run)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lines(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn expect_sees_only_its_window_and_says_what_it_saw() {
+        let log = lines(&["old: Dump End", "cmd output A", "cmd output B"]);
+        assert!(expect_failure(&log, 1, Some("dump"), "output B").is_none());
+        let why = expect_failure(&log, 1, Some("dump"), "Dump End").unwrap();
+        assert!(why.contains("since `dump`") && why.contains("cmd output B") && !why.contains("old:"), "{why}");
+        assert!(expect_failure(&log, 3, None, "x").unwrap().contains("(no output)"));
+    }
+
+    #[test]
+    fn a_boot_failure_names_the_cause_and_the_last_40_lines() {
+        let mut log = lines(&["noise first"]);
+        log.push("Horizon: mod tm content not loaded: data/tm/horizon/block/a.json: unknown field `sounds`".into());
+        log.push("[10:00:01] [Server thread/ERROR]: consequence".into());
+        log.extend((0..60).map(|i| format!("line {i}")));
+        let m = boot_failure("the server exited (exit code: 1) after 8s, before it printed `Done (`", &log, Path::new("server.log"));
+        assert!(m.contains("exited") && m.contains("likely cause") && m.contains("unknown field `sounds`"));
+        assert!(m.find("unknown field `sounds`") < m.find("consequence"), "{m}");
+        assert!(m.contains("line 59") && !m.contains("noise first") && !m.contains("line 10\n"), "{m}");
+    }
+
+    #[test]
+    fn directives_change_the_default_properties() {
+        let (setup, _) = script::split_setup(&script::parse("@world normal\n@difficulty hard\n@property spawn-animals true\n").unwrap());
+        let text = properties(&setup);
+        assert!(text.contains("level-type=minecraft\\:normal") && !text.contains("flat"));
+        assert!(text.contains("difficulty=hard") && !text.contains("peaceful"));
+        assert!(text.contains("spawn-animals=true") && text.contains("online-mode=false"));
+    }
 }

@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `58f3fd64a1` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -394,6 +394,8 @@ Generated from Horizon `58f3fd64a1` by `python tools/gen_api_map.py`; do not edi
 | `entity_set_rotation` | server | Turns the entity to `yaw` and `pitch` in degrees (`Entity.setYRot`, `setXRot`): |
 | `entity_set_head_yaw` | server | Turns a mob's head to `yaw` (`Entity.setYHeadRot`); its body follows as its AI turns it. |
 | `entity_push` | server | Adds `delta` to the entity's velocity (`Entity.push`, `addDeltaMovement`). |
+| `entity_move_by` | server | Moves the entity by `delta` as `Entity.move(MoverType.SELF, delta)` does, for any entity the game simulates and for players on the server: |
+| `entity_set_on_ground` | server | Sets the entity's ground flag (`Entity.setOnGround`) for the kinds that keep one and for players on the server. |
 | `entity_set_collision_exclusions` | server | Sets the player's collision exclusions, boxes of its own level (`[min_x, min_y, min_z, max_x, max_y, max_z]`) in which that level's blocks don't stop it: |
 | `entity_discard` | server | Removes the entity with no death and no loot (`Entity.discard`): |
 | `entity_remove` | server | Removes the entity for `reason` (`Entity.remove`): |

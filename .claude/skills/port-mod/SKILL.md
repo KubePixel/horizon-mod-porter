@@ -15,7 +15,7 @@ Knowledge base: `docs/porting/` (`api-map.md`, `cookbook.md`, `pitfalls.md`, `ho
    (`--decompile --translate` only if the user asked for it and gave no source: it also writes the annotated pre-translation `out/<modid>/src/ported/` and `TRANSLATION.md`). Crate: `out/<modid>/`. A zip of several mods: one crate each;
    run the **pack flow** (below) instead of the single-mod flow.
    A mod with no Java classes of its own is the **data lane**: spawn `content-fixer`, then `port-verifier`, and stop (no plan).
-2. **Plan.** Spawn `port-planner` for the mod (it splits units by package/subsystem with `TRANSLATION.md`; the top unmapped APIs there are mapped in `docs/porting/java-map.tsv` or sent to `gap-reporter` first); if PORTING.md lists Mixins, spawn `mixin-porter` first or right after (its routing table goes into PLAN.md); an
+2. **Plan.** (Optional for a port of 5 units or fewer: skip PLAN.md and port directly with one worker; the scenarios still get written.) Spawn `port-planner` for the mod (it splits units by package/subsystem with `TRANSLATION.md`; the top unmapped APIs there are mapped in `docs/porting/java-map.tsv` or sent to `gap-reporter` first); if PORTING.md lists Mixins, spawn `mixin-porter` first or right after (its routing table goes into PLAN.md); an
    unported library the planner names goes to `library-porter` before the dependent's units start. It writes `out/<modid>/PLAN.md` (a units table with `depends`, files touched, status) and
    `scenarios/`. Read the table. If two units share a file, fix the plan before going on.
 3. **Work.** Run units whose `depends` are all `done`:

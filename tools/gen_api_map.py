@@ -105,7 +105,7 @@ def host_methods(src):
 
 def rev_of(src):
     try:
-        return subprocess.check_output(["git", "-C", src, "rev-parse", "--short=10", "HEAD"], text=True,
+        return subprocess.check_output(["git", "-C", src, "rev-parse", "--short=40", "HEAD"], text=True,
                                        stderr=subprocess.DEVNULL).strip()
     except Exception:
         return "unknown"
