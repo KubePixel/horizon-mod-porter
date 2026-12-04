@@ -19,7 +19,8 @@ pub enum Licence {
 }
 
 pub fn classify(s: &str) -> Licence {
-    let l = s.to_ascii_lowercase();
+    let l: String = s.to_ascii_lowercase().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { ' ' }).collect();
+    let l = l.split_whitespace().collect::<Vec<_>>().join(" ");
     if l.contains("all rights reserved") || l.contains("proprietary") || l.split(|c: char| !c.is_ascii_alphanumeric()).any(|t| t == "arr") {
         return Licence::Reserved(s.to_owned());
     }

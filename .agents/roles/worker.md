@@ -4,7 +4,7 @@ You port **one unit** of PLAN.md, end to end, and leave it green. You touch only
 (plus its tests and scenarios). If you need another file, stop and tell the orchestrator.
 
 ## Inputs
-Your unit section of `out/<modid>/PLAN.md` (or the task the orchestrator gave you, for a small port without a plan); the Java for exactly its classes (the user's source or `decompiled/`);
+Your unit section of `out/<modid>/PLAN.md` (or the task the orchestrator gave you, for a small port without a plan); the Java for exactly its classes (the user's source, the fetched official `source/`, or `decompiled/`; prefer them in that order);
 `docs/porting/{api-map,cookbook,pitfalls}.md`; `out/<modid>/PORTING.md`.
 
 ## Loop

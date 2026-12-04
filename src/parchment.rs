@@ -272,8 +272,14 @@ pub fn apply_source(idx: &Index, text: &str) -> (String, Stats) {
             slot += w;
         }
         let mut idents: Vec<tree_sitter::Node> = vec![];
+        // names that can clash or be renamed: not `x.field` or `x.method()` member names
         walk(m, &mut |n| {
-            if n.kind() == "identifier" {
+            let member = n.parent().is_some_and(|p| {
+                (p.kind() == "field_access" && p.child_by_field_name("field") == Some(n))
+                    || (p.kind() == "method_invocation" && p.child_by_field_name("name") == Some(n))
+                    || p.kind() == "method_reference"
+            });
+            if n.kind() == "identifier" && !member {
                 idents.push(n);
             }
         });
@@ -292,15 +298,7 @@ pub fn apply_source(idx: &Index, text: &str) -> (String, Stats) {
                 continue;
             }
             for id in idents.iter().filter(|n| &src[n.byte_range()] == old) {
-                let p = id.parent();
-                let member = p.is_some_and(|p| {
-                    (p.kind() == "field_access" && p.child_by_field_name("field") == Some(*id))
-                        || (p.kind() == "method_invocation" && p.child_by_field_name("name") == Some(*id))
-                        || (p.kind() == "method_reference")
-                });
-                if !member {
-                    edits.push(Edit { at: id.start_byte(), end: id.end_byte(), text: newname.clone() });
-                }
+                edits.push(Edit { at: id.start_byte(), end: id.end_byte(), text: newname.clone() });
             }
             renamed.push((pos, newname.clone()));
             st.params += 1;
