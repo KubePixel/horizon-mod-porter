@@ -158,3 +158,73 @@ mod tests {
         assert!(!fabric("ServerTickEvents").is_empty());
     }
 }
+
+/// Hopper-derived event table (`docs/porting/event-map.tsv`): Fabric event fields and NeoForge event classes to hooks.
+/// Provenance is its last column; the hooks were checked against the Horizon fork when it was generated.
+const EVENT_MAP: &str = include_str!("../docs/porting/event-map.tsv");
+
+fn event_rows(loader: &str) -> impl Iterator<Item = (&'static str, &'static str, &'static str)> + '_ {
+    EVENT_MAP.lines().filter(|l| !l.starts_with('#')).filter_map(move |l| {
+        let mut f = l.split('\t');
+        (f.next()? == loader).then_some(())?;
+        Some((f.next()?, f.next()?, f.next()?))
+    })
+}
+
+/// The hook of a Fabric event field (`ServerTickEvents`, `END_SERVER_TICK`): the hook catalog's Fabric
+/// counterparts first, then the event table.
+pub fn fabric_event(class: &str, field: &str) -> Option<String> {
+    let full = format!("{class}.{field}");
+    all()
+        .find(|h| h.fabric.split(',').any(|f| f == full))
+        .map(|h| h.name.to_owned())
+        .or_else(|| event_rows("fabric").find(|(c, m, _)| *c == class && *m == field).map(|(_, _, h)| h.to_owned()))
+}
+
+/// The hook of a NeoForge event class written `ClientTickEvent.Post` or `Post`, from the event table (unique answer only).
+pub fn neoforge_event(class: &str) -> Option<String> {
+    let class = class.replace('$', ".");
+    let mut hits: Vec<&str> = event_rows("neoforge")
+        .filter(|(c, m, _)| m.is_empty() && (*c == class || c.ends_with(&format!(".{class}"))))
+        .map(|(_, _, h)| h)
+        .collect();
+    hits.dedup();
+    (hits.len() == 1).then(|| hits[0].to_owned())
+}
+
+/// `Class.FIELD.register(` calls in a body of Java: (`Class.FIELD`, hook) for each Fabric event the tables know.
+pub fn registrations(body: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = vec![];
+    for (i, _) in body.match_indices(".register(") {
+        let head = &body[..i];
+        let start = head.rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')).map_or(0, |p| p + 1);
+        let path: Vec<&str> = head[start..].split('.').collect();
+        if let [.., class, field] = path[..]
+            && !field.is_empty()
+            && field.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+            && let Some(h) = fabric_event(class, field)
+            && !out.iter().any(|(_, x)| *x == h)
+        {
+            out.push((format!("{class}.{field}"), h));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod event_tests {
+    use super::*;
+
+    #[test]
+    fn fabric_registrations_find_hooks() {
+        let r = registrations("ClientTickEvents.END_CLIENT_TICK.register(client -> { x(); }); Foo.BAR.register(a);");
+        assert_eq!(r, [("ClientTickEvents.END_CLIENT_TICK".to_string(), "client_tick_post".to_string())]);
+        assert!(registrations("list.register(x)").is_empty());
+    }
+
+    #[test]
+    fn neoforge_events_from_the_table() {
+        assert_eq!(neoforge_event("ClientTickEvent.Post").as_deref(), Some("client_tick_post"));
+        assert_eq!(neoforge_event("NoSuchEvent"), None);
+    }
+}

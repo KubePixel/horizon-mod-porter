@@ -271,6 +271,34 @@ pub fn override_answer(vanilla: &str, method: &str) -> Answer {
 pub fn mixin_hooks(target: &str, method: &str, at: &str) -> Vec<&'static str> {
     let class = target.rsplit('/').next().unwrap_or(target);
     let head = at.contains("HEAD");
+    let built_in = built_in_mixin_hooks(class, method, head);
+    if !built_in.is_empty() {
+        return built_in;
+    }
+    mixin_table().get(&(class, method)).into_iter().flatten().filter_map(|h| hooks::get(h).map(|k| k.name)).collect()
+}
+
+type MixinTable = std::collections::HashMap<(&'static str, &'static str), Vec<&'static str>>;
+
+/// `docs/porting/mixin-map.tsv` (imported from Hopper, see THIRD-PARTY-NOTICES.md): (target class, method) to hooks.
+fn mixin_table() -> &'static MixinTable {
+    static T: std::sync::OnceLock<MixinTable> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut m = MixinTable::new();
+        for l in include_str!("../docs/porting/mixin-map.tsv").lines().filter(|l| !l.starts_with('#')) {
+            let mut f = l.split('\t');
+            if let (Some(c), Some(meth), Some(h)) = (f.next(), f.next(), f.next()) {
+                let v = m.entry((c, meth)).or_default();
+                if !v.contains(&h) {
+                    v.push(h);
+                }
+            }
+        }
+        m
+    })
+}
+
+fn built_in_mixin_hooks(class: &str, method: &str, head: bool) -> Vec<&'static str> {
     match (class, method) {
         ("MinecraftServer", "tickServer") => vec!["server_tick"],
         ("TitleScreen" | "Screen", "init") if head => vec!["screen_init_pre"],
@@ -412,5 +440,17 @@ mod tests {
         assert!(matches!(override_answer(b, "onPlace"), Answer::Hook(["on_block_state_change"])));
         assert!(matches!(override_answer(b, "animateTick"), Answer::None(_)));
         assert_eq!(mixin_hooks("net/minecraft/server/MinecraftServer", "tickServer", "TAIL"), ["server_tick"]);
+    }
+}
+
+#[cfg(test)]
+mod mixin_table_tests {
+    use super::*;
+
+    #[test]
+    fn the_hopper_table_adds_targets_and_the_built_in_ones_win() {
+        assert_eq!(mixin_hooks("net/minecraft/world/entity/projectile/arrow/AbstractArrow", "onHitEntity", ""), ["projectile_impact"]);
+        assert_eq!(mixin_hooks("net/minecraft/world/entity/Entity", "tick", "HEAD"), ["entity_tick_pre"]);
+        assert!(mixin_hooks("a/b/NoSuch", "nothing", "").is_empty());
     }
 }

@@ -2,6 +2,10 @@
 use std::collections::HashMap;
 
 const SEED: &str = include_str!("../../docs/porting/java-map.tsv");
+/// Rows imported from Hopper (MIT, see THIRD-PARTY-NOTICES.md), verified against the Horizon fork; loaded before the seed so ours win.
+const HOPPER: &str = include_str!("../../docs/porting/java-map.hopper.tsv");
+/// Hopper hints whose name or arguments could not be checked.
+const HOPPER_UNVERIFIED: &str = include_str!("../../docs/porting/java-map.hopper.unverified.tsv");
 /// Guesses not checked against the Horizon API: used only as a hint in the todo text.
 const UNVERIFIED: &str = include_str!("../../docs/porting/java-map.unverified.tsv");
 
@@ -64,8 +68,10 @@ impl JavaMap {
     /// The seed table, then each extra file (later rows override earlier ones).
     pub fn load(extra: &[String]) -> JavaMap {
         let mut m = JavaMap::default();
+        m.add(HOPPER);
         m.add(SEED);
         m.add_hints(UNVERIFIED);
+        m.add_hints(HOPPER_UNVERIFIED);
         for t in extra {
             m.add(t);
         }
@@ -295,5 +301,18 @@ mod tests {
     fn later_rows_override() {
         let m = JavaMap::load(&["call\tString\tlength\t0\t$0.chars().count() as i32\tint\t".to_string()]);
         assert_eq!(m.call("String", "length", 0).unwrap().template, "$0.chars().count() as i32");
+    }
+}
+
+#[cfg(test)]
+mod hopper_tests {
+    use super::*;
+
+    #[test]
+    fn our_rows_beat_hopper_and_hopper_fills_gaps() {
+        let m = JavaMap::load(&[]);
+        // a row of ours that Hopper also maps (differently): ours stays
+        assert_eq!(m.call("Player", "isCreative", 0).unwrap().template, "$0.is_creative(host)");
+        assert!(m.rows > 700, "hopper rows are loaded: {}", m.rows);
     }
 }

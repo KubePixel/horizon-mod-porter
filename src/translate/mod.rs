@@ -591,7 +591,13 @@ fn hook_note(route: &str, mname: &str, annotations: &str, first_param_type: &str
         let hit = crate::hooks::all().find(|h| h.neoforge.split(',').any(|n| n == e || n.ends_with(&format!(".{e}")) || n == short || n.ends_with(&format!(".{short}"))));
         return match hit {
             Some(h) => (Some(format!("hook `{}` ({}): {}", h.name, h.side, h.signature)), None, vec![h.name.to_string()]),
-            None => (None, Some(format!("event:{e}")), vec![]),
+            None => match crate::hooks::neoforge_event(e) {
+                Some(h) => {
+                    let sig = crate::hooks::get(&h).map_or(String::new(), |k| format!(" ({}): {}", k.side, k.signature));
+                    (Some(format!("hook `{h}`{sig}")), None, vec![h])
+                }
+                None => (None, Some(format!("event:{e}")), vec![]),
+            },
         };
     }
     if let Some(p) = family_path(route) {
@@ -1439,7 +1445,20 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     }
                     // the override / listener note
                     let first_p = m.child_by_field_name("parameters").and_then(|p| kids(p).first().and_then(|f| f.child_by_field_name("type"))).map(|x| t(x).to_string()).unwrap_or_default();
-                    let (note, miss, hnames) = if is_ctor { (None, None, vec![]) } else { hook_note(rt, jname, md, &first_p) };
+                    let (mut note, miss, mut hnames) = if is_ctor { (None, None, vec![]) } else { hook_note(rt, jname, md, &first_p) };
+                    // `X.EVENT.register(lambda)` (Fabric): the hook it stands for, with this method as the candidate
+                    if let (false, Some(b)) = (is_ctor, body) {
+                        for (ev, h) in crate::hooks::registrations(t(b)) {
+                            let sig = crate::hooks::get(&h).map_or(String::new(), |k| format!(" ({}): {}", k.side, k.signature));
+                            note = Some(match note {
+                                Some(n) => format!("{n}; Fabric event `{ev}` -> hook `{h}`{sig}"),
+                                None => format!("Fabric event `{ev}` -> hook `{h}`{sig}"),
+                            });
+                            if !hnames.contains(&h) {
+                                hnames.push(h);
+                            }
+                        }
+                    }
                     let mut s = String::new();
                     if let Some(nt) = note {
                         s.push_str(&format!("    //~ horizon: {nt}\n"));
