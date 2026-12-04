@@ -72,7 +72,9 @@ fn api(args: Vec<String>) -> Result<(), String> {
     let query = query.ok_or("what? e.g. `api animate_tick`, `api BlockPart::use_on`, `api LevelRef`, `api addHitEffects`")?;
     let s = horizon_mod_porter::settings::Settings::resolve(std::path::Path::new("."), &over);
     let src = s.horizon_src.ok_or("no Horizon checkout: pass --horizon-src, set HORIZON_SRC, or put a horizon-src beside the project")?;
-    print!("{}", horizon_mod_porter::api::run(&src, &query)?);
+    // The kit's shared target folder holds the compiled API (host methods of `LevelRef`...) when the checkout has no build of its own.
+    let extra = [s.target_dir.clone(), "out/.target".into(), ".target".into()];
+    print!("{}", horizon_mod_porter::api::run_in(&src, &query, &extra)?);
     Ok(())
 }
 

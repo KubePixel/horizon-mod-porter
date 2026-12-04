@@ -249,15 +249,16 @@ fn mtime(p: &Path) -> Option<SystemTime> {
 /// The newest compiled `mod_api_generated.rs` under the checkout's `target/`, if it is newer than
 /// every vocabulary source file (otherwise it describes an older API).
 pub fn fresh_generated(src: &Path, vocab: &[PathBuf]) -> Option<PathBuf> {
-    fresh_generated_file(src, vocab, "mod_api_generated.rs")
+    fresh_generated_file(&[src.join("target")], vocab, "mod_api_generated.rs")
 }
 
 /// The same for any file the vocabulary's build writes (`mod_api_generated_host.rs` holds the
 /// `impl LevelRef { ... }` host methods).
-pub fn fresh_generated_file(src: &Path, vocab: &[PathBuf], name: &str) -> Option<PathBuf> {
+/// `targets` are cargo target folders (the checkout's `target/`, the kit's shared `.target/`).
+pub fn fresh_generated_file(targets: &[PathBuf], vocab: &[PathBuf], name: &str) -> Option<PathBuf> {
     let newest_src = vocab.iter().filter_map(|f| mtime(f)).max()?;
     let mut files = vec![];
-    for profile in fs::read_dir(src.join("target")).into_iter().flatten().flatten() {
+    for profile in targets.iter().flat_map(|t| fs::read_dir(t).into_iter().flatten().flatten()) {
         let build = profile.path().join("build");
         for krate in fs::read_dir(&build).into_iter().flatten().flatten() {
             if !krate.file_name().to_string_lossy().starts_with("horizon-mod-vocab") {
@@ -272,6 +273,11 @@ pub fn fresh_generated_file(src: &Path, vocab: &[PathBuf], name: &str) -> Option
 }
 
 pub fn load(src: &Path) -> Result<Vec<Item>, String> {
+    load_in(src, &[])
+}
+
+/// [`load`], also looking for the compiled API in the `extra` target folders (the kit's shared one).
+pub fn load_in(src: &Path, extra: &[PathBuf]) -> Result<Vec<Item>, String> {
     let vocab_dir = src.join("crates/horizon-mod-vocab/src");
     if !vocab_dir.is_dir() {
         return Err(format!("{} is not a Horizon checkout (no crates/horizon-mod-vocab/src); set HORIZON_SRC or --horizon-src", src.display()));
@@ -280,8 +286,9 @@ pub fn load(src: &Path) -> Result<Vec<Item>, String> {
     rs_files(&vocab_dir, &mut files);
     files.sort();
     let mut items = vec![];
+    let targets: Vec<PathBuf> = std::iter::once(src.join("target")).chain(extra.iter().cloned()).collect();
     for name in ["mod_api_generated.rs", "mod_api_generated_host.rs"] {
-        if let Some(g) = fresh_generated_file(src, &files, name) {
+        if let Some(g) = fresh_generated_file(&targets, &files, name) {
             let text = fs::read_to_string(&g).map_err(|e| format!("{}: {e}", g.display()))?;
             items.extend(scan_source(&text, &format!("{} (compiled API)", g.file_name().unwrap().to_string_lossy()), true));
         }
@@ -386,7 +393,7 @@ pub fn listing(items: &[Item], query: &str) -> Option<String> {
     for (o, v) in &groups {
         out += &format!("== {o} ({} methods)\n", v.len());
         for it in v {
-            let sig = it.text.split_whitespace().collect::<Vec<_>>().join(" ").replace("( ", "(").replace(" )", ")").replace(" ,", ",").replace(" : ", ": ").replace("& ", "&").replace("< ", "<").replace(" >", ">");
+            let sig = it.text.split('{').next().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").replace("( ", "(").replace(" )", ")").replace(" ,", ",").replace(" : ", ": ").replace("& ", "&").replace("< ", "<").replace(" >", ">");
             let doc = it.doc.lines().next().unwrap_or("").trim();
             out += &format!("  {sig}{}\n", if doc.is_empty() { String::new() } else { format!("   // {doc}") });
         }
@@ -429,7 +436,12 @@ pub fn answer(items: &[Item], query: &str, max: usize) -> String {
 
 /// Prints the answer for `query` from the checkout at `src`.
 pub fn run(src: &Path, query: &str) -> Result<String, String> {
-    let mut items = load(src)?;
+    run_in(src, query, &[])
+}
+
+/// [`run`] with extra cargo target folders to find the compiled API in.
+pub fn run_in(src: &Path, query: &str, extra: &[PathBuf]) -> Result<String, String> {
+    let mut items = load_in(src, extra)?;
     if find(&items, query).is_empty() {
         items = load_core(src);
     }
