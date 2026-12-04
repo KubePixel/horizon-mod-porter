@@ -37,9 +37,9 @@ Gaps known up front: <list or none>
 
 ## Units
 
-| id | name | depends | java (classes) | rust files touched | status |
-|----|------|---------|----------------|--------------------|--------|
-| u0 | plumbing | - | ... | src/state.rs, src/config.rs | todo |
+| id | name | kind | depends | java (classes) | rust files touched | status |
+|----|------|------|---------|----------------|--------------------|--------|
+| u0 | plumbing | logic | - | ... | src/state.rs, src/config.rs | todo |
 
 ## u0 plumbing
 **Port:** one paragraph, behaviour to reproduce, numbers included.
@@ -51,6 +51,20 @@ Gaps known up front: <list or none>
 
 Create `out/<modid>/scenarios/<unit>.server` and `.client` files as part of the plan, in the format of
 `docs/porting/cli-contract.md`.
+
+## Hand-offs to specialists (write them into the plan)
+- **Libraries**: read `docs/porting/libraries.md`. A needed library with status `ported`/`partial` is a dependency of the mod (note the surface and how to call it);
+  `not ported` is a unit `blocked by <lib>` and a request to `library-porter`, never a re-port inside this mod.
+- **Mixins**: if PORTING.md lists Mixins, add the table "Mixin routing" (filled by `mixin-porter`) and give each routed mixin to a unit. Gaps from it follow step 3.
+- **Gaps**: mark them now (`gap-reporter` writes the entry, `gap-implementer` builds it in the Horizon fork when the user has a checkout); the unit carries its
+  workaround and does not wait.
+- **Unit owner**: add `kind` to every unit: `logic` (worker), `client` (client-specialist), `content` (content-fixer), or `mixed` (split it). Client drawing, screens,
+  keybinds, sounds are `client`; block/item/lang/recipe/tag/loot declarations are `content` and usually one early unit after plumbing.
+- A mod with no Java classes of its own is the **data lane**: no units, only `content-fixer` + `verify` (say so and stop).
+
+## Definition of done
+PLAN.md has the exact table (every unit: files, depends, kind, scenario files created), every Mixin and gap has a row, no two independent units share a file, every
+unit has a scenario that asserts something checkable (or a stated manual proxy), and libraries are resolved. Evidence: the files exist; you ran no build.
 
 ## Do not
 - Plan from the file list alone; read the classes. Do not over-split (a unit per class), nor under-split (one unit "everything").

@@ -57,21 +57,21 @@ subfolder per mod id (`<source>/<modid>/`).
 
 The goal: port the mod's **logic** quickly and mostly unattended, with evidence that it works. The same workflow runs in Claude Code
 (`/port-mod`, subagents in `.claude/agents/`) and Codex (this section; you play the roles yourself, or spawn one agent per role if your
-setup allows). **One source of truth for each role:** `.agents/roles/{planner,worker,verifier,gap-reporter}.md`. Knowledge base:
+setup allows). **One source of truth for each role:** `.agents/roles/*.md` (core: `planner`, `worker`, `verifier`, `gap-reporter`; specialists below). Knowledge base:
 `docs/porting/` (`api-map.md` Java to Horizon, `cookbook.md` recipes, `pitfalls.md` traps seen in real ports, `host-methods.md`,
-`cli-contract.md` for what `build|server|client|verify` do).
+`cli-contract.md` for what `build|server|client|verify` do, `libraries.md` for libraries already ported).
 
 1. **Convert.** `horizon-mod-porter convert <mod.jar> --source <java source> --out out` (add `--decompile` only if the user asks for it and
    has no source). The crate is `out/<modid>/`. Read `out/<modid>/PORTING.md`: identity, carried content, every referenced loader API with
    its Horizon answer, block declarations to check (marked guesses), recipe types, `c:` tags, Mixins and overrides, missing parts, checklist.
 2. **Plan** (role `planner`). Read the Java by feature and write `out/<modid>/PLAN.md`: independent **work units**, each with the Rust and data
    files it touches, its dependencies, and a verify scenario (`out/<modid>/scenarios/<unit>.server|client`). Units that touch the same file are
-   ordered or merged. Gaps (no Horizon route) are marked now.
+   ordered or merged. Gaps (no Horizon route) are marked now. Mixins go through `mixin-porter` first, libraries are looked up in `docs/porting/libraries.md`, and each unit has a `kind` (`logic`, `client`, `content`) that names its owner role.
 3. **Port the units** (role `worker`, one unit each). Map every Java call with `api-map.md`, follow `cookbook.md`, put pure rules in testable
    code, un-comment only the `//~ ` stubs you port, add unit tests, then `horizon-mod-porter build out/<modid>`, `cargo test`, and the unit's
    scenarios with `horizon-mod-porter server|client out/<modid> <script>` until green. Independent units may run in parallel (separate git
    worktrees, separate `CARGO_TARGET_DIR`); dependent ones in order. A missing Horizon API goes to role `gap-reporter`: a `GAPS.md` entry with the
-   exact hook or host method wanted and a workaround; never invented behaviour.
+   exact hook or host method wanted and a workaround; never invented behaviour. `gap-implementer` then builds it in the user's Horizon fork when they have one.
 4. **Verify** (role `verifier`). `horizon-mod-porter verify out/<modid>` builds, runs every scenario and writes `VERIFY.md` (exit code non-zero on
    any failure). Open the screenshots and read the server output; file each failure in `ISSUES.md` with expected, seen, evidence and suspect.
 5. **Loop.** Workers fix the open issues, verify again. Stop when verify passes, or only gap-caused issues remain, or an issue survived 5 rounds
@@ -80,6 +80,42 @@ setup allows). **One source of truth for each role:** `.agents/roles/{planner,wo
    0% without a screenshot), the `VERIFY.md` verdict, `GAPS.md` (one line each), approximations, what was not verified. Tick `PORTING.md`.
 7. **Play it.** `horizon-launcher native-build out/<modid> --instance <instance> --trust-native-code`, then compare with the original.
    `cargo horizon-mod update` moves the `[native]` pin.
+
+### Specialists and hand-offs
+
+Roles never spawn each other; each ends its report with `NEXT:` lines and the orchestrator (the `/port-mod` main session, or you in Codex) starts the next role.
+
+| Role | Does | Gets work from | Hands off to |
+|---|---|---|---|
+| `triage` | effort estimate and lane per mod (`data`, `small`, `medium`, `large`) | convert output | `pack-orchestrator`, the user |
+| `pack-orchestrator` | many mods: order by dependency, parallel with a build cap, `PACK.md`, keeps going past failures | `triage` | per mod: the flow below; libraries first |
+| `library-porter` | ports a shared library once, row in `docs/porting/libraries.md` | planner (unported library), pack order | dependents depend on it |
+| `mixin-porter` | routes each Mixin: hook / Part / host method / data / attachment / native route / gap | planner (PORTING.md lists Mixins) | workers (routed units), `gap-reporter` |
+| `content-fixer` | block declarations, models, lang, recipes, tags, loot: fast loop on `VERIFY.md` | planner (`content` units), verifier | verifier |
+| `client-specialist` | renderers, models, overlays, particles, screens/menus, keybinds, sounds; opens its screenshots | planner (`client` units), verifier | verifier |
+| `gap-reporter` | writes the `GAPS.md` entry and the workaround | worker, mixin-porter, client-specialist | `gap-implementer` |
+| `gap-implementer` | builds the API in the user's Horizon fork (own worktree, branch handed back, never pushed) | `gap-reporter` | the worker removes the workaround after the user merges |
+
+A **data-only mod** (no Java classes of its own) skips planning: `convert`, `content-fixer`, `verify`. The user's Horizon fork path comes from them (default
+`../horizon-src`); without one, gaps are only written down.
+
+### Definition of done and evidence
+
+Every role has a "Definition of done" in its file. The evidence kinds, weakest to strongest: *compiled* (proves nothing about behaviour), *unit test* (pure rules,
+the Java's numbers), *server run* (a scenario's `@expect` lines or output), *screenshot* (opened and described). A claim without its evidence is written "not verified".
+Drawing is 0% without a screenshot; a unit is `done` only with tests plus its scenario; a pass is read from `VERIFY.md`, never from a worker's report.
+
+### Parallelism and build budget
+
+- **Shared target directories.** Each mod has one `CARGO_TARGET_DIR` (for example `out/.target/<modid>`), reused by its units and worktrees one at a time; two mods
+  never share one. Dependencies compile once per target dir, so more dirs cost disk and time: the cap below counts builds, not agents.
+- **`CARGO_BUILD_JOBS`.** Set it to about cores divided by the number of concurrent builds (default budget: 2 builds). Reading, planning, triage and
+  screenshots are not builds and may run freely.
+- **Never two builds of the same crate at once** (same target dir or same worktree): they block on the directory lock and waste the slot. Never build the Horizon
+  fork's game crate twice either; `cargo check -p <crate>` while working, the full build only to run a scenario.
+- **The 180 s foreground limit.** A shell call that may exceed it (build, `verify`, a server or client run) goes in the background; then wait for its completion
+  notice. Do not poll with `sleep` or `until` loops, and do not start the same build again while one runs.
+- One game client per machine at a time (ports, graphics memory); servers on distinct ports.
 
 Building against a local Horizon checkout: the commented `path` line in the crate's `Cargo.toml`, or
 `cargo check --config 'patch."https://github.com/KubePixel/horizon".horizon-mod-api.path="../horizon-src/crates/horizon-mod-api"'`.
