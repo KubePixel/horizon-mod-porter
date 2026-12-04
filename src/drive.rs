@@ -325,10 +325,17 @@ pub struct ClientRun {
 }
 
 fn ctl(ctl_exe: &Path, socket: &Path, cwd: &Path, home: &Path, args: &[&str], timeout: Duration) -> Result<Vec<String>, String> {
+    // `script --keep-going` exits 1 when a step failed; its replies say which.
+    let tolerate = args.contains(&"--keep-going");
     let log = socket.with_extension("ctl.out");
     let mut c = Command::new(ctl_exe);
     c.arg("--socket").arg(socket).args(args).current_dir(cwd).env("HORIZON_HOME", home).env("HORIZON_NO_AUDIO", "1");
-    run_logged(c, &log, timeout).map_err(|e| format!("horizon-ctl {}: {e}", args.first().unwrap_or(&"")))?;
+    match run_logged(c, &log, timeout) {
+        Err(e) if !(tolerate && e.starts_with("exit ")) => {
+            return Err(format!("horizon-ctl {}: {e}", args.first().unwrap_or(&"")));
+        }
+        _ => {}
+    }
     Ok(read_lines_lossy(&log))
 }
 
@@ -353,7 +360,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     }
     let _ = fs::remove_file(&socket);
     let ctl_script = script::ctl_script(steps, &shots)?;
-    let script_file = p.test().join("client-script.txt");
+    let script_file = kit::canon(&p.test()).map_err(|e| e.to_string())?.join("client-script.txt");
     fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
     let start = Instant::now();
     let res = resources.to_string_lossy().into_owned();

@@ -3,7 +3,7 @@
 use crate::{
     drive::{self, Profile},
     generate::Content,
-    logscan::{self, Kind},
+    logscan,
     scenario::{self, Subject},
     script,
     settings::{Project, Settings},
@@ -79,7 +79,8 @@ pub fn world_view(w: u32, h: u32) -> Rect {
 pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String> {
     fs::create_dir_all(p.test()).map_err(|e| e.to_string())?;
     let content = Content::read(&p.dir, &p.id);
-    let sc = scenario::generate(&content);
+    let givable = scenario::givable(&p.dir, &content);
+    let sc = scenario::generate(&content, &givable);
     let mut ns: Vec<String> = vec![p.id.clone()];
     ns.extend(content.blocks.iter().chain(&content.items).filter_map(|i| i.split_once(':').map(|x| x.0.to_owned())));
     ns.sort();
@@ -91,7 +92,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
         checks.push(skipped("crate tests", "--skip-tests"));
     } else {
         let r = drive::crate_tests(p, s);
-        checks.push(check("crate tests", r.is_ok(), r.err().unwrap_or_else(|| format!("`cargo test` passed (log: target/kit/test/cargo-test.log)")), t));
+        checks.push(check("crate tests", r.is_ok(), r.err().unwrap_or_else(|| "`cargo test` passed (log: target/kit/test/cargo-test.log)".to_string()), t));
     }
 
     let t = Instant::now();
@@ -209,7 +210,6 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
                 if finds.is_empty() { format!("{} log lines, none flagged (log: target/kit/test/client.log)", run.log.len()) } else { some(&lines, 25) },
                 t,
             ));
-            let _ = Kind::Crash;
         }
     }
     checks.extend(user_scenarios(p, s, &ns, o));

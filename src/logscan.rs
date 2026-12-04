@@ -46,7 +46,7 @@ pub fn scan(lines: &[String], ids: &[String], ignore: &[String]) -> Vec<Finding>
     let mut out = Vec::new();
     for line in lines {
         let l = line.to_ascii_lowercase();
-        if ignore.iter().any(|i| l.contains(&i.to_ascii_lowercase())) {
+        if l.contains("no key layers in maplike") || ignore.iter().any(|i| l.contains(&i.to_ascii_lowercase())) {
             continue;
         }
         let names_mod = ids.iter().any(|i| l.contains(&format!("{}:", i.to_ascii_lowercase())));

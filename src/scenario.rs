@@ -41,23 +41,39 @@ pub fn grid(i: usize) -> (i32, i32, i32) {
     (-11 + (i % 12) as i32 * 2, -60 + (i / 144) as i32 * 3, -11 + (i / 12 % 12) as i32 * 2)
 }
 
-pub fn generate(c: &Content) -> Scenario {
-    let mut s = Scenario { blocks: c.blocks.clone(), items: c.items.clone(), ..Scenario::default() };
+/// The ids a player can `give`: the mod's items and the blocks that have an item (`"item": false` has none).
+pub fn givable(dir: &Path, c: &Content) -> Vec<String> {
+    let mut v = c.items.clone();
+    for b in &c.blocks {
+        let (ns, path) = split(b);
+        let has_item = fs::read(dir.join(format!("data/{ns}/horizon/block/{path}.json")))
+            .ok()
+            .and_then(|x| serde_json::from_slice::<Value>(&x).ok())
+            .is_none_or(|j| j["item"] != Value::Bool(false));
+        if has_item && !v.contains(b) {
+            v.push(b.clone());
+        }
+    }
+    v
+}
+
+pub fn generate(c: &Content, givable: &[String]) -> Scenario {
+    let mut s = Scenario { blocks: c.blocks.clone(), items: givable.to_vec(), ..Scenario::default() };
     s.server = "# Generated smoke scenario: every block of the mod placed once.\n@wait 1\n".into();
     for (i, b) in c.blocks.iter().enumerate() {
         let (x, y, z) = grid(i);
         s.server += &format!("setblock {x} {y} {z} {b}\n");
     }
-    s.client = "# Generated smoke scenario: every block in front of the camera, then the items in the hotbar.\n\
-                tp 0.5 -60 0.5\nlook 0 0\n@wait 2\n"
+    s.client = "# Generated smoke scenario: every block in front of the camera on a stone stage high in the sky, then the items in the hotbar.\n\
+                tp 0.5 250 0.5\nfill -4 249 -4 4 249 8 minecraft:stone\ntime 6000\nlook 0 0\n@wait 2\n"
         .into();
     for b in &c.blocks {
         let name = format!("block_{}", slug(b));
-        s.client += &format!("setblock 0 -59 3 {b}\n@wait 1\n@shot {name}\n");
+        s.client += &format!("setblock 0 251 3 {b}\n@wait 1\n@shot {name}\n");
         s.shots.push(Shot { name, subject: Subject::Block(b.clone()) });
     }
-    s.client += "setblock 0 -59 3 minecraft:air\n";
-    for (n, chunk) in c.items.chunks(9).enumerate() {
+    s.client += "setblock 0 251 3 minecraft:air\n";
+    for (n, chunk) in givable.chunks(9).enumerate() {
         let name = format!("items_{}", n + 1);
         s.client += "command clear\n";
         for i in chunk {
@@ -175,7 +191,8 @@ mod tests {
 
     #[test]
     fn scenario_covers_every_registration() {
-        let s = generate(&content());
+        let c = content();
+        let s = generate(&c, &c.items);
         assert_eq!(s.shots.len(), 2 + 2);
         assert!(s.server.contains("setblock -11 -60 -11 m:a\n"));
         assert!(s.server.contains("setblock -9 -60 -11 m:b\n"));

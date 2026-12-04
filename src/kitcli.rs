@@ -112,6 +112,10 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             let run = drive::run_client(&p, &s, &st, &shots)?;
             run.replies.iter().for_each(|l| println!("{l}"));
             let mut bad = 0;
+            for l in run.replies.iter().filter(|l| verify::looks_failed(l)) {
+                eprintln!("FAIL: {l}");
+                bad += 1;
+            }
             for f in &run.shots {
                 let r = png_region(f)?;
                 println!("{}: {}", f.display(), if r.flagged { "MISSING TEXTURE" } else { "ok" });
