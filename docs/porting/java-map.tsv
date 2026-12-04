@@ -1,0 +1,275 @@
+# Java to Horizon mapping table used by `horizon-mod-porter translate`. Tab separated, one row per line.
+# kind	owner	name	arity	template	ret	note
+# kind `type`:  owner = Java simple type name, template = Rust type; arity = number of type arguments ($1..$n in the template).
+# kind `super`: owner extends/implements `name` (the call rows of the supertype apply to the subtype).
+# kind `call`:  owner.name with `arity` arguments (empty = any); template uses $0 (receiver), $1..$9 (arguments), $* (all arguments);
+#               `ret` = Java type of the result, so chained calls resolve. A static call has no $0. `new` is a constructor.
+# kind `field`: owner.name static field; template is the Rust expression.
+# The variable `host` in a template is the hook's host argument (`&mut dyn ServerHost`, `&dyn ClientHost`, a HostSide match).
+# Add rows when you learn a mapping; later rows override earlier ones; a crate-local `java-map.tsv` overrides this file.
+# --- std types
+type	String			String
+type	CharSequence			String
+type	Object			JavaType
+type	Integer			i32
+type	Long			i64
+type	Short			i16
+type	Byte			i8
+type	Float			f32
+type	Double			f64
+type	Boolean			bool
+type	Character			char
+type	Number			f64
+type	List		1	Vec<$1>
+type	ArrayList		1	Vec<$1>
+type	LinkedList		1	Vec<$1>
+type	Collection		1	Vec<$1>
+type	Iterable		1	Vec<$1>
+type	Deque		1	std::collections::VecDeque<$1>
+type	ArrayDeque		1	std::collections::VecDeque<$1>
+type	Queue		1	std::collections::VecDeque<$1>
+type	Set		1	std::collections::HashSet<$1>
+type	HashSet		1	std::collections::HashSet<$1>
+type	LinkedHashSet		1	std::collections::HashSet<$1>
+type	Map		2	std::collections::HashMap<$1, $2>
+type	HashMap		2	std::collections::HashMap<$1, $2>
+type	LinkedHashMap		2	std::collections::HashMap<$1, $2>
+type	Optional		1	Option<$1>
+type	UUID			String
+type	Supplier		1	Box<dyn Fn() -> $1>
+type	Function		2	Box<dyn Fn($1) -> $2>
+type	Consumer		1	Box<dyn Fn($1)>
+type	BiConsumer		2	Box<dyn Fn($1, $2)>
+type	Predicate		1	Box<dyn Fn($1) -> bool>
+type	Runnable			Box<dyn Fn()>
+# --- Minecraft value types with a Horizon form
+type	BlockPos			[i32; 3]
+type	Vec3			[f64; 3]
+type	Vec3i			[i32; 3]
+type	ItemStack			mod_api::ItemStack
+type	Direction			mod_api::Direction
+type	ResourceLocation			String
+type	Identifier			String
+type	InteractionResult			mod_api::InteractionResult
+# --- supertypes
+super	ServerLevel	Level
+super	ClientLevel	Level
+super	LevelAccessor	Level
+super	LevelReader	Level
+super	BlockGetter	Level
+super	ServerPlayer	Player
+super	LocalPlayer	Player
+super	Player	LivingEntity
+super	LivingEntity	Entity
+super	Mob	LivingEntity
+super	ItemEntity	Entity
+super	ArrayList	List
+super	LinkedList	List
+super	List	Collection
+super	Set	Collection
+super	HashSet	Set
+super	HashMap	Map
+super	LinkedHashMap	Map
+# --- String
+call	String	equals	1	$0 == $1	boolean
+call	String	equalsIgnoreCase	1	$0.eq_ignore_ascii_case(&$1)	boolean
+call	String	length	0	$0.len() as i32	int
+call	String	isEmpty	0	$0.is_empty()	boolean
+call	String	isBlank	0	$0.trim().is_empty()	boolean
+call	String	contains	1	$0.contains(&$1)	boolean
+call	String	startsWith	1	$0.starts_with(&$1)	boolean
+call	String	endsWith	1	$0.ends_with(&$1)	boolean
+call	String	toLowerCase	0	$0.to_lowercase()	String
+call	String	toUpperCase	0	$0.to_uppercase()	String
+call	String	trim	0	$0.trim().to_string()	String
+call	String	substring	1	$0[($1 as usize)..].to_string()	String
+call	String	substring	2	$0[($1 as usize)..($2 as usize)].to_string()	String
+call	String	indexOf	1	$0.find(&$1).map_or(-1, |i| i as i32)	int
+call	String	replace	2	$0.replace(&$1, &$2)	String
+call	String	charAt	1	$0.chars().nth($1 as usize).unwrap()	char
+call	String	toString	0	$0.clone()	String
+call	String	valueOf	1	format!("{}", $1)	String
+call	String	format		format!($*)	String
+call	String	join	2	$2.join(&$1)	String
+call	Objects	equals	2	$1 == $2	boolean
+call	Objects	requireNonNull	1	$1
+call	Objects	isNull	1	$1.is_none()	boolean
+call	Objects	nonNull	1	$1.is_some()	boolean
+# --- boxed numbers and Math
+call	Integer	parseInt	1	$1.parse::<i32>().unwrap()	int
+call	Integer	valueOf	1	$1	int
+call	Integer	compare	2	$1.cmp(&$2) as i32	int
+call	Integer	toString	1	$1.to_string()	String
+call	Integer	bitCount	1	$1.count_ones() as i32	int
+call	Long	parseLong	1	$1.parse::<i64>().unwrap()	long
+call	Long	valueOf	1	$1	long
+call	Double	parseDouble	1	$1.parse::<f64>().unwrap()	double
+call	Double	valueOf	1	$1	double
+call	Double	isNaN	1	$1.is_nan()	boolean
+call	Float	parseFloat	1	$1.parse::<f32>().unwrap()	float
+call	Boolean	parseBoolean	1	$1.parse::<bool>().unwrap()	boolean
+call	Number	doubleValue	0	$0 as f64	double
+call	Number	intValue	0	$0 as i32	int
+call	Number	floatValue	0	$0 as f32	float
+call	Number	longValue	0	$0 as i64	long
+call	Math	min	2	$1.min($2)
+call	Math	max	2	$1.max($2)
+call	Math	abs	1	$1.abs()
+call	Math	sqrt	1	($1 as f64).sqrt()	double
+call	Math	pow	2	($1 as f64).powf($2 as f64)	double
+call	Math	floor	1	($1 as f64).floor()	double
+call	Math	ceil	1	($1 as f64).ceil()	double
+call	Math	round	1	($1 as f64).round() as i64	long
+call	Math	sin	1	($1 as f64).sin()	double
+call	Math	cos	1	($1 as f64).cos()	double
+call	Math	atan2	2	($1 as f64).atan2($2 as f64)	double
+call	Math	signum	1	$1.signum()
+call	Math	floorDiv	2	$1.div_euclid($2)
+call	Math	floorMod	2	$1.rem_euclid($2)
+call	Math	toRadians	1	($1 as f64).to_radians()	double
+call	Math	toDegrees	1	($1 as f64).to_degrees()	double
+field	Math	PI		std::f64::consts::PI	double
+call	Mth	clamp	3	$1.clamp($2, $3)
+call	Mth	floor	1	($1 as f64).floor() as i32	int
+call	Mth	ceil	1	($1 as f64).ceil() as i32	int
+call	Mth	sqrt	1	($1 as f64).sqrt()	double
+call	Mth	abs	1	$1.abs()
+call	Mth	lerp	3	($2 + $1 * ($3 - $2))
+call	Mth	square	1	$1 * $1
+call	Mth	sin	1	($1 as f32).sin()	float
+call	Mth	cos	1	($1 as f32).cos()	float
+# --- collections
+call	Collection	size	0	$0.len() as i32	int
+call	Collection	isEmpty	0	$0.is_empty()	boolean
+call	Collection	contains	1	$0.contains(&$1)	boolean
+call	Collection	clear	0	$0.clear()
+call	Collection	addAll	1	$0.extend($1.iter().cloned())
+call	Collection	iterator	0	$0.iter().cloned()
+call	List	add	1	$0.push($1)
+call	List	add	2	$0.insert($1 as usize, $2)
+call	List	get	1	$0[$1 as usize].clone()
+call	List	set	2	$0[$1 as usize] = $2
+call	List	remove	1	$0.remove($1 as usize)
+call	List	getFirst	0	$0[0].clone()
+call	List	getLast	0	$0.last().unwrap().clone()
+call	List	of		vec![$*]	List
+call	List	copyOf	1	$1.clone()	List
+call	Collections	emptyList	0	Vec::new()	List
+call	Collections	unmodifiableList	1	$1	List
+call	Collections	unmodifiableMap	1	$1	Map
+call	Collections	unmodifiableSet	1	$1	Set
+call	Collections	emptyMap	0	std::collections::HashMap::new()	Map
+call	Collections	singletonList	1	vec![$1]	List
+call	Arrays	asList		vec![$*]	List
+call	Arrays	fill	2	$1.fill($2)
+call	ArrayList	new	0	Vec::new()	ArrayList
+call	ArrayList	new	1	$1.clone()	ArrayList
+call	LinkedList	new	0	Vec::new()	LinkedList
+call	ArrayDeque	new	0	std::collections::VecDeque::new()	ArrayDeque
+call	HashSet	new	0	std::collections::HashSet::new()	HashSet
+call	Set	add	1	$0.insert($1)	boolean
+call	Set	remove	1	$0.remove(&$1)	boolean
+call	HashMap	new	0	std::collections::HashMap::new()	HashMap
+call	HashMap	new	1	$1.clone()	HashMap
+call	Map	put	2	$0.insert($1, $2)
+call	Map	get	1	$0.get(&$1).cloned()
+call	Map	getOrDefault	2	$0.get(&$1).cloned().unwrap_or($2)
+call	Map	containsKey	1	$0.contains_key(&$1)	boolean
+call	Map	remove	1	$0.remove(&$1)
+call	Map	size	0	$0.len() as i32	int
+call	Map	isEmpty	0	$0.is_empty()	boolean
+call	Map	clear	0	$0.clear()
+call	Map	keySet	0	$0.keys().cloned().collect::<Vec<_>>()	Set
+call	Map	values	0	$0.values().cloned().collect::<Vec<_>>()	Collection
+call	Map	entrySet	0	$0.iter().map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>()	Set
+call	Map	putIfAbsent	2	$0.entry($1).or_insert($2)
+call	Optional	of	1	Some($1)	Optional
+call	Optional	empty	0	None	Optional
+call	Optional	ofNullable	1	$1	Optional
+call	Optional	isPresent	0	$0.is_some()	boolean
+call	Optional	isEmpty	0	$0.is_none()	boolean
+call	Optional	get	0	$0.unwrap()
+call	Optional	orElse	1	$0.unwrap_or($1)
+call	Optional	orElseThrow	0	$0.unwrap()
+call	Object	equals	1	$0 == $1	boolean
+# --- Minecraft: levels, blocks, block entities (docs/porting/api-map.md section 1)
+call	Level	getBlockState	1	$0.block_state(host, $1)	BlockState	None when unloaded
+call	Level	isLoaded	1	$0.is_loaded(host, $1)	boolean
+call	Level	hasChunkAt	1	$0.is_loaded(host, $1)	boolean
+call	Level	setBlock	3	$0.set_block(host, $1, $2, mod_api::BlockUpdateFlags::NEIGHBORS | mod_api::BlockUpdateFlags::CLIENTS)	boolean	flags int to BlockUpdateFlags
+call	Level	removeBlock	2	$0.remove_block(host, $1, false)	boolean
+call	Level	destroyBlock	2	$0.destroy_block(host, $1, $2)	boolean
+call	Level	sendBlockUpdated	4	$0.send_block_updated(host, $1)
+call	Level	getBlockEntity	1	host.block_entity($0, $1)	BlockEntity	a handle; read data with be.data(host)
+call	Level	getMinBuildHeight	0	$0.height(host).0	int
+call	Level	getBrightness	2	$0.brightness(host, $1, $2)	int
+call	Level	getGameTime	0	$0.game_time(host)	long
+call	Level	getFluidState	1	$0.fluid_state(host, $1)	FluidState
+call	Level	getEntities	2	$0.entities_in(host, $1, $2)	List
+call	Level	playSound	6	$0.play_sound(host, $*)
+call	Level	addParticle	7	host.add_particle(&mod_api::ParticleOptions::simple($1), [$2, $3, $4], [$5, $6, $7])	void	client only
+call	Level	dimension	0	host.dimension()	String
+field	Level	isClientSide		false /* which HostSide variant you are in */
+call	BlockState	getBlock	0	$0.block()	Block
+call	BlockState	is	1	$0.block() == $1	boolean	tag: host.block_in_tag(id, tag)
+call	BlockState	getValue	1	host.block_states().get($0, $1)		decode through the block state helpers
+call	BlockState	setValue	2	host.block_states().with($0, $1, $2)	BlockState
+call	BlockState	isAir	0	host.block_states().is_air($0)	boolean
+call	BlockEntity	getBlockPos	0	$0.pos()	BlockPos
+call	BlockEntity	getLevel	0	host.level(host.dimension())	Level
+call	BlockEntity	setChanged	0	host.block_entity_set_changed($0)
+call	BlockPos	getX	0	$0[0]	int
+call	BlockPos	getY	0	$0[1]	int
+call	BlockPos	getZ	0	$0[2]	int
+call	BlockPos	offset	3	[$0[0] + $1, $0[1] + $2, $0[2] + $3]	BlockPos
+call	BlockPos	above	0	[$0[0], $0[1] + 1, $0[2]]	BlockPos
+call	BlockPos	below	0	[$0[0], $0[1] - 1, $0[2]]	BlockPos
+call	BlockPos	immutable	0	$0	BlockPos
+call	BlockPos	new	3	[$1, $2, $3]	BlockPos
+call	Vec3	x	0	$0[0]	double
+call	Vec3	y	0	$0[1]	double
+call	Vec3	z	0	$0[2]	double
+call	Vec3	new	3	[$1, $2, $3]	Vec3
+call	Vec3	add	3	[$0[0] + $1, $0[1] + $2, $0[2] + $3]	Vec3
+call	Vec3	scale	1	[$0[0] * $1, $0[1] * $1, $0[2] * $1]	Vec3
+# --- Minecraft: items, players, entities
+call	ItemStack	getCount	0	$0.count()	int
+call	ItemStack	isEmpty	0	$0.is_empty()	boolean
+call	ItemStack	getItem	0	$0.item()	Item
+call	ItemStack	copy	0	$0.clone()	ItemStack
+call	Player	isCreative	0	$0.is_creative(host)	boolean
+call	Player	causeFoodExhaustion	1	$0.add_exhaustion(host, $1)
+call	Entity	position	0	$0.position(host)	Vec3
+call	Entity	getDeltaMovement	0	$0.velocity(host)	Vec3
+call	Entity	setDeltaMovement	1	$0.set_velocity(host, $1)
+call	Entity	discard	0	$0.discard(host)
+call	Entity	blockPosition	0	$0.block_pos(host)	BlockPos
+call	Entity	level	0	host.level(host.dimension())	Level
+call	Entity	getUUID	0	$0.uuid()	UUID
+call	Direction	getOpposite	0	$0.opposite()	Direction
+call	Direction	getStepX	0	$0.step()[0]	int
+call	Direction	getStepY	0	$0.step()[1]	int
+call	Direction	getStepZ	0	$0.step()[2]	int
+field	Direction	UP		mod_api::Direction::Up
+field	Direction	DOWN		mod_api::Direction::Down
+field	Direction	NORTH		mod_api::Direction::North
+field	Direction	SOUTH		mod_api::Direction::South
+field	Direction	EAST		mod_api::Direction::East
+field	Direction	WEST		mod_api::Direction::West
+field	InteractionResult	SUCCESS		mod_api::InteractionResult::Success
+field	InteractionResult	PASS		mod_api::InteractionResult::Pass
+field	InteractionResult	FAIL		mod_api::InteractionResult::Fail
+field	InteractionResult	CONSUME		mod_api::InteractionResult::Consume
+field	InteractionResult	SUCCESS_NO_ITEM_USED		mod_api::InteractionResult::Success
+field	ItemStack	EMPTY		mod_api::ItemStack::default()
+# --- Minecraft: text, logging, ids
+call	Component	translatable		mod_api::Text::translate($*, vec![])
+call	Component	literal	1	mod_api::Text::literal($1)
+call	Logger	info		host.messages().console_log("mod", mod_api::ConsoleLevel::Info, &format!($*))
+call	Logger	warn		host.messages().console_log("mod", mod_api::ConsoleLevel::Warn, &format!($*))
+call	Logger	error		host.messages().console_log("mod", mod_api::ConsoleLevel::Error, &format!($*))
+call	ResourceLocation	fromNamespaceAndPath	2	format!("{}:{}", $1, $2)	ResourceLocation
+call	ResourceLocation	parse	1	$1	ResourceLocation
+call	ResourceLocation	withDefaultNamespace	1	format!("minecraft:{}", $1)	ResourceLocation
+call	ResourceLocation	getPath	0	$0.split(':').last().unwrap().to_string()	String
+call	ResourceLocation	getNamespace	0	$0.split(':').next().unwrap().to_string()	String
