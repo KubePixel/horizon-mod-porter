@@ -309,22 +309,20 @@ pub fn srg_to_mojang(o: &Official, srg: &[SrgClass], jar: &[Member]) -> String {
         for (obf, desc, id) in &c.members {
             match desc {
                 Some(d) => {
-                    if let Some((name, mdesc)) = o.methods.get(&(c.obf.clone(), obf.clone(), d.clone())) {
-                        if name != id && id != "<init>" && id != "<clinit>" {
+                    if let Some((name, mdesc)) = o.methods.get(&(c.obf.clone(), obf.clone(), d.clone()))
+                        && name != id && id != "<init>" && id != "<clinit>" {
                             block.insert(format!("\t{id} {mdesc} {name}"));
                             by_id.insert((moj.clone(), id.clone(), true), name.clone());
                             seen.insert((moj.clone(), id.clone(), true));
                         }
-                    }
                 }
                 None => {
-                    if let Some(name) = o.fields.get(&(c.obf.clone(), obf.clone())) {
-                        if name != id {
+                    if let Some(name) = o.fields.get(&(c.obf.clone(), obf.clone()))
+                        && name != id {
                             block.insert(format!("\t{id} {name}"));
                             by_id.insert((moj.clone(), id.clone(), false), name.clone());
                             seen.insert((moj.clone(), id.clone(), false));
                         }
-                    }
                 }
             }
         }
