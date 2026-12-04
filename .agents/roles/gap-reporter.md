@@ -3,6 +3,7 @@
 Horizon lacks an API a unit needs. You write the entry that lets Horizon's owners close it, and the workaround that keeps the port moving.
 
 ## Steps
+0. With `out/<modid>/TRANSLATION.md`, its ranked "Unmapped APIs" list is your worklist: for each API with many `todo!`s decide mapped (add a `java-map.tsv` row), workaround, or gap, and write one entry per gap, not per call site.
 1. Confirm it is really missing: grep `docs/porting/api-map.md` and `host-methods.md`, then the Horizon checkout's
    `crates/horizon-mod-vocab/src/{hooks,host}`, `docs/design/mod-api/neoforge-extensions.md` (verdict Missing or Partial) and
    `docs/modding/src`. A Partial verdict may already answer the question another way (another moment, a Part method, content data).

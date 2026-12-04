@@ -92,6 +92,8 @@ horizon-mod-porter convert mods.zip --source ~/code/sources --out ports # <sourc
 horizon-mod-porter convert pack.mrpack --out ports --fetch
 horizon-mod-porter convert mymod.jar --decompile                        # opt-in, see the Disclaimer
 horizon-mod-porter report mymod.jar                                     # only the report, on stdout
+horizon-mod-porter convert mymod.jar --decompile --translate           # plus an annotated Rust pre-translation of the Java
+horizon-mod-porter translate out/mymod                                 # translate an already decompiled crate (again: --force)
 ```
 
 - `--out <dir>`: where crates go (default `out`).
@@ -104,6 +106,17 @@ horizon-mod-porter report mymod.jar                                     # only t
   user cache folder; `--vineflower <jar>` uses a local copy. Before decompiling the tool prints the
   mod's licence and source URL from its metadata; the notice is repeated in `PORTING.md`. Skipped for a
   mod whose `--source` you give. The generated `.gitignore` excludes `decompiled/`.
+
+- `--translate` (with `--decompile`) and the `translate <out/modid>` command: parse the decompiled Java with
+  tree-sitter and write, per class, a Rust module under `<out>/<modid>/src/ported/` (cargo feature `ported`,
+  so the crate builds without it) plus `TRANSLATION.md`. Each module has the struct and fields, translated
+  signatures, mechanical bodies with the original lines kept as `//~ java:` comments, the Horizon call where
+  [`docs/porting/java-map.tsv`](docs/porting/java-map.tsv) knows it and `todo!("java: ...; horizon: ...")`
+  where it does not, and the hook each vanilla override or event listener corresponds to. It is a starting
+  point for the agents (they fix and move code instead of writing every system), not a finished port.
+  `TRANSLATION.md` has the totals, the ranked list of unmapped APIs and a package/class table for planning.
+  The output holds decompiled lines: keep it in your out folder, never publish it. Add rows to the
+  mapping table (or a crate-local `java-map.tsv`) as you learn mappings; `translate --force` redoes the rest.
 
 Then build the crate: `cargo check`, and `horizon-launcher native-build out/mymod --instance <instance>
 --trust-native-code` to play it in Horizon (see the
@@ -166,7 +179,7 @@ not needed.
 
 ## Limits
 
-- The logic is not translated: hooks are stubs until ported. Only the APIs the class files name are
+- The logic is not ported by `convert`: hooks are stubs until ported (`translate` adds an annotated, partly mechanical starting point for decompiled Java). Only the APIs the class files name are
   found; behaviour reached through vanilla method overrides without a NeoForge extension is listed by
   class and method name in `PORTING.md`.
 - Extension methods are matched by the vanilla package a class extends (`IBlockExtension` for blocks...)

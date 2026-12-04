@@ -12,10 +12,10 @@ Knowledge base: `docs/porting/` (`api-map.md`, `cookbook.md`, `pitfalls.md`, `ho
 ## Flow
 
 1. **Convert.** From this repository: `cargo run --release -- convert <jar|zip> [--source <source>] --out out`
-   (`--decompile` only if the user asked for it and gave no source). Crate: `out/<modid>/`. A zip of several mods: one crate each;
+   (`--decompile --translate` only if the user asked for it and gave no source: it also writes the annotated pre-translation `out/<modid>/src/ported/` and `TRANSLATION.md`). Crate: `out/<modid>/`. A zip of several mods: one crate each;
    run the **pack flow** (below) instead of the single-mod flow.
    A mod with no Java classes of its own is the **data lane**: spawn `content-fixer`, then `port-verifier`, and stop (no plan).
-2. **Plan.** Spawn `port-planner` for the mod; if PORTING.md lists Mixins, spawn `mixin-porter` first or right after (its routing table goes into PLAN.md); an
+2. **Plan.** Spawn `port-planner` for the mod (it splits units by package/subsystem with `TRANSLATION.md`; the top unmapped APIs there are mapped in `docs/porting/java-map.tsv` or sent to `gap-reporter` first); if PORTING.md lists Mixins, spawn `mixin-porter` first or right after (its routing table goes into PLAN.md); an
    unported library the planner names goes to `library-porter` before the dependent's units start. It writes `out/<modid>/PLAN.md` (a units table with `depends`, files touched, status) and
    `scenarios/`. Read the table. If two units share a file, fix the plan before going on.
 3. **Work.** Run units whose `depends` are all `done`:
@@ -23,6 +23,7 @@ Knowledge base: `docs/porting/` (`api-map.md`, `cookbook.md`, `pitfalls.md`, `ho
      `isolation: "worktree"` and its own `CARGO_TARGET_DIR`; merge each worktree branch back as it finishes (they do not conflict by
      construction; if one does, resolve it and rerun the unit's tests).
    - Units that share files, or any unit while only one machine slot is free, run one at a time in the main tree.
+   - Workers **start from `src/ported/<package>/<class>.rs`** (fix the `todo!`s, move code into the generated hooks, enable the `ported` feature module by module) instead of writing from the Java; tell them their `src/ported/` modules. Mappings they learn go to `java-map.tsv` rows.
    - Spawn by unit `kind`: `logic` -> `port-worker`, `client` -> `client-specialist`, `content` -> `content-fixer`. Tell each: mod id, unit id.
    - Read the `NEXT:` lines of every report. A gap: spawn `gap-reporter`, then, if the user gave a Horizon checkout, `gap-implementer` (background, its own
      worktree; once per gap across all mods); the unit keeps its workaround and the port goes on. When the user merges a gap branch, spawn a worker to swap

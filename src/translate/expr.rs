@@ -102,6 +102,11 @@ fn atom(code: &str) -> String {
     code.to_string()
 }
 
+/// Escapes braces for a `todo!`/`panic!` format string.
+fn esc(s: &str) -> String {
+    s.replace('{', "{{").replace('}', "}}")
+}
+
 fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -181,13 +186,13 @@ impl<'a> Ctx<'a> {
         *self.stats.todo.entry(api.to_string()).or_default() += 1;
         let g = if guess.is_empty() { "unmapped" } else { guess };
         Ex {
-            code: format!("todo!({})", rstr(&format!("java: {}; horizon: {g}", one_line(java)))),
+            code: format!("todo!({})", rstr(&esc(&format!("java: {}; horizon: {g}", one_line(java))))),
             poisoned: true,
             ..Default::default()
         }
     }
     fn silent_todo(&self, java: &str, why: &str) -> Ex {
-        Ex { code: format!("todo!({})", rstr(&format!("java: {}; horizon: {why}", one_line(java)))), poisoned: true, ..Default::default() }
+        Ex { code: format!("todo!({})", rstr(&esc(&format!("java: {}; horizon: {why}", one_line(java))))), poisoned: true, ..Default::default() }
     }
     fn mapped(&mut self, api: &str) {
         *self.stats.mapped.entry(api.to_string()).or_default() += 1;
@@ -439,9 +444,9 @@ impl<'a> Ctx<'a> {
         let argcode: Vec<String> = args.iter().map(|a| a.code.clone()).collect();
         let Some(obj) = n.child_by_field_name("object") else {
             return match self.cls.find_method(self.idx, name, argc) {
-                Some((m, owner_static)) => {
+                Some((m, _)) => {
                     let code = if m.is_static {
-                        format!("{}::{}({})", if owner_static { "Self".to_string() } else { "Self".to_string() }, m.rust, argcode.join(", "))
+                        format!("{}::{}({})", "Self", m.rust, argcode.join(", "))
                     } else {
                         format!("{}.{}({})", if self.in_ctor { "this" } else { "self" }, m.rust, argcode.join(", "))
                     };
@@ -486,7 +491,7 @@ impl<'a> Ctx<'a> {
             let code = fill(&row.template, &a);
             let ty = elem_ret(&r.ty, name, argc, &row.ret);
             self.mapped(&format!("{owner}.{name}"));
-            return Ex { code: if code.starts_with("todo!") { code } else { code }, ty, ..Default::default() }.tap_todo(self, &owner, name);
+            return Ex { code, ty, ..Default::default() }.tap_todo(self, &owner, name);
         }
         let g = self.guess(name, argc);
         self.todo(&format!("{owner}.{name}"), text, &g)
@@ -583,7 +588,7 @@ impl<'a> Ctx<'a> {
         if op == "+" && (l.ty.is_string() || r.ty.is_string() || l.is_str_lit || r.is_str_lit) {
             let strip = |e: &Ex| if e.is_str_lit { e.code.trim_end_matches(".to_string()").to_string() } else { e.code.clone() };
             let (a, b) = (strip(&l), strip(&r));
-            let fmt = |e: &Ex, c: &str| if e.is_str_lit { format!("{{}}").replace("{}", &c.trim_matches('"').replace('{', "{{").replace('}', "}}")) } else { "{}".to_string() };
+            let fmt = |e: &Ex, c: &str| if e.is_str_lit { c.trim_matches('"').replace('{', "{{").replace('}', "}}") } else { "{}".to_string() };
             let (fa, fb) = (fmt(&l, &a), fmt(&r, &b));
             let mut args = vec![];
             if !l.is_str_lit {
@@ -631,13 +636,17 @@ impl<'a> Ctx<'a> {
                 return format!("{} = (({} as {}) {} {}) as {};", l.code, l.code, self.rt(&r.ty), op.trim_end_matches('='), r.code, self.rt(&l.ty));
             }
         }
+        if op == "=" && l.code.starts_with("Self::") && l.code.ends_with("()") {
+            // a static that is not a constant: it has no place to assign to yet
+            return format!("{}(/* static: give it a cell or a setter */ {});", l.code.trim_end_matches("()").replacen("Self::", "Self::set_", 1), r.code);
+        }
         if op == ">>>=" {
             return format!("{0} = (({0} as u32) >> {1}) as i32;", l.code, r.code);
         }
         if op == "+=" && l.ty.is_string() {
             return format!("{} += &({});", l.code, r.code.trim_end_matches(".to_string()"));
         }
-        if op == "=" && r.code.ends_with(".0") == false && matches!(l.ty.name.as_str(), "double" | "float") && r.ty.name == "int" && r.code.chars().all(|c| c.is_ascii_digit()) {
+        if op == "=" && !r.code.ends_with(".0") && matches!(l.ty.name.as_str(), "double" | "float") && r.ty.name == "int" && r.code.chars().all(|c| c.is_ascii_digit()) {
             r.code.push_str(".0");
         }
         format!("{} {op} {};", l.code, r.code)
@@ -741,10 +750,11 @@ impl<'a> Ctx<'a> {
                             }
                             if matches!(t.name.as_str(), "double" | "float") && e.ty.name == "int" && e.code.chars().all(|c| c.is_ascii_digit()) {
                                 e.code.push_str(".0");
-                            } else if let (Some(a), Some(b)) = (t.rank(), e.ty.rank()) {
-                                if a != b && t.dims == 0 {
-                                    e.code = format!("({}) as {}", e.code, self.rt(&t));
-                                }
+                            } else if let (Some(a), Some(b)) = (t.rank(), e.ty.rank())
+                                && a != b
+                                && t.dims == 0
+                            {
+                                e.code = format!("({}) as {}", e.code, self.rt(&t));
                             }
                             let ann = if ty.is_unknown() { String::new() } else { format!(": {}", self.rt(&t)) };
                             out.push_str(&format!("{pad}let mut {rn}{ann} = {};\n", e.code));
@@ -958,6 +968,7 @@ impl<'a> Ctx<'a> {
         out.push('\n');
     }
 
+    #[allow(clippy::collapsible_if)]
     fn for_stmt(&mut self, n: Node, out: &mut String, depth: usize) {
         let pad = "    ".repeat(depth);
         let before = self.stats.todo_total();
@@ -1004,7 +1015,7 @@ impl<'a> Ctx<'a> {
             }
         }
         let c = cond.map(|c| self.expr(c).code).unwrap_or("true".into());
-        let has_continue = upd.len() > 0 && self.t(body).contains("continue");
+        let has_continue = !upd.is_empty() && self.t(body).contains("continue");
         self.tmp += 1;
         let label = has_continue.then(|| format!("c{}", self.tmp));
         self.stats_header(n, before);
@@ -1065,7 +1076,7 @@ impl<'a> Ctx<'a> {
                 }
             }
             let pat = pats.join(" | ");
-            let pat = if pat.contains('"') && pat != "_" && !pat.contains(" | _") { pat } else { pat };
+            
             if g.kind() == "switch_rule" {
                 let body: Vec<Node> = kids(*g).into_iter().filter(|c| c.kind() != "switch_label").collect();
                 let b = body[0];
@@ -1138,8 +1149,8 @@ fn strip_parens(c: &str) -> String {
     c.to_string()
 }
 
-pub fn name_const(name: &str, konst: bool) -> String {
-    if konst { name.to_string() } else { name.to_string() }
+pub fn name_const(name: &str, _konst: bool) -> String {
+    name.to_string()
 }
 
 /// The result type of a mapped call: the row's, or the element type for `get`-like calls.

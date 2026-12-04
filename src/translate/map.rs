@@ -68,7 +68,7 @@ impl JavaMap {
     }
 
     pub fn add(&mut self, text: &str) {
-        for line in text.lines() {
+        for line in text.lines().map(|l| l.trim_end_matches('\r')) {
             if line.starts_with('#') || line.trim().is_empty() {
                 continue;
             }
@@ -120,6 +120,7 @@ impl JavaMap {
         v
     }
 
+    #[allow(clippy::collapsible_if)]
     pub fn call(&self, owner: &str, name: &str, argc: usize) -> Option<&Row> {
         for o in self.chain(owner) {
             if let Some(rows) = self.calls.get(&(o, name.to_string())) {

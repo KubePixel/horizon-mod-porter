@@ -234,6 +234,7 @@ fn simple_of(s: &str) -> String {
     s.split('<').next().unwrap_or(s).rsplit('.').next().unwrap_or(s).trim().to_string()
 }
 
+#[allow(clippy::collapsible_if)]
 fn pass1(p: &Parsed, decls: &[Decl], index: &mut Index, pkg_dirs: &HashSet<String>) {
     let src = &p.src;
     let stem = if pkg_dirs.contains(&format!("{}/{}", p.pkg_path.join("/"), p.stem)) { format!("{}_class", p.stem) } else { p.stem.clone() };
@@ -598,7 +599,7 @@ fn run_inner(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary,
     for (pi, decls) in all_decls.iter().enumerate() {
         for (k, _) in decls.iter().enumerate() {
             let i = first[pi] + k;
-            let sup = index.classes[i].superclass.clone().or_else(|| if index.classes[i].kind == Kind::Interface { None } else { None });
+            let sup = index.classes[i].superclass.clone();
             let sidx = sup.as_ref().and_then(|s| index.resolve(s, &parsed[pi].file));
             index.classes[i].super_idx = sidx.filter(|s| *s != i);
         }
@@ -685,7 +686,7 @@ fn run_inner(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary,
     }
     let mut types = String::from("//! Placeholders for Java types with no Horizon form yet (map them in docs/porting/java-map.tsv and regenerate, or replace by hand).\nuse super::prelude::JavaType;\n");
     for e in &ext_all {
-        if alias_ok(e) && index.by_simple.get(e).is_none_or(|v| v.is_empty()) {
+        if alias_ok(e) {
             types.push_str(&format!("pub type {} = JavaType;\n", map::alias_name(e)));
         }
     }
@@ -913,13 +914,16 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let rust_name = if is_ctor {
                         ci.ctor_name(nparams)
                     } else {
-                        ci.methods.get(jname).and_then(|v| v.iter().filter(|x| x.arity == nparams).nth(0)).map(|x| x.rust.clone()).unwrap_or_else(|| snake(jname))
+                        ci.methods.get(jname).and_then(|v| v.iter().find(|x| x.arity == nparams)).map(|x| x.rust.clone()).unwrap_or_else(|| snake(jname))
                     };
                     let mut ret = m.child_by_field_name("type").map(|x| c.jtype(x)).unwrap_or_default();
                     ret.dims += m.child_by_field_name("dimensions").map_or(0, |d| t(d).matches('[').count());
                     let rets = if is_ctor { " -> Self".to_string() } else if ret.name == "void" || ret.is_unknown() { String::new() } else { format!(" -> {}", c.rt(&ret)) };
                     let recv = if st_method || is_ctor { String::new() } else if ps.is_empty() { "&self".to_string() } else { "&self, ".to_string() };
-                    let sig = format!("pub fn {rust_name}{mg}({recv}{ps}){rets}");
+                    let mut sig = format!("pub fn {rust_name}{mg}({recv}{ps}){rets}");
+                    if is_iface && !st_method && !mg.is_empty() {
+                        sig.push_str(" where Self: Sized"); // keeps the trait usable as `dyn`
+                    }
                     // the override / listener note
                     let first_p = m.child_by_field_name("parameters").and_then(|p| kids(p).first().and_then(|f| f.child_by_field_name("type"))).map(|x| t(x).to_string()).unwrap_or_default();
                     let (note, miss) = if is_ctor { (None, None) } else { hook_note(rt, jname, md, &first_p) };
@@ -945,13 +949,15 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     };
                     if is_iface && body.is_none() {
                         s.push_str(&format!("    {sig};\n").replace("pub fn", "fn"));
+                    } else if is_iface && !st_method {
+                        s.push_str(&format!("    {sig} {body_code}\n").replacen("pub fn", "fn", 1));
                     } else {
                         s.push_str(&format!("    {sig} {body_code}\n"));
                     }
                     (s, miss)
                 });
                 let ok = mst.todo_total() == 0;
-                let target = if is_iface && body.is_none() { &mut traitbody } else if is_iface && !is_static { &mut traitbody } else if is_static && is_iface { &mut statics } else { &mut inst };
+                let target = if is_iface && (body.is_none() || !is_static) { &mut traitbody } else if is_static && is_iface { &mut statics } else { &mut inst };
                 target.push_str(&s);
                 stats.merge(&mst);
                 if body.is_some() {
