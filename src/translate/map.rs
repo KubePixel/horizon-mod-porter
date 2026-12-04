@@ -257,9 +257,9 @@ mod tests {
         assert_eq!(m.rust_type(&list, &none, &mut |n| ext.push(n.to_string())), "Vec<i32>");
         let arr = JType { name: "double".into(), args: vec![], dims: 2 };
         assert_eq!(m.rust_type(&arr, &none, &mut |_| {}), "Vec<Vec<f64>>");
-        let map = JType { name: "Map".into(), args: vec![JType::named("String"), JType::named("Level")], dims: 0 };
-        assert_eq!(m.rust_type(&map, &none, &mut |n| ext.push(n.to_string())), "std::collections::HashMap<String, Level>");
-        assert_eq!(ext, ["Level"]);
+        let map = JType { name: "Map".into(), args: vec![JType::named("String"), JType::named("Foo")], dims: 0 };
+        assert_eq!(m.rust_type(&map, &none, &mut |n| ext.push(n.to_string())), "std::collections::HashMap<String, Foo>");
+        assert_eq!(ext, ["Foo"]);
         assert_eq!(m.rust_type(&JType::named("BlockPos"), &none, &mut |_| {}), "[i32; 3]");
     }
 

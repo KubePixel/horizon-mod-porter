@@ -21,3 +21,5 @@ call	RenderSystem	disableCull	0	()		no pipeline state in the mod API
 # --- block states
 call	BlockState	isAir	0	$0.block() == air_block		no is_air in BlockStates; compare with the air BlockKey (host key lookup by id "minecraft:air")
 call	BlockState	hasProperty	1	host.block_states().definition($0.block()).is_some_and(|d| d.iter().any(|p| p.name == $1))		BlockStates::definition(block) lists StateProperty values; the property is a name here
+call	ItemStack	isEmpty	0	$0.is_none()	boolean	Horizon stacks are never empty: hold an Option<ItemStack>, None is empty
+field	ItemStack	EMPTY		None		see isEmpty

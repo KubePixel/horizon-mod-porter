@@ -70,7 +70,7 @@ pub struct Ctx<'a> {
     /// A pattern binding may become a `let` in the condition being translated.
     cond_ok: bool,
     /// `let x = ..downcast..;` lines for bindings that live after the enclosing `if`.
-    pending_after: Vec<String>,
+    pending_after: Vec<(String, String, JType)>,
     pub ext: RefCell<BTreeSet<String>>,
     loops: Vec<Option<String>>,
     tmp: usize,
@@ -313,7 +313,7 @@ impl<'a> Ctx<'a> {
             Some(nm) => {
                 // not a place a `let` can go (negated, `||`, a value): the test now, the binding after the `if`
                 let rn = rust_ident(&snake(nm));
-                self.pending_after.push(format!("let {rn} = {recv}.downcast_ref::<{rty}>().unwrap();"));
+                self.pending_after.push((format!("let {rn} = {recv}.downcast_ref::<{rty}>().unwrap();"), nm.to_string(), ty.clone()));
                 e.code = format!("{recv}.is::<{rty}>()");
                 e.bind = Some((rn, format!("{recv}.downcast_ref::<{rty}>()")));
             }
@@ -923,6 +923,16 @@ impl<'a> Ctx<'a> {
             return e;
         }
         let (mut lc, mut rc) = (atom(&l.code), atom(&r.code));
+        if op == "&&" {
+            // a `let` pattern must stay bare in a let chain
+            let has_let = |c: &str| c.starts_with("let ") || c.contains(" && let ");
+            if has_let(&l.code) {
+                lc = l.code.clone();
+            }
+            if has_let(&r.code) {
+                rc = r.code.clone();
+            }
+        }
         let mut ty = if l.ty.is_unknown() { r.ty.clone() } else { l.ty.clone() };
         if let (Some(a), Some(b)) = (l.ty.rank(), r.ty.rank()) {
             let (wide, rank) = if a >= b { (&l.ty, a) } else { (&r.ty, b) };
@@ -1389,8 +1399,9 @@ impl<'a> Ctx<'a> {
         }
         out.push('\n');
         // `if (!(x instanceof T t)) return;` binds `t` for the rest of the block
-        for b in mine {
-            out.push_str(&format!("{pad}{b}\n"));
+        for (line, name, ty) in mine {
+            out.push_str(&format!("{pad}{line}\n"));
+            self.declare(&name, ty);
         }
     }
 

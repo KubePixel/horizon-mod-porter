@@ -469,3 +469,13 @@ call	BlockState	getValue	1	$0.property(&host.block_states(), $1).ok().flatten().
 call	BlockState	setValue	2	$0.with(&host.block_states(), $1, &$2).unwrap_or($0)	BlockState	the property is its name here
 call	Block	defaultBlockState	0	mod_api::BlockState::of(&host.block_states(), $0, &[]).unwrap()	BlockState
 call	Level	dimension	0	$0.dimension_id().to_string()	String
+# --- ItemStack: mod_api::ItemStack is never empty (a stack is `Option<ItemStack>`, None = empty); rows verified in crates/horizon-mod-vocab/src/item/item_stack.rs
+call	ItemStack	new	2	mod_api::ItemStack::new($1, $2 as u32).unwrap()	ItemStack	None for a zero count
+call	ItemStack	new	1	mod_api::ItemStack::of($1)	ItemStack
+call	ItemStack	grow	1	$0.grow($1 as u32).ok()	void
+call	ItemStack	setCount	1	$0.set_count($1 as u32).ok()	void
+call	ItemStack	isDamaged	0	$0.is_damaged()	boolean
+call	ItemStack	getDamageValue	0	$0.damage() as i32	int
+call	ItemStack	setDamageValue	1	$0.set_damage($1 as u32)	void
+call	ItemStack	isSameItem	2	$1.same_item(&$2)	boolean
+call	ItemStack	getHoverName	0	$0.display_name(host).unwrap()	Component

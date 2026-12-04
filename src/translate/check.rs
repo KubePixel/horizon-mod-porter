@@ -228,6 +228,11 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
     Some((1, 0, s, end))
 }
 
+/// `quarantine` on plain text (for the tests): (statements, methods, first line, last line) changed.
+pub fn quarantine_text(lines: &mut Vec<String>, line: usize, code: &str, msg: &str) -> Option<(usize, usize, usize, usize)> {
+    quarantine(lines, &Err1 { file: String::new(), line, code: code.into(), msg: msg.into() })
+}
+
 /// Runs the check loop in `dir` (a translated crate). Needs `cargo` and the crate's dependencies.
 pub fn run(dir: &Path) -> Result<CheckReport, String> {
     let mut rep = CheckReport::default();
