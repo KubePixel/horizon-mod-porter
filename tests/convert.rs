@@ -518,7 +518,13 @@ fn convert_writes_the_runner_and_the_package_validates() {
     assert!(runner.join("build.rs").is_file());
     // The kit lives under target/, which the package never includes.
     let project = horizon_mod_porter::settings::Project::open(&dir).unwrap();
-    assert!(horizon_mod_porter::kitcli::pack(&project).unwrap().is_file());
+    assert!(horizon_mod_porter::kitcli::pack(&project, None).unwrap().is_file());
+    // A pinned package (a local Horizon build) is also unpacked as a folder for the launcher.
+    let pin = "1".repeat(40);
+    horizon_mod_porter::kitcli::pack(&project, Some(&pin)).unwrap();
+    let staged = read(dir.join("target/horizon-mod/staged/fixturemod/horizon-mod.toml"));
+    assert!(staged.contains(&format!("horizon = \"{pin}\"")));
+    assert!(horizon_mod_porter::kitcli::pack(&project, Some("zz")).is_err());
 }
 
 /// The whole flow on the fixture mod: needs a Horizon checkout (HORIZON_SRC or ../horizon-src),

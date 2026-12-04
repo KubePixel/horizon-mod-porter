@@ -16,7 +16,7 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     horizon-mod-porter build  <crate> [--release|--fast]     crate tests' dependencies and the runner, package in <crate>/target/kit/run/
     horizon-mod-porter server <crate> [script]        packaged dedicated server in <crate>/target/kit/test/server, console script
     horizon-mod-porter client <crate> [script] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
-    horizon-mod-porter package <crate>                       the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated
+    horizon-mod-porter package <crate> [--pin COMMIT]         the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated
     horizon-mod-porter verify <crate> [--debug|--fast] [--no-client] [--skip-tests] [--ignore TEXT]   writes <crate>/VERIFY.md
 
     --resources <dir>    prepared Horizon resources (or HORIZON_RESOURCES, or `resources` in horizon-porter.toml)
@@ -35,6 +35,7 @@ struct Args {
     shots: Option<PathBuf>,
     over: Overrides,
     verify: verify::Options,
+    pin: Option<String>,
 }
 
 fn parse(args: Vec<String>) -> Result<Args, String> {
@@ -52,6 +53,7 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
             "--horizon-src" => a.over.horizon_src = Some(val("--horizon-src")?.into()),
             "--horizon-ctl" => a.over.horizon_ctl = Some(val("--horizon-ctl")?.into()),
             "--ignore" => a.verify.ignore.push(val("--ignore")?),
+            "--pin" => a.pin = Some(val("--pin")?),
             "--no-client" => a.verify.no_client = true,
             "--skip-tests" => a.verify.skip_tests = true,
             f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
@@ -132,7 +134,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             Ok(i32::from(bad > 0))
         }
         "package" => {
-            let f = pack(&p)?;
+            let f = pack(&p, a.pin.as_deref())?;
             println!("packed and validated {}", f.display());
             Ok(0)
         }
@@ -154,19 +156,44 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
 
 /// The mod's `.hmod` at `<crate>/target/horizon-mod/<id>.hmod`, packed and read back with
 /// horizon-mod-package's own checks (manifest, native pins, content files, dependencies).
-pub fn pack(p: &Project) -> Result<PathBuf, String> {
+/// `pin` replaces the `[native] horizon` commit (for a local Horizon build); the files are then
+/// also unpacked to `<crate>/target/horizon-mod/staged/<id>/`, a project folder for
+/// `horizon-launcher native-build`.
+pub fn pack(p: &Project, pin: Option<&str>) -> Result<PathBuf, String> {
     use horizon_mod_package::{Content, Package};
     let package = Package::read(&p.dir)?;
     Content::read(&p.dir, &package.manifest).map_err(|e| format!("content: {e}"))?;
-    let bytes = Package::pack_directory_with(&p.dir, None)?;
+    let mut files = package.directory_files(&p.dir)?;
+    let mut text = String::from_utf8(files.remove("horizon-mod.toml").ok_or("no manifest")?).map_err(|e| e.to_string())?;
+    if let Some(pin) = pin {
+        if pin.len() != 40 || !pin.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
+            return Err(format!("--pin needs a 40-character lowercase commit, got {pin:?}"));
+        }
+        text = text.replace(crate::hooks::rev(), pin);
+    }
+    let list: Vec<(&str, &[u8])> = files.iter().map(|(n, b)| (n.as_str(), b.as_slice())).collect();
+    let bytes = Package::write_files(&text, &list)?;
     let dir = p.dir.join("target/horizon-mod");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join(format!("{}.hmod", package.manifest.id));
     fs::write(&file, &bytes).map_err(|e| format!("{}: {e}", file.display()))?;
-    let back = Package::read_stream(std::io::Cursor::new(bytes))
+    let back = Package::read_stream(std::io::Cursor::new(&bytes))
         .map_err(|e| format!("the packed .hmod does not read back: {e}"))?;
     if back.manifest.native.is_none() {
         return Err("the packed .hmod lost its [native] table".into());
+    }
+    if pin.is_some() {
+        let stage = dir.join("staged").join(&package.manifest.id);
+        let _ = fs::remove_dir_all(&stage);
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).map_err(|e| e.to_string())?;
+        for i in 0..zip.len() {
+            let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
+            let Some(rel) = f.enclosed_name() else { continue };
+            let to = stage.join(rel);
+            fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+            let mut out = fs::File::create(&to).map_err(|e| e.to_string())?;
+            std::io::copy(&mut f, &mut out).map_err(|e| e.to_string())?;
+        }
     }
     Ok(file)
 }
