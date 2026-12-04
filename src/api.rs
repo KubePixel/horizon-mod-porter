@@ -95,13 +95,13 @@ fn attr_summary(attr: &str) -> String {
 
 /// The items declared in one Rust file, with their docs.
 pub fn scan_source(text: &str, file: &str, generated: bool) -> Vec<Item> {
-    let lines: Vec<&str> = text.lines().collect();
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
     let (mut items, mut owners): (Vec<Item>, Vec<(i32, String)>) = (vec![], vec![]);
     let (mut depth, mut i) = (0i32, 0usize);
     let (mut doc, mut attr) = (String::new(), String::new());
     while i < lines.len() {
         let t = lines[i].trim();
-        let c = code(lines[i]);
+        let c = code(&lines[i]);
         // Only members of the file or of a trait/impl are items (not locals of a fn body).
         let member = owners.last().is_none_or(|o| o.0 == depth) && (owners.is_empty() && depth == 0 || !owners.is_empty());
         if let Some(d) = t.strip_prefix("///") {
@@ -111,17 +111,38 @@ pub fn scan_source(text: &str, file: &str, generated: bool) -> Vec<Item> {
             continue;
         }
         if t.starts_with("#[") {
-            let mut a = String::new();
+            let (mut a, mut bal, mut rest) = (String::new(), 0i32, String::new());
             while i < lines.len() {
-                a += lines[i].trim();
+                let l = lines[i].trim();
+                let mut cut = None;
+                for (k, ch) in l.char_indices() {
+                    match ch {
+                        '[' => bal += 1,
+                        ']' => {
+                            bal -= 1;
+                            if bal == 0 {
+                                cut = Some(k + 1);
+                                break;
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                a += &l[..cut.unwrap_or(l.len())];
                 a.push(' ');
-                if a.matches('[').count() <= a.matches(']').count() {
+                if let Some(k) = cut {
+                    rest = l[k..].trim().to_owned();
                     break;
                 }
                 i += 1;
             }
             attr += &a;
-            i += 1;
+            if rest.is_empty() {
+                i += 1;
+            } else {
+                // `#[doc(hidden)] fn ...` on one line: the code after the attribute is the item.
+                lines[i] = rest;
+            }
             continue;
         }
         let rest = strip_vis(t);
@@ -147,7 +168,7 @@ pub fn scan_source(text: &str, file: &str, generated: bool) -> Vec<Item> {
         let start = i;
         let mut head = String::new();
         loop {
-            let hc = code(lines[i]);
+            let hc = code(&lines[i]);
             head += lines[i].trim();
             head.push('\n');
             let balanced = head.matches('(').count() <= head.matches(')').count();
@@ -175,7 +196,7 @@ pub fn scan_source(text: &str, file: &str, generated: bool) -> Vec<Item> {
         if opens && matches!(kind, "fn" | "struct" | "enum" | "union" | "const" | "static" | "type") {
             while d > 0 && end + 1 < lines.len() {
                 end += 1;
-                d += delta(&code(lines[end]));
+                d += delta(&code(&lines[end]));
             }
         }
         let text = if body_wanted {
@@ -186,8 +207,8 @@ pub fn scan_source(text: &str, file: &str, generated: bool) -> Vec<Item> {
         if !name.is_empty() && !matches!(kind, "impl" | "mod") {
             items.push(Item {
                 kind,
-                name,
-                owner: owners.last().map(|o| o.1.clone()),
+                name: name.clone(),
+                owner: owners.last().map(|o| o.1.clone()).filter(|o| !o.is_empty()),
                 file: file.to_owned(),
                 line: start + 1,
                 doc: std::mem::take(&mut doc),
@@ -285,18 +306,18 @@ fn load_core(src: &Path) -> Vec<Item> {
 
 /// Matches of `query` (`name`, `Owner::name`, or a NeoForge name), best first.
 pub fn find<'a>(items: &'a [Item], query: &str) -> Vec<&'a Item> {
-    let q = query.to_ascii_lowercase();
+    let q = query.to_ascii_lowercase().replace('_', "");
     let (owner, name) = q.rsplit_once("::").map_or((None, q.as_str()), |(o, n)| (Some(o.rsplit("::").next().unwrap_or(o)), n));
     let mut hits: Vec<(u8, &Item)> = items
         .iter()
         .filter(|it| owner.is_none_or(|o| it.owner.as_deref().is_some_and(|x| x.to_ascii_lowercase().contains(o))))
         .filter_map(|it| {
-            let n = it.name.to_ascii_lowercase();
+            let n = it.name.to_ascii_lowercase().replace('_', "");
             let tier = if n == name {
                 0
             } else if n.contains(name) {
                 1
-            } else if it.attr.to_ascii_lowercase().contains(name) {
+            } else if it.attr.to_ascii_lowercase().replace('_', "").contains(name) {
                 2
             } else {
                 return None;
@@ -411,10 +432,31 @@ fn free() {}
     }
 
     #[test]
+    fn code_on_the_attribute_line_still_counts_and_camel_names_match() {
+        let src = "pub trait T {\n#[doc(hidden)] fn a(&self) -> u8 { if true { 1 } else { 2 } }\n}\n#[derive(Clone)] pub struct After {\npub x: u8,\n}\n#[doc(hidden)] pub fn d() { if x { return; }\n let y = Z { a }; }\npub struct AfterD;\n";
+        let items = scan_source(src, "x.rs", false);
+        for n in ["a", "After", "d", "AfterD"] {
+            assert!(!find(&items, n).is_empty(), "{n}: {items:?}");
+        }
+        let src = "/// d\n#[hook(neoforge = \"X.addHitEffects\")]\nfn add_hit_effects();\n";
+        let items = scan_source(src, "x.rs", false);
+        assert!(!find(&items, "addHitEffects").is_empty() && !find(&items, "addhiteffects").is_empty());
+    }
+
+    #[test]
+    fn the_generated_docs_come_from_the_pinned_rev() {
+        let rev = crate::hooks::rev();
+        for (name, doc) in [("api-map.md", include_str!("../docs/porting/api-map.md")), ("host-methods.md", include_str!("../docs/porting/host-methods.md"))] {
+            assert!(doc.lines().take(4).any(|l| l.contains(rev)), "{name} was not generated from {rev}: run `python tools/gen_api_map.py <horizon-src>` at that commit");
+        }
+    }
+
+    #[test]
     fn exact_beats_substring() {
         let items = scan_source("fn get() {}\nfn get_block() {}\n", "x.rs", false);
         assert_eq!(find(&items, "get")[0].name, "get");
         assert_eq!(find(&items, "get").len(), 2);
         assert!(answer(&items, "zzz", 5).contains("nothing named"));
     }
+
 }
