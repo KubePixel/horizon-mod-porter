@@ -241,7 +241,7 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
     // an arm that is already a todo and still fails: the pattern or the scrutinee is wrong, the whole match goes
     if l.contains("=> todo!(\"quarantined") {
         let pad = indent(&l);
-        if let Some(k) = (ms + 1..e.line).rev().find(|&k| is_code(&lines[k]) && indent(&lines[k]) < pad && (lines[k].trim_start().starts_with("match ") || lines[k].contains("= match "))) {
+        if let Some(k) = (ms + 1..e.line).rev().find(|&k| is_code(&lines[k]) && indent(&lines[k]) <= pad && (lines[k].trim_start().starts_with("match ") || lines[k].contains("= match "))) {
             let e2 = Err1 { file: String::new(), line: k, code: e.code.clone(), msg: e.msg.clone() };
             return quarantine(lines, &e2);
         }
