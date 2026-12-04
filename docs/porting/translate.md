@@ -59,6 +59,10 @@ types): Ponder scenes (package `ponder`, or an import of `SceneBuilder`/`SceneBu
 the platform and the mod itself. `TRANSLATION.md` lists them ("Skipped classes") with the `todo!`s they would hold.
 `translate-skip.txt` in the crate adds package prefixes (one per line); `--include-skipped` translates everything.
 
+**Client classes** (a package segment `client`, or imports of `net.minecraft.client`, `com.mojang.blaze3d`, `net.neoforged.neoforge.client`) are a skip route too: Horizon draws with its own model, so their mechanical Rust (render calls) was never reused in practice. They are listed in TRANSLATION.md ("Client classes: port by hand with client-specialist") and left out; `--include-client` translates them anyway.
+
+**Candidates in `src/lib.rs`.** Every translated override or event listener that answers a hook is also written, commented (`//~ `), into that hook's stub in `src/lib.rs` between `//~ >>> translated candidate ...` and `//~ <<< end candidate` markers, with its reuse estimate (statements mechanical / all). The `//~ java:` lines are left out (lib.rs is the mod's own source); a hook without a stub gets its block at the end of the file. `translate --force` replaces the blocks. The per-class table in TRANSLATION.md has a `reuse estimate` column (usable statements / all, todo, quarantined).
+
 ## `--check`
 
 Runs `cargo check --features ported` on the crate and replaces every statement with an error by

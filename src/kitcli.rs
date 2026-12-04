@@ -15,7 +15,8 @@ pub const HELP: &str = "
 BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     horizon-mod-porter warm   [<crate>] [--release|--fast]   pre-build Horizon (the runner's dependencies) once for every mod
     horizon-mod-porter build  <crate> [--release|--fast]     crate tests' dependencies and the runner, package in <crate>/target/kit/run/
-    horizon-mod-porter server <crate> [script]        packaged dedicated server in <crate>/target/kit/test/server, console script
+    horizon-mod-porter server <crate> [script] [--bots N]   packaged dedicated server in <crate>/target/kit/test/server, console script
+                                                              (--bots N = a first `@bots N`; server.log is written live)
     horizon-mod-porter client <crate> [script] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
     horizon-mod-porter package <crate> [--pin COMMIT]         the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated;
                                                               decompiled/, src/ported/, target/, verify/, scenarios/ are never packed
@@ -25,6 +26,8 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     --resources <dir>    prepared Horizon resources (or HORIZON_RESOURCES, or `resources` in horizon-porter.toml)
     --horizon-src <dir>  a Horizon checkout to build against (or HORIZON_SRC; default: a horizon-src beside the project)
     --horizon-ctl <exe>  horizon-ctl (or HORIZON_CTL; default: <horizon-src>/target/{fast,release,debug})
+    --horizon-bots <exe> horizon-bots (or HORIZON_BOTS; default: the `porter-bots` binary `build` leaves in the shared target
+                         folder when a Horizon checkout is used, else <horizon-src>/target/*/horizon-bots, else the PATH)
     --target-dir <dir>   the ONE cargo target folder of every mod's runner (or HORIZON_PORTER_TARGET, or `target_dir`
                          in horizon-porter.toml; default <out>/.target beside the crates), so Horizon compiles once.
                          The first build is ~6-15 min, later ones 20-45 s. Do not edit the crate while it builds
@@ -37,16 +40,24 @@ script, a horizon-ctl command on a client script.
   server:  @expect TEXT          TEXT in the output since the previous COMMAND (@wait does not move the window; several
                                  @expect after one command see the same output)
            @reject TEXT          TEXT nowhere in the log so far          @reject-since TEXT   not in the output since the previous command
-           @restart              stop and start again (persistence)
+           @restart              stop and start again (persistence; bots are disconnected)
+           @bots N [--goto X,Y,Z|--behaviour NAME ...]   start N Horizon bots (horizon-bots --accept-server-mods) and wait until they joined
+           @count TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N|<=N|=N]   entities of TYPE (minecraft:zombie, zombie or #tag) in the box: prints
+                                 `COUNT type=... box=... n=3`, fails when the check does not hold (a spawn proof is one scenario)
            setup, applied before the first step wherever they stand:
            @world normal|flat   @difficulty peaceful|easy|normal|hard   @seed N   @time day|noon|sunset|night|midnight|sunrise|TICKS
            @gamerule NAME VALUE (old names doMobSpawning, doDaylightCycle, doWeatherCycle are mapped)   @property KEY VALUE (server.properties)
-  client:  @shot NAME   @click X Y   @key KEY, and every horizon-ctl command: give, setblock, fill, tp, look, look-at, time,
+  client:  @shot NAME   @key KEY   @click X Y (GUI pixels at the current GUI scale: 1280x720 = scale 3 = 426x240 GUI px)
+           @click-ui X Y (screen pixels, divided by the GUI scale)   @look-block X Y Z (aim at the block centre, re-aimed)
+           @stage [Y] or @world flat (a stone stage at Y, default 200; clients cannot make a flat world)
+           (a `select` right after `give` waits 12 ticks), and every horizon-ctl command: give, setblock, fill, tp, look, look-at, time,
            summon, effect, enchant, container, command/chat TEXT, interact, use-item, place, break, select, drop, goto, move,
            key, mouse, click-slot, open-inventory, menu, screen, ui, click, type, entities, blocks, block, find-block,
            inventory, messages, state, looking-at, light, wait TICKS, sleep SECONDS ... (docs/porting/cli-contract.md has the list).
-There are NO bots yet (a Horizon fix is in progress): a `server` scenario has no player. To prove a spawn, a menu or anything
-that needs a player, use a `client` scenario (`summon`, `entities 32 zombie`, `wait 200`, `entities`...).
+`fill` and `blocks` over more than 32768 blocks are split by the kit. A native mod's `log::info!` lines (target mod_<id>)
+reach server.log and the scenario output (forwarded from the server's logs/latest.log).
+Spawn proof, one server scenario: `@world normal`, `@difficulty hard`, `@gamerule doMobSpawning true`, `@time midnight`,
+`@bots 1 --goto 0.5,80,0.5`, `@wait 60`, `@count minecraft:zombie -40 60 -40 40 100 40 >=1`.
 ";
 
 #[derive(Default)]

@@ -612,4 +612,26 @@ mod tests {
         assert_eq!(field("m:a_b", "m", &mut used), "a_b_2");
         assert_eq!(field("m:fn", "m", &mut used), "fn_");
     }
+
+    #[test]
+    fn the_out_gitignore_keeps_target_and_decompiled_out_of_git() {
+        let fresh = out_gitignore("");
+        for l in ["/.target/", "*/target/", "*/decompiled/", "*/src/ported/", "*/.cargo/"] {
+            assert!(fresh.lines().any(|x| x == l), "{l}: {fresh}");
+        }
+        // kept lines stay, nothing is duplicated, and a missing final newline is handled
+        let mine = out_gitignore("notes/\n/.target/");
+        assert!(mine.starts_with("notes/\n/.target/\n") && mine.matches("/.target/").count() == 1, "{mine}");
+        assert_eq!(out_gitignore(&mine), mine);
+    }
+
+    #[test]
+    fn the_crate_patch_points_at_the_local_checkout() {
+        let t = crate::convert::Scratch::new("patchcfg").unwrap();
+        let text = cargo_patch_config(&t.0);
+        let parsed: toml::Table = toml::from_str(&text).unwrap();
+        let path = parsed["patch"]["https://github.com/KubePixel/horizon"]["horizon-mod-api"]["path"].as_str().unwrap();
+        assert!(path.ends_with("/crates/horizon-mod-api") && !path.contains('\\'), "{path}");
+        assert!(gitignore().lines().any(|l| l == "/.cargo/"));
+    }
 }

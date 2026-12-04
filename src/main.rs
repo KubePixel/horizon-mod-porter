@@ -6,7 +6,7 @@ const HELP: &str = "horizon-mod-porter: convert a NeoForge or Fabric mod into a 
 USAGE:
     horizon-mod-porter convert <mod.jar|mods.zip|pack.mrpack> [options]
     horizon-mod-porter report  <mod.jar|mods.zip|pack.mrpack> [--fetch]
-    horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--check] [--map <java-map.tsv>]
+    horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--include-client] [--check] [--map <java-map.tsv>]
     horizon-mod-porter api <query> [--horizon-src <dir>]
 
 `api` is the FIRST lookup when porting: the signature, doc comment and file:line of a hook, host method,
@@ -105,6 +105,7 @@ fn run() -> Result<(), String> {
             match a.as_str() {
                 "--force" => opts.force = true,
                 "--include-skipped" => opts.include_skipped = true,
+                "--include-client" => opts.include_client = true,
                 "--check" => opts.check = true,
                 "--check-only" => check_only = true,
                 "--map" => maps.push(PathBuf::from(args.next().ok_or("--map needs a file")?)),

@@ -347,3 +347,53 @@ fn check_handles_impl_headers_recursive_structs_and_lambda_blocks() {
     let r = quarantine_text(&mut lines, 5, "E0425", "bar");
     assert_eq!(r.map(|x| (x.0, x.1)), Some((1, 0)), "{lines:#?}");
 }
+
+#[test]
+fn client_classes_are_listed_not_translated_unless_asked() {
+    let own = "package a.b;\npublic class Own { void f() { } }\n";
+    let screen = "package a.b.client;\nimport net.minecraft.client.gui.screens.Screen;\npublic class MyScreen { void render() { } }\n";
+    let imports = "package a.b;\nimport com.mojang.blaze3d.vertex.BufferBuilder;\npublic class Draw { void f() { } }\n";
+    let (_, md, dir) = translate(&[("a/b/Own.java", own), ("a/b/client/MyScreen.java", screen), ("a/b/Draw.java", imports)], None);
+    assert!(dir.join("src/ported/a/b/own.rs").exists());
+    assert!(!dir.join("src/ported/a/b/client/my_screen.rs").exists() && !dir.join("src/ported/a/b/draw.rs").exists());
+    assert!(md.contains("## Client classes: port by hand with client-specialist") && md.contains("`a.b.client.MyScreen`") && md.contains("`a.b.Draw`"), "{md}");
+    assert!(!md.contains("`a.b.Own` | 0"), "{md}");
+    fs::remove_dir_all(dir.join("src/ported")).unwrap();
+    let s = run_with(&dir, &Opts { include_client: true, ..Default::default() }, &[]).unwrap();
+    assert!(dir.join("src/ported/a/b/client/my_screen.rs").exists() && s.skipped == 0);
+    assert!(!fs::read_to_string(dir.join("TRANSLATION.md")).unwrap().contains("## Client classes"));
+}
+
+#[test]
+fn translated_overrides_land_in_the_hook_stubs_of_lib_rs_without_decompiled_lines() {
+    let block = "package a;\nimport net.minecraft.world.level.block.Block;\npublic class B extends Block {\n  @Override public void randomTick(int a) { int k = a + 1; }\n}\n";
+    let (_, md, dir) = translate(&[("a/B.java", block)], None);
+    // no stub in the scratch crate's lib.rs: the candidate goes to the end, as comments only
+    let lib = fs::read_to_string(dir.join("src/lib.rs")).unwrap();
+    assert!(lib.contains("//~ >>> translated candidate for `random_tick` from `a.B::randomTick` (reuse estimate:") && lib.contains("//~ <<< end candidate"), "{lib}");
+    assert!(lib.contains("pub fn random_tick(") && !lib.contains("//~ java:") && !lib.contains("//~ //~"), "{lib}");
+    assert!(md.contains("reuse estimate") && md.contains("(1 without a stub there"), "{md}");
+    // a rerun replaces the block instead of stacking another
+    fs::remove_dir_all(dir.join("src/ported")).unwrap();
+    run(&dir, false, &[]).unwrap();
+    let lib = fs::read_to_string(dir.join("src/lib.rs")).unwrap();
+    assert_eq!(lib.matches(">>> translated candidate").count(), 1, "{lib}");
+}
+
+#[test]
+fn place_candidates_puts_the_block_under_the_stub_signature() {
+    let dir = std::env::temp_dir().join(format!("hmp-cand-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("src")).unwrap();
+    let stub = "impl Hooks for Mod {\n    // Ported from X.\n    //~ fn server_tick(&self, host: &mut dyn ServerHost);\n\n    //~ fn other(&self);\n}\n";
+    fs::write(dir.join("src/lib.rs"), stub).unwrap();
+    let c = Candidate { hook: "server_tick".into(), class: "a.L".into(), method: "onTick".into(), code: "    //~ horizon: hook x\n    //~ java: tick();\n    pub fn on_tick(&mut self) {\n        tick();\n    }\n".into(), stmts: 2, stmts_ok: 1 };
+    let r = ClassReport { candidates: vec![c], ..Default::default() };
+    assert_eq!(place_candidates(&dir, &[r]).unwrap(), (1, 0));
+    let lib = fs::read_to_string(dir.join("src/lib.rs")).unwrap();
+    let (sig, block, other) = (lib.find("//~ fn server_tick").unwrap(), lib.find(">>> translated candidate").unwrap(), lib.find("//~ fn other").unwrap());
+    assert!(sig < block && block < other, "{lib}");
+    assert!(lib.contains("(reuse estimate: 1 of 2 statements mechanical, 1 need work)") && lib.contains("    //~     pub fn on_tick") || lib.contains("//~     pub fn on_tick"), "{lib}");
+    assert!(!lib.contains("java: tick") && !lib.contains("horizon: hook x"), "{lib}");
+    assert_eq!(strip_candidates(&lib), stub);
+}

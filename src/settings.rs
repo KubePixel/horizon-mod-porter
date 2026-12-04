@@ -238,4 +238,23 @@ mod tests {
         assert_eq!((p.id.as_str(), p.version.as_str()), ("tm", "3"));
         assert!(p.exe().ends_with(format!("tm-runner{}", std::env::consts::EXE_SUFFIX)));
     }
+
+    #[test]
+    fn bots_are_found_from_an_override_the_shared_target_or_the_checkout() {
+        let t = crate::convert::Scratch::new("botsfind").unwrap();
+        let sfx = std::env::consts::EXE_SUFFIX;
+        let mut s = Settings { resources: None, horizon_src: Some(t.0.join("hz")), horizon_ctl: None, horizon_bots: None, target_dir: t.0.join(".target") };
+        assert!(s.bots().unwrap_err().contains("horizon-bots not found"));
+        let in_src = t.0.join("hz/target/debug").join(format!("horizon-bots{sfx}"));
+        std::fs::create_dir_all(in_src.parent().unwrap()).unwrap();
+        std::fs::write(&in_src, "x").unwrap();
+        assert_eq!(s.bots().unwrap(), in_src);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let in_target = t.0.join(".target/debug").join(format!("porter-bots{sfx}"));
+        std::fs::create_dir_all(in_target.parent().unwrap()).unwrap();
+        std::fs::write(&in_target, "x").unwrap();
+        assert_eq!(s.bots().unwrap(), in_target, "the newest build wins");
+        s.horizon_bots = Some(t.0.join("nope"));
+        assert!(s.bots().unwrap_err().contains("not a file"));
+    }
 }

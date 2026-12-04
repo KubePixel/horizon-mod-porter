@@ -709,4 +709,62 @@ mod tests {
         assert!(text.contains("difficulty=hard") && !text.contains("peaceful"));
         assert!(text.contains("spawn-animals=true") && text.contains("online-mode=false"));
     }
+
+    #[test]
+    fn bots_get_the_servers_address_the_mod_echo_and_a_default_behaviour() {
+        let r = Path::new("bots.json");
+        let a = bots_args("25590", 2, &[], r);
+        assert_eq!(&a[..6], ["--server", "127.0.0.1:25590", "--bots", "2", "--accept-server-mods", "--seconds"]);
+        assert!(a.windows(2).any(|w| w == ["--behaviour", "stand"]) && a.windows(2).any(|w| w == ["--report", "bots.json"]));
+        let g = bots_args("1", 1, &["--goto".into(), "1,2,3".into()], r);
+        assert!(g.windows(2).any(|w| w == ["--behaviour", "goto"]) && g.windows(2).any(|w| w == ["--goto", "1,2,3"]));
+        let b = bots_args("1", 1, &["--behaviour".into(), "walk".into()], r);
+        assert_eq!(b.iter().filter(|x| *x == "--behaviour").count(), 1);
+    }
+
+    #[test]
+    fn the_kit_server_has_no_whitelist_and_lets_bots_fly() {
+        let text = properties(&script::Setup::default());
+        for l in ["white-list=false", "enforce-whitelist=false", "force-gamemode=true", "allow-flight=true"] {
+            assert!(text.lines().any(|x| x == l), "{l}: {text}");
+        }
+        let (setup, _) = script::split_setup(&script::parse("@property white-list true\n").unwrap());
+        let text = properties(&setup);
+        assert!(text.lines().any(|x| x == "white-list=true") && !text.contains("white-list=false"));
+    }
+
+    #[test]
+    fn a_mods_log_lines_are_told_from_horizons_own() {
+        assert!(is_mod_line("[01:34:34] [Server thread/INFO]: [mod_torchmaster] Torches in dimension"));
+        assert!(!is_mod_line("[01:34:34] [Server thread/INFO]: Done (3.1s)! For help, type \"help\""));
+        assert!(!is_mod_line("[01:34:34] [Server thread/INFO]: <Bot0> [mod_x] chat"));
+        assert!(!is_mod_line("[mod_x] no header"));
+    }
+
+    #[test]
+    fn server_log_is_written_while_lines_arrive_and_mod_lines_follow_the_log_file() {
+        let t = crate::convert::Scratch::new("livelog").unwrap();
+        let (log, file) = (t.0.join("server.log"), t.0.join("latest.log"));
+        let (tx, rx) = mpsc::channel();
+        let (stop, seen) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+        tail_mod_log(file.clone(), tx.clone(), append_file(&log), stop.clone(), seen.clone());
+        // a child process that prints a line and then waits: its line must be in the file before it ends
+        let mut child = if cfg!(windows) {
+            Command::new("cmd").args(["/C", "echo hello & ping -n 4 127.0.0.1 >nul"]).stdout(Stdio::piped()).spawn().unwrap()
+        } else {
+            Command::new("sh").args(["-c", "echo hello; sleep 3"]).stdout(Stdio::piped()).spawn().unwrap()
+        };
+        pipe_lines(child.stdout.take().unwrap(), tx, append_file(&log));
+        assert!(rx.recv_timeout(Duration::from_secs(10)).unwrap().starts_with("hello"));
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(fs::read_to_string(&log).unwrap().starts_with("hello"), "the log must be live while the child still runs");
+        assert!(child.try_wait().unwrap().is_none());
+        fs::write(&file, "[01:00:00] [Server thread/INFO]: Starting\n[01:00:01] [Server thread/INFO]: [mod_tm] hi from the mod\n[01:00:02] [Server thread/INFO]: [mod_tm] partial").unwrap();
+        let l = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(l.contains("[mod_tm] hi from the mod") && seen.load(Ordering::SeqCst), "{l}");
+        assert!(rx.recv_timeout(Duration::from_millis(300)).is_err(), "a line without its newline is not forwarded yet");
+        stop.store(true, Ordering::SeqCst);
+        let _ = child.kill();
+        assert!(fs::read_to_string(&log).unwrap().contains("[mod_tm] hi from the mod"));
+    }
 }
