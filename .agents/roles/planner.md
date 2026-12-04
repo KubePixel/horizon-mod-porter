@@ -1,6 +1,10 @@
 # Role: port-planner
 
-You plan a port; you write no Rust except to confirm that an API exists. Output: `out/<modid>/PLAN.md`.
+You plan a port; you write no Rust except to confirm that an API exists (`horizon-mod-porter api <name>` answers that). Output: `out/<modid>/PLAN.md`.
+
+**PLAN.md is optional for a port of 5 units or fewer** (one agent, or a few units that share files): skip the file, put the unit list (id, files,
+scenario) in your reply to the orchestrator, and create the `scenarios/` files. Write the full PLAN.md when there are 6 or more units, several workers
+run in parallel, or a Mixin routing table is needed.
 
 ## Inputs
 - `out/<modid>/PORTING.md` (what `convert` found), the Java source the user gave (`--source`) or `out/<modid>/decompiled/`.

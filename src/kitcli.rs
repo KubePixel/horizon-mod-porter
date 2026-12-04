@@ -13,18 +13,40 @@ use std::{
 
 pub const HELP: &str = "
 BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
+    horizon-mod-porter warm   [<crate>] [--release|--fast]   pre-build Horizon (the runner's dependencies) once for every mod
     horizon-mod-porter build  <crate> [--release|--fast]     crate tests' dependencies and the runner, package in <crate>/target/kit/run/
     horizon-mod-porter server <crate> [script]        packaged dedicated server in <crate>/target/kit/test/server, console script
     horizon-mod-porter client <crate> [script] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
-    horizon-mod-porter package <crate> [--pin COMMIT]         the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated
-    horizon-mod-porter verify <crate> [--debug|--fast] [--no-client] [--skip-tests] [--ignore TEXT]   writes <crate>/VERIFY.md
+    horizon-mod-porter package <crate> [--pin COMMIT]         the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated;
+                                                              decompiled/, src/ported/, target/, verify/, scenarios/ are never packed
+    horizon-mod-porter verify <crate> [--release|--fast] [--no-client] [--skip-tests] [--ignore TEXT]   writes <crate>/VERIFY.md
+                                                              (builds the DEBUG profile like `build`; --release is opt-in and cold ~15 min)
 
     --resources <dir>    prepared Horizon resources (or HORIZON_RESOURCES, or `resources` in horizon-porter.toml)
     --horizon-src <dir>  a Horizon checkout to build against (or HORIZON_SRC; default: a horizon-src beside the project)
     --horizon-ctl <exe>  horizon-ctl (or HORIZON_CTL; default: <horizon-src>/target/{fast,release,debug})
+    --target-dir <dir>   the ONE cargo target folder of every mod's runner (or HORIZON_PORTER_TARGET, or `target_dir`
+                         in horizon-porter.toml; default <out>/.target beside the crates), so Horizon compiles once.
+                         The first build is ~6-15 min, later ones 20-45 s. Do not edit the crate while it builds
+                         (cargo restarts the runner build), and do not build two mods at once (they share the folder's lock).
 
-Scripts: one step per line, `#` comments; `@wait N` seconds; `@shot NAME` (client); `@expect TEXT` (server: the
-previous command's answer must contain TEXT); anything else is a server console command or a horizon-ctl command.
+Scripts (a file after the crate, or --script FILE; a relative path is tried under the crate first): one step per line,
+`#` comments. Anything that is not an `@` directive is a command: a server console command (no slash) on a server
+script, a horizon-ctl command on a client script.
+  both:    @wait SECONDS
+  server:  @expect TEXT          TEXT in the output since the previous COMMAND (@wait does not move the window; several
+                                 @expect after one command see the same output)
+           @reject TEXT          TEXT nowhere in the log so far          @reject-since TEXT   not in the output since the previous command
+           @restart              stop and start again (persistence)
+           setup, applied before the first step wherever they stand:
+           @world normal|flat   @difficulty peaceful|easy|normal|hard   @seed N   @time day|noon|sunset|night|midnight|sunrise|TICKS
+           @gamerule NAME VALUE (old names doMobSpawning, doDaylightCycle, doWeatherCycle are mapped)   @property KEY VALUE (server.properties)
+  client:  @shot NAME   @click X Y   @key KEY, and every horizon-ctl command: give, setblock, fill, tp, look, look-at, time,
+           summon, effect, enchant, container, command/chat TEXT, interact, use-item, place, break, select, drop, goto, move,
+           key, mouse, click-slot, open-inventory, menu, screen, ui, click, type, entities, blocks, block, find-block,
+           inventory, messages, state, looking-at, light, wait TICKS, sleep SECONDS ... (docs/porting/cli-contract.md has the list).
+There are NO bots yet (a Horizon fix is in progress): a `server` scenario has no player. To prove a spawn, a menu or anything
+that needs a player, use a `client` scenario (`summon`, `entities 32 zombie`, `wait 200`, `entities`...).
 ";
 
 #[derive(Default)]
@@ -36,6 +58,11 @@ struct Args {
     over: Overrides,
     verify: verify::Options,
     pin: Option<String>,
+}
+
+/// The profile `verify` builds: the same default as `build` (debug); `--release` is opt-in.
+pub fn verify_profile(chosen: Option<Profile>) -> Profile {
+    chosen.unwrap_or(Profile::Debug)
 }
 
 fn parse(args: Vec<String>) -> Result<Args, String> {
@@ -52,6 +79,7 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
             "--resources" => a.over.resources = Some(val("--resources")?.into()),
             "--horizon-src" => a.over.horizon_src = Some(val("--horizon-src")?.into()),
             "--horizon-ctl" => a.over.horizon_ctl = Some(val("--horizon-ctl")?.into()),
+            "--target-dir" => a.over.target_dir = Some(val("--target-dir")?.into()),
             "--ignore" => a.verify.ignore.push(val("--ignore")?),
             "--pin" => a.pin = Some(val("--pin")?),
             "--no-client" => a.verify.no_client = true,
@@ -65,9 +93,18 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
     Ok(a)
 }
 
-fn steps(a: &Args, default: &str) -> Result<Vec<script::Step>, String> {
+/// A scenario path: relative paths are tried under the crate folder first, then as given.
+pub fn resolve_script(crate_dir: &std::path::Path, f: &std::path::Path) -> PathBuf {
+    let under = crate_dir.join(f);
+    if f.is_relative() && under.is_file() { under } else { f.to_owned() }
+}
+
+fn steps(a: &Args, crate_dir: &std::path::Path, default: &str) -> Result<Vec<script::Step>, String> {
     match &a.script {
-        Some(f) => script::parse(&fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?),
+        Some(f) => {
+            let f = resolve_script(crate_dir, f);
+            script::parse(&fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?)
+        }
         None => script::parse(default),
     }
 }
@@ -75,11 +112,21 @@ fn steps(a: &Args, default: &str) -> Result<Vec<script::Step>, String> {
 /// Runs a kit command; Ok(exit code).
 pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
     let mut a = parse(args)?;
-    let dir = a.dir.take().ok_or("which crate? give the folder `convert` wrote (out/<mod id>)")?;
+    let dir = match a.dir.take() {
+        Some(d) => d,
+        None if command == "warm" => first_crate(std::path::Path::new("out")).ok_or("which crate? give any folder `convert` wrote (out/<mod id>); none found under out/")?,
+        None => return Err("which crate? give the folder `convert` wrote (out/<mod id>)".into()),
+    };
     let p = Project::open(&dir)?;
     let s = Settings::resolve(&dir, &a.over);
     let started = Instant::now();
     match command {
+        "warm" => {
+            let profile = verify_profile(a.profile);
+            drive::warm(&p, &s, profile)?;
+            println!("warmed {} in {:.0}s: Horizon's {} build is in {} (build any mod next: only the mod compiles)", p.id, started.elapsed().as_secs_f64(), profile.dir(), s.target_dir.display());
+            Ok(0)
+        }
         "build" => {
             drive::build(&p, &s, a.profile.unwrap_or(Profile::Debug))?;
             println!("built in {:.0}s: {}", started.elapsed().as_secs_f64(), p.exe().display());
@@ -87,7 +134,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             Ok(0)
         }
         "server" => {
-            let run = drive::run_server(&p, &s, &steps(&a, "")?, Duration::from_secs(300))?;
+            let run = drive::run_server(&p, &s, &steps(&a, &p.dir, "")?, Duration::from_secs(300))?;
             for r in &run.results {
                 println!(">>> {}", r.cmd);
                 r.lines.iter().for_each(|l| println!("{l}"));
@@ -110,7 +157,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
         }
         "client" => {
             let shots = a.shots.clone().unwrap_or_else(|| p.dir.join("verify/screenshots"));
-            let st = steps(&a, "@wait 2\n@shot start\n")?;
+            let st = steps(&a, &p.dir, "@wait 2\n@shot start\n")?;
             let run = drive::run_client(&p, &s, &st, &shots)?;
             run.replies.iter().for_each(|l| println!("{l}"));
             let mut bad = 0;
@@ -139,7 +186,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             Ok(0)
         }
         "verify" => {
-            a.verify.profile = a.profile;
+            a.verify.profile = Some(verify_profile(a.profile));
             let checks = verify::run(&p, &s, &a.verify)?;
             let md = verify::report(&p, &checks, started.elapsed());
             let f = p.dir.join("VERIFY.md");
@@ -154,16 +201,61 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
     }
 }
 
+/// The first converted crate (a folder with `horizon-mod.toml`) under `out`, for `warm` without an argument.
+fn first_crate(out: &std::path::Path) -> Option<PathBuf> {
+    let mut v: Vec<PathBuf> = fs::read_dir(out).ok()?.flatten().map(|e| e.path()).filter(|p| p.join("horizon-mod.toml").is_file()).collect();
+    v.sort();
+    v.into_iter().next()
+}
+
+/// Top-level folders of a crate that belong to the porting kit, never to the package.
+const KIT_DIRS: &[&str] = &["decompiled", "target", "verify", "scenarios", ".git", ".horizon", ".cargo", "java-source"];
+
+/// Copies the crate to `to` without the kit folders (`decompiled/`, `target/`, `verify/`, `scenarios/`...),
+/// `src/ported/` and `src/ported.orig-*/`, so packing never sees or includes them.
+pub fn stage_for_package(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+    fn walk(root: &std::path::Path, dir: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+        for e in fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten() {
+            let (path, name) = (e.path(), e.file_name().to_string_lossy().into_owned());
+            let rel = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+            let top = !rel.contains('/');
+            if path.is_dir() {
+                if (top && KIT_DIRS.contains(&name.as_str())) || rel == "src/ported" || rel.starts_with("src/ported.orig-") {
+                    continue;
+                }
+                walk(root, &path, to)?;
+            } else {
+                let dest = to.join(&rel);
+                fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
+                fs::copy(&path, &dest).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+        }
+        Ok(())
+    }
+    walk(from, from, to)
+}
+
 /// The mod's `.hmod` at `<crate>/target/horizon-mod/<id>.hmod`, packed and read back with
 /// horizon-mod-package's own checks (manifest, native pins, content files, dependencies).
 /// `pin` replaces the `[native] horizon` commit (for a local Horizon build); the files are then
 /// also unpacked to `<crate>/target/horizon-mod/staged/<id>/`, a project folder for
 /// `horizon-launcher native-build`.
 pub fn pack(p: &Project, pin: Option<&str>) -> Result<PathBuf, String> {
+    // Pack a copy without the kit folders: decompiled code never ends up in a `.hmod`, and the
+    // package reader never trips over files that are not the mod's.
+    let stage = p.dir.join("target/horizon-mod/pack-stage");
+    let _ = fs::remove_dir_all(&stage);
+    stage_for_package(&p.dir, &stage)?;
+    let packed = pack_from(p, &stage, pin);
+    let _ = fs::remove_dir_all(&stage);
+    packed
+}
+
+fn pack_from(p: &Project, root: &std::path::Path, pin: Option<&str>) -> Result<PathBuf, String> {
     use horizon_mod_package::{Content, Package};
-    let package = Package::read(&p.dir)?;
-    Content::read(&p.dir, &package.manifest).map_err(|e| format!("content: {e}"))?;
-    let mut files = package.directory_files(&p.dir)?;
+    let package = Package::read(root)?;
+    Content::read(root, &package.manifest).map_err(|e| format!("content: {e}"))?;
+    let mut files = package.directory_files(root)?;
     let mut text = String::from_utf8(files.remove("horizon-mod.toml").ok_or("no manifest")?).map_err(|e| e.to_string())?;
     if let Some(pin) = pin {
         if pin.len() != 40 || !pin.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
@@ -222,6 +314,39 @@ fn sdk_api_dependency(cargo: &str) -> String {
         .join("\n");
     out.push('\n');
     out
+}
+
+#[cfg(test)]
+mod kit_tests {
+    use super::*;
+
+    #[test]
+    fn staging_leaves_out_the_kit_folders() {
+        let t = crate::convert::Scratch::new("stage").unwrap();
+        let (from, to) = (t.0.join("tm"), t.0.join("stage"));
+        for f in ["src/lib.rs", "src/ported/a.rs", "src/ported.orig-1/a.rs", "decompiled/META-INF/x.toml", "target/kit/y.rs", "verify/screenshots/a.png", "scenarios/u0.server", "data/tm/horizon/block/a.json", "assets/tm/verify/keep.json", "horizon-mod.toml"] {
+            fs::create_dir_all(from.join(f).parent().unwrap()).unwrap();
+            fs::write(from.join(f), "x").unwrap();
+        }
+        stage_for_package(&from, &to).unwrap();
+        for kept in ["src/lib.rs", "data/tm/horizon/block/a.json", "assets/tm/verify/keep.json", "horizon-mod.toml"] {
+            assert!(to.join(kept).is_file(), "{kept} missing");
+        }
+        for gone in ["src/ported", "src/ported.orig-1", "decompiled", "target", "verify", "scenarios"] {
+            assert!(!to.join(gone).exists(), "{gone} was copied");
+        }
+    }
+
+    #[test]
+    fn verify_builds_debug_like_build_and_scripts_resolve_under_the_crate() {
+        assert_eq!(verify_profile(None), Profile::Debug);
+        assert_eq!(verify_profile(Some(Profile::Release)), Profile::Release);
+        let t = crate::convert::Scratch::new("res").unwrap();
+        fs::create_dir_all(t.0.join("scenarios")).unwrap();
+        fs::write(t.0.join("scenarios/u0.server"), "say x").unwrap();
+        assert_eq!(resolve_script(&t.0, std::path::Path::new("scenarios/u0.server")), t.0.join("scenarios/u0.server"));
+        assert_eq!(resolve_script(&t.0, std::path::Path::new("nope.server")), PathBuf::from("nope.server"));
+    }
 }
 
 #[cfg(test)]

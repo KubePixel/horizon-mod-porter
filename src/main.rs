@@ -7,6 +7,12 @@ USAGE:
     horizon-mod-porter convert <mod.jar|mods.zip|pack.mrpack> [options]
     horizon-mod-porter report  <mod.jar|mods.zip|pack.mrpack> [--fetch]
     horizon-mod-porter translate <out/modid> [--force] [--map <java-map.tsv>]
+    horizon-mod-porter api <query> [--horizon-src <dir>]
+
+`api` is the FIRST lookup when porting: the signature, doc comment and file:line of a hook, host method,
+Part method, struct or enum, read from the CURRENT Horizon checkout (HORIZON_SRC, or ../horizon-src), e.g.
+`api animate_tick`, `api BlockPart::use_on`, `api LevelRef`, `api addHitEffects` (a NeoForge name). It prefers
+the compiled `mod_api_generated.rs` (exact trait methods and event structs) when newer than the sources.
 
 What an input is comes from its contents, not its extension: a jar renamed to .zip converts
 exactly like the jar. A zip of jars or a modpack converts each mod into <out>/<mod id>/ plus a
@@ -43,6 +49,25 @@ fn translate(dir: &std::path::Path, force: bool, maps: &[PathBuf]) -> Result<(),
     Ok(())
 }
 
+/// `api <query> [--horizon-src DIR]`: signatures from the current Horizon checkout.
+fn api(args: Vec<String>) -> Result<(), String> {
+    let (mut query, mut over) = (None, horizon_mod_porter::settings::Overrides::default());
+    let mut it = args.into_iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--horizon-src" => over.horizon_src = Some(it.next().ok_or("--horizon-src needs a folder")?.into()),
+            f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
+            _ if query.is_none() => query = Some(a),
+            _ => return Err(format!("unexpected argument {a}: one query, e.g. `api LevelRef::block_state`")),
+        }
+    }
+    let query = query.ok_or("what? e.g. `api animate_tick`, `api BlockPart::use_on`, `api LevelRef`, `api addHitEffects`")?;
+    let s = horizon_mod_porter::settings::Settings::resolve(std::path::Path::new("."), &over);
+    let src = s.horizon_src.ok_or("no Horizon checkout: pass --horizon-src, set HORIZON_SRC, or put a horizon-src beside the project")?;
+    print!("{}", horizon_mod_porter::api::run(&src, &query)?);
+    Ok(())
+}
+
 fn main() {
     if let Err(e) = run() {
         eprintln!("error: {e}");
@@ -57,7 +82,10 @@ fn run() -> Result<(), String> {
         print!("{HELP}{}\n{DISCLAIMER}\n", horizon_mod_porter::kitcli::HELP);
         return Ok(());
     }
-    if matches!(command.as_str(), "build" | "server" | "client" | "verify" | "package") {
+    if command == "api" {
+        return api(args.collect());
+    }
+    if matches!(command.as_str(), "build" | "server" | "client" | "verify" | "package" | "warm") {
         return match horizon_mod_porter::kitcli::run(&command, args.collect())? {
             0 => Ok(()),
             n => std::process::exit(n),

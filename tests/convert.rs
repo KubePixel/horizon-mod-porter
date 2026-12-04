@@ -179,7 +179,12 @@ fn fixture_jar_converts_to_a_crate() {
         assert!(lib.contains(want), "lib.rs lacks {want}:\n{lib}");
     }
     assert!(!lib.contains("todo!"));
-    assert!(read(dir.join(".gitignore")).contains("/decompiled/"));
+    {
+        let ignore = read(dir.join(".gitignore"));
+        for p in ["/decompiled/", "/src/ported/", "/src/ported.orig-*/", "/target/", "/verify/screenshots/"] {
+            assert!(ignore.lines().any(|l| l == p), "{p} missing from the ignore file");
+        }
+    }
 
     let porting = read(dir.join("PORTING.md"));
     for want in [

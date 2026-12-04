@@ -96,7 +96,8 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
     }
 
     let t = Instant::now();
-    let profile = o.profile.unwrap_or(Profile::Release);
+    let profile = o.profile.unwrap_or(Profile::Debug);
+    eprintln!("verify: building the {} profile (like `build`; pass --release for release, cold ~15 min)", profile.dir());
     let built = drive::build(p, s, profile);
     let ok = built.is_ok();
     checks.push(check("build runner and package", ok, built.err().unwrap_or_else(|| format!("{} profile; package in `target/kit/run/`", profile.dir())), t));

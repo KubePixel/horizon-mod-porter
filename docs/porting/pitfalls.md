@@ -87,7 +87,7 @@ Each entry: the symptom, the cause, the habit that avoids it. Many were found on
 39. **Shared target dir and jobs**: several agents building at once on one machine fight over `target/`; give each worker its own `CARGO_TARGET_DIR`
     (or run builds one at a time) and cap `CARGO_BUILD_JOBS`.
 40. **Do not read the game's log for success**: success is the dump/screenshot the scenario asserts. "Can't keep up" while compiling is noise.
-41. **Spawn tests need pressure**: a single idle player sees no natural spawns in two minutes. Use bots, night, `difficulty=hard`, sampling.
+41. **Spawn tests need pressure**: a single idle player sees no natural spawns in two minutes. Use night, `difficulty=hard`, sampling. The kit's default server is a FLAT, PEACEFUL world (no animals, no monsters, a summon of a hostile mob is refused): start the scenario with `@world normal`, `@difficulty hard`, `@gamerule doMobSpawning true`, `@time midnight`. A `server` scenario has no player and there are no bots yet; prove spawns with a `client` scenario (`entities 32 zombie` before and after `wait 600`).
 42. **Do not wait for rare events** (a siege, a phantom): arm them with a command or a data merge, or mark the unit "unit-tested only" honestly.
 
 ## Reporting honestly

@@ -261,7 +261,11 @@ pub fn manifest(plan: &Plan) -> String {
 }
 
 pub fn gitignore() -> &'static str {
-    "/target/\n/.horizon/\n# Decompiled Java: the mod author's work, for reference only. Never commit or publish it.\n/decompiled/\n# The Java source unpacked from a --source zip.\n/java-source/\n"
+    "/target/\n/.horizon/\n\
+     # Decompiled Java and its pre-translation (`//~ java:` lines): the mod author's work, for reference only. Never commit or publish it.\n\
+     /decompiled/\n/src/ported/\n/src/ported.orig-*/\n\
+     # The Java source unpacked from a --source zip.\n/java-source/\n\
+     # Test evidence `verify` and `client` write.\n/verify/screenshots/\n"
 }
 
 pub fn content_rs(plan: &Plan) -> String {

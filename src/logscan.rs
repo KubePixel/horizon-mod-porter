@@ -41,12 +41,16 @@ const CONTENT: &[&str] = &[
 /// Lines the vanilla data produces without a full pack; they count only when they name the mod.
 const NOISY: &[&str] = &["couldn't load tag", "unresolved required"];
 
+/// Log lines known to be harmless in the kit's default test server, in lower case; `--ignore` adds more.
+/// The flat generator of the kit's `server.properties` logs the first one on every boot.
+pub const DEFAULT_IGNORE: &[&str] = &["no key layers in maplike"];
+
 /// Findings in `lines`; `ids` are the mod's namespaces, `ignore` substrings that excuse a line.
 pub fn scan(lines: &[String], ids: &[String], ignore: &[String]) -> Vec<Finding> {
     let mut out = Vec::new();
     for line in lines {
         let l = line.to_ascii_lowercase();
-        if l.contains("no key layers in maplike") || ignore.iter().any(|i| l.contains(&i.to_ascii_lowercase())) {
+        if DEFAULT_IGNORE.iter().any(|i| l.contains(i)) || ignore.iter().any(|i| l.contains(&i.to_ascii_lowercase())) {
             continue;
         }
         let names_mod = ids.iter().any(|i| l.contains(&format!("{}:", i.to_ascii_lowercase())));
@@ -95,6 +99,13 @@ mod tests {
         );
         let kinds: Vec<Kind> = f.iter().map(|x| x.kind).collect();
         assert_eq!(kinds, vec![Kind::Error, Kind::Crash, Kind::Content, Kind::Error, Kind::Content]);
+    }
+
+    #[test]
+    fn the_default_server_error_is_ignored_without_a_flag() {
+        let l = vec!["[10:00:00] [Server thread/ERROR]: No key layers in MapLike[{}]".to_owned()];
+        assert!(scan(&l, &[], &[]).is_empty());
+        assert_eq!(scan(&["[x/ERROR]: other".to_owned()], &[], &[]).len(), 1);
     }
 
     #[test]
