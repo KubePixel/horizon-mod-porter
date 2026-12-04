@@ -1026,6 +1026,34 @@ fn strip_candidates(lib: &str) -> String {
     out
 }
 
+/// `line` with the Java text of each `todo!("java: <call>; horizon: <hint>")` left out: the call is
+/// decompiled code and `src/lib.rs` is the mod's own source (the hint stays; the Java is in `out/`).
+pub fn without_java_text(line: &str) -> String {
+    const OPEN: &str = "todo!(\"java: ";
+    let (mut out, mut rest) = (String::new(), line);
+    while let Some(i) = rest.find(OPEN) {
+        out.push_str(&rest[..i]);
+        let body = &rest[i + OPEN.len()..];
+        // the end of the string literal: the first quote that is not escaped
+        let (mut end, mut esc) = (body.len(), false);
+        for (k, c) in body.char_indices() {
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == '"' {
+                end = k;
+                break;
+            }
+        }
+        let hint = body[..end].split_once("; horizon: ").map_or("", |x| x.1);
+        out.push_str(&format!("todo!(\"java call left out; horizon: {hint}\""));
+        rest = &body[(end + 1).min(body.len())..];
+    }
+    out.push_str(rest);
+    out
+}
+
 /// One candidate as a block of `//~ ` lines (the decompiled `//~ java:` lines are left out: this goes
 /// into the mod's own source).
 fn candidate_block(c: &Candidate, indent: &str) -> String {
@@ -1039,7 +1067,7 @@ fn candidate_block(c: &Candidate, indent: &str) -> String {
         c.stmts - c.stmts_ok.min(c.stmts)
     );
     for l in c.code.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//~ java:") && !l.trim_start().starts_with("//~ horizon:")) {
-        o.push_str(&format!("{indent}//~ {l}\n"));
+        o.push_str(&format!("{indent}//~ {}\n", without_java_text(l)));
     }
     o.push_str(&format!("{indent}{CAND_END}\n"));
     o
@@ -1213,6 +1241,13 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
         top.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
         let mut top: Vec<String> = top.iter().take(3).map(|(k, v)| format!("`{k}` {v}")).collect();
         top.extend(r.unmapped_events.iter().map(|e| format!("`{e}`")));
+        let reuse = format!(
+            "{}/{}: {} todo, {} quarantined",
+            r.stats.stmts_ok.saturating_sub(r.quarantined),
+            r.stats.stmts,
+            r.stats.stmts - r.stats.stmts_ok.min(r.stats.stmts),
+            r.quarantined
+        );
         o.push_str(&format!(
             "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} |\n",
             r.fqn,
@@ -1220,13 +1255,7 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
             r.methods,
             r.mech_methods,
             pct(r.stats.stmts_ok, r.stats.stmts),
-            format!(
-                "{}/{}: {} todo, {} quarantined",
-                r.stats.stmts_ok.saturating_sub(r.quarantined),
-                r.stats.stmts,
-                r.stats.stmts - r.stats.stmts_ok.min(r.stats.stmts),
-                r.quarantined
-            ),
+            reuse,
             r.stats.mapped.values().sum::<usize>(),
             r.stats.todo_total(),
             top.join(", ")

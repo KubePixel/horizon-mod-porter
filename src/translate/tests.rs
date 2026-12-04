@@ -381,6 +381,15 @@ fn translated_overrides_land_in_the_hook_stubs_of_lib_rs_without_decompiled_line
 }
 
 #[test]
+fn candidates_in_lib_rs_carry_no_decompiled_expression() {
+    let l = r#"let mut c = X::new(todo!("java: switch (e.getResult()) {{ case A -> \"q\"; }}; horizon: unmapped (try `get_result`)"), todo!("java: foo(); horizon: none"));"#;
+    let out = without_java_text(l);
+    assert!(!out.contains("switch") && !out.contains("foo()") && out.contains("unmapped (try `get_result`)") && out.ends_with("));"), "{out}");
+    assert_eq!(without_java_text("let a = 1;"), "let a = 1;");
+    assert!(without_java_text(r#"todo!("java: only")"#).contains("java call left out"));
+}
+
+#[test]
 fn place_candidates_puts_the_block_under_the_stub_signature() {
     let dir = std::env::temp_dir().join(format!("hmp-cand-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
