@@ -243,3 +243,94 @@ impl ListTag {
         }
     }
 }
+
+/// What `ModConfigSpec.Builder` collects: the declared entries, which become the mod's config file
+/// (`to_toml` renders the skeleton the generated `horizon-mod.toml` config declaration asks for).
+#[derive(Default, Clone, Debug)]
+pub struct ConfigBuilder {
+    pub entries: Vec<(String, String, String)>,
+    path: Vec<String>,
+    comment: String,
+}
+
+/// `ModConfigSpec`: what a built `ConfigBuilder` holds.
+#[derive(Default, Clone, Debug)]
+pub struct ConfigSpec {
+    pub entries: Vec<(String, String, String)>,
+}
+
+impl ConfigSpec {
+    pub fn to_toml(&self) -> String {
+        let mut s = String::new();
+        for (path, comment, default) in &self.entries {
+            for l in comment.lines() {
+                s.push_str(&format!("# {l}\n"));
+            }
+            s.push_str(&format!("{path} = {default}\n"));
+        }
+        s
+    }
+}
+
+/// `ModConfigSpec.ConfigValue<T>` and its `IntValue`, `BooleanValue`...: the value, `get` and `set`.
+#[derive(Clone, Debug, Default)]
+pub struct ConfigValue<T: Clone> {
+    pub path: String,
+    pub default: T,
+    value: std::cell::RefCell<Option<T>>,
+}
+
+impl<T: Clone> ConfigValue<T> {
+    pub fn get(&self) -> T {
+        self.value.borrow().clone().unwrap_or_else(|| self.default.clone())
+    }
+    pub fn set(&self, v: T) {
+        *self.value.borrow_mut() = Some(v);
+    }
+    pub fn get_default(&self) -> T {
+        self.default.clone()
+    }
+}
+
+impl ConfigBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn comment(&mut self, c: impl AsRef<str>) -> &mut Self {
+        self.comment = c.as_ref().to_string();
+        self
+    }
+    pub fn push(&mut self, p: impl AsRef<str>) -> &mut Self {
+        self.path.push(p.as_ref().to_string());
+        self
+    }
+    pub fn pop(&mut self) -> &mut Self {
+        self.path.pop();
+        self
+    }
+    fn declare<T: Clone + std::fmt::Debug>(&mut self, name: &str, default: T) -> ConfigValue<T> {
+        let mut p = self.path.clone();
+        p.push(name.to_string());
+        let path = p.join(".");
+        self.entries.push((path.clone(), std::mem::take(&mut self.comment), format!("{default:?}")));
+        ConfigValue { path, default, value: Default::default() }
+    }
+    pub fn define<T: Clone + std::fmt::Debug>(&mut self, name: &str, default: T) -> ConfigValue<T> {
+        self.declare(name, default)
+    }
+    /// `defineInRange(name, default, min, max)`: the range is not enforced here.
+    pub fn define_in_range<T: Clone + std::fmt::Debug>(&mut self, name: &str, default: T, _min: T, _max: T) -> ConfigValue<T> {
+        self.declare(name, default)
+    }
+    pub fn define_list<T: Clone + std::fmt::Debug>(&mut self, name: &str, default: Vec<T>) -> ConfigValue<Vec<T>> {
+        self.declare(name, default)
+    }
+    pub fn build(&mut self) -> ConfigSpec {
+        ConfigSpec { entries: self.entries.clone() }
+    }
+    /// `builder.configure(General::new)`: the object built from the builder, and the spec.
+    pub fn configure<T>(&mut self, f: impl FnOnce(&mut ConfigBuilder) -> T) -> (T, ConfigSpec) {
+        let t = f(self);
+        (t, self.build())
+    }
+}

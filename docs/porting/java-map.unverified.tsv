@@ -1,0 +1,23 @@
+# Guesses that are NOT checked against the Horizon API. `translate` never applies them; it shows the row as a hint in the `todo!` text
+# ("unverified guess ...") so the person porting the call starts from the likeliest Horizon name. Same columns as java-map.tsv (call rows only).
+# Move a row to java-map.tsv once its Rust name and argument order are checked in crates/horizon-mod-vocab (grep the name, read the signature).
+# --- client getters (ClientHost: `Minecraft.getInstance()` is the hook's `host`)
+call	Minecraft	getInstance	0	host	ClientHost	the client hooks get `host: &mut dyn ClientHost`; ClientViewHost has camera(), camera_entity(), is_paused()
+call	GameRenderer	getMainCamera	0	host.camera().unwrap()	Camera	ClientViewHost::camera() is Option<mod_api::Camera> (position: [f64; 3])
+call	Camera	getPosition	0	{ let p = $0.position; mod_api::Vec3::new(p[0], p[1], p[2]) }	Vec3	mod_api::Camera::position
+call	Minecraft	useShaderTransparency	0	todo!()	boolean	no Horizon equivalent known
+# --- drawing: DrawContext (GUI) and BlockEntityDrawContext (block entity renderers)
+call	GuiGraphics	fill	5	ctx.fill([$1 as f32, $2 as f32, ($3 - $1) as f32, ($4 - $2) as f32], $5 as u32)		DrawContext::fill(rect, argb); the rect is x, y, width, height
+call	GuiGraphics	drawString	5	ctx.text(&$2, [$3 as f32, $4 as f32], $5 as u32, true)		DrawContext::text(text, at, argb, shadow)
+call	GuiGraphics	pose	0	ctx	PoseStack	push, pop and translate are on the draw contexts themselves
+call	PoseStack	pushPose	0	ctx.push()		BlockEntityDrawContext::push
+call	PoseStack	popPose	0	ctx.pop()		BlockEntityDrawContext::pop
+call	PoseStack	translate	3	ctx.translate([$1 as f32, $2 as f32, $3 as f32])		BlockEntityDrawContext::translate(by: [f32; 3])
+call	BufferBuilder	addVertex	3	todo!()		Horizon has no immediate-mode vertex buffer: collect four corners and call BlockEntityDrawContext::quad(sprite, corners, uv, tint)
+call	RenderSystem	enableBlend	0	()		the draw contexts blend by themselves
+call	RenderSystem	disableBlend	0	()		the draw contexts blend by themselves
+call	RenderSystem	enableCull	0	()		no pipeline state in the mod API
+call	RenderSystem	disableCull	0	()		no pipeline state in the mod API
+# --- block states
+call	BlockState	isAir	0	$0.block() == air_block		no is_air in BlockStates; compare with the air BlockKey (host key lookup by id "minecraft:air")
+call	BlockState	hasProperty	1	host.block_states().definition($0.block()).is_some_and(|d| d.iter().any(|p| p.name == $1))		BlockStates::definition(block) lists StateProperty values; the property is a name here

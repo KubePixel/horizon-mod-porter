@@ -63,6 +63,10 @@ pub struct Ctx<'a> {
     pub host_edges: RefCell<Vec<(String, usize)>>,
     /// The method being translated has `host` as its first parameter.
     pub takes_host: bool,
+    /// The Java return type of the method being translated (`Optional` when it can return null).
+    pub ret_ty: JType,
+    /// Type parameters of the method being translated.
+    pub erased: std::collections::HashSet<String>,
     /// A pattern binding may become a `let` in the condition being translated.
     cond_ok: bool,
     /// `let x = ..downcast..;` lines for bindings that live after the enclosing `if`.
@@ -146,6 +150,8 @@ impl<'a> Ctx<'a> {
             host_edges: RefCell::new(vec![]),
             takes_host: false,
             cond_ok: false,
+            erased: Default::default(),
+            ret_ty: JType::default(),
             pending_after: vec![],
             tmp: 0,
         }
@@ -182,7 +188,16 @@ impl<'a> Ctx<'a> {
         }
     }
 
+    /// A method's own type parameters are erased to `JavaType` (generic trait methods would not be object safe).
+    fn erase(&self, t: &JType) -> JType {
+        if self.erased.contains(&t.name) {
+            return JType { name: "Object".into(), args: vec![], dims: t.dims };
+        }
+        JType { name: t.name.clone(), args: t.args.iter().map(|a| self.erase(a)).collect(), dims: t.dims }
+    }
+
     pub fn rt(&self, t: &JType) -> String {
+        let t = &self.erase(t);
         let is_mod = |n: &str| -> Option<(String, bool)> {
             let i = self.idx.resolve(n, self.file)?;
             self.used.borrow_mut().insert(i);
@@ -217,6 +232,14 @@ impl<'a> Ctx<'a> {
     }
     fn mapped(&mut self, api: &str) {
         *self.stats.mapped.entry(api.to_string()).or_default() += 1;
+    }
+
+    /// The hint for a todo on a known receiver type: an unverified mapping row, else `guess`.
+    fn guess_for(&self, owner: &str, name: &str, argc: usize) -> String {
+        match self.map.hint(owner, name, argc) {
+            Some(r) => format!("unverified guess (not checked against the Horizon API): `{}`{}", r.template, if r.note.is_empty() { String::new() } else { format!(" ({})", r.note) }),
+            None => self.guess(name, argc),
+        }
     }
 
     fn guess(&self, name: &str, argc: usize) -> String {
@@ -448,7 +471,21 @@ impl<'a> Ctx<'a> {
         if lhs {
             return Ex { code: rust_ident(&snake(name)), ..Default::default() };
         }
-        self.todo("ident", name, "a field of an unresolved superclass, or a static import of an unresolved class")
+        match self.cls.root_super.clone() {
+            Some(sup) => self.vanilla_member(&sup, name, name),
+            None => self.todo("ident", name, "a static import of an unresolved class, or an unknown name"),
+        }
+    }
+
+    /// A field of the vanilla class this one extends (`level`, `worldPosition` of a block entity): a
+    /// todo named `Super.field` so the gap list ranks it with the calls on that class.
+    fn vanilla_member(&mut self, sup: &str, field: &str, java: &str) -> Ex {
+        if let Some(r) = self.map.field(sup, field).cloned() {
+            self.mapped(&format!("{sup}.{field}"));
+            return Ex { code: r.template.clone(), ty: JType::named(&r.ret), ..Default::default() };
+        }
+        let g = format!("an inherited field of the vanilla `{sup}`; the Horizon Part or hook gives it by another route");
+        self.todo(&format!("{sup}.{field}"), java, &g)
     }
 
     /// Whether the class's unresolved superclass is a vanilla class (a statement-level `super.m()` is then a no-op here).
@@ -457,9 +494,9 @@ impl<'a> Ctx<'a> {
     }
 
     /// The argument list of a call to an own-class method: the `host` goes first for methods that take it.
-    fn own_args(&self, name: &str, argc: usize, argcode: &[String]) -> String {
+    fn own_args(&self, name: &str, argc: usize, argcode: &[String], ptypes: &[JType]) -> String {
         self.host_edges.borrow_mut().push((name.to_string(), argc));
-        let a = argcode.join(", ");
+        let a = boxed_args(argcode, ptypes);
         if self.idx.host_methods.contains(&(name.to_string(), argc)) {
             if a.is_empty() { "host".to_string() } else { format!("host, {a}") }
         } else {
@@ -492,6 +529,9 @@ impl<'a> Ctx<'a> {
                 return Some(self.static_field_ex(owner, name, f));
             }
             if !self.is_static {
+                if self.idx.classes[owner].kind == super::Kind::Enum {
+                    return Some(Ex { code: format!("{}.{}()", self.self_path(hops), self.idx.classes[owner].accessor(name)), ty: f.ty.clone(), ..Default::default() });
+                }
                 return Some(Ex { code: format!("{}.{}", self.self_path(hops), rust_ident(&snake(name))), ty: f.ty.clone(), ..Default::default() });
             }
         }
@@ -586,8 +626,20 @@ impl<'a> Ctx<'a> {
         let owner = o.ty.name.clone();
         if let Some(i) = self.idx.resolve(&owner, self.file) {
             self.used.borrow_mut().insert(i);
-            let ty = self.idx.classes[i].find_field(self.idx, field).map(|f| f.ty.clone()).unwrap_or_default();
-            return Ex { code: format!("{}.{}", atom(&o.code), rust_ident(&snake(field))), ty, ..Default::default() };
+            return match self.idx.lookup_field(i, field) {
+                Some(h) if h.item.is_static => self.static_field_ex(h.owner, field, h.item),
+                Some(h) if self.idx.classes[h.owner].kind == super::Kind::Enum => {
+                    Ex { code: format!("{}.{}()", atom(&o.code), self.idx.classes[h.owner].accessor(field)), ty: h.item.ty.clone(), ..Default::default() }
+                }
+                Some(h) => Ex { code: format!("{}{}.{}", atom(&o.code), ".super_".repeat(h.hops), rust_ident(&snake(field))), ty: h.item.ty.clone(), ..Default::default() },
+                None => {
+                    // not declared in the class or a translated superclass: a member of the vanilla class it extends
+                    match self.idx.classes[i].root_super.clone() {
+                        Some(sup) => self.vanilla_member(&sup, field, text),
+                        None => Ex { code: format!("{}.{}", atom(&o.code), rust_ident(&snake(field))), ty: JType::default(), ..Default::default() },
+                    }
+                }
+            };
         }
         if o.ty.is_unknown() {
             return self.todo(&format!("?.{field}"), text, "receiver type unknown");
@@ -620,6 +672,11 @@ impl<'a> Ctx<'a> {
             if let Some(e) = self.member_call(name, &args, &argcode) {
                 return e;
             }
+            if let Some(sup) = self.cls.root_super.clone() {
+                // an inherited method of the vanilla class this one extends
+                let g = self.guess_for(&sup, name, argc);
+                return self.todo(&format!("{sup}.{name}"), text, &g);
+            }
             let g = self.guess(name, argc);
             return self.todo(&format!("?.{name}"), text, &g);
         };
@@ -629,7 +686,7 @@ impl<'a> Ctx<'a> {
                 && !h.item.is_static
             {
                 self.used.borrow_mut().insert(h.owner);
-                let code = format!("{}.{}({})", self.self_path(1 + h.hops), h.item.rust, self.own_args(name, argc, &argcode));
+                let code = format!("{}.{}({})", self.self_path(1 + h.hops), h.item.rust, self.own_args(name, argc, &argcode, &h.item.ptypes));
                 return Ex { code, ty: h.item.ret.clone(), ..Default::default() };
             }
             return self.todo(&format!("super.{name}"), text, "the parent class's behaviour (an unresolved superclass): inline it or call the vanilla default");
@@ -646,9 +703,9 @@ impl<'a> Ctx<'a> {
                 let m = h.item;
                 self.used.borrow_mut().insert(h.owner);
                 let code = if r.is_type {
-                    format!("{}::{}({})", self.idx.classes[h.owner].static_owner(), m.rust, self.own_args(name, argc, &argcode))
+                    format!("{}::{}({})", self.idx.classes[h.owner].static_owner(), m.rust, self.own_args(name, argc, &argcode, &m.ptypes))
                 } else {
-                    format!("{recv}.{}({})", m.rust, self.own_args(name, argc, &argcode))
+                    format!("{recv}.{}({})", m.rust, self.own_args(name, argc, &argcode, &m.ptypes))
                 };
                 return Ex { code, ty: m.ret.clone(), ..Default::default() };
             }
@@ -658,7 +715,13 @@ impl<'a> Ctx<'a> {
             return self.todo(&format!("?.{name}"), text, &g);
         }
         let usable = |row: &&super::map::Row| !row.template.contains("format!($*)") || args.first().is_some_and(|f| f.is_str_lit);
-        if let Some(row) = self.map.call(&owner, name, argc).filter(usable) {
+        if let Some((row_owner, row)) = self.map.call_owner(&owner, name, argc).filter(|(_, row)| usable(&row)) {
+            // an Entity row on a Player, LivingEntity, Mob or ItemEntity handle goes through `.entity()`
+            let recv = if row_owner == "Entity" && owner != "Entity" && !r.is_type && matches!(owner.as_str(), "Player" | "ServerPlayer" | "LocalPlayer" | "LivingEntity" | "Mob" | "ItemEntity") {
+                format!("{recv}.entity()")
+            } else {
+                recv
+            };
             let mut a = vec![if r.is_type { String::new() } else { recv }];
             a.extend(argcode);
             if row.template.contains("format!($*)") && args.first().is_some_and(|f| f.is_str_lit) {
@@ -669,7 +732,7 @@ impl<'a> Ctx<'a> {
             self.mapped(&format!("{owner}.{name}"));
             return Ex { code, ty, ..Default::default() }.tap_todo(self, &owner, name);
         }
-        let g = self.guess(name, argc);
+        let g = self.guess_for(&owner, name, argc);
         self.todo(&format!("{owner}.{name}"), text, &g)
     }
 
@@ -681,11 +744,11 @@ impl<'a> Ctx<'a> {
             let m = h.item;
             self.used.borrow_mut().insert(h.owner);
             if m.is_static {
-                let code = format!("{}::{}({})", self.owner_path(h.owner), m.rust, self.own_args(name, argc, &argcode));
+                let code = format!("{}::{}({})", self.owner_path(h.owner), m.rust, self.own_args(name, argc, &argcode, &m.ptypes));
                 return Some(Ex { code, ty: m.ret.clone(), ..Default::default() });
             }
             if !self.is_static {
-                let code = format!("{}.{}({})", self.self_path(h.hops), m.rust, self.own_args(name, argc, &argcode));
+                let code = format!("{}.{}({})", self.self_path(h.hops), m.rust, self.own_args(name, argc, &argcode, &m.ptypes));
                 return Some(Ex { code, ty: m.ret.clone(), ..Default::default() });
             }
         }
@@ -695,7 +758,7 @@ impl<'a> Ctx<'a> {
                 && h.item.is_static
             {
                 self.used.borrow_mut().insert(h.owner);
-                let code = format!("{}::{}({})", self.owner_path(h.owner), h.item.rust, self.own_args(name, argc, &argcode));
+                let code = format!("{}::{}({})", self.owner_path(h.owner), h.item.rust, self.own_args(name, argc, &argcode, &h.item.ptypes));
                 return Some(Ex { code, ty: h.item.ret.clone(), ..Default::default() });
             }
             o = self.idx.classes[oi].outer_idx;
@@ -709,7 +772,7 @@ impl<'a> Ctx<'a> {
                     && h.item.is_static
                 {
                     self.used.borrow_mut().insert(h.owner);
-                    let code = format!("{}::{}({})", self.idx.classes[h.owner].static_owner(), h.item.rust, self.own_args(name, argc, &argcode));
+                    let code = format!("{}::{}({})", self.idx.classes[h.owner].static_owner(), h.item.rust, self.own_args(name, argc, &argcode, &h.item.ptypes));
                     return Some(Ex { code, ty: h.item.ret.clone(), ..Default::default() });
                 }
             } else {
@@ -739,7 +802,8 @@ impl<'a> Ctx<'a> {
             self.used.borrow_mut().insert(i);
             let c = &self.idx.classes[i];
             let rust = c.ctor_name(args.len());
-            return Ex { code: format!("{}::{rust}({})", c.rust, argcode.join(", ")), ty, ..Default::default() };
+            let ptypes = c.ctors.iter().position(|(a, _)| *a == args.len()).and_then(|k| c.ctor_ptypes.get(k)).cloned().unwrap_or_default();
+            return Ex { code: format!("{}::{rust}({})", c.rust, boxed_args(&argcode, &ptypes)), ty, ..Default::default() };
         }
         if let Some(row) = self.map.call(&ty.name, "new", args.len()) {
             let mut a = vec![String::new()];
@@ -779,6 +843,13 @@ impl<'a> Ctx<'a> {
     }
 
     fn lambda(&mut self, n: Node) -> Ex {
+        let saved_ret = std::mem::take(&mut self.ret_ty); // `return` inside a lambda is the lambda's
+        let r = self.lambda_inner(n);
+        self.ret_ty = saved_ret;
+        r
+    }
+
+    fn lambda_inner(&mut self, n: Node) -> Ex {
         let p = n.child_by_field_name("parameters").unwrap();
         self.scopes.push(HashMap::new());
         let mut names = vec![];
@@ -810,9 +881,19 @@ impl<'a> Ctx<'a> {
         let r = self.expr(n.child_by_field_name("right").unwrap());
         let poisoned = l.poisoned || r.poisoned;
         let bool_t = JType::named("boolean");
+        if poisoned && !matches!(op, "&&" | "||") {
+            // `todo!() + 1` does not type-check: the unresolved operand makes the whole operation one todo
+            let mut e = self.silent_todo(self.t(n), "an operand is unresolved");
+            e.ty = if matches!(op, "==" | "!=" | "<" | ">" | "<=" | ">=") { bool_t } else { l.ty.clone() };
+            return e;
+        }
         if matches!(op, "==" | "!=") && (r.code == "None" || l.code == "None") {
             let other = if r.code == "None" { &l } else { &r };
             let f = if op == "==" { "is_none" } else { "is_some" };
+            if !other.poisoned && !other.ty.is_unknown() && other.ty.name != "Optional" && !is_option_code(&other.code) {
+                // a handle or object that this translation never holds as an `Option`: a null check is a constant
+                return Ex { code: format!("({} /* null check on a value that is never null here */, {}).1", other.code, op == "!="), ty: bool_t, poisoned, ..Default::default() };
+            }
             return Ex { code: format!("{}.{f}()", atom(&other.code)), ty: bool_t, poisoned, ..Default::default() };
         }
         if op == "+" && (l.ty.is_string() || r.ty.is_string() || l.is_str_lit || r.is_str_lit) {
@@ -919,6 +1000,9 @@ impl<'a> Ctx<'a> {
         let op = self.t(n.child_by_field_name("operator").unwrap());
         let l = self.lhs(n.child_by_field_name("left").unwrap());
         let mut r = self.expr(n.child_by_field_name("right").unwrap());
+        if op == "=" && super::is_fn_type(&l.ty) {
+            r.code = boxed(&r.code);
+        }
         let bop = op.trim_end_matches('=');
         if op != "=" && matches!(bop, "+" | "-" | "*" | "/" | "%" | "<<" | ">>" | ">>>")
             && let Some(e) = self.java_int_op(bop, &l, &r, false)
@@ -1073,7 +1157,14 @@ impl<'a> Ctx<'a> {
                             {
                                 e.code = format!("({}) as {}", e.code, self.rt(&t));
                             }
+                            if !t.is_unknown() && t.name != "Optional" && t.dims == 0 && !JavaMap::is_primitive(&t.name) && is_option_code(&e.code) {
+                                // the initializer may be null (a map `get`, a downcast): the variable holds an Option
+                                t = JType { name: "Optional".into(), args: vec![t], dims: 0 };
+                            }
                             let ann = if ty.is_unknown() { String::new() } else { format!(": {}", self.rt(&t)) };
+                            if super::is_fn_type(&t) {
+                                e.code = boxed(&e.code);
+                            }
                             out.push_str(&format!("{pad}let mut {rn}{ann} = {};\n", e.code));
                         }
                         None => {
@@ -1089,7 +1180,13 @@ impl<'a> Ctx<'a> {
                 match kids(n).first() {
                     Some(e) => {
                         let x = self.expr(*e);
-                        out.push_str(&format!("{pad}return {};\n", x.code));
+                        let mut code = x.code.clone();
+                        if super::is_fn_type(&self.ret_ty) {
+                            code = boxed(&code);
+                        } else if self.ret_ty.name == "Optional" && x.ty.name != "Optional" && !x.poisoned && !is_option_code(&code) && code != "None" {
+                            code = format!("Some({code})"); // the method can return null: its result is an Option
+                        }
+                        out.push_str(&format!("{pad}return {code};\n"));
                     }
                     None => out.push_str(&format!("{pad}return;\n")),
                 }
@@ -1456,6 +1553,24 @@ impl<'a> Ctx<'a> {
         }
         Ex { code: format!("match {} {{\n{arms}    }}", sel.code), ..Default::default() }
     }
+}
+
+/// A lambda or method reference where a `Box<dyn Fn>` is wanted.
+pub fn boxed(code: &str) -> String {
+    let c = code.trim();
+    let path = !c.is_empty() && !c.contains('(') && c.contains("::") && c.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == ':');
+    if c.starts_with('|') || c.starts_with("move |") || path { format!("Box::new({c})") } else { code.to_string() }
+}
+
+/// An argument list; an argument whose declared parameter type is a function is boxed.
+fn boxed_args(argcode: &[String], ptypes: &[JType]) -> String {
+    argcode.iter().enumerate().map(|(i, a)| if ptypes.get(i).is_some_and(super::is_fn_type) { boxed(a) } else { a.clone() }).collect::<Vec<_>>().join(", ")
+}
+
+/// Whether translated code evaluates to an `Option` (a mapped `get`, `find`...).
+pub fn is_option_code(c: &str) -> bool {
+    let c = c.trim();
+    c == "None" || c.starts_with("Some(") || [".cloned()", ".copied()", ".next()", ".ok()", ".last().cloned()"].iter().any(|s| c.ends_with(s)) || c.contains(".get(&") || c.contains(".find(") || c.contains(".first()") || c.contains(".downcast_ref::<") && !c.starts_with("let ")
 }
 
 fn strip_parens(c: &str) -> String {

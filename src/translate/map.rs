@@ -2,6 +2,8 @@
 use std::collections::HashMap;
 
 const SEED: &str = include_str!("../../docs/porting/java-map.tsv");
+/// Guesses not checked against the Horizon API: used only as a hint in the todo text.
+const UNVERIFIED: &str = include_str!("../../docs/porting/java-map.unverified.tsv");
 
 #[derive(Debug, Clone, Default)]
 pub struct Row {
@@ -53,6 +55,8 @@ pub struct JavaMap {
     calls: HashMap<(String, String), Vec<Row>>,
     by_name: HashMap<String, Vec<(String, Row)>>,
     fields: HashMap<(String, String), Row>,
+    /// Unverified guesses (`java-map.unverified.tsv`): never applied, only shown in the todo text.
+    hints: HashMap<(String, String), Vec<Row>>,
     pub rows: usize,
 }
 
@@ -61,10 +65,30 @@ impl JavaMap {
     pub fn load(extra: &[String]) -> JavaMap {
         let mut m = JavaMap::default();
         m.add(SEED);
+        m.add_hints(UNVERIFIED);
         for t in extra {
             m.add(t);
         }
         m
+    }
+
+    /// Rows of an unverified table: `call` rows only, kept as hints.
+    pub fn add_hints(&mut self, text: &str) {
+        for line in text.lines().map(|l| l.trim_end_matches('\r')) {
+            if line.starts_with('#') || line.trim().is_empty() {
+                continue;
+            }
+            let f: Vec<&str> = line.split('\t').collect();
+            let g = |i: usize| f.get(i).copied().unwrap_or("").to_string();
+            if f[0] == "call" {
+                self.hints.entry((g(1), g(2))).or_default().push(Row { arity: g(3).parse().ok(), template: g(4), ret: g(5), note: g(6) });
+            }
+        }
+    }
+
+    /// An unverified row for `owner.name` (through its supertypes) with this arity.
+    pub fn hint(&self, owner: &str, name: &str, argc: usize) -> Option<&Row> {
+        self.chain(owner).into_iter().find_map(|o| self.hints.get(&(o, name.to_string())).and_then(|rows| rows.iter().find(|r| r.arity == Some(argc) || r.arity.is_none())))
     }
 
     pub fn add(&mut self, text: &str) {
@@ -127,6 +151,18 @@ impl JavaMap {
                 if let Some(r) = rows.iter().find(|r| r.arity == Some(argc)).or_else(|| rows.iter().find(|r| r.arity.is_none())) {
                     return Some(r);
                 }
+            }
+        }
+        None
+    }
+
+    /// Like `call`, and the type whose row it is (`Entity` for `Player.blockPosition`).
+    pub fn call_owner(&self, owner: &str, name: &str, argc: usize) -> Option<(String, &Row)> {
+        for o in self.chain(owner) {
+            if let Some(rows) = self.calls.get(&(o.clone(), name.to_string()))
+                && let Some(r) = rows.iter().find(|r| r.arity == Some(argc)).or_else(|| rows.iter().find(|r| r.arity.is_none()))
+            {
+                return Some((o, r));
             }
         }
         None

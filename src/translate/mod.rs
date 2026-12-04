@@ -7,6 +7,7 @@
 //! comment. The output holds decompiled code: it stays in the user's out dir.
 pub mod expr;
 pub mod map;
+pub mod check;
 
 use expr::{Ctx, Stats, kids, rstr};
 use map::{JType, JavaMap};
@@ -67,6 +68,8 @@ pub struct MethodInfo {
     pub arity: usize,
     pub ret: JType,
     pub is_static: bool,
+    /// Declared parameter types (to wrap a lambda where a `Box<dyn Fn>` is wanted).
+    pub ptypes: Vec<JType>,
     pub rust: String,
 }
 
@@ -92,6 +95,8 @@ pub struct ClassInfo {
     pub fields: HashMap<String, FieldInfo>,
     pub methods: HashMap<String, Vec<MethodInfo>>,
     pub ctors: Vec<(usize, String)>,
+    /// Parameter types of the declared constructors, in declaration order.
+    pub ctor_ptypes: Vec<Vec<JType>>,
     pub variants: Vec<String>,
 }
 
@@ -105,6 +110,12 @@ pub struct Hit<'a, T> {
 impl ClassInfo {
     pub fn static_owner(&self) -> String {
         if self.kind == Kind::Interface { format!("{}Statics", self.rust) } else { self.rust.clone() }
+    }
+    /// The accessor method of an enum's field (the value differs per constant): `shape()`, or
+    /// `shape_field()` when a method of that name exists.
+    pub fn accessor(&self, field: &str) -> String {
+        let r = rust_ident(&snake(field));
+        if self.methods.values().flatten().any(|m| m.rust == r && m.arity == 0) { format!("{r}_field") } else { r }
     }
     pub fn find_field<'a>(&'a self, idx: &'a Index, name: &str) -> Option<&'a FieldInfo> {
         idx.lookup_field(idx.class_idx(self)?, name).map(|h| h.item)
@@ -291,6 +302,26 @@ fn type_params(src: &str, n: Node) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// The declared parameter types of a method or constructor.
+fn param_types(src: &str, m: Node) -> Vec<JType> {
+    let Some(ps) = m.child_by_field_name("parameters") else { return vec![] };
+    kids(ps).into_iter().map(|p| p.child_by_field_name("type").map(|t| Ctx::jtype_free(src, t)).unwrap_or_default()).collect()
+}
+
+/// A method that can `return null;` returns an `Option` here.
+fn nullable_ret(src: &str, m: Node, ret: JType) -> JType {
+    let Some(body) = m.child_by_field_name("body") else { return ret };
+    if ret.is_unknown() || ret.name == "void" || ret.name == "Optional" || JavaMap::is_primitive(&ret.name) || !text(src, body).contains("return null") {
+        return ret;
+    }
+    JType { name: "Optional".into(), args: vec![ret], dims: 0 }
+}
+
+/// Java types that are a function (`Function`, `Supplier`...): their Rust form is a `Box<dyn Fn>`.
+pub fn is_fn_type(t: &JType) -> bool {
+    t.dims == 0 && matches!(t.name.as_str(), "Function" | "BiFunction" | "Supplier" | "Consumer" | "BiConsumer" | "Predicate" | "BiPredicate" | "Runnable" | "UnaryOperator" | "BinaryOperator" | "Callable")
+}
+
 fn simple_of(s: &str) -> String {
     s.split('<').next().unwrap_or(s).rsplit('.').next().unwrap_or(s).trim().to_string()
 }
@@ -326,6 +357,7 @@ fn pass1(p: &Parsed, decls: &[Decl], index: &mut Index, pkg_dirs: &HashSet<Strin
             fields: HashMap::new(),
             methods: HashMap::new(),
             ctors: vec![],
+            ctor_ptypes: vec![],
             variants: vec![],
         };
         for k in kids(n) {
@@ -364,6 +396,8 @@ fn pass1(p: &Parsed, decls: &[Decl], index: &mut Index, pkg_dirs: &HashSet<Strin
                     let arity = m.child_by_field_name("parameters").map_or(0, |p| kids(p).len());
                     let mut ret = m.child_by_field_name("type").map(&jt).unwrap_or_default();
                     ret.dims += m.child_by_field_name("dimensions").map_or(0, |d| text(src, d).matches('[').count());
+                    ret = nullable_ret(src, m, ret);
+                    let ptypes = param_types(src, m);
                     let is_static = has_word(mods(src, m), "static");
                     let v = ci.methods.entry(nm.clone()).or_default();
                     let mut rust = rust_ident(&snake(&nm));
@@ -373,10 +407,11 @@ fn pass1(p: &Parsed, decls: &[Decl], index: &mut Index, pkg_dirs: &HashSet<Strin
                             rust.push('_');
                         }
                     }
-                    v.push(MethodInfo { arity, ret, is_static, rust });
+                    v.push(MethodInfo { arity, ret, is_static, ptypes, rust });
                 }
                 "constructor_declaration" => {
                     let arity = m.child_by_field_name("parameters").map_or(0, |p| kids(p).len());
+                    ci.ctor_ptypes.push(param_types(src, m));
                     let name = if ci.ctors.is_empty() { "new".to_string() } else { format!("new_{arity}") };
                     let mut name = name;
                     while ci.ctors.iter().any(|(_, o)| *o == name) {
@@ -394,7 +429,7 @@ fn pass1(p: &Parsed, decls: &[Decl], index: &mut Index, pkg_dirs: &HashSet<Strin
                     let (Some(nmn), Some(tn)) = (c.child_by_field_name("name"), c.child_by_field_name("type")) else { continue };
                     let nm = text(src, nmn).to_string();
                     let ty = jt(tn);
-                    ci.methods.entry(nm.clone()).or_default().push(MethodInfo { arity: 0, ret: ty.clone(), is_static: false, rust: rust_ident(&snake(&nm)) });
+                    ci.methods.entry(nm.clone()).or_default().push(MethodInfo { arity: 0, ret: ty.clone(), is_static: false, ptypes: vec![], rust: rust_ident(&snake(&nm)) });
                     ci.fields.insert(nm, FieldInfo { ty, is_static: false, konst: false });
                 }
                 if ci.ctors.iter().all(|(a, _)| *a != comps.len()) {
@@ -582,6 +617,8 @@ pub struct Summary {
     /// Classes left out by a `skip` route, and the `todo!`s their translation would have held.
     pub skipped: usize,
     pub skipped_todos: usize,
+    /// `--check`: what `cargo check --features ported` said and what was quarantined.
+    pub check: Option<check::CheckReport>,
 }
 
 fn walk_java(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -612,6 +649,8 @@ pub struct Opts {
     pub force: bool,
     /// Translate the classes the `skip` routes would leave out.
     pub include_skipped: bool,
+    /// Run `cargo check --features ported` and quarantine what does not type-check (see `check.rs`).
+    pub check: bool,
 }
 
 pub fn run_with(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary, String> {
@@ -650,7 +689,10 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
             maps.push(t);
         }
     }
-    let map = JavaMap::load(&maps);
+    let mut map = JavaMap::load(&maps);
+    if let Ok(t) = fs::read_to_string(dir.join("java-map.unverified.tsv")) {
+        map.add_hints(&t);
+    }
     let mut files = vec![];
     walk_java(&dec, &mut files);
     let mut parser = Parser::new();
@@ -826,7 +868,7 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     index.host_methods = need;
 
     // ---- pass 2: emit
-    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors, skipped: 0, skipped_todos: 0 };
+    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors, skipped: 0, skipped_todos: 0, check: None };
     if !opts.include_skipped {
         summary.skipped = skipped_list.len();
         summary.skipped_todos = skipped_list.iter().map(|s| s.2).sum();
@@ -909,6 +951,9 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     )
     .map_err(|e| e.to_string())?;
     wire(dir)?;
+    if opts.check {
+        summary.check = Some(check::run(dir)?);
+    }
     fs::write(dir.join("TRANSLATION.md"), report_md(&summary, &reports, &map, &skipped_list, opts.include_skipped)).map_err(|e| e.to_string())?;
     Ok(summary)
 }
@@ -978,6 +1023,20 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
         let top: Vec<String> = top.iter().take(3).map(|(k, v)| format!("`{k}` {v}")).collect();
         o.push_str(&format!("| `{p}` | {c} | {m} | {mm} | {} | {} | {} |\n", pct(st.stmts_ok, st.stmts), st.todo_total(), top.join(", ")));
     }
+    if let Some(c) = &s.check {
+        o.push_str(&format!(
+            "\n## Type-check (`--check`)\n\n`cargo check --features ported` reported {} errors on the translation itself. {} rounds of quarantining (a statement with an error becomes `todo!(\"quarantined: rustc ...\")`, a method with a signature error is commented out as `//~ quarantined`): {} statements and {} methods; errors left: {}.\nSearch `quarantined` in `src/ported/` for them; the `//~ java:` lines above each hold the original.\n\n",
+            c.errors_before, c.rounds, c.quarantined_statements, c.quarantined_methods, c.remaining
+        ));
+        if !c.by_code.is_empty() {
+            o.push_str("| rustc error | count (first round) |\n|---|---|\n");
+            let mut v: Vec<_> = c.by_code.iter().collect();
+            v.sort_by(|a, b| b.1.cmp(a.1));
+            for (k, n) in v {
+                o.push_str(&format!("| `{k}` | {n} |\n"));
+            }
+        }
+    }
     if !skipped.is_empty() {
         let mut by: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
         for (fqn, reason, todos) in skipped {
@@ -1032,6 +1091,8 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
     let rt = route(ci, has_subscribe, is_mixin);
     let tparams = type_params(src, n);
     let generics = if tparams.is_empty() { String::new() } else { format!("<{}>", tparams.join(", ")) };
+    // impl and trait headers bound each parameter by `'static` (the `AsAny` supertrait needs it)
+    let generics_b = if tparams.is_empty() { String::new() } else { format!("<{}>", tparams.iter().map(|p| format!("{p}: 'static")).collect::<Vec<_>>().join(", ")) };
     let mut stats = Stats::default();
     let mut used = BTreeSet::new();
     let mut ext = BTreeSet::new();
@@ -1045,6 +1106,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
     let cls_idx = index.class_idx(ci).unwrap_or(0);
     let mut edges_acc: Vec<(String, usize)> = vec![];
     let mut field_names: Vec<(String, String)> = vec![];
+    let mut ctor_i = 0usize;
     let mut trait_impls: BTreeMap<usize, String> = BTreeMap::new();
     let client_side = rt == "client renderer / screen" || file.all_imports.iter().any(|i| i.starts_with("net.minecraft.client"));
     let host_ty = if client_side { "&mut dyn mod_api::ClientHost" } else { "&mut dyn mod_api::ServerHost" };
@@ -1116,8 +1178,12 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                                 stats.merge(&Stats { mapped: st.mapped, todo: st.todo, ..Default::default() });
                                 let java: String = t(dc).lines().map(|l| format!("    //~ java: {}\n", l.trim())).collect();
                                 statics.push_str(&format!("{java}    pub fn {rn}() -> {rty} {{ {e} }}\n"));
+                                statics.push_str(&format!("    pub fn set_{rn}(_v: {rty}) {{ todo!(\"java: static field {rn} is assigned: keep its value in a cell (thread_local or OnceLock)\") }}\n"));
                             }
-                            (None, _) => statics.push_str(&format!("    pub fn {rn}() -> {rty} {{ Default::default() }}\n")),
+                            (None, _) => {
+                                statics.push_str(&format!("    pub fn {rn}() -> {rty} {{ Default::default() }}\n"));
+                                statics.push_str(&format!("    pub fn set_{rn}(_v: {rty}) {{ todo!(\"java: static field {rn} is assigned: keep its value in a cell (thread_local or OnceLock)\") }}\n"));
+                            }
                         }
                     } else {
                         fields.push_str(&format!("    pub {}: {rty},\n", rust_ident(&snake(nm))));
@@ -1137,6 +1203,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let _ = &ty;
                 }
             }
+            "constructor_declaration" if ci.kind == Kind::Enum => {} // the constants' arguments became accessors
             "method_declaration" | "constructor_declaration" | "compact_constructor_declaration" => {
                 let is_ctor = m.kind() != "method_declaration";
                 let name_node = m.child_by_field_name("name").unwrap();
@@ -1144,11 +1211,16 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                 let nparams = m.child_by_field_name("parameters").map_or(0, |p| kids(p).len());
                 let body = m.child_by_field_name("body");
                 let st_method = is_static || (is_iface && body.is_some() && is_static);
+                // constructors of equal arity get the names pass 1 gave them, in declaration order
+                let ctor_name_here = if is_ctor && ci.kind == Kind::Class {
+                    ctor_i += 1;
+                    ci.ctors.get(ctor_i - 1).map(|c| c.1.clone())
+                } else {
+                    None
+                };
                 let e0 = edges_acc.len();
                 let ((s, miss), mst) = with_ctx!(st_method, is_ctor, |c| {
-                    for tp in type_params(src, *m) {
-                        c.declare(&tp, JType::named(&tp));
-                    }
+                    c.erased.extend(type_params(src, *m));
                     c.takes_host = !is_ctor && index.host_methods.contains(&(jname.to_string(), nparams));
                     let ps = params_of(&mut c, m.child_by_field_name("parameters"));
                     let ps = match (c.takes_host, ps.is_empty()) {
@@ -1156,15 +1228,18 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                         (true, true) => format!("host: {host_ty}"),
                         (true, false) => format!("host: {host_ty}, {ps}"),
                     };
-                    let mg = type_params(src, *m);
-                    let mg = if mg.is_empty() { String::new() } else { format!("<{}>", mg.join(", ")) };
+                    let mg = String::new();
                     let rust_name = if is_ctor {
-                        ci.ctor_name(nparams)
+                        ctor_name_here.clone().unwrap_or_else(|| ci.ctor_name(nparams))
                     } else {
                         ci.methods.get(jname).and_then(|v| v.iter().find(|x| x.arity == nparams)).map(|x| x.rust.clone()).unwrap_or_else(|| snake(jname))
                     };
                     let mut ret = m.child_by_field_name("type").map(|x| c.jtype(x)).unwrap_or_default();
                     ret.dims += m.child_by_field_name("dimensions").map_or(0, |d| t(d).matches('[').count());
+                    if !is_ctor {
+                        ret = nullable_ret(src, *m, ret);
+                    }
+                    c.ret_ty = ret.clone();
                     let rets = if is_ctor { " -> Self".to_string() } else if ret.name == "void" || ret.is_unknown() { String::new() } else { format!(" -> {}", c.rt(&ret)) };
                     let recv = if st_method || is_ctor { String::new() } else if ps.is_empty() { "&mut self".to_string() } else { "&mut self, ".to_string() };
                     let mut sig = format!("pub fn {rust_name}{mg}({recv}{ps}){rets}");
@@ -1280,7 +1355,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
         for i in index.iface_closure(cls_idx, false) {
             used.insert(i);
             let body = trait_impls.remove(&i).unwrap_or_default();
-            impls.push_str(&format!("\nimpl{generics} {}{} for {}{generics} {{\n{body}}}\n", index.classes[i].rust, targs(i), ci.rust));
+            impls.push_str(&format!("\nimpl{generics_b} {}{} for {}{generics} {{\n{body}}}\n", index.classes[i].rust, targs(i), ci.rust));
         }
     }
     let default_ok = field_names.iter().all(|(_, t)| default_ty(t));
@@ -1317,7 +1392,9 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                 fields = cfields.0;
                 let args: Vec<String> = cfields.1.iter().map(|nm| format!("{nm}: {}", fields.lines().find(|l| l.trim_start().starts_with(&format!("pub {nm}:"))).map(|l| l.split_once(": ").unwrap().1.trim_end_matches(',').to_string()).unwrap_or("JavaType".into()))).collect();
                 let acc: String = cfields.1.iter().map(|nm| format!("    pub fn {nm}(&self) -> {} {{ self.{nm}.clone() }}\n", fields.lines().find(|l| l.trim_start().starts_with(&format!("pub {nm}:"))).map(|l| l.split_once(": ").unwrap().1.trim_end_matches(',').to_string()).unwrap_or("JavaType".into()))).collect();
-                inst.push_str(&format!("    pub fn new({}) -> Self {{ Self {{ {} }} }}\n{acc}", args.join(", "), cfields.1.join(", ")));
+                let declared = mem.iter().any(|m| m.kind() == "constructor_declaration" && m.child_by_field_name("parameters").map_or(0, |p| kids(p).len()) == cfields.1.len());
+                let canonical = if declared { String::new() } else { format!("    pub fn new({}) -> Self {{ Self {{ {} }} }}\n", args.join(", "), cfields.1.join(", ")) };
+                inst.push_str(&format!("{canonical}{acc}"));
             }
             let sup = super_field.as_ref().map(|s| format!("    pub super_: {s},\n")).unwrap_or_default();
             let mut inits: Vec<String> = field_names.iter().map(|(f, _)| format!("{f}: Default::default()")).collect();
@@ -1341,11 +1418,48 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
         }
         Kind::Enum => {
             let vs: Vec<String> = ci.variants.iter().enumerate().map(|(i, v)| format!("    {}{v},\n", if i == 0 { "#[default]\n    " } else { "" })).collect();
-            let fcomment: String = fields.lines().map(|l| format!("    //~ enum field (store it per variant with a match): {}\n", l.trim().trim_end_matches(','))).collect();
+            // each instance field becomes an accessor: a `match` over the constants' constructor arguments
+            let consts: Vec<Node> = mem.iter().copied().filter(|m| m.kind() == "enum_constant").collect();
+            let ctors: Vec<Node> = mem.iter().copied().filter(|m| m.kind() == "constructor_declaration").collect();
+            let mut fnames: Vec<&String> = ci.fields.iter().filter(|(_, f)| !f.is_static).map(|(k, _)| k).collect();
+            fnames.sort();
+            let mut fcomment = String::new();
+            for f in fnames {
+                let fi = &ci.fields[f];
+                let (rty, _) = with_ctx!(true, false, |c| c.rt(&fi.ty));
+                let init: Option<Node> = mem.iter().copied().filter(|m| m.kind() == "field_declaration").flat_map(kids).filter(|d| d.kind() == "variable_declarator" && d.child_by_field_name("name").is_some_and(|x| t(x) == f)).find_map(|d| d.child_by_field_name("value"));
+                let mut arms = String::new();
+                for cn in &consts {
+                    let vname = t(cn.child_by_field_name("name").unwrap());
+                    let args: Vec<Node> = cn.child_by_field_name("arguments").map(kids).unwrap_or_default();
+                    let from_ctor = ctors.iter().find(|c| c.child_by_field_name("parameters").map_or(0, |p| kids(p).len()) == args.len()).and_then(|c| {
+                        let params: Vec<&str> = kids(c.child_by_field_name("parameters")?).iter().filter_map(|p| p.child_by_field_name("name")).map(|x| t(x)).collect();
+                        kids(c.child_by_field_name("body")?).into_iter().filter(|s| s.kind() == "expression_statement").find_map(|s| {
+                            let a = kids(s).into_iter().next().filter(|a| a.kind() == "assignment_expression")?;
+                            let (l, r) = (a.child_by_field_name("left")?, a.child_by_field_name("right")?);
+                            let target = if l.kind() == "field_access" { t(l.child_by_field_name("field")?) } else { t(l) };
+                            if target != f.as_str() {
+                                return None;
+                            }
+                            params.iter().position(|p| *p == t(r)).and_then(|i| args.get(i).copied())
+                        })
+                    });
+                    let e = match from_ctor.or(init) {
+                        Some(node) => {
+                            let code = with_ctx!(true, false, |c| c.expr(node).code).0;
+                            if is_fn_type(&fi.ty) { expr::boxed(&code) } else { code }
+                        }
+                        None => "Default::default()".to_string(),
+                    };
+                    arms.push_str(&format!("            Self::{vname} => {e},\n"));
+                }
+                let name = ci.accessor(f);
+                fcomment.push_str(&format!("    //~ java: field {f}: its value per constant comes from the constructor arguments\n    pub fn {name}(&self) -> {rty} {{\n        match self {{\n{arms}        }}\n    }}\n"));
+            }
             out.push_str(&format!("#[derive(Default, Clone, Copy, PartialEq, Eq, Debug, Hash)]\npub enum {r} {{\n{}}}\n\nimpl {r} {{\n{fcomment}{statics}{inst}}}\n{impls}", vs.concat()));
         }
         Kind::Interface => {
-            out.push_str(&format!("pub trait {r}{generics}:{trait_head} {{\n{traitbody}}}\n"));
+            out.push_str(&format!("pub trait {r}{generics_b}:{trait_head} {{\n{traitbody}}}\n"));
             if !statics.is_empty() {
                 out.push_str(&format!("\n/// The static members of the interface `{}`.\npub struct {r}Statics;\n\nimpl {r}Statics {{\n{statics}}}\n", ci.name));
             } else {
