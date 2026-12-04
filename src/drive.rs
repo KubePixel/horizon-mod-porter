@@ -176,12 +176,15 @@ fn properties(setup: &script::Setup) -> String {
 
 /// Why a server did not come up: the reason, the lines that look like the cause, the last 40 log lines.
 pub fn boot_failure(reason: &str, log: &[String], log_file: &Path) -> String {
-    let causes: Vec<String> = crate::logscan::scan(log, &[], &[]).into_iter().take(6).map(|f| format!("  {}", f.line)).collect();
-    let causes = if causes.is_empty() {
-        log.iter().filter(|l| l.contains("Horizon:")).take(6).map(|l| format!("  {l}")).collect()
-    } else {
-        causes
+    // The loader's own "content not loaded: <file>: <why>" lines first (a bad content value), then flagged lines.
+    let root = |l: &String| {
+        let l = l.to_ascii_lowercase();
+        l.contains("horizon:") && ["not loaded", "unknown field", "invalid", "expected", "failed"].iter().any(|w| l.contains(w))
     };
+    let mut causes: Vec<String> = log.iter().filter(|l| root(l)).map(|l| format!("  {l}")).collect();
+    causes.extend(crate::logscan::scan(log, &[], &[]).into_iter().map(|f| format!("  {}", f.line)));
+    causes.dedup();
+    causes.truncate(6);
     let mut out = reason.to_owned();
     if !causes.is_empty() {
         out += &format!("\nlikely cause (first error lines):\n{}", causes.join("\n"));
@@ -508,10 +511,12 @@ mod tests {
     #[test]
     fn a_boot_failure_names_the_cause_and_the_last_40_lines() {
         let mut log = lines(&["noise first"]);
-        log.push("[10:00:01] [Server thread/ERROR]: bad block sounds `minecraft:wood`".into());
+        log.push("Horizon: mod tm content not loaded: data/tm/horizon/block/a.json: unknown field `sounds`".into());
+        log.push("[10:00:01] [Server thread/ERROR]: consequence".into());
         log.extend((0..60).map(|i| format!("line {i}")));
         let m = boot_failure("the server exited (exit code: 1) after 8s, before it printed `Done (`", &log, Path::new("server.log"));
-        assert!(m.contains("exited") && m.contains("likely cause") && m.contains("bad block sounds"));
+        assert!(m.contains("exited") && m.contains("likely cause") && m.contains("unknown field `sounds`"));
+        assert!(m.find("unknown field `sounds`") < m.find("consequence"), "{m}");
         assert!(m.contains("line 59") && !m.contains("noise first") && !m.contains("line 10\n"), "{m}");
     }
 
