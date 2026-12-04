@@ -107,6 +107,11 @@ fn esc(s: &str) -> String {
     s.replace('{', "{{").replace('}', "}}")
 }
 
+/// An argument as a receiver-safe expression: a cast must not be followed by a method call.
+fn arg_code(a: &Ex) -> String {
+    if a.code.contains(" as ") { format!("({})", a.code) } else { a.code.clone() }
+}
+
 fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -441,7 +446,7 @@ impl<'a> Ctx<'a> {
         let name = self.t(n.child_by_field_name("name").unwrap());
         let args = self.args(n);
         let argc = args.len();
-        let argcode: Vec<String> = args.iter().map(|a| a.code.clone()).collect();
+        let argcode: Vec<String> = args.iter().map(arg_code).collect();
         let Some(obj) = n.child_by_field_name("object") else {
             return match self.cls.find_method(self.idx, name, argc) {
                 Some((m, _)) => {
@@ -482,7 +487,8 @@ impl<'a> Ctx<'a> {
             let g = self.guess(name, argc);
             return self.todo(&format!("?.{name}"), text, &g);
         }
-        if let Some(row) = self.map.call(&owner, name, argc) {
+        let usable = |row: &&super::map::Row| !row.template.contains("format!($*)") || args.first().is_some_and(|f| f.is_str_lit);
+        if let Some(row) = self.map.call(&owner, name, argc).filter(usable) {
             let mut a = vec![if r.is_type { String::new() } else { recv }];
             a.extend(argcode);
             if row.template.contains("format!($*)") && args.first().is_some_and(|f| f.is_str_lit) {
@@ -501,7 +507,7 @@ impl<'a> Ctx<'a> {
         let text = self.t(n);
         let ty = self.jtype(n.child_by_field_name("type").unwrap());
         let args = self.args(n);
-        let argcode: Vec<String> = args.iter().map(|a| a.code.clone()).collect();
+        let argcode: Vec<String> = args.iter().map(arg_code).collect();
         if n.child_by_field_name("body").is_some() || kids(n).iter().any(|c| c.kind() == "class_body") {
             return self.todo(&format!("{}.anonymous", ty.name), text, "an anonymous class: a closure or a small struct implementing the trait");
         }
@@ -723,7 +729,10 @@ impl<'a> Ctx<'a> {
                         let t = self.expr(*target);
                         format!("{} {}= 1;", t.code, if self.t(e).contains("++") { "+" } else { "-" })
                     }
-                    "switch_expression" | "switch_statement" => self.switch(e, false).code,
+                    "switch_expression" | "switch_statement" => {
+                        let c = self.switch(e, false).code;
+                        if c.starts_with("match") { c } else { format!("{c};") }
+                    }
                     _ => {
                         let x = self.expr(e);
                         if x.code.ends_with('}') && x.code.starts_with("match") { x.code } else { format!("{};", x.code) }
@@ -889,7 +898,8 @@ impl<'a> Ctx<'a> {
             "switch_expression" | "switch_statement" => {
                 self.java_comment_head(n, out, depth, "switch");
                 let e = self.switch(n, false);
-                out.push_str(&format!("{pad}{}\n", e.code));
+                out.push_str(&format!("{pad}{}{}
+", e.code, if e.code.starts_with("match") { "" } else { ";" }));
                 self.count(n, before);
             }
             "local_class_declaration" | "class_declaration" | "interface_declaration" | "enum_declaration" | "record_declaration" => {
@@ -1150,7 +1160,7 @@ fn strip_parens(c: &str) -> String {
 }
 
 pub fn name_const(name: &str, _konst: bool) -> String {
-    name.to_string()
+    name.replace('$', "_")
 }
 
 /// The result type of a mapped call: the row's, or the element type for `get`-like calls.

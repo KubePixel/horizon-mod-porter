@@ -26,6 +26,7 @@ pub fn rust_ident(s: &str) -> String {
 }
 
 pub fn snake(s: &str) -> String {
+    let s = &s.replace('$', "_");
     let c: Vec<char> = s.chars().collect();
     let mut out = String::new();
     for (i, &ch) in c.iter().enumerate() {
