@@ -57,14 +57,15 @@ public class Counter {
     assert!(rs.contains("pub count: i32,"), "{rs}");
     assert!(rs.contains("pub names: Vec<String>,"), "{rs}");
     assert!(rs.contains("pub const LIMIT: i32 = 10;"), "{rs}");
-    assert!(rs.contains("pub fn new(start: i32) -> Self"), "{rs}");
+    assert!(rs.contains("pub fn new(mut start: i32) -> Self"), "{rs}");
     assert!(rs.contains("this.count = start;"), "{rs}");
     assert!(rs.contains("for i in 0..step"), "{rs}");
-    assert!(rs.contains("total += i * 2;"), "{rs}");
+    assert!(rs.contains("total = total.wrapping_add(i.wrapping_mul(2_i32));"), "{rs}");
     assert!(rs.contains("if self.count > Self::LIMIT {"), "{rs}");
     assert!(rs.contains("else if self.count < 0 {"), "{rs}");
-    assert!(rs.contains("self.count += 1;"), "{rs}");
+    assert!(rs.contains("self.count = self.count.wrapping_add(1);"), "{rs}");
     assert!(rs.contains("while total > 100 {"), "{rs}");
+    assert!(rs.contains("total = total.wrapping_sub(1_i32);"), "{rs}");
     assert!(rs.contains("self.names.push(format!(\"x{}\", self.count));"), "{rs}");
     assert!(rs.contains("//~ java: return count + total;"), "{rs}");
     assert!(md.contains("`todo!` count | 0 |"), "{md}");
@@ -86,9 +87,9 @@ public class Probe {
 "#;
     let (rs, md, _) = translate(&[("a/Probe.java", java)], None);
     assert!(rs.contains("return level.is_loaded(host, pos);"), "{rs}");
-    assert!(rs.contains("return pos[0] + [pos[0], pos[1] + 1, pos[2]][1];"), "{rs}");
-    assert!(rs.contains("let mut s: BlockState = level.block_state(host, pos);"), "{rs}");
-    assert!(rs.contains("host.block_states().is_air(s)"), "{rs}");
+    assert!(rs.contains("return pos[0].wrapping_add([pos[0], pos[1] + 1, pos[2]][1]);"), "{rs}");
+    assert!(rs.contains("let mut s: mod_api::BlockState = level.block_state(host, pos).unwrap();"), "{rs}");
+    assert!(rs.contains("unverified guess"), "{rs}");
     assert!(rs.contains("todo!(\"java: e.teleportToSomewhere(3); horizon: unmapped"), "{rs}");
     assert!(md.contains("| `Entity.teleportToSomewhere` | 1 |"), "{md}");
     assert!(md.contains("| `Level.mystery` | 1 |"), "{md}");
@@ -139,7 +140,7 @@ public class User {
     let mode = fs::read_to_string(dir.join("src/ported/a/mode.rs")).unwrap();
     assert!(mode.contains("pub enum Mode") && mode.contains("#[default]"), "{mode}");
     let rule = fs::read_to_string(dir.join("src/ported/a/rule.rs")).unwrap();
-    assert!(rule.contains("pub trait Rule") && rule.contains("fn apply(&self, x: i32) -> i32;"), "{rule}");
+    assert!(rule.contains("pub trait Rule") && rule.contains("fn apply(&mut self, mut x: i32) -> i32 {"), "{rule}");
 }
 
 #[test]
@@ -153,4 +154,196 @@ fn wiring_adds_the_feature_and_module() {
     assert!(run(&dir, false, &[]).is_err());
     run(&dir, true, &[]).unwrap();
     assert!(dir.join("src/ported.orig-1").exists());
+}
+
+#[test]
+fn skip_routes_leave_out_library_tutorial_datagen_and_compat_classes() {
+    let own = "package a.b;\npublic class Own { void f() { } }\n";
+    let ponder = "package a.b.ponder;\npublic class Scenes { void f() { this.missing(); } }\n";
+    let gen_ = "package a.b.data;\nimport net.minecraft.data.DataGenerator;\npublic class Gen { }\n";
+    let compat = "package a.b.compat.jei;\nimport mezz.jei.api.IModPlugin;\npublic class Plugin { }\n";
+    let vanilla_compat = "package a.b.compat;\nimport net.minecraft.world.level.Level;\npublic class Vanilla { }\n";
+    let files = [("a/b/Own.java", own), ("a/b/ponder/Scenes.java", ponder), ("a/b/data/Gen.java", gen_), ("a/b/compat/jei/Plugin.java", compat), ("a/b/compat/Vanilla.java", vanilla_compat)];
+    let (_, md, dir) = translate(&files, None);
+    assert!(dir.join("src/ported/a/b/own.rs").exists());
+    assert!(dir.join("src/ported/a/b/compat/vanilla.rs").exists(), "a compat package without a foreign import is the mod's own");
+    for gone in ["a/b/ponder/scenes.rs", "a/b/data/gen.rs", "a/b/compat/jei/plugin.rs"] {
+        assert!(!dir.join("src/ported").join(gone).exists(), "{gone} should be skipped");
+    }
+    assert!(md.contains("## Skipped classes (route `skip`)") && md.contains("tutorial (Ponder scenes)") && md.contains("datagen") && md.contains("compat module for another mod"), "{md}");
+    // the translator can force them back in
+    fs::remove_dir_all(dir.join("src/ported")).unwrap();
+    run_with(&dir, &Opts { include_skipped: true, ..Default::default() }, &[]).unwrap();
+    assert!(dir.join("src/ported/a/b/ponder/scenes.rs").exists());
+    // and `translate-skip.txt` adds prefixes
+    fs::write(dir.join("translate-skip.txt"), "a.b.compat\n").unwrap();
+    fs::remove_dir_all(dir.join("src/ported")).unwrap();
+    run(&dir, false, &[]).unwrap();
+    assert!(!dir.join("src/ported/a/b/compat/vanilla.rs").exists());
+}
+
+#[test]
+fn inherited_members_super_calls_static_imports_and_interface_impls_resolve_to_the_mods_own_items() {
+    let base = "package a;\npublic class Base { protected int hp; public int heal(int n) { hp += n; return hp; } public static final int CAP = 20; }\n";
+    let util = "package a;\npublic class Util { public static int triple(int x) { return x * 3; } public static final int LIMIT = 7; }\n";
+    let rule = "package a;\npublic interface Rule { int apply(int x); default int twice(int x) { return apply(apply(x)); } }\n";
+    let child = r#"package a;
+import static a.Util.triple;
+import static a.Util.LIMIT;
+public class Child extends Base implements Rule {
+    int more() { return hp + triple(3) + LIMIT + CAP; }
+    @Override public int heal(int n) { return super.heal(n) + 1; }
+    public int apply(int x) { return x + 1; }
+    int viaDefault() { return twice(2); }
+    Child() { super(); }
+}
+"#;
+    let (rs, md, _) = translate(&[("a/Child.java", child), ("a/Base.java", base), ("a/Util.java", util), ("a/Rule.java", rule)], None);
+    assert!(rs.contains("pub super_: Base,"), "the superclass is embedded: {rs}");
+    assert!(rs.contains("self.super_.hp") && rs.contains("Util::triple(3)") && rs.contains("Util::LIMIT") && rs.contains("Base::CAP"), "{rs}");
+    assert!(rs.contains("self.super_.heal(n)"), "super.m() calls the embedded parent: {rs}");
+    assert!(rs.contains("this.super_ = Base::new();"), "{rs}");
+    assert!(rs.contains("impl Rule for Child {") && rs.contains("fn apply(&mut self, mut x: i32) -> i32"), "the interface method moves into the trait impl: {rs}");
+    assert!(rs.contains("use crate::ported::a::rule::Rule;"), "{rs}");
+    assert!(!md.contains("| `ident` |"), "no unresolved identifier left: {md}");
+}
+
+#[test]
+fn instanceof_becomes_a_downcast_and_binds_in_let_chains() {
+    let foo = "package a;\npublic class Foo { public int v; }\n";
+    let user = r#"package a;
+public class User {
+    int f(Foo x) {
+        if (x instanceof Foo f && f.v > 1) { return f.v; }
+        if (!(x instanceof Foo g)) { return 0; }
+        return g.v;
+    }
+}
+"#;
+    let (rs, _, _) = translate(&[("a/User.java", user), ("a/Foo.java", foo)], None);
+    assert!(rs.contains("if let Some(f) = x.as_any().downcast_ref::<Foo>() && (f.v > 1) {"), "{rs}");
+    assert!(rs.contains("if !(x.as_any().is::<Foo>()) {") && rs.contains("let g = x.as_any().downcast_ref::<Foo>().unwrap();"), "{rs}");
+}
+
+#[test]
+fn integer_arithmetic_wraps_like_java() {
+    let java = "package a;\npublic class M { int f(int a, long b) { int c = a * 31 + 7; c += 1; c++; long d = b << 70; return (c >>> 3) / (a % 5) + (int) d; } }\n";
+    let (rs, _, _) = translate(&[("a/M.java", java)], None);
+    assert!(rs.contains("a.wrapping_mul(31_i32).wrapping_add(7_i32)"), "{rs}");
+    assert!(rs.contains("c = c.wrapping_add(1_i32);") && rs.contains("c = c.wrapping_add(1);"), "{rs}");
+    assert!(rs.contains("b.wrapping_shl((70) as u32)"), "shift counts are masked, never a panic: {rs}");
+    assert!(rs.contains("(c as u32).wrapping_shr((3) as u32) as i32") && rs.contains("wrapping_div") && rs.contains("wrapping_rem"), "{rs}");
+}
+
+#[test]
+fn nbt_maps_to_the_generated_prelude() {
+    let java = r#"package a;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+public class N {
+    CompoundTag save(int n, String s) {
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("n", n);
+        tag.putString("s", s);
+        ListTag l = new ListTag();
+        l.add(tag);
+        tag.put("l", l);
+        return tag;
+    }
+    int load(CompoundTag tag) { return tag.getInt("n") + tag.getCompound("c").getInt("x"); }
+}
+"#;
+    let (rs, md, dir) = translate(&[("a/N.java", java)], None);
+    assert!(rs.contains("let mut tag: CompoundTag = CompoundTag::new();"), "{rs}");
+    assert!(rs.contains("tag.put_int("), "{rs}");
+    assert!(rs.contains("tag.get_compound("), "{rs}");
+    assert!(md.contains("`todo!` count | 0 |"), "{md}");
+    let prelude = fs::read_to_string(dir.join("src/ported/prelude.rs")).unwrap();
+    assert!(prelude.contains("pub struct CompoundTag") && prelude.contains("pub struct ConfigBuilder") && prelude.contains("pub trait AsAny"), "{prelude}");
+}
+
+#[test]
+fn enum_fields_become_accessors_over_the_constants_arguments() {
+    let java = "package a;\npublic enum Kind {\n  Small(\"s\", 1), Big(\"b\", 4);\n  public final String tag;\n  public final int size;\n  Kind(String tag, int size) { this.tag = tag; this.size = size; }\n  public int doubled() { return this.size * 2; }\n}\n";
+    let (rs, _, _) = translate(&[("a/Kind.java", java)], None);
+    assert!(rs.contains("pub fn size(&self) -> i32") && rs.contains("Self::Small => 1,") && rs.contains("Self::Big => 4,"), "{rs}");
+    assert!(rs.contains("pub fn tag(&self) -> String") && rs.contains("Self::Big => \"b\".to_string(),"), "{rs}");
+    assert!(rs.contains("self.size().wrapping_mul(2_i32)"), "a field access on an enum reads the accessor: {rs}");
+}
+
+#[test]
+fn unverified_rows_are_only_a_hint_in_the_todo_text() {
+    let java = "package a;\nimport net.minecraft.world.level.block.state.BlockState;\npublic class H { boolean f(BlockState s) { return s.isAir(); } }\n";
+    let (rs, md, _) = translate(&[("a/H.java", java)], None);
+    assert!(rs.contains("todo!(\"java: s.isAir(); horizon: unverified guess"), "{rs}");
+    assert!(md.contains("| `BlockState.isAir` | 1 |"), "{md}");
+}
+
+#[test]
+fn host_is_threaded_as_a_parameter_to_the_methods_that_need_it() {
+    let java = "package a;\nimport net.minecraft.world.level.Level;\nimport net.minecraft.core.BlockPos;\npublic class T {\n  boolean ok(Level l, BlockPos p) { return l.isLoaded(p); }\n  boolean outer(Level l, BlockPos p) { return ok(l, p); }\n  int plain(int x) { return x; }\n}\n";
+    let (rs, _, _) = translate(&[("a/T.java", java)], None);
+    assert!(rs.contains("pub fn ok(&mut self, host: &mut dyn mod_api::ServerHost, mut l: mod_api::LevelRef, mut p: [i32; 3]) -> bool"), "{rs}");
+    assert!(rs.contains("self.ok(host, l, p)"), "a caller passes it on: {rs}");
+    assert!(rs.contains("pub fn plain(&mut self, mut x: i32) -> i32"), "{rs}");
+    assert!(!rs.contains("thread the hook's host argument through"), "{rs}");
+}
+
+#[test]
+fn check_quarantines_the_statement_a_rustc_error_points_at() {
+    use super::check::quarantine_text;
+    let src = "impl X {\n    pub fn f(&mut self) -> i32 {\n        //~ java: int a = 1;\n        let mut a: i32 = 1;\n        //~ java: foo(a);\n        foo(a);\n        if a > 0 {\n            bar(a);\n        }\n        return a;\n    }\n}\n";
+    let mk = || src.lines().map(str::to_string).collect::<Vec<String>>();
+    // an error on the call inside the `if` replaces only that statement
+    let mut lines = mk();
+    let r = quarantine_text(&mut lines, 7, "E0425", "cannot find function `bar`");
+    assert_eq!(r.map(|x| (x.0, x.1)), Some((1, 0)));
+    assert!(lines[7].trim().starts_with("todo!(\"quarantined: rustc E0425") && lines.iter().any(|l| l.contains("if a > 0 {")), "{lines:#?}");
+    // a `let` keeps its declaration, so later statements still compile
+    let mut lines = mk();
+    quarantine_text(&mut lines, 3, "E0308", "mismatched types").unwrap();
+    assert!(lines[3].contains("let mut a: i32 = todo!(\"quarantined: rustc E0308"), "{lines:#?}");
+    // an error on the `if` header replaces the whole block
+    let mut lines = mk();
+    quarantine_text(&mut lines, 6, "E0308", "mismatched types").unwrap();
+    assert!(!lines.iter().any(|l| l.contains("bar(a)")) && lines.iter().any(|l| l.contains("return a;")), "{lines:#?}");
+    // an error in the signature comments the whole method out
+    let mut lines = mk();
+    let r = quarantine_text(&mut lines, 1, "E0053", "incompatible");
+    assert_eq!(r.map(|x| (x.0, x.1)), Some((0, 1)));
+    assert!(lines[1..=10].iter().all(|l| l.trim_start().starts_with("//")), "{lines:#?}");
+}
+
+#[test]
+fn check_handles_impl_headers_recursive_structs_and_lambda_blocks() {
+    use super::check::quarantine_text;
+    // an impl whose header fails becomes comments
+    let mut lines: Vec<String> = "impl A for B {\n    fn f(&mut self) {}\n}\nimpl B {}\n".lines().map(str::to_string).collect();
+    quarantine_text(&mut lines, 0, "E0277", "bound").unwrap();
+    assert!(lines[0..3].iter().all(|l| l.starts_with("//~ quarantined")) && lines[3] == "impl B {}", "{lines:#?}");
+    // a struct that holds itself boxes its bare struct fields
+    let mut lines: Vec<String> = "pub struct A {\n    pub b: B,\n    pub n: i32,\n    pub s: String,\n}\n".lines().map(str::to_string).collect();
+    quarantine_text(&mut lines, 0, "E0072", "recursive").unwrap();
+    assert_eq!(lines[1], "    pub b: Option<Box<B>>,");
+    assert_eq!(lines[2], "    pub n: i32,");
+    // an error that points at the closing line of a multi-line statement replaces the whole statement
+    let src = "impl X {\n    pub fn f(&mut self) {\n        run(|x| {\n            foo(x);\n        });\n        bar();\n    }\n}\n";
+    let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    quarantine_text(&mut lines, 4, "E0308", "x").unwrap();
+    assert!(!lines.iter().any(|l| l.contains("run(|x|")) && lines.iter().any(|l| l.contains("bar();")) && lines.iter().filter(|l| l.contains("todo!")).count() == 1, "{lines:#?}");
+    // `else if` on its own line keeps its block
+    let src = "impl X {\n    pub fn f(&mut self) {\n        if a {\n            b();\n        }\n        else if c {\n            d();\n        }\n    }\n}\n";
+    let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    quarantine_text(&mut lines, 5, "E0308", "x").unwrap();
+    assert!(lines[5].starts_with("        else if todo!(") && lines[5].ends_with('{') && lines[6].contains("d();"), "{lines:#?}");
+    // an `if` whose header fails takes its `else` branches with it
+    let src = "impl X {\n    pub fn f(&mut self) {\n        if a {\n            b();\n        }\n        //~ java: else if c\n        else if c {\n            d();\n        } else {\n            e();\n        }\n        g();\n    }\n}\n";
+    let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    quarantine_text(&mut lines, 2, "E0308", "x").unwrap();
+    assert!(!lines.iter().any(|l| l.contains("d();") || l.contains("e();") || l.contains("else")) && lines.iter().any(|l| l.contains("g();")), "{lines:#?}");
+    // a lambda block closes at column 0 in older output: it is not the end of the method
+    let src = "impl X {\n    pub fn f(&mut self) {\n        run(|x| {\n    foo(x);\n}));\n        bar();\n    }\n}\n";
+    let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    let r = quarantine_text(&mut lines, 5, "E0425", "bar");
+    assert_eq!(r.map(|x| (x.0, x.1)), Some((1, 0)), "{lines:#?}");
 }

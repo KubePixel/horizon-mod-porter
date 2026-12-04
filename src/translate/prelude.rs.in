@@ -1,0 +1,339 @@
+//! What every translated module imports: the Java stand-ins the translation leans on.
+#![allow(dead_code)]
+pub use super::types::*;
+
+/// The area traits whose methods the templates call on `host`.
+pub use mod_api::{HostBlockStates, HostFluidStates};
+
+/// A Java type with no Horizon form (yet).
+#[derive(Default, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct JavaType;
+
+impl std::fmt::Display for JavaType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "<java>")
+    }
+}
+
+/// Every translated interface is a trait with this supertrait, so `instanceof` can downcast through
+/// `Box<dyn Trait>` (`x.as_ref().as_any().downcast_ref::<T>()`; a plain struct: `x.as_any()...`).
+pub trait AsAny: std::any::Any {
+    fn as_any(&self) -> &dyn std::any::Any;
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
+}
+
+impl<T: std::any::Any> AsAny for T {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+}
+
+/// Java `Math` on `int` and `long` wraps; these are the wrapping operations the translation emits.
+pub trait JavaInt: Copy {
+    fn jadd(self, o: Self) -> Self;
+    fn jsub(self, o: Self) -> Self;
+    fn jmul(self, o: Self) -> Self;
+    /// Java `/`: truncates toward zero; dividing by zero throws (here: panics), `MIN / -1` wraps.
+    fn jdiv(self, o: Self) -> Self;
+    fn jrem(self, o: Self) -> Self;
+    fn jneg(self) -> Self;
+}
+
+macro_rules! java_int {
+    ($($t:ty),*) => {$(
+        impl JavaInt for $t {
+            fn jadd(self, o: Self) -> Self { self.wrapping_add(o) }
+            fn jsub(self, o: Self) -> Self { self.wrapping_sub(o) }
+            fn jmul(self, o: Self) -> Self { self.wrapping_mul(o) }
+            fn jdiv(self, o: Self) -> Self { self.wrapping_div(o) }
+            fn jrem(self, o: Self) -> Self { self.wrapping_rem(o) }
+            fn jneg(self) -> Self { self.wrapping_neg() }
+        }
+    )*};
+}
+java_int!(i8, i16, i32, i64);
+
+/// Java `(int) double`: saturates, NaN is 0, exactly Rust's `as`.
+pub fn d2i(d: f64) -> i32 {
+    d as i32
+}
+
+/// `net.minecraft.nbt.Tag` as Horizon's `mod_api::Tag`.
+pub type NbtTag = mod_api::Tag;
+
+fn jstr(t: &mod_api::Tag) -> String {
+    match t {
+        mod_api::Tag::String(s) => s.to_string_lossy(),
+        _ => String::new(),
+    }
+}
+
+/// `CompoundTag`: a `mod_api::Tag::Compound` with the Java accessors (a missing key reads as 0 / "" / false, as in Java).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompoundTag(pub mod_api::Tag);
+
+impl Default for CompoundTag {
+    fn default() -> Self {
+        CompoundTag(mod_api::Tag::compound(std::iter::empty::<(&str, mod_api::Tag)>()))
+    }
+}
+
+impl From<CompoundTag> for mod_api::Tag {
+    fn from(c: CompoundTag) -> Self {
+        c.0
+    }
+}
+
+impl CompoundTag {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn from_tag(t: mod_api::Tag) -> Self {
+        CompoundTag(t)
+    }
+    pub fn contains(&self, k: &str) -> bool {
+        self.0.get(k).is_some()
+    }
+    pub fn put(&mut self, k: &str, v: impl Into<mod_api::Tag>) {
+        if let mod_api::Tag::Compound(m) = &mut self.0 {
+            m.insert(k.into(), v.into());
+        }
+    }
+    pub fn remove(&mut self, k: &str) {
+        if let mod_api::Tag::Compound(m) = &mut self.0 {
+            m.retain(|key, _| key.to_string_lossy() != k);
+        }
+    }
+    pub fn put_int(&mut self, k: &str, v: i32) {
+        self.put(k, mod_api::Tag::Int(v));
+    }
+    pub fn put_long(&mut self, k: &str, v: i64) {
+        self.put(k, mod_api::Tag::Long(v));
+    }
+    pub fn put_short(&mut self, k: &str, v: i16) {
+        self.put(k, mod_api::Tag::Short(v));
+    }
+    pub fn put_byte(&mut self, k: &str, v: i8) {
+        self.put(k, mod_api::Tag::Byte(v));
+    }
+    pub fn put_boolean(&mut self, k: &str, v: bool) {
+        self.put(k, mod_api::Tag::Byte(v as i8));
+    }
+    pub fn put_float(&mut self, k: &str, v: f32) {
+        self.put(k, mod_api::Tag::Float(v.to_bits()));
+    }
+    pub fn put_double(&mut self, k: &str, v: f64) {
+        self.put(k, mod_api::Tag::Double(v.to_bits()));
+    }
+    pub fn put_string(&mut self, k: &str, v: impl AsRef<str>) {
+        self.put(k, mod_api::Tag::String(v.as_ref().into()));
+    }
+    pub fn put_int_array(&mut self, k: &str, v: Vec<i32>) {
+        self.put(k, mod_api::Tag::IntArray(v));
+    }
+    pub fn get_int(&self, k: &str) -> i32 {
+        match self.0.get(k) {
+            Some(mod_api::Tag::Int(v)) => *v,
+            Some(mod_api::Tag::Short(v)) => *v as i32,
+            Some(mod_api::Tag::Byte(v)) => *v as i32,
+            Some(mod_api::Tag::Long(v)) => *v as i32,
+            _ => 0,
+        }
+    }
+    pub fn get_long(&self, k: &str) -> i64 {
+        match self.0.get(k) {
+            Some(mod_api::Tag::Long(v)) => *v,
+            Some(mod_api::Tag::Int(v)) => *v as i64,
+            _ => 0,
+        }
+    }
+    pub fn get_short(&self, k: &str) -> i16 {
+        self.get_int(k) as i16
+    }
+    pub fn get_byte(&self, k: &str) -> i8 {
+        self.get_int(k) as i8
+    }
+    pub fn get_boolean(&self, k: &str) -> bool {
+        self.get_int(k) != 0
+    }
+    pub fn get_float(&self, k: &str) -> f32 {
+        match self.0.get(k) {
+            Some(mod_api::Tag::Float(b)) => f32::from_bits(*b),
+            Some(mod_api::Tag::Double(b)) => f64::from_bits(*b) as f32,
+            _ => 0.0,
+        }
+    }
+    pub fn get_double(&self, k: &str) -> f64 {
+        match self.0.get(k) {
+            Some(mod_api::Tag::Double(b)) => f64::from_bits(*b),
+            Some(mod_api::Tag::Float(b)) => f32::from_bits(*b) as f64,
+            _ => 0.0,
+        }
+    }
+    pub fn get_string(&self, k: &str) -> String {
+        self.0.get(k).map(jstr).unwrap_or_default()
+    }
+    pub fn get_int_array(&self, k: &str) -> Vec<i32> {
+        match self.0.get(k) {
+            Some(mod_api::Tag::IntArray(v)) => v.clone(),
+            _ => vec![],
+        }
+    }
+    pub fn get_compound(&self, k: &str) -> CompoundTag {
+        match self.0.get(k) {
+            Some(t @ mod_api::Tag::Compound(_)) => CompoundTag(t.clone()),
+            _ => CompoundTag::default(),
+        }
+    }
+    /// `getList(key, elementType)`: the element type is not checked.
+    pub fn get_list(&self, k: &str, _element_type: i32) -> ListTag {
+        match self.0.get(k) {
+            Some(mod_api::Tag::List(v)) => ListTag(v.clone()),
+            _ => ListTag::default(),
+        }
+    }
+    pub fn is_empty(&self) -> bool {
+        matches!(&self.0, mod_api::Tag::Compound(m) if m.is_empty())
+    }
+    pub fn get_all_keys(&self) -> Vec<String> {
+        match &self.0 {
+            mod_api::Tag::Compound(m) => m.keys().map(|k| k.to_string_lossy()).collect(),
+            _ => vec![],
+        }
+    }
+}
+
+/// `ListTag`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ListTag(pub Vec<mod_api::Tag>);
+
+impl From<ListTag> for mod_api::Tag {
+    fn from(l: ListTag) -> Self {
+        mod_api::Tag::List(l.0)
+    }
+}
+
+impl ListTag {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn add(&mut self, v: impl Into<mod_api::Tag>) -> bool {
+        self.0.push(v.into());
+        true
+    }
+    pub fn size(&self) -> i32 {
+        self.0.len() as i32
+    }
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    pub fn get_compound(&self, i: i32) -> CompoundTag {
+        match self.0.get(i as usize) {
+            Some(t @ mod_api::Tag::Compound(_)) => CompoundTag(t.clone()),
+            _ => CompoundTag::default(),
+        }
+    }
+    pub fn get_string(&self, i: i32) -> String {
+        self.0.get(i as usize).map(jstr).unwrap_or_default()
+    }
+    pub fn get_int(&self, i: i32) -> i32 {
+        match self.0.get(i as usize) {
+            Some(mod_api::Tag::Int(v)) => *v,
+            _ => 0,
+        }
+    }
+}
+
+/// What `ModConfigSpec.Builder` collects: the declared entries, which become the mod's config file
+/// (`to_toml` renders the skeleton the generated `horizon-mod.toml` config declaration asks for).
+#[derive(Default, Clone, Debug)]
+pub struct ConfigBuilder {
+    pub entries: Vec<(String, String, String)>,
+    path: Vec<String>,
+    comment: String,
+}
+
+/// `ModConfigSpec`: what a built `ConfigBuilder` holds.
+#[derive(Default, Clone, Debug)]
+pub struct ConfigSpec {
+    pub entries: Vec<(String, String, String)>,
+}
+
+impl ConfigSpec {
+    pub fn to_toml(&self) -> String {
+        let mut s = String::new();
+        for (path, comment, default) in &self.entries {
+            for l in comment.lines() {
+                s.push_str(&format!("# {l}\n"));
+            }
+            s.push_str(&format!("{path} = {default}\n"));
+        }
+        s
+    }
+}
+
+/// `ModConfigSpec.ConfigValue<T>` and its `IntValue`, `BooleanValue`...: the value, `get` and `set`.
+#[derive(Clone, Debug, Default)]
+pub struct ConfigValue<T: Clone> {
+    pub path: String,
+    pub default: T,
+    value: std::cell::RefCell<Option<T>>,
+}
+
+impl<T: Clone> ConfigValue<T> {
+    pub fn get(&self) -> T {
+        self.value.borrow().clone().unwrap_or_else(|| self.default.clone())
+    }
+    pub fn set(&self, v: T) {
+        *self.value.borrow_mut() = Some(v);
+    }
+    pub fn get_default(&self) -> T {
+        self.default.clone()
+    }
+}
+
+impl ConfigBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn comment(&mut self, c: impl AsRef<str>) -> &mut Self {
+        self.comment = c.as_ref().to_string();
+        self
+    }
+    pub fn push(&mut self, p: impl AsRef<str>) -> &mut Self {
+        self.path.push(p.as_ref().to_string());
+        self
+    }
+    pub fn pop(&mut self) -> &mut Self {
+        self.path.pop();
+        self
+    }
+    fn declare<T: Clone + std::fmt::Debug>(&mut self, name: &str, default: T) -> ConfigValue<T> {
+        let mut p = self.path.clone();
+        p.push(name.to_string());
+        let path = p.join(".");
+        self.entries.push((path.clone(), std::mem::take(&mut self.comment), format!("{default:?}")));
+        ConfigValue { path, default, value: Default::default() }
+    }
+    pub fn define<T: Clone + std::fmt::Debug>(&mut self, name: &str, default: T) -> ConfigValue<T> {
+        self.declare(name, default)
+    }
+    /// `defineInRange(name, default, min, max)`: the range is not enforced here.
+    pub fn define_in_range<T: Clone + std::fmt::Debug>(&mut self, name: &str, default: T, _min: T, _max: T) -> ConfigValue<T> {
+        self.declare(name, default)
+    }
+    pub fn define_list<T: Clone + std::fmt::Debug>(&mut self, name: &str, default: Vec<T>) -> ConfigValue<Vec<T>> {
+        self.declare(name, default)
+    }
+    pub fn build(&mut self) -> ConfigSpec {
+        ConfigSpec { entries: self.entries.clone() }
+    }
+    /// `builder.configure(General::new)`: the object built from the builder, and the spec.
+    pub fn configure<T>(&mut self, f: impl FnOnce(&mut ConfigBuilder) -> T) -> (T, ConfigSpec) {
+        let t = f(self);
+        (t, self.build())
+    }
+}

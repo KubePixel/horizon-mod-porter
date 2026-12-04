@@ -2,6 +2,8 @@
 use std::collections::HashMap;
 
 const SEED: &str = include_str!("../../docs/porting/java-map.tsv");
+/// Guesses not checked against the Horizon API: used only as a hint in the todo text.
+const UNVERIFIED: &str = include_str!("../../docs/porting/java-map.unverified.tsv");
 
 #[derive(Debug, Clone, Default)]
 pub struct Row {
@@ -53,6 +55,8 @@ pub struct JavaMap {
     calls: HashMap<(String, String), Vec<Row>>,
     by_name: HashMap<String, Vec<(String, Row)>>,
     fields: HashMap<(String, String), Row>,
+    /// Unverified guesses (`java-map.unverified.tsv`): never applied, only shown in the todo text.
+    hints: HashMap<(String, String), Vec<Row>>,
     pub rows: usize,
 }
 
@@ -61,10 +65,30 @@ impl JavaMap {
     pub fn load(extra: &[String]) -> JavaMap {
         let mut m = JavaMap::default();
         m.add(SEED);
+        m.add_hints(UNVERIFIED);
         for t in extra {
             m.add(t);
         }
         m
+    }
+
+    /// Rows of an unverified table: `call` rows only, kept as hints.
+    pub fn add_hints(&mut self, text: &str) {
+        for line in text.lines().map(|l| l.trim_end_matches('\r')) {
+            if line.starts_with('#') || line.trim().is_empty() {
+                continue;
+            }
+            let f: Vec<&str> = line.split('\t').collect();
+            let g = |i: usize| f.get(i).copied().unwrap_or("").to_string();
+            if f[0] == "call" {
+                self.hints.entry((g(1), g(2))).or_default().push(Row { arity: g(3).parse().ok(), template: g(4), ret: g(5), note: g(6) });
+            }
+        }
+    }
+
+    /// An unverified row for `owner.name` (through its supertypes) with this arity.
+    pub fn hint(&self, owner: &str, name: &str, argc: usize) -> Option<&Row> {
+        self.chain(owner).into_iter().find_map(|o| self.hints.get(&(o, name.to_string())).and_then(|rows| rows.iter().find(|r| r.arity == Some(argc) || r.arity.is_none())))
     }
 
     pub fn add(&mut self, text: &str) {
@@ -127,6 +151,18 @@ impl JavaMap {
                 if let Some(r) = rows.iter().find(|r| r.arity == Some(argc)).or_else(|| rows.iter().find(|r| r.arity.is_none())) {
                     return Some(r);
                 }
+            }
+        }
+        None
+    }
+
+    /// Like `call`, and the type whose row it is (`Entity` for `Player.blockPosition`).
+    pub fn call_owner(&self, owner: &str, name: &str, argc: usize) -> Option<(String, &Row)> {
+        for o in self.chain(owner) {
+            if let Some(rows) = self.calls.get(&(o.clone(), name.to_string()))
+                && let Some(r) = rows.iter().find(|r| r.arity == Some(argc)).or_else(|| rows.iter().find(|r| r.arity.is_none()))
+            {
+                return Some((o, r));
             }
         }
         None
@@ -195,14 +231,32 @@ fn is_type_param(n: &str) -> bool {
         || matches!((n.chars().next(), n.chars().nth(1), n.len()), (Some(a), Some(b), 2) if a.is_ascii_uppercase() && b.is_ascii_digit())
 }
 
-/// Fills `$0..$9` and `$*`; `args[0]` is the receiver (empty for a static call).
+/// Fills `$0..$9` and `$*` in one pass (an argument may itself contain `$1`: it is not substituted
+/// again); `args[0]` is the receiver (empty for a static call).
 pub fn fill(template: &str, args: &[String]) -> String {
     let all = args.iter().skip(1).cloned().collect::<Vec<_>>().join(", ");
-    let mut s = template.replace("$*", &all);
-    for i in (0..10).rev() {
-        s = s.replace(&format!("${i}"), args.get(i).map_or("", |a| a.as_str()));
+    let mut out = String::with_capacity(template.len() + all.len());
+    let mut it = template.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == '$' {
+            match it.peek() {
+                Some('*') => {
+                    it.next();
+                    out.push_str(&all);
+                    continue;
+                }
+                Some(d) if d.is_ascii_digit() => {
+                    let i = d.to_digit(10).unwrap() as usize;
+                    it.next();
+                    out.push_str(args.get(i).map_or("", |a| a.as_str()));
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        out.push(c);
     }
-    s
+    out
 }
 
 #[cfg(test)]
@@ -221,9 +275,9 @@ mod tests {
         assert_eq!(m.rust_type(&list, &none, &mut |n| ext.push(n.to_string())), "Vec<i32>");
         let arr = JType { name: "double".into(), args: vec![], dims: 2 };
         assert_eq!(m.rust_type(&arr, &none, &mut |_| {}), "Vec<Vec<f64>>");
-        let map = JType { name: "Map".into(), args: vec![JType::named("String"), JType::named("Level")], dims: 0 };
-        assert_eq!(m.rust_type(&map, &none, &mut |n| ext.push(n.to_string())), "std::collections::HashMap<String, Level>");
-        assert_eq!(ext, ["Level"]);
+        let map = JType { name: "Map".into(), args: vec![JType::named("String"), JType::named("Foo")], dims: 0 };
+        assert_eq!(m.rust_type(&map, &none, &mut |n| ext.push(n.to_string())), "std::collections::HashMap<String, Foo>");
+        assert_eq!(ext, ["Foo"]);
         assert_eq!(m.rust_type(&JType::named("BlockPos"), &none, &mut |_| {}), "[i32; 3]");
     }
 

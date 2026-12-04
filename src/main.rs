@@ -6,7 +6,7 @@ const HELP: &str = "horizon-mod-porter: convert a NeoForge or Fabric mod into a 
 USAGE:
     horizon-mod-porter convert <mod.jar|mods.zip|pack.mrpack> [options]
     horizon-mod-porter report  <mod.jar|mods.zip|pack.mrpack> [--fetch]
-    horizon-mod-porter translate <out/modid> [--force] [--map <java-map.tsv>]
+    horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--check] [--map <java-map.tsv>]
 
 What an input is comes from its contents, not its extension: a jar renamed to .zip converts
 exactly like the jar. A zip of jars or a modpack converts each mod into <out>/<mod id>/ plus a
@@ -25,13 +25,15 @@ OPTIONS:
     -h, --help           this text
 ";
 
-fn translate(dir: &std::path::Path, force: bool, maps: &[PathBuf]) -> Result<(), String> {
+fn translate(dir: &std::path::Path, opts: &horizon_mod_porter::translate::Opts, maps: &[PathBuf]) -> Result<(), String> {
     let t = std::time::Instant::now();
-    let s = horizon_mod_porter::translate::run(dir, force, maps)?;
+    let s = horizon_mod_porter::translate::run_with(dir, opts, maps)?;
     println!(
-        "{}: {} classes, {} methods ({} mechanical), {} statements ({} mechanical), {} mapped calls, {} todo!, {:.1}s -> src/ported/, TRANSLATION.md",
+        "{}: {} classes ({} skipped, {} todo! left out), {} methods ({} mechanical), {} statements ({} mechanical), {} mapped calls, {} todo!, {:.1}s -> src/ported/, TRANSLATION.md",
         dir.display(),
         s.classes,
+        s.skipped,
+        s.skipped_todos,
         s.methods,
         s.mech_methods,
         s.stats.stmts,
@@ -40,6 +42,12 @@ fn translate(dir: &std::path::Path, force: bool, maps: &[PathBuf]) -> Result<(),
         s.stats.todo_total(),
         t.elapsed().as_secs_f64()
     );
+    if let Some(c) = &s.check {
+        println!(
+            "check: {} rustc errors, {} rounds, {} statements and {} methods quarantined, {} errors left",
+            c.errors_before, c.rounds, c.quarantined_statements, c.quarantined_methods, c.remaining
+        );
+    }
     Ok(())
 }
 
@@ -64,16 +72,26 @@ fn run() -> Result<(), String> {
         };
     }
     if command == "translate" {
-        let (mut dir, mut force, mut maps) = (None, false, vec![]);
+        let (mut dir, mut opts, mut maps, mut check_only) = (None, horizon_mod_porter::translate::Opts::default(), vec![], false);
         while let Some(a) = args.next() {
             match a.as_str() {
-                "--force" => force = true,
+                "--force" => opts.force = true,
+                "--include-skipped" => opts.include_skipped = true,
+                "--check" => opts.check = true,
+                "--check-only" => check_only = true,
                 "--map" => maps.push(PathBuf::from(args.next().ok_or("--map needs a file")?)),
                 f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
                 _ => dir = Some(PathBuf::from(a)),
             }
         }
-        return translate(&dir.ok_or("which crate? (translate <out/modid>)")?, force, &maps);
+        let dir = dir.ok_or("which crate? (translate <out/modid>)")?;
+        if check_only {
+            // the check loop on a crate that is already translated (the tool's own, or an older one's)
+            let c = horizon_mod_porter::translate::check::run(&dir)?;
+            println!("check: {} rustc errors, {} rounds, {} statements and {} methods quarantined, {} errors left", c.errors_before, c.rounds, c.quarantined_statements, c.quarantined_methods, c.remaining);
+            return Ok(());
+        }
+        return translate(&dir, &opts, &maps);
     }
     let mut translate_after = false;
     let mut opts = Options {
@@ -124,7 +142,7 @@ fn run() -> Result<(), String> {
                 for r in done.rows.iter().filter(|r| r.code) {
                     let dir = opts.out.join(&r.id);
                     if dir.join("decompiled").is_dir() {
-                        translate(&dir, opts.force, &[])?;
+                        translate(&dir, &horizon_mod_porter::translate::Opts { force: opts.force, ..Default::default() }, &[])?;
                     } else {
                         eprintln!("{}: no decompiled/ (add --decompile), nothing to translate", r.id);
                     }

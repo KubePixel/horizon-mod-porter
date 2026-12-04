@@ -93,7 +93,7 @@ horizon-mod-porter convert pack.mrpack --out ports --fetch
 horizon-mod-porter convert mymod.jar --decompile                        # opt-in, see the Disclaimer
 horizon-mod-porter report mymod.jar                                     # only the report, on stdout
 horizon-mod-porter convert mymod.jar --decompile --translate           # plus an annotated Rust pre-translation of the Java
-horizon-mod-porter translate out/mymod                                 # translate an already decompiled crate (again: --force)
+horizon-mod-porter translate out/mymod [--check]                       # translate an already decompiled crate (again: --force; --check quarantines what does not type-check)
 ```
 
 - `--out <dir>`: where crates go (default `out`).
