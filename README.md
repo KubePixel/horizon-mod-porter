@@ -90,7 +90,7 @@ horizon-mod-porter convert mymod.jar --source ~/code/mymod/src/main/java --out p
 horizon-mod-porter convert mymod.jar --source mymod-src.zip            # a zip of your source works too
 horizon-mod-porter convert mods.zip --source ~/code/sources --out ports # <sources>/<modid>/ per mod
 horizon-mod-porter convert pack.mrpack --out ports --fetch
-horizon-mod-porter convert mymod.jar --decompile                        # opt-in, see the Disclaimer
+horizon-mod-porter convert mymod.jar --decompile                        # see the Disclaimer (the AI workflow runs this by default without --source)
 horizon-mod-porter report mymod.jar                                     # only the report, on stdout
 horizon-mod-porter convert mymod.jar --decompile --translate           # plus an annotated Rust pre-translation of the Java
 horizon-mod-porter translate out/mymod [--check]                       # translate an already decompiled crate (again: --force; --check quarantines what does not type-check)
@@ -106,6 +106,16 @@ horizon-mod-porter translate out/mymod [--check]                       # transla
   user cache folder; `--vineflower <jar>` uses a local copy. Before decompiling the tool prints the
   mod's licence and source URL from its metadata; the notice is repeated in `PORTING.md`. Skipped for a
   mod whose `--source` you give. The generated `.gitignore` excludes `decompiled/`.
+  For Mojang-named jars (NeoForge 1.20.5+, or remapped ones) the nearest [Parchment](https://parchmentmc.org)
+  release (CC0, from maven.parchmentmc.org) is applied to the decompiled source afterwards: real parameter
+  names and Minecraft's javadoc on methods that match a Minecraft method by name and parameter types
+  (`--no-parchment` opts out; the choice is printed and kept in `PORTING.md`).
+- `--fetch-source`: when the jar's metadata (`displayURL`, `issueTrackerURL`, a `sourcesUrl`-like key,
+  `contact.sources`) or Modrinth (by the jar's hash) names a GitHub repository and the licence is open source
+  (MIT, Apache-2.0, GPL family, MPL, BSD...), download the tag for the jar's version (else the default branch,
+  with a warning) into `<out>/<modid>/source/` and use it as `--source`, preferred over decompiling. Repository,
+  ref and licence go to `PORTING.md`. A licence that is unknown or custom needs `--allow-licence`; All Rights
+  Reserved is never fetched. Nothing is fetched without the flag.
 
 - `--translate` (with `--decompile`) and the `translate <out/modid>` command: parse the decompiled Java with
   tree-sitter and write, per class, a Rust module under `<out>/<modid>/src/ported/` (cargo feature `ported`,
@@ -187,8 +197,11 @@ not needed.
 - Fabric: content and identity convert; Fabric API classes are matched to hooks that list them as
   counterparts, others are reported for a lookup by behaviour.
 - Mods for Minecraft before 1.21: their data is carried with horizon-port-pack's upgrades, and `PORTING.md`
-  and the run print the detected Minecraft version and loader. Forge (SRG) and Fabric (intermediary) names
-  are **not remapped yet**, so their API report and decompiled code use obfuscated member names.
+  and the run print the detected Minecraft version and loader. Forge/NeoForge 1.17-1.20.4 (SRG) and Fabric/Quilt (intermediary) jars are **remapped to Mojang names first**
+  (before the scan, report, decompile and translate): Mojang's official mappings plus MCPConfig or Fabric intermediary are
+  downloaded (hash-checked, cached in your user cache folder) and applied with AutoRenamingTool (LGPL-2.1) or
+  tiny-remapper (LGPL-3.0) run as `java -jar` (Java 17+). The remapped jar is `<out>/.remapped/<modid>.jar`, never
+  committed; Mojang's mappings are Mojang's and used locally. `--no-remap` skips it. Mixin refmaps are not remapped.
 - Block declarations come from the jar's data, not its code: the blockstate's properties choose a vanilla
   template that has all of them (six-way `facing`, `axis`, `waterlogged`; properties no template has are
   declared with `state_properties`; axis blocks use `basalt`, never a log), models give shapes (element

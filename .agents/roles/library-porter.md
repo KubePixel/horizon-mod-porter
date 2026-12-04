@@ -12,7 +12,7 @@ The library jar (and the user's source of it), the dependent mod's `PORTING.md` 
    already covers what the dependents use (a built-in: registration helpers, `c:` tags, capabilities, config files, animation, curios-style slots; grep api-map.md and the
    Horizon book). Only the API surface the dependents actually call needs porting: list those calls from the dependents' source first (the **used surface**), port that,
    and note the rest as not ported.
-2. **Convert** the library like any mod (`convert`), plan it as units (planner), and port its used surface (worker, content-fixer, client-specialist as needed). Jar-in-jar
+2. **Convert** the library like any mod (`convert`; prefer its official source: `convert <library.jar> --fetch-source` when its licence is open, else the user's `--source`, decompiling last), plan it as units (planner), and port its used surface (worker, content-fixer, client-specialist as needed). Jar-in-jar
    libraries of a mod are extracted and converted separately (`META-INF/jarjar/`).
 3. **Shape of the port.** A normal Horizon mod with its own id (`<libid>`), exposing its API as a Rust crate other ports depend on by path or git
    (`[dependencies] <libid> = { path = "../<libid>" }`) and declared in the dependents' `horizon-mod.toml` `[dependencies]`. Keep the Java's public names (types, methods,

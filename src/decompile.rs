@@ -170,8 +170,36 @@ pub fn copy_tree(from: &Path, to: &Path) -> Result<usize, String> {
     }
 }
 
+/// Whether class files (`a/b/c.class` names) look ProGuard-obfuscated: most of the jar's own classes
+/// have one- or two-letter lowercase names. Only a note in PORTING.md; decompiling goes on.
+pub fn obfuscated(class_names: &[String]) -> Option<(usize, usize)> {
+    let own: Vec<&str> = class_names
+        .iter()
+        .filter_map(|n| n.strip_suffix(".class"))
+        .filter(|n| !n.starts_with("META-INF/") && !n.starts_with("net/minecraft/") && !n.starts_with("module-info"))
+        .collect();
+    let short = own
+        .iter()
+        .filter(|n| {
+            let simple = n.rsplit('/').next().unwrap_or(n).split('$').next().unwrap_or("");
+            (1..=2).contains(&simple.len()) && simple.bytes().all(|b| b.is_ascii_lowercase())
+        })
+        .count();
+    (own.len() >= 8 && short * 2 >= own.len()).then_some((short, own.len()))
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn obfuscation_is_recognised_by_short_class_names() {
+        let v = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mut names: Vec<String> = (b'a'..=b'j').map(|c| format!("a/b/{}.class", c as char)).collect();
+        assert_eq!(super::obfuscated(&names), Some((10, 10)));
+        names.extend(v(&["com/ex/Main.class"; 1]));
+        assert!(super::obfuscated(&names).is_some());
+        assert_eq!(super::obfuscated(&v(&["com/ex/Block.class", "com/ex/Item.class"])), None);
+    }
+
     #[test]
     fn a_tampered_jar_is_refused() {
         assert!(!super::verified(b"not vineflower"));

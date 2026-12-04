@@ -26,6 +26,16 @@ OPTIONS:
                          (downloaded once from Maven Central, hash-checked); skipped when --source is
                          given. You are responsible for having the right to use decompiled code.
     --vineflower <jar>   use this Vineflower jar instead of downloading one
+    --no-parchment       do not apply Parchment parameter names and javadoc to decompiled Mojang-named code
+                         (the nearest Parchment release for the jar's Minecraft version is downloaded, CC0)
+    --no-remap           do not remap Forge/NeoForge 1.17-1.20.4 (SRG) and Fabric/Quilt (intermediary) jars to
+                         Mojang names; by default the jar is remapped first into <out>/.remapped/<mod id>.jar
+                         (mappings and remapper jars are downloaded, hash-checked and cached; needs Java)
+    --fetch-source       download the mod's official source when its metadata (or Modrinth) names a GitHub
+                         repository and the licence is open (MIT, Apache, GPL family, MPL, BSD...) into
+                         <out>/<mod id>/source/ and port from it (preferred over --decompile); never without this flag
+    --allow-licence      with --fetch-source: also fetch under a licence that is unknown or custom (never
+                         All Rights Reserved); read the licence first
     --translate          after --decompile: pre-translate the Java into <out>/<mod id>/src/ported/ (see `translate`)
     --fetch              download jars a modpack lists but does not contain (Modrinth, by hash)
     -h, --help           this text
@@ -144,6 +154,10 @@ fn run() -> Result<(), String> {
             "--decompile" => opts.decompile = true,
             "--fetch" => opts.fetch = true,
             "--translate" => translate_after = true,
+            "--fetch-source" => opts.fetch_source = true,
+            "--allow-licence" | "--allow-license" => opts.allow_licence = true,
+            "--no-parchment" => opts.no_parchment = true,
+            "--no-remap" => opts.no_remap = true,
             f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
             _ if input.is_none() => input = Some(PathBuf::from(a)),
             _ => return Err(format!("unexpected argument {a} (see --help)")),
@@ -188,6 +202,7 @@ fn run() -> Result<(), String> {
                 out: scratch.0.clone(),
                 force: true,
                 decompile: false,
+                fetch_source: false,
                 source: None,
                 ..opts
             };

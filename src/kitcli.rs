@@ -201,6 +201,18 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             Ok(i32::from(bad > 0))
         }
         "package" => {
+            // Information only: a licence never stops packing.
+            let licence = fs::read_to_string(p.dir.join("horizon-mod.toml"))
+                .ok()
+                .and_then(|t| t.parse::<toml::Table>().ok())
+                .map(|t| {
+                    let from = t.get("ported_from").and_then(|f| f.get("license")).and_then(|v| v.as_str());
+                    from.or_else(|| t.get("license").and_then(|v| v.as_str())).unwrap_or_default().to_owned()
+                })
+                .unwrap_or_default();
+            if let Some(w) = crate::official::distribution_warning(&licence) {
+                eprintln!("{w}");
+            }
             let f = pack(&p, a.pin.as_deref())?;
             println!("packed and validated {}", f.display());
             Ok(0)
@@ -229,7 +241,7 @@ fn first_crate(out: &std::path::Path) -> Option<PathBuf> {
 }
 
 /// Top-level folders of a crate that belong to the porting kit, never to the package.
-const KIT_DIRS: &[&str] = &["decompiled", "target", "verify", "scenarios", ".git", ".horizon", ".cargo", "java-source"];
+const KIT_DIRS: &[&str] = &["decompiled", "target", "verify", "scenarios", ".git", ".horizon", ".cargo", "java-source", "source", "remapped"];
 
 /// Copies the crate to `to` without the kit folders (`decompiled/`, `target/`, `verify/`, `scenarios/`...),
 /// `src/ported/` and `src/ported.orig-*/`, so packing never sees or includes them.

@@ -12,7 +12,7 @@ Knowledge base: `docs/porting/` (`api-map.md`, `cookbook.md`, `pitfalls.md`, `ho
 ## Flow
 
 1. **Convert.** From this repository: `cargo run --release -- convert <jar|zip> [--source <source>] --out out`
-   (`--decompile --translate` only if the user asked for it and gave no source: it also writes the annotated pre-translation `out/<modid>/src/ported/` and `TRANSLATION.md`). Crate: `out/<modid>/`. A zip of several mods: one crate each;
+   (with no `--source`, run `convert <jar> --decompile --translate` by default, whatever the licence: it also writes the annotated pre-translation `out/<modid>/src/ported/` and `TRANSLATION.md`; add `--fetch-source` to prefer the official source when its licence allows, else it decompiles. Old Forge/Fabric jars are remapped to Mojang names first, decompiled code gets Parchment names; obfuscated jars are noted in PORTING.md and still decompiled). Crate: `out/<modid>/`. A zip of several mods: one crate each;
    run the **pack flow** (below) instead of the single-mod flow.
    A mod with no Java classes of its own is the **data lane**: spawn `content-fixer`, then `port-verifier`, and stop (no plan).
 2. **Plan.** (Optional for a port of 5 units or fewer: skip PLAN.md and port directly with one worker; the scenarios still get written.) Spawn `port-planner` for the mod (it splits units by package/subsystem with `TRANSLATION.md`; the top unmapped APIs there are mapped in `docs/porting/java-map.tsv` or sent to `gap-reporter` first); if PORTING.md lists Mixins, spawn `mixin-porter` first or right after (its routing table goes into PLAN.md); an
@@ -48,7 +48,7 @@ flow above. Rewrite `PACK.md` after every state change from the mods' `VERIFY.md
 
 ## Rules (AGENTS.md "Rules")
 
-- Port only from the user's own source or their `decompiled/`; never fetch or guess third-party code; never commit or publish `decompiled/`;
+- Port only from the user's own source, the fetched official `source/` or the `decompiled/` of the jar (the default, any licence); never fetch or guess third-party code otherwise; never commit or publish `decompiled/`;
   never copy Java into the repository; never put a user's name or email in any file or commit.
 - Keep behaviour identical, numbers and edge cases included; missing Horizon API means a GAPS.md entry, not invented behaviour.
 - The run executes commands on the user's machine (cargo, a game server, a client window). In a headless run the user took that responsibility;

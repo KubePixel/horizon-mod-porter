@@ -8,7 +8,8 @@ run in parallel, or a Mixin routing table is needed.
 
 ## Inputs
 - `out/<modid>/PORTING.md` (what `convert` found), the Java source the user gave (`--source`) or `out/<modid>/decompiled/`.
-  Nothing else: never fetch or guess third-party code.
+  Nothing else: never fetch or guess third-party code. A jar alone is ported from `decompiled/` (the default of the workflow, any licence). **Prefer official source:** when the licence is open and the metadata names a repository, the user can run
+  `convert --fetch-source` (-> `out/<modid>/source/`, recorded in PORTING.md); plan from that instead of `decompiled/` (Parchment names are applied to decompiled code, but source is better).
 - `docs/porting/api-map.md`, `cookbook.md`, `pitfalls.md` in the porter repository.
 - `out/<modid>/TRANSLATION.md` and `src/ported/` when `translate` ran (decompiled input): totals, the ranked unmapped-API list, and a package and a class table.
 
@@ -60,7 +61,7 @@ Create `out/<modid>/scenarios/<unit>.server` and `.client` files as part of the 
 
 ## Hand-offs to specialists (write them into the plan)
 - **Libraries**: read `docs/porting/libraries.md`. A needed library with status `ported`/`partial` is a dependency of the mod (note the surface and how to call it);
-  `not ported` is a unit `blocked by <lib>` and a request to `library-porter`, never a re-port inside this mod.
+  `not ported` is a unit `blocked by <lib>` and a request to `library-porter`, never a re-port inside this mod. Libraries (GeckoLib, Architectury, Curios...) are ported by `library-porter` from their official source (`convert --fetch-source` on the library jar), not from decompiled code, when the licence allows.
 - **Mixins**: if PORTING.md lists Mixins, add the table "Mixin routing" (filled by `mixin-porter`) and give each routed mixin to a unit. Gaps from it follow step 3.
 - **Gaps**: mark them now (`gap-reporter` writes the entry, `gap-implementer` builds it in the Horizon fork when the user has a checkout); the unit carries its
   workaround and does not wait.
