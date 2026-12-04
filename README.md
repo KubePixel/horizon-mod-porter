@@ -128,16 +128,23 @@ What the agents use (all in this repository):
 | What | Where |
 |---|---|
 | Workflow and rules (Codex reads it, Claude Code loads it through `CLAUDE.md`) | `AGENTS.md`, section "Port a mod" |
-| Role prompts, one source of truth | `.agents/roles/{planner,worker,verifier,gap-reporter}.md` |
+| Role prompts, one source of truth (core: planner, worker, verifier, gap-reporter; specialists: gap-implementer, mixin-porter, client-specialist, content-fixer, library-porter, triage, pack-orchestrator) | `.agents/roles/*.md` |
 | Claude Code subagents and the orchestrating `/port-mod` skill | `.claude/agents/`, `.claude/skills/port-mod/` |
 | Java to Horizon map (generated from a Horizon checkout by `tools/gen_api_map.py`), host methods | `docs/porting/api-map.md`, `host-methods.md` |
 | Recipes (blocks, block entities, menus, items, recipes, spawns, commands, config, networking, rendering, moving structures...) | `docs/porting/cookbook.md` |
 | Traps found in real ports | `docs/porting/pitfalls.md` |
+| Shared libraries ported once (GeckoLib, Curios, ...), read by the planner | `docs/porting/libraries.md` |
 
 What the run produces in `out/<modid>/`: `PLAN.md` (units, files, scenarios), the ported crate with unit tests, `scenarios/`, `VERIFY.md` with
 screenshots, `ISSUES.md`, `GAPS.md` (exact hooks or host methods Horizon still lacks, with the workaround used) and `REPORT.md` (feature
 checklist with the evidence for each item). Interactive: open Claude Code here and type `/port-mod mymod.jar --source <src>`, or tell Codex
 "port mymod.jar following AGENTS.md".
+
+Specialists remove the measured bottlenecks: `gap-implementer` builds a missing Horizon API in your Horizon fork (own worktree, tests, docs, your
+checkout path; the port continues with a workaround and you merge the branch), `mixin-porter` routes every Mixin to a hook or the native route,
+`client-specialist` owns drawing and GUIs and reads its own screenshots, `content-fixer` fixes what `verify` flags in data and assets, `library-porter`
+ports a shared library once, and for a whole modpack `triage` shows an estimate per mod before anything starts and `pack-orchestrator` runs the mods in
+dependency order, in parallel with a build cap, tracking `PACK.md`. Hand-offs are in `AGENTS.md`, section "Port a mod".
 
 ### One command, no supervision
 

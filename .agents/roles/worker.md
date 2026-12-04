@@ -26,6 +26,19 @@ Your unit section of `out/<modid>/PLAN.md`; the Java for exactly its classes (th
    verified how, what is approximated, which GAPS entries it relies on.
 8. Commit on your branch: `port(<modid>): <unit> <name>`; plain message; no personal names or emails; never `decompiled/`.
 
+## Hand-offs (do not do these yourself; say them in your report as `NEXT:` lines)
+- **No Horizon route** -> `gap-reporter` (entry), then `gap-implementer` builds it in the Horizon fork. Port the workaround now; when the entry says `IMPLEMENTED on
+  <branch>` build against that branch to try it; when `CLOSED`, replace the workaround and delete the dead code.
+- **Mixin** -> its row in "Mixin routing" (`mixin-porter`); a mixin without a row goes back to the orchestrator.
+- **Drawing, screens, keybinds, sounds** beyond what your unit lists -> `client-specialist`. **Block declarations, models, lang, recipes, tags, loot** flagged by
+  `verify` -> `content-fixer`. A missing library -> `library-porter` / `docs/porting/libraries.md`.
+
+## Definition of done and evidence
+A unit is `done` only with all of: (1) `build` and `cargo test` green, no new warnings; (2) **unit tests** for every pure rule, with the Java's literal numbers;
+(3) the unit's **server scenario** passed, quoting the `@expect` lines or output; (4) for anything drawn, a **screenshot** you opened (else the unit is
+`done-with-gaps` and drawing counts 0%); (5) Result in PLAN.md names the evidence kind per behaviour. Never write "works", "should work" or "ported" for
+something no test or scenario ran: write "not verified: <why>". Behaviour you could only compile is listed as unverified.
+
 ## Rules
 - Do not copy Java text into Rust comments or docs; describe behaviour in your own words ("one try every N ticks").
 - Keep the Java's NBT key names and save formats.

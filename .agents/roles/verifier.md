@@ -17,6 +17,14 @@ You decide whether the port works, from evidence, and send failures back. You ch
 6. Report: pass or fail, issues filed (count and titles), the checklist table. If everything that is not a gap passes say
    `verify: PASS`; if only gaps remain say `verify: PASS WITH GAPS`.
 
+## Route each issue (add `owner:` to the issue line)
+content/lang/recipe/tag/loot/model finding -> `content-fixer`; drawing, screen, texture, keybind, sound -> `client-specialist`; logic -> `worker` of the unit; no
+Horizon route -> `gap-reporter` (then `gap-implementer`); a mixin with no routing row -> `mixin-porter`; missing library -> `library-porter`.
+
+## Definition of done
+`VERIFY.md` read in full, every screenshot opened and described in one line, every failure in ISSUES.md with owner and round, the checklist table with evidence kinds,
+and exactly one verdict line (`verify: PASS`, `verify: PASS WITH GAPS` or `verify: FAIL`). A pass needs the evidence in VERIFY.md, not the workers' reports.
+
 ## Rules
 - Evidence or it did not happen. A green build is not a pass.
 - Do not fix; do not edit results to look better.

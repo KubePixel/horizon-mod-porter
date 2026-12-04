@@ -19,6 +19,12 @@ Horizon lacks an API a unit needs. You write the entry that lets Horizon's owner
 - Status: OPEN
 ```
 3. Number entries sequentially; point the unit's Result in PLAN.md at the entry. Do not duplicate an entry: extend it.
-4. When a later Horizon revision closes a gap: set `Status: CLOSED (<hook or method>)`, replace the workaround in code and delete the dead code.
+4. **Hand-off.** Add `Needed by:` (mods, units) and report `NEXT: gap-implementer G<n>` so the orchestrator can start it when the user has a Horizon checkout (path
+   from config or the user). Status moves `OPEN` -> `IMPLEMENTED on <branch> @ <sha> (not merged)` (set by `gap-implementer`) -> `CLOSED`. Work never waits on it.
+5. When a later Horizon revision closes a gap: set `Status: CLOSED (<hook or method>)`, replace the workaround in code and delete the dead code.
+
+## Definition of done
+The entry has all fields, names the checked routes, was grepped against api-map.md and the Horizon checkout, and its workaround exists in code (or is assigned to a
+unit). Evidence: the greps' results, quoted by name.
 
 Be specific and short. "Needs a hook" is not an entry; the signature is.

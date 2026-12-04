@@ -47,3 +47,18 @@ If the CLI offers fewer features, planners keep scenarios inside what it support
 | `ISSUES.md` | verifier | orchestrator, workers |
 | `GAPS.md` | workers, gap-reporter | final report |
 | `REPORT.md` | orchestrator | the user |
+
+## What the specialist roles additionally want (wishlist; roles work around each missing item and say so)
+
+| Wanted | Used by |
+|---|---|
+| `build|server|client|verify` honour `CARGO_TARGET_DIR`, `CARGO_BUILD_JOBS` and `HORIZON_SRC` (a gap branch's worktree) and write their log to `out/<modid>/verify/*.log`, so long runs can be backgrounded and read after the completion notice | all, `gap-implementer` |
+| `verify --only <scenario>` and `server|client` exit codes distinguishing build failure, start failure, `@expect` failure | `content-fixer`, `worker` |
+| Missing-texture / unknown-model / raw-translation-key scan of the client and server logs, listed in `VERIFY.md` as its own section | `client-specialist`, `content-fixer`, `verifier` |
+| `@click`, `@key`, `@hover` and a way to open a block's menu from a client scenario; `@screenshot` returning paths | `client-specialist` |
+| `report <jar> --json` (counts: classes, blocks, items, block entities, Mixins with target/method/At and side, unmapped APIs, libraries, `c:` tags) | `triage`, `mixin-porter` |
+| Mixin list in `PORTING.md` as a table (class, target, method, injection point, handler summary, client-only) | `mixin-porter` |
+| `convert` extracts and converts jar-in-jar libraries (`META-INF/jarjar/`) into `out/<lib>/` and records them against `docs/porting/libraries.md` | `library-porter` |
+| Multi-mod `convert` writes the dependency order and flags data-only mods in `out/PORTING.md` | `pack-orchestrator`, `triage` |
+| `verify` writes a one-line machine verdict (`verify: PASS|PASS WITH GAPS|FAIL`) and the percent per scenario into `VERIFY.md` | `pack-orchestrator` |
+| `build --dependency <libid>=<path>` or a `[dependencies]` entry generated from `horizon-mod.toml` for ported libraries | `library-porter` |

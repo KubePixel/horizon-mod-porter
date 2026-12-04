@@ -13,22 +13,37 @@ Knowledge base: `docs/porting/` (`api-map.md`, `cookbook.md`, `pitfalls.md`, `ho
 
 1. **Convert.** From this repository: `cargo run --release -- convert <jar|zip> [--source <source>] --out out`
    (`--decompile` only if the user asked for it and gave no source). Crate: `out/<modid>/`. A zip of several mods: one crate each;
-   run the flow per mod, dependencies first (the summary `out/PORTING.md` gives the order).
-2. **Plan.** Spawn `port-planner` for the mod. It writes `out/<modid>/PLAN.md` (a units table with `depends`, files touched, status) and
+   run the **pack flow** (below) instead of the single-mod flow.
+   A mod with no Java classes of its own is the **data lane**: spawn `content-fixer`, then `port-verifier`, and stop (no plan).
+2. **Plan.** Spawn `port-planner` for the mod; if PORTING.md lists Mixins, spawn `mixin-porter` first or right after (its routing table goes into PLAN.md); an
+   unported library the planner names goes to `library-porter` before the dependent's units start. It writes `out/<modid>/PLAN.md` (a units table with `depends`, files touched, status) and
    `scenarios/`. Read the table. If two units share a file, fix the plan before going on.
 3. **Work.** Run units whose `depends` are all `done`:
    - Units that touch **different files** run in parallel: one `port-worker` per unit in a message with several Agent calls, each with
      `isolation: "worktree"` and its own `CARGO_TARGET_DIR`; merge each worktree branch back as it finishes (they do not conflict by
      construction; if one does, resolve it and rerun the unit's tests).
    - Units that share files, or any unit while only one machine slot is free, run one at a time in the main tree.
-   - Tell each worker: mod id, unit id, "follow `.agents/roles/worker.md`". If a worker reports a gap, spawn `gap-reporter` for it (or accept
-     the worker's own GAPS.md entry) and keep going.
-4. **Verify.** Spawn `port-verifier`. It runs `horizon-mod-porter verify out/<modid>`, reads VERIFY.md and screenshots, writes `ISSUES.md`.
-5. **Loop.** For each open issue spawn a `port-worker` on the unit named in it ("fix the issues of unit X in `ISSUES.md`"), then verify again.
+   - Spawn by unit `kind`: `logic` -> `port-worker`, `client` -> `client-specialist`, `content` -> `content-fixer`. Tell each: mod id, unit id.
+   - Read the `NEXT:` lines of every report. A gap: spawn `gap-reporter`, then, if the user gave a Horizon checkout, `gap-implementer` (background, its own
+     worktree; once per gap across all mods); the unit keeps its workaround and the port goes on. When the user merges a gap branch, spawn a worker to swap
+     the workaround for the API. Never wait for a gap branch.
+   - Respect the build budget (AGENTS.md "Parallelism and build budget"): at most 2 builds at once unless the user said more, never two builds of one crate,
+     long runs in the background and wait for the completion notice (no polling).
+4. **Verify.** Spawn `port-verifier`; each issue carries an `owner:` role. It runs `horizon-mod-porter verify out/<modid>`, reads VERIFY.md and screenshots, writes `ISSUES.md`.
+5. **Loop.** For each open issue spawn its `owner` (`content-fixer` for data findings, `client-specialist` for drawing, `port-worker` for logic) on the unit named in
+   it, then verify again.
    Stop when `verify: PASS`, or `PASS WITH GAPS` (only gap-caused issues remain), or after **5 rounds** on the same issue (report it as blocked
    with the evidence; never loop forever, never edit scenarios to make a failure pass).
 6. **Report.** Write `out/<modid>/REPORT.md` and show the user: feature checklist with percent and evidence kind per unit, `VERIFY.md` verdict,
    `GAPS.md` (one line each), approximations, what was not verified, how to run it (`horizon-launcher native-build ...`).
+
+## Pack flow (a zip of mods, a modpack, a folder of jars)
+
+You are the `pack-orchestrator` (`.agents/roles/pack-orchestrator.md`). Convert all; spawn `triage` and show the user its table (estimates, lanes, blockers);
+write `PACK.md`; run libraries first (`library-porter`, see `docs/porting/libraries.md`), data-lane mods at once, then the other mods in dependency order,
+independent mods in parallel (each in its own worktree, own `CARGO_TARGET_DIR`, at most the build cap of concurrent builds), each mod following the single-mod
+flow above. Rewrite `PACK.md` after every state change from the mods' `VERIFY.md` (never from workers' words). A blocked or failed mod gets its reason in
+`PACK.md` and the run goes on; retry blocked mods once at the end. Subagents cannot spawn subagents: you run each mod's flow yourself and spawn only leaf roles.
 
 ## Rules (AGENTS.md "Rules")
 
