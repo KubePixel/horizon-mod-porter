@@ -1107,6 +1107,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
     let mut edges_acc: Vec<(String, usize)> = vec![];
     let mut field_names: Vec<(String, String)> = vec![];
     let mut ctor_i = 0usize;
+    let mut overload_seen: HashMap<String, usize> = HashMap::new();
     let mut trait_impls: BTreeMap<usize, String> = BTreeMap::new();
     let client_side = rt == "client renderer / screen" || file.all_imports.iter().any(|i| i.starts_with("net.minecraft.client"));
     let host_ty = if client_side { "&mut dyn mod_api::ClientHost" } else { "&mut dyn mod_api::ServerHost" };
@@ -1232,7 +1233,13 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let rust_name = if is_ctor {
                         ctor_name_here.clone().unwrap_or_else(|| ci.ctor_name(nparams))
                     } else {
-                        ci.methods.get(jname).and_then(|v| v.iter().find(|x| x.arity == nparams)).map(|x| x.rust.clone()).unwrap_or_else(|| snake(jname))
+                        // the k-th declaration of an overloaded name has the k-th row (two of one arity differ)
+                        let k = {
+                            let n = overload_seen.entry(jname.to_string()).or_default();
+                            *n += 1;
+                            *n - 1
+                        };
+                        ci.methods.get(jname).and_then(|v| v.get(k).filter(|x| x.arity == nparams).or_else(|| v.iter().find(|x| x.arity == nparams))).map(|x| x.rust.clone()).unwrap_or_else(|| snake(jname))
                     };
                     let mut ret = m.child_by_field_name("type").map(|x| c.jtype(x)).unwrap_or_default();
                     ret.dims += m.child_by_field_name("dimensions").map_or(0, |d| t(d).matches('[').count());
@@ -1256,6 +1263,10 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let body_code = match body {
                         Some(b) => {
                             let mut blk = c.block(b, 2);
+                            if c.takes_host && blk.contains("host.add_particle(") {
+                                // a client-only host method: the method belongs to the client side
+                                sig = sig.replace("&mut dyn mod_api::ServerHost", "&mut dyn mod_api::ClientHost");
+                            }
                             if !c.takes_host && mentions_host(&blk) {
                                 // templates use the hook's `host` argument: bind it where the body starts
                                 blk = blk.replacen("{\n", &format!("{{\n        let host: {host_ty} = todo!(\"thread the hook's host argument through (a constructor or initializer cannot take it)\");\n"), 1);
@@ -1396,6 +1407,11 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                 let canonical = if declared { String::new() } else { format!("    pub fn new({}) -> Self {{ Self {{ {} }} }}\n", args.join(", "), cfields.1.join(", ")) };
                 inst.push_str(&format!("{canonical}{acc}"));
             }
+            if ci.kind == Kind::Class && !mem.iter().any(|m| m.kind() == "constructor_declaration") {
+                // Java's implicit default constructor
+                let init = if has_finit { "Self::field_defaults()" } else { "Self::default()" };
+                inst.push_str(&format!("    pub fn new() -> Self {{ {init} }}\n"));
+            }
             let sup = super_field.as_ref().map(|s| format!("    pub super_: {s},\n")).unwrap_or_default();
             let mut inits: Vec<String> = field_names.iter().map(|(f, _)| format!("{f}: Default::default()")).collect();
             if ci.kind == Kind::Record {
@@ -1412,8 +1428,16 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
             } else {
                 "todo!(\"java: a field type has no default value (null in Java): build the object in the constructor instead of Self::default()\")".to_string()
             };
+            // a record is a value: Clone, Eq and Hash (a map key) when its components allow it
+            let derive = if ci.kind == Kind::Record && tparams.is_empty() {
+                let simple = |t: &str| matches!(t, "i8" | "i16" | "i32" | "i64" | "bool" | "char" | "String" | "[i32; 3]" | "JavaType") || ext.iter().any(|e| map::alias_name(e) == t);
+                let ok = fields.lines().filter_map(|l| l.trim_start().strip_prefix("pub ")).filter_map(|l| l.split_once(": ")).all(|(_, t)| simple(t.trim_end_matches(',')));
+                if ok { "#[derive(Clone, Debug, PartialEq, Eq, Hash)]\n" } else { "" }
+            } else {
+                ""
+            };
             out.push_str(&format!(
-                "pub struct {r}{generics} {{\n{sup}{fields}{marker}}}\n\nimpl{generics} Default for {r}{generics} {{\n    fn default() -> Self {{ {default_body} }}\n}}\n\nimpl{generics} {r}{generics} {{\n{finit_fn}{statics}{inst}}}\n{impls}"
+                "{derive}pub struct {r}{generics} {{\n{sup}{fields}{marker}}}\n\nimpl{generics} Default for {r}{generics} {{\n    fn default() -> Self {{ {default_body} }}\n}}\n\nimpl{generics} {r}{generics} {{\n{finit_fn}{statics}{inst}}}\n{impls}"
             ));
         }
         Kind::Enum => {

@@ -231,14 +231,32 @@ fn is_type_param(n: &str) -> bool {
         || matches!((n.chars().next(), n.chars().nth(1), n.len()), (Some(a), Some(b), 2) if a.is_ascii_uppercase() && b.is_ascii_digit())
 }
 
-/// Fills `$0..$9` and `$*`; `args[0]` is the receiver (empty for a static call).
+/// Fills `$0..$9` and `$*` in one pass (an argument may itself contain `$1`: it is not substituted
+/// again); `args[0]` is the receiver (empty for a static call).
 pub fn fill(template: &str, args: &[String]) -> String {
     let all = args.iter().skip(1).cloned().collect::<Vec<_>>().join(", ");
-    let mut s = template.replace("$*", &all);
-    for i in (0..10).rev() {
-        s = s.replace(&format!("${i}"), args.get(i).map_or("", |a| a.as_str()));
+    let mut out = String::with_capacity(template.len() + all.len());
+    let mut it = template.chars().peekable();
+    while let Some(c) = it.next() {
+        if c == '$' {
+            match it.peek() {
+                Some('*') => {
+                    it.next();
+                    out.push_str(&all);
+                    continue;
+                }
+                Some(d) if d.is_ascii_digit() => {
+                    let i = d.to_digit(10).unwrap() as usize;
+                    it.next();
+                    out.push_str(args.get(i).map_or("", |a| a.as_str()));
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        out.push(c);
     }
-    s
+    out
 }
 
 #[cfg(test)]

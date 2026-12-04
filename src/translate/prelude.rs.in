@@ -2,8 +2,11 @@
 #![allow(dead_code)]
 pub use super::types::*;
 
+/// The area traits whose methods the templates call on `host`.
+pub use mod_api::{HostBlockStates, HostFluidStates};
+
 /// A Java type with no Horizon form (yet).
-#[derive(Default, Clone, Debug, PartialEq)]
+#[derive(Default, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct JavaType;
 
 impl std::fmt::Display for JavaType {

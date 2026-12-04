@@ -29,30 +29,31 @@ struct Err1 {
 }
 
 fn cargo_errors(dir: &Path) -> Result<Vec<Err1>, String> {
+    // `short` is far cheaper for rustc to render than the JSON diagnostics (tens of thousands of errors)
     let out = Command::new("cargo")
-        .args(["check", "--features", "ported", "--message-format", "json", "--quiet"])
+        .args(["check", "--features", "ported", "--message-format", "short", "--color", "never"])
         .current_dir(dir)
         .output()
         .map_err(|e| format!("cannot run cargo: {e}"))?;
+    let stderr = String::from_utf8_lossy(&out.stderr);
     let mut v = vec![];
-    for l in String::from_utf8_lossy(&out.stdout).lines() {
-        let Ok(j) = serde_json::from_str::<serde_json::Value>(l) else { continue };
-        if j["reason"] != "compiler-message" || j["message"]["level"] != "error" {
-            continue;
-        }
-        let m = &j["message"];
-        let Some(sp) = m["spans"].as_array().and_then(|s| s.iter().find(|s| s["is_primary"] == true)) else { continue };
-        v.push(Err1 {
-            file: sp["file_name"].as_str().unwrap_or("").replace('\\', "/"),
-            line: sp["line_start"].as_u64().unwrap_or(1) as usize - 1,
-            code: m["code"]["code"].as_str().unwrap_or("").to_string(),
-            msg: m["message"].as_str().unwrap_or("").lines().next().unwrap_or("").to_string(),
-        });
+    for l in stderr.lines() {
+        // `src\ported\a\b.rs:12:34: error[E0599]: no method named ...`
+        let Some((loc, rest)) = l.split_once(": error") else { continue };
+        let mut parts = loc.rsplitn(3, ':');
+        let (Some(_col), Some(line), Some(file)) = (parts.next(), parts.next(), parts.next()) else { continue };
+        let Ok(line) = line.parse::<usize>() else { continue };
+        let (code, msg) = match rest.strip_prefix('[').and_then(|r| r.split_once("]: ")) {
+            Some((c, m)) => (c.to_string(), m.to_string()),
+            None => (String::new(), rest.trim_start_matches(':').trim().to_string()),
+        };
+        v.push(Err1 { file: file.replace('\\', "/"), line: line.saturating_sub(1), code, msg });
     }
-    if v.is_empty() && !out.status.success() && !String::from_utf8_lossy(&out.stdout).contains("compiler-message") {
-        let e = String::from_utf8_lossy(&out.stderr);
-        if !e.trim().is_empty() {
-            return Err(e.lines().take(6).collect::<Vec<_>>().join("\n"));
+    if v.is_empty() && !out.status.success() {
+        // nothing located: cargo itself failed (a dependency, a manifest)
+        let bad: Vec<&str> = stderr.lines().filter(|l| l.starts_with("error")).take(6).collect();
+        if !bad.is_empty() {
+            return Err(bad.join("\n"));
         }
     }
     Ok(v)

@@ -1,0 +1,69 @@
+# What `translate` produces, and how it models Java
+
+`horizon-mod-porter translate <crate> [--force] [--include-skipped] [--check] [--map FILE]` turns `<crate>/decompiled/`
+into `<crate>/src/ported/` (cargo feature `ported`) and `TRANSLATION.md`. It is a pre-translation: it keeps every Java
+statement next to its Rust as a `//~ java:` comment and puts a `todo!("java: ...; horizon: ...")` where it has no
+answer. The output holds decompiled lines and stays in `out/`.
+
+## Whole-program resolution
+
+All decompiled classes are indexed first (package, superclass, interfaces, fields, methods, constructors, nested types,
+static imports). Everything below resolves through that index, so it points at the generated Rust items.
+
+| Java | Rust |
+|---|---|
+| class | `struct` + `impl Default` + `impl` (instance and static members; non-final statics are getter/setter functions) |
+| `extends Base` (translated) | **struct embedding**: `pub super_: Base`. An inherited field is `self.super_.field`, an inherited method `self.super_.m()`, `super.m()` the same, `super(args)` in a constructor `this.super_ = Base::new(args)`. A call the subclass overrides still reaches the parent's version when the *parent's* code makes it (no virtual dispatch); say so in a port. |
+| `extends Vanilla` (not translated) | no field; `super.m()` as a statement is a comment ("the vanilla default runs unless the hook overrides it"), `super.m()` as a value and inherited fields/methods are `todo!`s keyed `Vanilla.name` in the gap list |
+| `interface` | `trait X: AsAny` (abstract methods have a `todo!` default body, so a missing implementation still compiles) + `XStatics` for statics |
+| `implements X` | `impl X for Class { .. }` holding the methods that implement X's methods (and every super-interface's); `Box<dyn X>` is the type of an X value |
+| `import static a.B.NAME` / `.*` | `B::NAME` / `B::m()` (an inherited member shadows a static import, as in Java); a static import of a mapped class goes through the table |
+| nested class | its own struct named `Outer` + `Inner`; statics of enclosing classes resolve by simple name |
+| `enum` with fields | `enum` + one accessor per field, a `match` over the constants' constructor arguments; `x.field` reads `x.field()` |
+| generic method `<T> m(T)` | `T` erased to `JavaType` (generic methods would make the trait unusable as `dyn`) |
+| anything with no Rust form | `JavaType` (in `src/ported/types.rs`) |
+
+Methods take `&mut self` and `mut` parameters (Java mutates freely). Methods that use the hook's `host` (a template says
+`host`), or call one that does, take `host: &mut dyn mod_api::ServerHost` (`ClientHost` in client classes) as first
+parameter, and their callers pass it on. The fixpoint is by (name, arity), so an override and its interface method
+agree. Constructors and initializers cannot take it: they bind `host` with a `todo!`.
+
+## Language
+
+`instanceof T` is `x.as_any().is::<T>()`; with a binding it is a let chain in `if`/`while`/`?:` (`if let Some(t) = x.as_any().downcast_ref::<T>() && ..`),
+a closure for `a instanceof T t && use(t)` elsewhere, and a `let t = ..unwrap();` after the `if` for the negated guard
+form. Interfaces and unresolved types have no Rust type to test against: `todo!` keyed `instanceof.Type`.
+`int`/`long`/`short`/`byte` arithmetic wraps (`wrapping_add`, `wrapping_mul`, `wrapping_div`...), shifts mask their count
+(`wrapping_shl`, `>>>` through `u32`/`u64`), `byte`/`short` promote to `int`, casts are `as` (`(char) i` is `char::from_u32`).
+Lambdas and method references are closures, boxed (`Box::new(..)`) where the declared type is `Function`, `Supplier`...;
+a method that can `return null;` returns `Option`, and `x == null` is `is_none()` on an `Option` and a constant on a value
+this translation never holds as an `Option`. Ternaries are `if .. else ..`, string `+` is `format!`.
+
+## Mapping tables
+
+* `docs/porting/java-map.tsv`: every row names Rust that exists. The prelude (`src/ported/prelude.rs`, generated) supplies
+  `CompoundTag`, `ListTag` (over `mod_api::Tag`), `ConfigBuilder`/`ConfigValue`/`ConfigSpec` (what `ModConfigSpec.Builder`
+  collects; `ConfigSpec::to_toml` is the file skeleton), `AsAny` and `JavaType`. Handle types map to `mod_api::LevelRef`,
+  `EntityRef`, `PlayerRef`, `BlockEntityRef`..., and their methods to the generated `impl LevelRef`... (checked in
+  `crates/horizon-mod-vocab`, including the argument lists).
+* `docs/porting/java-map.unverified.tsv`: guesses not checked yet. Never applied: the todo text shows them as
+  "unverified guess". Move a row to the verified table after reading the Horizon signature. A crate-local
+  `java-map.tsv` / `java-map.unverified.tsv` extends each.
+
+## Skip routes
+
+Library, tutorial, datagen, test and compat classes are not translated by default (they stay in the index as external
+types): Ponder scenes (package `ponder`, or an import of `SceneBuilder`/`SceneBuildingUtil`/`PonderStoryBoard`), datagen
+(package `datagen`; a `data` package or a `*Provider` class importing `net.minecraft.data`, `registrate.providers`...),
+`gametest`/`test` packages, and `compat`/`integration`/`jei`/`emi`/`rei`/`kubejs` packages that import something outside
+the platform and the mod itself. `TRANSLATION.md` lists them ("Skipped classes") with the `todo!`s they would hold.
+`translate-skip.txt` in the crate adds package prefixes (one per line); `--include-skipped` translates everything.
+
+## `--check`
+
+Runs `cargo check --features ported` on the crate and replaces every statement with an error by
+`todo!("quarantined: rustc E0599: ...")` (a `let` keeps its declaration, a match arm its pattern, a method with a signature
+error becomes `//~ quarantined` comments), then checks again until the crate is clean (at most 30 rounds). The
+`Type-check` section of `TRANSLATION.md` has the first-round error count and what was quarantined; search `quarantined`
+in `src/ported/`. Needs `cargo` and the crate's dependencies. `HMP_CHECK_LOG=1` prints each first-round error with the
+generated line, to find the next translation fix.

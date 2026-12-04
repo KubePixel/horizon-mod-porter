@@ -321,6 +321,45 @@ impl<'a> Ctx<'a> {
         e
     }
 
+    /// `this::m`, `Own::m`, `Own::new`: a closure over the own-class method (its arity is the method's),
+    /// a path for a static one; a reference to a class that is not translated is a todo named by it.
+    fn method_ref(&mut self, n: Node) -> Ex {
+        let text = self.t(n);
+        let k = kids(n);
+        let owner = k.first().map(|f| self.t(*f)).unwrap_or("");
+        let m = k.get(1).map_or("new", |m| self.t(*m));
+        let params = |arity: usize| (0..arity).map(|i| format!("a{i}")).collect::<Vec<_>>();
+        if owner == "this" {
+            let found = self.idx.classes[self.cls_idx].methods.get(m).filter(|v| v.len() == 1).map(|v| v[0].arity).and_then(|a| self.idx.lookup_method(self.cls_idx, m, a).map(|h| (a, h.hops, h.owner, h.item.rust.clone())));
+            if let Some((arity, hops, owner_i, rust)) = found {
+                self.used.borrow_mut().insert(owner_i);
+                let p = params(arity);
+                let args = self.own_args(m, arity, &p, &[]);
+                return Ex { code: format!("|{}| {}.{rust}({args})", p.join(", "), self.self_path(hops)), ..Default::default() };
+            }
+            return self.todo(&format!("this::{m}"), text, "a method of a superclass that is not translated");
+        }
+        let Some(i) = self.idx.resolve(owner, self.file) else {
+            return self.todo(&format!("{owner}::ref"), text, "a reference to a class this mod does not translate");
+        };
+        self.used.borrow_mut().insert(i);
+        let c = &self.idx.classes[i];
+        if m == "new" {
+            return Ex { code: format!("{}::{}", c.rust, c.ctors.first().map_or("new", |x| x.1.as_str())), ..Default::default() };
+        }
+        let rows: Vec<&super::MethodInfo> = c.methods.get(m).map(|v| v.iter().collect()).unwrap_or_default();
+        match rows.as_slice() {
+            [one] if one.is_static => Ex { code: format!("{}::{}", c.static_owner(), one.rust), ..Default::default() },
+            [one] => {
+                // `Own::instanceMethod`: the first argument is the receiver
+                let p = params(one.arity + 1);
+                let args = self.own_args(m, one.arity, &p[1..], &[]);
+                Ex { code: format!("|{}| a0.{}({args})", p.join(", "), one.rust), ..Default::default() }
+            }
+            _ => self.todo(&format!("{owner}::ref"), text, "an overloaded method: write the closure"),
+        }
+    }
+
     /// A condition (`if`, `while`, `?:`): pattern bindings may be `let`s in it.
     fn cond(&mut self, n: Node) -> Ex {
         self.cond_ok = true;
@@ -439,19 +478,7 @@ impl<'a> Ctx<'a> {
             }
             "instanceof_expression" => self.instance_of(n),
             "lambda_expression" => self.lambda(n),
-            "method_reference" => {
-                let k = kids(n);
-                let owner = k.first().map(|f| self.t(*f)).unwrap_or("");
-                match self.idx.resolve(owner, self.file) {
-                    Some(i) => {
-                        self.used.borrow_mut().insert(i);
-                        let m = k.get(1).map_or("new", |m| self.t(*m));
-                        let name = if m == "new" { "new".to_string() } else { snake(m) };
-                        Ex { code: format!("{}::{name}", self.idx.classes[i].rust), ..Default::default() }
-                    }
-                    None => self.todo(&format!("{owner}::ref"), text, ""),
-                }
-            }
+            "method_reference" => self.method_ref(n),
             "class_literal" => self.silent_todo(text, "class literal"),
             "switch_expression" | "switch_statement" => self.switch(n, true),
             _ => self.todo(&format!("expr:{}", n.kind()), text, ""),
@@ -726,8 +753,16 @@ impl<'a> Ctx<'a> {
             a.extend(argcode);
             if row.template.contains("format!($*)") && args.first().is_some_and(|f| f.is_str_lit) {
                 a[1] = a[1].trim_end_matches(".to_string()").to_string();
+                // `log.info("{} {}", new Object[]{a, b})`: the varargs array is the argument list
+                if a.len() == 3 && a[2].starts_with("vec![") && a[2].ends_with(']') {
+                    a[2] = a[2]["vec![".len()..a[2].len() - 1].to_string();
+                }
             }
-            let code = fill(&row.template, &a);
+            let mut code = fill(&row.template, &a);
+            // a mapped `get` on a map of the mod's own objects hands out the object, not a clone
+            if name == "get" && owner.ends_with("Map") && r.ty.args.get(1).is_some_and(|t| self.idx.resolve(&t.name, self.file).is_some()) {
+                code = code.trim_end_matches(".cloned()").to_string();
+            }
             let ty = elem_ret(&r.ty, name, argc, &row.ret);
             self.mapped(&format!("{owner}.{name}"));
             return Ex { code, ty, ..Default::default() }.tap_todo(self, &owner, name);
@@ -899,7 +934,12 @@ impl<'a> Ctx<'a> {
         if op == "+" && (l.ty.is_string() || r.ty.is_string() || l.is_str_lit || r.is_str_lit) {
             let strip = |e: &Ex| if e.is_str_lit { e.code.trim_end_matches(".to_string()").to_string() } else { e.code.clone() };
             let (a, b) = (strip(&l), strip(&r));
-            let fmt = |e: &Ex, c: &str| if e.is_str_lit { c.trim_matches('"').replace('{', "{{").replace('}', "}}") } else { "{}".to_string() };
+            // a value with no Display (a handle, a vector, a list) is written with `{:?}`
+            let ph = |e: &Ex| {
+                let t = if e.ty.is_unknown() { String::new() } else { self.rt(&e.ty) };
+                if t.contains("mod_api::") && !t.contains("Text") || t.starts_with('[') || t.starts_with("Vec<") || t.starts_with("Option<") { "{:?}" } else { "{}" }.to_string()
+            };
+            let fmt = |e: &Ex, c: &str| if e.is_str_lit { c.trim_matches('"').replace('{', "{{").replace('}', "}}") } else { ph(e) };
             let (fa, fb) = (fmt(&l, &a), fmt(&r, &b));
             let mut args = vec![];
             if !l.is_str_lit {
@@ -1252,13 +1292,27 @@ impl<'a> Ctx<'a> {
                         elem = JType { dims: v.ty.dims - 1, ..v.ty.clone() };
                     }
                 }
+                let elem_ty = elem.clone();
                 self.declare(name, elem);
                 self.stats_header(n, before);
                 self.loops.push(None);
                 let b = self.body(n.child_by_field_name("body").unwrap(), depth);
                 self.loops.pop();
                 self.scopes.pop();
-                out.push_str(&format!("{pad}//~ java: for ({} {} : {})\n{pad}for {} in {}.iter().cloned() {b}\n", self.t(n.child_by_field_name("type").unwrap()), name, one_line(self.t(n.child_by_field_name("value").unwrap())), rust_ident(&snake(name)), atom(&v.code)));
+                // objects are iterated in place (`iter_mut`, `values_mut`): cloning a `Box<dyn Trait>` does not compile
+                let obj_elem = elem_ty.dims == 0 && self.idx.resolve(&elem_ty.name, self.file).is_some();
+                let vnode = n.child_by_field_name("value").unwrap();
+                let iter_code = if obj_elem && vnode.kind() == "method_invocation" && self.t(vnode.child_by_field_name("name").unwrap()) == "values" && vnode.child_by_field_name("object").is_some() {
+                    let recv = self.expr(vnode.child_by_field_name("object").unwrap());
+                    format!("{}.values_mut()", atom(&recv.code))
+                } else if obj_elem && matches!(v.ty.name.as_str(), "List" | "ArrayList" | "LinkedList" | "Collection") {
+                    format!("{}.iter_mut()", atom(&v.code))
+                } else if v.code.ends_with(".collect::<Vec<_>>()") {
+                    format!("{}.into_iter()", atom(&v.code))
+                } else {
+                    format!("{}.iter().cloned()", atom(&v.code))
+                };
+                out.push_str(&format!("{pad}//~ java: for ({} {} : {})\n{pad}for {} in {iter_code} {b}\n", self.t(n.child_by_field_name("type").unwrap()), name, one_line(self.t(n.child_by_field_name("value").unwrap())), rust_ident(&snake(name))));
             }
             "try_statement" | "try_with_resources_statement" => {
                 self.java_comment_head(n, out, depth, "try");
