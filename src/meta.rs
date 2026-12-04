@@ -11,6 +11,8 @@ pub struct Meta {
     /// The source repository, else the home page, as the metadata states it.
     pub url: String,
     pub issues: String,
+    /// A key that names the source repository itself (`sourcesUrl`, `contact.sources`), else empty.
+    pub sources: String,
     /// The Minecraft versions it declares it runs on (`[1.21.1,1.22)`, `~1.20.1`), as written.
     pub minecraft: String,
 }
@@ -63,6 +65,10 @@ pub fn mods_toml(text: &str) -> Meta {
             })
             .unwrap_or_default(),
         url: get("displayURL").unwrap_or_default(),
+        sources: ["sourcesUrl", "sourceUrl", "sourceURL", "sources", "source"]
+            .iter()
+            .find_map(|k| get(k).or_else(|| doc.get(*k).and_then(|v| v.as_str()).and_then(filled)))
+            .unwrap_or_default(),
         issues: doc
             .get("issueTrackerURL")
             .and_then(|v| v.as_str())
@@ -90,6 +96,7 @@ pub fn fabric(text: &str) -> Meta {
             .or_else(|| s(&contact["homepage"]))
             .unwrap_or_default(),
         issues: s(&contact["issues"]).unwrap_or_default(),
+        sources: s(&contact["sources"]).unwrap_or_default(),
         minecraft: s(&v["depends"]["minecraft"])
             .or_else(|| {
                 v["depends"]["minecraft"].as_array().map(|a| {
@@ -134,6 +141,7 @@ mod tests {
         );
         assert_eq!(f.authors, ["A", "B"]);
         assert_eq!(f.url, "https://s");
+        assert_eq!(f.sources, "https://s");
         assert_eq!(f.minecraft, "~1.20.1");
     }
 }

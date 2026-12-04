@@ -24,6 +24,14 @@ pub struct Options {
     pub vineflower: Option<PathBuf>,
     /// Download the jars a modpack lists but does not contain (Modrinth, by hash).
     pub fetch: bool,
+    /// Download the mod's official source (GitHub, open licence) and use it as `--source`.
+    pub fetch_source: bool,
+    /// With `fetch_source`: accept a licence that is unknown or custom (never All Rights Reserved).
+    pub allow_licence: bool,
+    /// Do not apply Parchment names and javadoc to decompiled code.
+    pub no_parchment: bool,
+    /// Do not remap SRG / intermediary jars to Mojang names.
+    pub no_remap: bool,
 }
 
 /// A fresh scratch folder, removed when dropped.
@@ -118,9 +126,35 @@ pub fn mod_id(jar: &Path) -> Result<String, String> {
 }
 
 /// Converts the mod at `jar` into `<opts.out>/<mod id>/`. `source` is this mod's own source.
-pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row, String> {
-    let info = jar::read(jar)?;
-    let id = mod_id(jar)?;
+pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<Row, String> {
+    let info = jar::read(jar_in)?;
+    let id = mod_id(jar_in)?;
+    let mut notes: Vec<String> = Vec::new();
+    // Old jars name Minecraft by SRG / intermediary names: remap to Mojang names first, so the
+    // scan, the report, the decompiler and the translator all see the names the API map knows.
+    let mut mojang = crate::remap::mojang_named(&info.loader, &info.minecraft);
+    let remapped_path;
+    let mut jar = jar_in;
+    if let Some(kind) = crate::remap::needed(&info.loader, &info.minecraft) {
+        if opts.no_remap {
+            notes.push(format!("Not remapped (`--no-remap`): the jar uses {kind:?} names for Minecraft, so API references below may be missed."));
+        } else {
+            let to = opts.out.join(".remapped").join(format!("{id}.jar"));
+            match crate::remap::remap(jar_in, &to, kind, &info.minecraft) {
+                Ok(r) => {
+                    eprintln!("{id}: remapped to Mojang names -> {}", r.jar.display());
+                    notes.push(format!("Remapped before everything else: {} (`{}`, local use only; Mojang's mappings stay Mojang's).", r.note, r.jar.display()));
+                    remapped_path = r.jar;
+                    jar = &remapped_path;
+                    mojang = true;
+                }
+                Err(e) => {
+                    eprintln!("warning ({id}): remapping failed, continuing on the original names: {e}");
+                    notes.push(format!("Remapping to Mojang names FAILED ({e}); the jar was read with its original {kind:?} names."));
+                }
+            }
+        }
+    }
     let dir = opts.out.join(&id);
     let work = Scratch::new("work")?;
     let check = check::check(jar, &work.0)?;
@@ -264,6 +298,25 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
     };
 
     let mut logic = Logic::default();
+    let mut fetched = None;
+    if source.is_none() && opts.fetch_source {
+        let urls: Vec<String> = [&meta.sources, &meta.url, &meta.issues].into_iter().filter(|u| !u.is_empty()).cloned().collect();
+        let to = dir.join("source");
+        match crate::official::fetch(jar_in, &urls, &info.version, &info.minecraft, &info.license, opts.allow_licence, &to) {
+            Ok(f) => {
+                for w in &f.warnings {
+                    eprintln!("warning ({id}): {w}");
+                }
+                notes.push(f.notes(&to));
+                fetched = Some((to, f));
+            }
+            Err(e) => {
+                eprintln!("warning ({id}): {e}");
+                notes.push(format!("Official source not fetched: {e}"));
+            }
+        }
+    }
+    let source = source.or(fetched.as_ref().map(|(p, _)| p.as_path()));
     if let Some(source) = source {
         let root = if source.is_dir() {
             source.to_owned()
@@ -275,6 +328,9 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
         };
         logic.from = format!("your source in `{}` (file by file)", root.display());
         logic.files = sorted_files(&root, ".java");
+        if let Some((_, f)) = &fetched {
+            logic.from = format!("the official source in `source/` ({}, {}, licence {})", f.repo, f.git_ref, f.licence);
+        }
     } else if opts.decompile && !refs.classes.is_empty() {
         let notice = decompile::notice(&plan.name, &plan.license, &plan.url);
         eprintln!("NOTICE ({id}): {notice}");
@@ -282,6 +338,24 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
         let to = dir.join("decompiled");
         let _ = fs::remove_dir_all(&to);
         decompile::decompile(jar, &to, &vineflower)?;
+        // Mojang-named code: Parchment's parameter names and javadoc (Vineflower cannot apply them).
+        let parchment = if mojang && !opts.no_parchment {
+            match crate::parchment::fetch(&info.minecraft) {
+                Ok((idx, note)) => Some((idx, note)),
+                Err(e) => {
+                    eprintln!("warning ({id}): no Parchment names: {e}");
+                    notes.push(format!("Parchment names not applied: {e}"));
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        if let Some((idx, note)) = &parchment {
+            let s = crate::parchment::apply_dir(idx, &to)?;
+            eprintln!("{id}: {note}: {} methods, {} parameters renamed, {} javadoc blocks", s.methods, s.params, s.javadoc);
+            notes.push(format!("{note}, applied to the decompiled code: {} methods, {} parameter names, {} javadoc blocks (matched by method name and parameter types; ambiguous ones left alone).", s.methods, s.params, s.javadoc));
+        }
         // Libraries packed inside (jar-in-jar) go to their own subfolder each.
         let mut zip = archive::open(jar)?;
         let mut budget = horizon_port_pack::entry::Budget::archive();
@@ -294,7 +368,10 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
                 .chars()
                 .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '_' })
                 .collect();
-            decompile::decompile(&tmp, &to.join(folder), &vineflower)?;
+            decompile::decompile(&tmp, &to.join(&folder), &vineflower)?;
+            if let Some((idx, _)) = &parchment {
+                crate::parchment::apply_dir(idx, &to.join(&folder))?;
+            }
         }
         findings.nested_decompiled = !findings.nested.is_empty();
         logic.from = "`decompiled/` (Vineflower output; see the notice above)".into();
@@ -314,6 +391,7 @@ pub fn convert(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Row,
             .collect();
     }
 
+    logic.notes = notes;
     write(&dir.join("Cargo.toml"), &generate::cargo_toml(&plan))?;
     let manifest = generate::manifest(&plan);
     horizon_mod_package::manifest::Manifest::parse(&manifest)

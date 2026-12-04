@@ -1,0 +1,209 @@
+//! Old jars to Mojang names. Forge/NeoForge 1.17-1.20.4 jars reference Minecraft by SRG member
+//! names (`m_46859_`), Fabric/Quilt jars by intermediary names (`method_5773`). Before everything
+//! else the jar is remapped to Mojang names: the mappings are downloaded (Mojang's official
+//! mappings from piston-meta, MCPConfig from maven.minecraftforge.net or Fabric's intermediary from
+//! maven.fabricmc.net, each hash-checked and cached), composed in memory (`mappings.rs`) and applied
+//! by an open-source remapper run as `java -jar`: neoforged AutoRenamingTool (LGPL-2.1) for SRG,
+//! FabricMC tiny-remapper (LGPL-3.0) for intermediary. Mojang's mappings are Mojang's, used locally;
+//! the remapped jar stays in the out folder and is never committed.
+use crate::{
+    archive,
+    mappings::{self, Official},
+    net::{self, Check},
+};
+use horizon_port_pack::entry::Budget;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+const ART_VERSION: &str = "2.0.18";
+const ART_SHA256: &str = "64ece9706e5b111cebcb662d4eab56ba6b9b9b3b4bee1766382352fe02a6a7f3";
+const TINY_VERSION: &str = "0.15.0";
+const TINY_SHA256: &str = "ca93f562ab05daea928c7b89a355188c068d6154c9f7f485e8704dbaf35bfd44";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Srg,
+    Intermediary,
+}
+
+/// `1.20.1` -> (1, 20, 1); `None` for anything that is not `1.x[.y]`.
+pub fn version(mc: &str) -> Option<(u32, u32, u32)> {
+    let mut it = mc.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty());
+    let (a, b) = (it.next()?.parse().ok()?, it.next()?.parse().ok()?);
+    (mc.starts_with(|c: char| c.is_ascii_digit()) && a == 1).then_some((a, b, it.next().and_then(|p| p.parse().ok()).unwrap_or(0)))
+}
+
+/// Which names a jar carries, from its loader and Minecraft version (`None`: Mojang names already,
+/// or not something this can remap).
+pub fn needed(loader: &str, mc: &str) -> Option<Kind> {
+    let (_, minor, patch) = version(mc)?;
+    match loader {
+        "forge" | "neoforge" if minor >= 17 && (minor, patch) < (20, 5) => Some(Kind::Srg),
+        "fabric" | "quilt" if minor >= 14 => Some(Kind::Intermediary),
+        _ => None,
+    }
+}
+
+/// Whether the jar's Minecraft references are Mojang-named (so Parchment names apply).
+pub fn mojang_named(loader: &str, mc: &str) -> bool {
+    matches!(loader, "neoforge" | "forge")
+        && version(mc).is_some_and(|(_, minor, patch)| (minor, patch) >= (20, 5))
+}
+
+pub struct Remapped {
+    pub jar: PathBuf,
+    pub kind: Kind,
+    pub note: String,
+}
+
+fn tool(name: &str, url: &str, sha: &str) -> Result<PathBuf, String> {
+    net::cached(name, url, &Check::Sha256(sha))
+}
+
+/// Mojang's client mappings (ProGuard text) for `mc`, cached.
+pub fn mojang_mappings(mc: &str) -> Result<String, String> {
+    let name = format!("mojang-{mc}-client.txt");
+    if let Some(p) = crate::decompile::cache_dir().map(|d| d.join(&name)).filter(|p| p.is_file()) {
+        return fs::read_to_string(p).map_err(|e| e.to_string());
+    }
+    let manifest: serde_json::Value = serde_json::from_str(&net::get_text(
+        "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+    )?)
+    .map_err(|e| e.to_string())?;
+    let v = manifest["versions"]
+        .as_array()
+        .and_then(|a| a.iter().find(|v| v["id"] == mc))
+        .ok_or(format!("Minecraft {mc} is not in Mojang's version manifest"))?;
+    let (url, sha1) = (v["url"].as_str().unwrap_or_default(), v["sha1"].as_str().unwrap_or_default());
+    let meta = net::get(url)?;
+    if net::sha1(&meta) != sha1 {
+        return Err(format!("{url}: does not match the manifest's sha1"));
+    }
+    let meta: serde_json::Value = serde_json::from_slice(&meta).map_err(|e| e.to_string())?;
+    let d = &meta["downloads"]["client_mappings"];
+    let (murl, msha) = (d["url"].as_str(), d["sha1"].as_str());
+    let (Some(murl), Some(msha)) = (murl, msha) else {
+        return Err(format!("Minecraft {mc} has no official (Mojang) mappings"));
+    };
+    let path = net::cached(&name, murl, &Check::Sha1(msha))?;
+    fs::read_to_string(path).map_err(|e| e.to_string())
+}
+
+fn latest(url: &str, prefix: &str) -> Result<String, String> {
+    let xml = net::get_text(url)?;
+    xml.split("<version>")
+        .skip(1)
+        .filter_map(|s| s.split("</version>").next())
+        .filter(|v| v.starts_with(prefix) && v[prefix.len()..].chars().next().is_some_and(|c| c.is_ascii_digit()))
+        .last()
+        .map(str::to_owned)
+        .ok_or(format!("no version starting {prefix} in {url}"))
+}
+
+fn srg_mappings(mc: &str) -> Result<(Vec<mappings::SrgClass>, String), String> {
+    let base = "https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp_config";
+    let ver = latest(&format!("{base}/maven-metadata.xml"), &format!("{mc}-"))?;
+    let zip = net::cached(
+        &format!("mcp_config-{ver}.zip"),
+        &format!("{base}/{ver}/mcp_config-{ver}.zip"),
+        &Check::MavenSha1,
+    )?;
+    Ok((mappings::parse_tsrg2(&net::zip_text(&zip, "config/joined.tsrg")?), format!("MCPConfig {ver}")))
+}
+
+fn members_of(jar: &Path) -> Result<Vec<mappings::Member>, String> {
+    let mut zip = archive::open(jar)?;
+    let mut budget = Budget::archive();
+    let mut out = Vec::new();
+    for name in archive::names(&zip)? {
+        if name.ends_with(".class") && archive::safe_name(&name) {
+            let bytes = archive::read(&mut zip, &name, &mut budget, 64 << 20)?;
+            out.extend(mappings::class_members(&bytes).unwrap_or_default());
+        }
+    }
+    Ok(out)
+}
+
+fn java(args: &[&std::ffi::OsStr]) -> Result<(), String> {
+    let out = Command::new("java")
+        .args(args)
+        .output()
+        .map_err(|e| format!("running java (a JDK or JRE 17+ is needed to remap): {e}"))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(format!(
+            "remapper failed: {}{}",
+            String::from_utf8_lossy(&out.stderr).trim(),
+            String::from_utf8_lossy(&out.stdout).lines().rev().take(5).collect::<Vec<_>>().join("\n")
+        ))
+    }
+}
+
+/// Remaps `jar` to Mojang names into `out_jar`, for `kind` and Minecraft `mc`.
+pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remapped, String> {
+    let official = Official::parse(&mojang_mappings(mc)?);
+    let members = members_of(jar)?;
+    let scratch = crate::convert::Scratch::new("remap")?;
+    if let Some(d) = out_jar.parent() {
+        fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    let _ = fs::remove_file(out_jar);
+    let (a, b): (&std::ffi::OsStr, &std::ffi::OsStr) = (jar.as_os_str(), out_jar.as_os_str());
+    let note = match kind {
+        Kind::Srg => {
+            let (srg, from) = srg_mappings(mc)?;
+            let map = scratch.0.join("srg-to-mojang.tsrg");
+            fs::write(&map, mappings::srg_to_mojang(&official, &srg, &members)).map_err(|e| e.to_string())?;
+            let art = tool(
+                &format!("AutoRenamingTool-{ART_VERSION}-all.jar"),
+                &format!("https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/{ART_VERSION}/AutoRenamingTool-{ART_VERSION}-all.jar"),
+                ART_SHA256,
+            )?;
+            java(&["-jar".as_ref(), art.as_os_str(), "--input".as_ref(), a, "--output".as_ref(), b, "--map".as_ref(), map.as_os_str()])?;
+            format!("SRG to Mojang names with AutoRenamingTool {ART_VERSION} (LGPL-2.1), {from}, Mojang official mappings for {mc}")
+        }
+        Kind::Intermediary => {
+            let ijar = net::cached(
+                &format!("intermediary-{mc}-v2.jar"),
+                &format!("https://maven.fabricmc.net/net/fabricmc/intermediary/{mc}/intermediary-{mc}-v2.jar"),
+                &Check::MavenSha1,
+            )?;
+            let tiny = mappings::parse_tiny2(&net::zip_text(&ijar, "mappings/mappings.tiny")?);
+            let map = scratch.0.join("intermediary-to-mojang.tiny");
+            fs::write(&map, mappings::intermediary_to_mojang(&official, &tiny, &members)).map_err(|e| e.to_string())?;
+            let tr = tool(
+                &format!("tiny-remapper-{TINY_VERSION}-fat.jar"),
+                &format!("https://maven.fabricmc.net/net/fabricmc/tiny-remapper/{TINY_VERSION}/tiny-remapper-{TINY_VERSION}-fat.jar"),
+                TINY_SHA256,
+            )?;
+            java(&["-jar".as_ref(), tr.as_os_str(), a, b, map.as_os_str(), "intermediary".as_ref(), "named".as_ref(), "--ignoreConflicts".as_ref()])?;
+            format!("intermediary to Mojang names with tiny-remapper {TINY_VERSION} (LGPL-3.0), Fabric intermediary {mc}, Mojang official mappings for {mc}")
+        }
+    };
+    if !out_jar.is_file() {
+        return Err("the remapper wrote no jar".into());
+    }
+    Ok(Remapped { jar: out_jar.to_owned(), kind, note })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn which_jars_need_remapping() {
+        assert_eq!(needed("forge", "1.20.1"), Some(Kind::Srg));
+        assert_eq!(needed("neoforge", "1.20.4"), Some(Kind::Srg));
+        assert_eq!(needed("neoforge", "1.20.5"), None);
+        assert_eq!(needed("neoforge", "1.21.1"), None);
+        assert_eq!(needed("fabric", "1.21.1"), Some(Kind::Intermediary));
+        assert_eq!(needed("quilt", "1.20.1"), Some(Kind::Intermediary));
+        assert_eq!(needed("fabric", "26.1"), None);
+        assert_eq!(needed("forge", ""), None);
+        assert!(mojang_named("neoforge", "1.21.1") && !mojang_named("forge", "1.20.1"));
+    }
+}

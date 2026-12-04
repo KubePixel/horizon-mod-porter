@@ -12,6 +12,8 @@ pub struct Logic {
     pub files: Vec<String>,
     /// The decompilation notice, when `decompiled/` was written.
     pub decompile_notice: Option<String>,
+    /// What was done to the jar and where the source came from (remap, Parchment, fetched source).
+    pub notes: Vec<String>,
 }
 
 const COVERAGE: &str =
@@ -104,6 +106,12 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
     );
     if let Some(notice) = &logic.decompile_notice {
         o += &format!("\n## Decompiled code\n\n{notice}\n");
+    }
+    if !logic.notes.is_empty() {
+        o += "\n## Names and source\n\n";
+        for n in &logic.notes {
+            o += &format!("- {}\n", cell(n));
+        }
     }
     let c = &plan.content;
     o += "\n## Carried automatically\n\nUpgraded to 26.3 formats by horizon-port-pack and copied into `assets/` and `data/`:\n\n";
