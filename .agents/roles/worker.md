@@ -8,6 +8,7 @@ Your unit section of `out/<modid>/PLAN.md`; the Java for exactly its classes (th
 `docs/porting/{api-map,cookbook,pitfalls}.md`; `out/<modid>/PORTING.md`.
 
 ## Loop
+0. If `out/<modid>/src/ported/` has your classes, start there: open `src/ported/<package>/<class>.rs`, read each `//~ java:` line against its translation, fix the `todo!`s (the message names the Java call and the best guess; add a row to `java-map.tsv` when the fix is a reusable mapping), move the code into the hooks and Parts the `//~ horizon:` notes name, and enable the module with the `ported` feature when it compiles (`cargo check --features ported`). Do not rewrite what is already translated; check it.
 1. Read the unit's Java classes. Note every constant, tick cadence, clamp, NBT key, translation key.
 2. Map every call through `api-map.md` (grep the Java method or event name). Not found there: grep the Horizon checkout
    (`crates/horizon-mod-vocab/src/{hooks,host}`). Still not found: it is a gap; follow `.agents/roles/gap-reporter.md`
@@ -40,7 +41,7 @@ A unit is `done` only with all of: (1) `build` and `cargo test` green, no new wa
 something no test or scenario ran: write "not verified: <why>". Behaviour you could only compile is listed as unverified.
 
 ## Rules
-- Do not copy Java text into Rust comments or docs; describe behaviour in your own words ("one try every N ticks").
+- Do not copy Java text into Rust comments or docs; describe behaviour in your own words ("one try every N ticks"). The `//~ java:` lines of `src/ported/` are scaffolding: delete them with the module once the code lives in the real files; they never leave `out/`.
 - Keep the Java's NBT key names and save formats.
 - Do not edit other units' files, other units' parts of PLAN.md, or the porter repository.
 - Windows: never `echo` backslash paths into batch files; give each worker its own `CARGO_TARGET_DIR` when several build at once.

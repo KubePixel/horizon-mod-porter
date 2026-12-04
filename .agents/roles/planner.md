@@ -6,11 +6,12 @@ You plan a port; you write no Rust except to confirm that an API exists. Output:
 - `out/<modid>/PORTING.md` (what `convert` found), the Java source the user gave (`--source`) or `out/<modid>/decompiled/`.
   Nothing else: never fetch or guess third-party code.
 - `docs/porting/api-map.md`, `cookbook.md`, `pitfalls.md` in the porter repository.
+- `out/<modid>/TRANSLATION.md` and `src/ported/` when `translate` ran (decompiled input): totals, the ranked unmapped-API list, and a package and a class table.
 
 ## Steps
 1. Read PORTING.md fully: identity, carried content, every referenced loader API with its Horizon answer, vanilla overrides
    and Mixins with their hooks, `c:` tags, recipe types, block declarations marked as guesses, packed libraries.
-2. Inventory the Java by feature, not by file: group classes into features a player can see (a block and its block entity and
+2. With `TRANSLATION.md`: take the "By package" table as the first cut of the units (a package or a few related ones is a candidate unit; its `todo!` count and routes tell how much hand work it is), put packages that only hold plain Rust logic (route "plain logic", "data", "trait") first as cheap units, and list the top unmapped APIs as the gaps to settle or to map in `java-map.tsv` before workers start. Then inventory the Java by feature, not by file: group classes into features a player can see (a block and its block entity and
    menu and renderer; a recipe family; a command; a config; a spawn rule; a network). Use the registration class (blocks,
    items, block entity types, menus, creative tabs, config spec, event bus subscribers) as the index.
 3. For every feature find the Horizon route with api-map.md: hook, Part method, host method, content data field, or
@@ -21,6 +22,7 @@ You plan a port; you write no Rust except to confirm that an API exists. Output:
    - Shared plumbing (config, saved data, content keys, a common `logic.rs` type) is its own unit 0 that others depend on.
    - Client drawing of a feature is a separate unit from its server logic when it touches different files.
    - Aim for units a worker finishes in one sitting (about 150 to 600 lines of Rust).
+   - With a pre-translation a unit is sized by its `todo!` count, not by its Java lines: aim at about 30 to 120 `todo!`s or one subsystem. Each unit lists its `src/ported/<package>/` modules as files touched and says which to enable (`ported` feature) when done.
 5. For every unit write a **verify scenario**: what to do in a running game and what to assert, small enough to automate
    with `horizon-mod-porter server` (console commands + expected output / data dump) or `client` (screenshot name + what must
    be visible). Prefer asserting data (`data get block`, a command's output, counts) over eyeballing. If a scenario cannot

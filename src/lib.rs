@@ -22,6 +22,7 @@ pub mod scenario;
 pub mod script;
 pub mod settings;
 pub mod texcheck;
+pub mod translate;
 pub mod verify;
 
 pub use convert::Options;

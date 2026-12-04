@@ -6,6 +6,7 @@ const HELP: &str = "horizon-mod-porter: convert a NeoForge or Fabric mod into a 
 USAGE:
     horizon-mod-porter convert <mod.jar|mods.zip|pack.mrpack> [options]
     horizon-mod-porter report  <mod.jar|mods.zip|pack.mrpack> [--fetch]
+    horizon-mod-porter translate <out/modid> [--force] [--map <java-map.tsv>]
 
 What an input is comes from its contents, not its extension: a jar renamed to .zip converts
 exactly like the jar. A zip of jars or a modpack converts each mod into <out>/<mod id>/ plus a
@@ -19,9 +20,28 @@ OPTIONS:
                          (downloaded once from Maven Central, hash-checked); skipped when --source is
                          given. You are responsible for having the right to use decompiled code.
     --vineflower <jar>   use this Vineflower jar instead of downloading one
+    --translate          after --decompile: pre-translate the Java into <out>/<mod id>/src/ported/ (see `translate`)
     --fetch              download jars a modpack lists but does not contain (Modrinth, by hash)
     -h, --help           this text
 ";
+
+fn translate(dir: &std::path::Path, force: bool, maps: &[PathBuf]) -> Result<(), String> {
+    let t = std::time::Instant::now();
+    let s = horizon_mod_porter::translate::run(dir, force, maps)?;
+    println!(
+        "{}: {} classes, {} methods ({} mechanical), {} statements ({} mechanical), {} mapped calls, {} todo!, {:.1}s -> src/ported/, TRANSLATION.md",
+        dir.display(),
+        s.classes,
+        s.methods,
+        s.mech_methods,
+        s.stats.stmts,
+        s.stats.stmts_ok,
+        s.stats.mapped.values().sum::<usize>(),
+        s.stats.todo_total(),
+        t.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
 
 fn main() {
     if let Err(e) = run() {
@@ -43,6 +63,19 @@ fn run() -> Result<(), String> {
             n => std::process::exit(n),
         };
     }
+    if command == "translate" {
+        let (mut dir, mut force, mut maps) = (None, false, vec![]);
+        while let Some(a) = args.next() {
+            match a.as_str() {
+                "--force" => force = true,
+                "--map" => maps.push(PathBuf::from(args.next().ok_or("--map needs a file")?)),
+                f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
+                _ => dir = Some(PathBuf::from(a)),
+            }
+        }
+        return translate(&dir.ok_or("which crate? (translate <out/modid>)")?, force, &maps);
+    }
+    let mut translate_after = false;
     let mut opts = Options {
         out: PathBuf::from("out"),
         ..Options::default()
@@ -61,6 +94,7 @@ fn run() -> Result<(), String> {
             "--force" => opts.force = true,
             "--decompile" => opts.decompile = true,
             "--fetch" => opts.fetch = true,
+            "--translate" => translate_after = true,
             f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
             _ if input.is_none() => input = Some(PathBuf::from(a)),
             _ => return Err(format!("unexpected argument {a} (see --help)")),
@@ -85,6 +119,16 @@ fn run() -> Result<(), String> {
             }
             if let Some(s) = done.summary {
                 println!("summary: {}", s.display());
+            }
+            if translate_after {
+                for r in done.rows.iter().filter(|r| r.code) {
+                    let dir = opts.out.join(&r.id);
+                    if dir.join("decompiled").is_dir() {
+                        translate(&dir, opts.force, &[])?;
+                    } else {
+                        eprintln!("{}: no decompiled/ (add --decompile), nothing to translate", r.id);
+                    }
+                }
             }
             Ok(())
         }
