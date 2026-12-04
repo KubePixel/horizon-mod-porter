@@ -171,6 +171,11 @@ pub fn pack(p: &Project, pin: Option<&str>) -> Result<PathBuf, String> {
         }
         text = text.replace(crate::hooks::rev(), pin);
     }
+    // The launcher builds an installed mod against the SDK it downloads and refuses a git
+    // dependency (`E_SDK_SOURCE`), so the packed copy points horizon-mod-api at the SDK.
+    if let Some(cargo) = files.get_mut("Cargo.toml") {
+        *cargo = sdk_api_dependency(&String::from_utf8_lossy(cargo)).into_bytes();
+    }
     let list: Vec<(&str, &[u8])> = files.iter().map(|(n, b)| (n.as_str(), b.as_slice())).collect();
     let bytes = Package::write_files(&text, &list)?;
     let dir = p.dir.join("target/horizon-mod");
@@ -201,3 +206,34 @@ pub fn pack(p: &Project, pin: Option<&str>) -> Result<PathBuf, String> {
 fn png_region(f: &std::path::Path) -> Result<texcheck::Report, String> {
     texcheck::analyze_png(f, None)
 }
+
+/// `Cargo.toml` with its `horizon-mod-api` dependency on the launcher's SDK path.
+fn sdk_api_dependency(cargo: &str) -> String {
+    let mut out: String = cargo
+        .lines()
+        .map(|l| {
+            if l.trim_start().starts_with("horizon-mod-api =") {
+                r#"horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }"#
+            } else {
+                l
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    out.push('\n');
+    out
+}
+
+#[cfg(test)]
+mod sdk_dependency_tests {
+    #[test]
+    fn the_packed_manifest_uses_the_sdk_path() {
+        let c = "[dependencies]\n# horizon-mod-api = { path = \"../x\" }\nhorizon-mod-api = { git = \"https://github.com/KubePixel/horizon\", rev = \"abc\" }\nserde = \"1\"\n";
+        let out = super::sdk_api_dependency(c);
+        assert!(out.contains(r#"horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }"#));
+        assert!(!out.contains("git = "));
+        assert!(out.contains("# horizon-mod-api = { path = \"../x\" }") && out.contains("serde = \"1\""));
+    }
+}
+
+
