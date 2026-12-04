@@ -249,10 +249,12 @@ fn java(args: &[&std::ffi::OsStr]) -> Result<(), String> {
 pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remapped, String> {
     let official = Official::parse(&mojang_mappings(mc)?);
     let scan = scan_jar(jar)?;
-    let scratch = crate::convert::Scratch::new("remap")?;
-    if let Some(d) = out_jar.parent() {
-        fs::create_dir_all(d).map_err(|e| e.to_string())?;
-    }
+    // Next to the output (not in the system temp folder: Java's zip file system needs to resolve
+    // every parent of the files it opens, which some temp folders do not allow).
+    let dir = out_jar.parent().ok_or("no output folder")?;
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let scratch = crate::convert::Scratch(dir.join(format!(".work-{}", std::process::id())));
+    fs::create_dir_all(&scratch.0).map_err(|e| e.to_string())?;
     let _ = fs::remove_file(out_jar);
     let (a, b): (&std::ffi::OsStr, &std::ffi::OsStr) = (jar.as_os_str(), out_jar.as_os_str());
     let note = match kind {
