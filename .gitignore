@@ -7,3 +7,4 @@
 /.cargo/config.toml
 # Resolved against local overrides; `cargo install --git` resolves its own.
 Cargo.lock
+.claude/worktrees/
