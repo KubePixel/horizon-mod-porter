@@ -30,7 +30,7 @@ run in parallel, or a Mixin routing table is needed.
 5. For every unit write a **verify scenario**: what to do in a running game and what to assert, small enough to automate
    with `horizon-mod-porter server` (console commands + expected output / data dump) or `client` (screenshot name + what must
    be visible). Prefer asserting data (`data get block`, a command's output, counts) over eyeballing. If a scenario cannot
-   be automated (needs a player click), say how the nearest automatable proxy works (`data merge block ... {Button:1}`).
+   be automated (needs a player click), say how the nearest automatable proxy works (`data merge block ... {Button:1}`). Anything that needs a player on the server (natural spawns, sieges, phantoms) is a `.server` scenario with `@bots N` and `@count` (cli-contract.md, cookbook "Prove a spawn with a bot").
 6. Order units: dependencies first, then by player-visible value. Estimate nothing in hours.
 
 ## PLAN.md format (exact; the orchestrator parses the table)

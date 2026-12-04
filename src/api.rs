@@ -249,9 +249,16 @@ fn mtime(p: &Path) -> Option<SystemTime> {
 /// The newest compiled `mod_api_generated.rs` under the checkout's `target/`, if it is newer than
 /// every vocabulary source file (otherwise it describes an older API).
 pub fn fresh_generated(src: &Path, vocab: &[PathBuf]) -> Option<PathBuf> {
+    fresh_generated_file(&[src.join("target")], vocab, "mod_api_generated.rs")
+}
+
+/// The same for any file the vocabulary's build writes (`mod_api_generated_host.rs` holds the
+/// `impl LevelRef { ... }` host methods).
+/// `targets` are cargo target folders (the checkout's `target/`, the kit's shared `.target/`).
+pub fn fresh_generated_file(targets: &[PathBuf], vocab: &[PathBuf], name: &str) -> Option<PathBuf> {
     let newest_src = vocab.iter().filter_map(|f| mtime(f)).max()?;
     let mut files = vec![];
-    for profile in fs::read_dir(src.join("target")).into_iter().flatten().flatten() {
+    for profile in targets.iter().flat_map(|t| fs::read_dir(t).into_iter().flatten().flatten()) {
         let build = profile.path().join("build");
         for krate in fs::read_dir(&build).into_iter().flatten().flatten() {
             if !krate.file_name().to_string_lossy().starts_with("horizon-mod-vocab") {
@@ -259,13 +266,18 @@ pub fn fresh_generated(src: &Path, vocab: &[PathBuf]) -> Option<PathBuf> {
             }
             let mut hashes = vec![krate.path()];
             hashes.extend(fs::read_dir(krate.path()).into_iter().flatten().flatten().map(|h| h.path()));
-            files.extend(hashes.into_iter().map(|h| h.join("out/mod_api_generated.rs")).filter(|f| f.is_file()));
+            files.extend(hashes.into_iter().map(|h| h.join("out").join(name)).filter(|f| f.is_file()));
         }
     }
     files.into_iter().filter_map(|f| Some((mtime(&f)?, f))).filter(|(t, _)| *t >= newest_src).max().map(|x| x.1)
 }
 
 pub fn load(src: &Path) -> Result<Vec<Item>, String> {
+    load_in(src, &[])
+}
+
+/// [`load`], also looking for the compiled API in the `extra` target folders (the kit's shared one).
+pub fn load_in(src: &Path, extra: &[PathBuf]) -> Result<Vec<Item>, String> {
     let vocab_dir = src.join("crates/horizon-mod-vocab/src");
     if !vocab_dir.is_dir() {
         return Err(format!("{} is not a Horizon checkout (no crates/horizon-mod-vocab/src); set HORIZON_SRC or --horizon-src", src.display()));
@@ -274,9 +286,12 @@ pub fn load(src: &Path) -> Result<Vec<Item>, String> {
     rs_files(&vocab_dir, &mut files);
     files.sort();
     let mut items = vec![];
-    if let Some(g) = fresh_generated(src, &files) {
-        let text = fs::read_to_string(&g).map_err(|e| format!("{}: {e}", g.display()))?;
-        items = scan_source(&text, &format!("{} (compiled API)", g.file_name().unwrap().to_string_lossy()), true);
+    let targets: Vec<PathBuf> = std::iter::once(src.join("target")).chain(extra.iter().cloned()).collect();
+    for name in ["mod_api_generated.rs", "mod_api_generated_host.rs"] {
+        if let Some(g) = fresh_generated_file(&targets, &files, name) {
+            let text = fs::read_to_string(&g).map_err(|e| format!("{}: {e}", g.display()))?;
+            items.extend(scan_source(&text, &format!("{} (compiled API)", g.file_name().unwrap().to_string_lossy()), true));
+        }
     }
     for f in &files {
         if let Ok(text) = fs::read_to_string(f) {
@@ -339,8 +354,59 @@ pub fn find<'a>(items: &'a [Item], query: &str) -> Vec<&'a Item> {
         .collect()
 }
 
+fn norm(s: &str) -> String {
+    s.to_ascii_lowercase().replace('_', "")
+}
+
+/// `Owner::` (nothing after the colons): every method of the owner and of the traits it gets methods
+/// from, compactly. A handle such as `LevelRef` has its own `impl` and also the methods of the host
+/// traits named after it (`LevelHost`, `LevelWriteHost`, `LevelsHost`...).
+pub fn listing(items: &[Item], query: &str) -> Option<String> {
+    let owner = norm(query.strip_suffix("::")?.rsplit("::").next()?);
+    if owner.is_empty() {
+        return None;
+    }
+    let stem = owner.strip_suffix("ref").or_else(|| owner.strip_suffix("key")).unwrap_or(&owner).to_owned();
+    let related = |o: &str| {
+        let n = norm(o);
+        n == owner || (n.ends_with("host") && n.starts_with(&stem) && n.len() > stem.len() + 3)
+    };
+    let mut groups: Vec<(String, Vec<&Item>)> = vec![];
+    let mut seen: Vec<(String, String)> = vec![];
+    for it in items.iter().filter(|i| i.kind == "fn") {
+        let Some(o) = it.owner.as_deref().filter(|o| related(o)) else { continue };
+        if seen.contains(&(o.to_owned(), it.name.clone())) {
+            continue;
+        }
+        seen.push((o.to_owned(), it.name.clone()));
+        match groups.iter_mut().find(|g| g.0 == o) {
+            Some(g) => g.1.push(it),
+            None => groups.push((o.to_owned(), vec![it])),
+        }
+    }
+    if groups.is_empty() {
+        return None;
+    }
+    groups.sort_by_key(|g| (norm(&g.0) != owner, g.0.clone()));
+    let total: usize = groups.iter().map(|g| g.1.len()).sum();
+    let mut out = format!("# {} methods reachable on `{}` ({} owners; `api {}::name` shows one with its doc)\n\n", total, query.trim_end_matches("::"), groups.len(), query.trim_end_matches("::"));
+    for (o, v) in &groups {
+        out += &format!("== {o} ({} methods)\n", v.len());
+        for it in v {
+            let sig = it.text.split('{').next().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").replace("( ", "(").replace(" )", ")").replace(" ,", ",").replace(" : ", ": ").replace("& ", "&").replace("< ", "<").replace(" >", ">");
+            let doc = it.doc.lines().next().unwrap_or("").trim();
+            out += &format!("  {sig}{}\n", if doc.is_empty() { String::new() } else { format!("   // {doc}") });
+        }
+        out.push('\n');
+    }
+    Some(out)
+}
+
 /// The text for `query`: each match with file:line, doc and signature.
 pub fn answer(items: &[Item], query: &str, max: usize) -> String {
+    if let Some(l) = listing(items, query) {
+        return l;
+    }
     let hits = find(items, query);
     if hits.is_empty() {
         return format!("nothing named `{query}`. Try a shorter word, `Owner::name`, or the NeoForge name (`addHitEffects`).\n");
@@ -370,7 +436,12 @@ pub fn answer(items: &[Item], query: &str, max: usize) -> String {
 
 /// Prints the answer for `query` from the checkout at `src`.
 pub fn run(src: &Path, query: &str) -> Result<String, String> {
-    let mut items = load(src)?;
+    run_in(src, query, &[])
+}
+
+/// [`run`] with extra cargo target folders to find the compiled API in.
+pub fn run_in(src: &Path, query: &str, extra: &[PathBuf]) -> Result<String, String> {
+    let mut items = load_in(src, extra)?;
     if find(&items, query).is_empty() {
         items = load_core(src);
     }
@@ -449,6 +520,19 @@ fn free() {}
         for (name, doc) in [("api-map.md", include_str!("../docs/porting/api-map.md")), ("host-methods.md", include_str!("../docs/porting/host-methods.md"))] {
             assert!(doc.lines().take(4).any(|l| l.contains(rev)), "{name} was not generated from {rev}: run `python tools/gen_api_map.py <horizon-src>` at that commit");
         }
+    }
+
+    #[test]
+    fn owner_listing_includes_the_host_traits_of_a_handle() {
+        let src = "impl LevelRef {\n    /// Reads.\n    pub fn block_state (self , host : & dyn Host , pos : BlockPos) -> BlockState { x }\n    pub fn set_block(self) {}\n}\npub trait LevelHost {\n    fn fluid_state(&self, pos: BlockPos) -> u8;\n}\npub trait LevelWriteHost {\n    fn explode(&mut self);\n}\npub trait LevelsHost {\n    fn levels(&self);\n}\npub trait PlayerHost {\n    fn player_thing(&self);\n}\n";
+        let items = scan_source(src, "x.rs", false);
+        let l = answer(&items, "LevelRef::", 20);
+        for n in ["block_state", "set_block", "fluid_state", "explode", "levels"] {
+            assert!(l.contains(n), "{n}: {l}");
+        }
+        assert!(!l.contains("player_thing") && l.contains("(self, host: &dyn Host, pos: BlockPos)") && l.contains("// Reads."), "{l}");
+        assert!(l.find("block_state") < l.find("fluid_state"), "the handle's own methods first: {l}");
+        assert!(listing(&items, "LevelRef::set_block").is_none());
     }
 
     #[test]

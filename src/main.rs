@@ -6,7 +6,7 @@ const HELP: &str = "horizon-mod-porter: convert a NeoForge or Fabric mod into a 
 USAGE:
     horizon-mod-porter convert <mod.jar|mods.zip|pack.mrpack> [options]
     horizon-mod-porter report  <mod.jar|mods.zip|pack.mrpack> [--fetch]
-    horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--check] [--map <java-map.tsv>]
+    horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--include-client] [--check] [--map <java-map.tsv>]
     horizon-mod-porter api <query> [--horizon-src <dir>]
 
 `api` is the FIRST lookup when porting: the signature, doc comment and file:line of a hook, host method,
@@ -72,7 +72,9 @@ fn api(args: Vec<String>) -> Result<(), String> {
     let query = query.ok_or("what? e.g. `api animate_tick`, `api BlockPart::use_on`, `api LevelRef`, `api addHitEffects`")?;
     let s = horizon_mod_porter::settings::Settings::resolve(std::path::Path::new("."), &over);
     let src = s.horizon_src.ok_or("no Horizon checkout: pass --horizon-src, set HORIZON_SRC, or put a horizon-src beside the project")?;
-    print!("{}", horizon_mod_porter::api::run(&src, &query)?);
+    // The kit's shared target folder holds the compiled API (host methods of `LevelRef`...) when the checkout has no build of its own.
+    let extra = [s.target_dir.clone(), "out/.target".into(), ".target".into()];
+    print!("{}", horizon_mod_porter::api::run_in(&src, &query, &extra)?);
     Ok(())
 }
 
@@ -105,6 +107,7 @@ fn run() -> Result<(), String> {
             match a.as_str() {
                 "--force" => opts.force = true,
                 "--include-skipped" => opts.include_skipped = true,
+                "--include-client" => opts.include_client = true,
                 "--check" => opts.check = true,
                 "--check-only" => check_only = true,
                 "--map" => maps.push(PathBuf::from(args.next().ok_or("--map needs a file")?)),

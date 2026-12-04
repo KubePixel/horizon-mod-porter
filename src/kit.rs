@@ -52,6 +52,11 @@ pub fn runner_cargo_toml(id: &str, horizon: &Horizon) -> String {
         ", default-features = false, features = [\"index\"]",
     );
     out += &dep("horizon-mod-host", "");
+    // Bots for `@bots`: a binary of the runner, built in the shared target folder with the rest. Only from a
+    // local checkout (a pinned older commit may not have the crate).
+    if matches!(horizon, Horizon::Path(_)) {
+        out += &dep("horizon-bots", "");
+    }
     out += &format!("modcrate = {{ path = \"../../..\", package = \"mod-{id}\" }}\n\n[workspace]\n\n");
     match horizon {
         Horizon::Git => {
@@ -126,6 +131,12 @@ pub fn write_runner(dir: &Path, id: &str, version: &str, horizon: &Horizon) -> R
     let r = kit_dir(dir).join("runner");
     write(&r.join("Cargo.toml"), &runner_cargo_toml(id, horizon))?;
     write(&r.join("src/main.rs"), &runner_main_rs(id, version))?;
+    let bots = r.join("src/bin/porter-bots.rs");
+    if matches!(horizon, Horizon::Path(_)) {
+        write(&bots, "//! The kit's bots (`@bots` in a server scenario): horizon-bots with its own command line.\nfn main() {\n    std::process::exit(horizon_bots::run(std::env::args().skip(1)));\n}\n")?;
+    } else {
+        let _ = fs::remove_file(&bots);
+    }
     write(&r.join("build.rs"), RUNNER_BUILD_RS)
 }
 
@@ -303,6 +314,7 @@ mod tests {
         let p = runner_cargo_toml("tm", &Horizon::Path(PathBuf::from("/nonexistent/horizon-src")));
         assert!(p.contains("path = \"/nonexistent/horizon-src/crates/horizon-client\""));
         assert!(p.contains("[patch.\"https://github.com/KubePixel/horizon\"]"));
+        assert!(p.contains("horizon-bots = { path = \"/nonexistent/horizon-src/crates/horizon-bots\" }") && !g.contains("horizon-bots"));
         toml::from_str::<toml::Table>(&p).unwrap();
         assert!(runner_main_rs("tm", "1.0").contains("modcrate::Mod::default()"));
     }

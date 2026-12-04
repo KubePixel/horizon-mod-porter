@@ -9,6 +9,7 @@ pub struct Overrides {
     pub resources: Option<PathBuf>,
     pub horizon_src: Option<PathBuf>,
     pub horizon_ctl: Option<PathBuf>,
+    pub horizon_bots: Option<PathBuf>,
     pub target_dir: Option<PathBuf>,
 }
 
@@ -17,6 +18,7 @@ pub struct Settings {
     pub resources: Option<PathBuf>,
     pub horizon_src: Option<PathBuf>,
     pub horizon_ctl: Option<PathBuf>,
+    pub horizon_bots: Option<PathBuf>,
     /// The cargo target folder every mod's runner builds in, so Horizon compiles once.
     pub target_dir: PathBuf,
 }
@@ -86,6 +88,11 @@ impl Settings {
                 .clone()
                 .or_else(|| env_path("HORIZON_CTL"))
                 .or_else(|| from_cfg("horizon_ctl")),
+            horizon_bots: o
+                .horizon_bots
+                .clone()
+                .or_else(|| env_path("HORIZON_BOTS"))
+                .or_else(|| from_cfg("horizon_bots")),
         }
     }
 
@@ -128,6 +135,36 @@ impl Settings {
             return Ok(c);
         }
         Err("horizon-ctl not found: build it (`cargo build --release -p horizon-client --bin horizon-ctl` in the Horizon checkout), or pass --horizon-ctl <exe> / set HORIZON_CTL".into())
+    }
+}
+
+impl Settings {
+    /// `horizon-bots`: the override, the `porter-bots` the runner build leaves in the shared target
+    /// folder (built from a local Horizon checkout), a build in the checkout, or the PATH.
+    pub fn bots(&self) -> Result<PathBuf, String> {
+        let sfx = std::env::consts::EXE_SUFFIX;
+        if let Some(c) = &self.horizon_bots {
+            return if c.is_file() { Ok(c.clone()) } else { Err(format!("{} is not a file", c.display())) };
+        }
+        let mut candidates: Vec<PathBuf> = vec![];
+        for profile in ["debug", "fast", "release"] {
+            candidates.push(self.target_dir.join(profile).join(format!("porter-bots{sfx}")));
+        }
+        if let Some(src) = &self.horizon_src {
+            for profile in ["debug", "fast", "release"] {
+                candidates.push(src.join("target").join(profile).join(format!("horizon-bots{sfx}")));
+            }
+        }
+        if let Some(path) = std::env::var_os("PATH") {
+            candidates.extend(std::env::split_paths(&path).map(|d| d.join(format!("horizon-bots{sfx}"))));
+        }
+        // The newest build wins (a stale debug one must not hide a fresh release one).
+        candidates
+            .into_iter()
+            .filter_map(|c| Some((c.metadata().ok()?.modified().ok()?, c)))
+            .max_by_key(|(t, _)| *t)
+            .map(|(_, c)| c)
+            .ok_or_else(|| "horizon-bots not found: `horizon-mod-porter build <crate>` builds it (porter-bots in the shared target folder) when a Horizon checkout is used; or pass --horizon-bots <exe> / set HORIZON_BOTS".into())
     }
 }
 
@@ -175,7 +212,7 @@ mod tests {
         std::fs::write(t.0.join("asset-index.json"), "{}").unwrap();
         let s = Settings::resolve(&t.0, &Overrides { resources: Some(t.0.clone()), ..Overrides::default() });
         assert!(s.need_resources().is_ok());
-        let none = Settings { resources: None, horizon_src: None, horizon_ctl: None, target_dir: t.0.join(".target") };
+        let none = Settings { resources: None, horizon_src: None, horizon_ctl: None, horizon_bots: None, target_dir: t.0.join(".target") };
         assert!(none.need_resources().unwrap_err().contains("--resources"));
         assert_eq!(none.horizon(), Horizon::Git);
     }
@@ -200,5 +237,24 @@ mod tests {
         let p = Project::open(&t.0).unwrap();
         assert_eq!((p.id.as_str(), p.version.as_str()), ("tm", "3"));
         assert!(p.exe().ends_with(format!("tm-runner{}", std::env::consts::EXE_SUFFIX)));
+    }
+
+    #[test]
+    fn bots_are_found_from_an_override_the_shared_target_or_the_checkout() {
+        let t = crate::convert::Scratch::new("botsfind").unwrap();
+        let sfx = std::env::consts::EXE_SUFFIX;
+        let mut s = Settings { resources: None, horizon_src: Some(t.0.join("hz")), horizon_ctl: None, horizon_bots: None, target_dir: t.0.join(".target") };
+        assert!(s.bots().unwrap_err().contains("horizon-bots not found"));
+        let in_src = t.0.join("hz/target/debug").join(format!("horizon-bots{sfx}"));
+        std::fs::create_dir_all(in_src.parent().unwrap()).unwrap();
+        std::fs::write(&in_src, "x").unwrap();
+        assert_eq!(s.bots().unwrap(), in_src);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let in_target = t.0.join(".target/debug").join(format!("porter-bots{sfx}"));
+        std::fs::create_dir_all(in_target.parent().unwrap()).unwrap();
+        std::fs::write(&in_target, "x").unwrap();
+        assert_eq!(s.bots().unwrap(), in_target, "the newest build wins");
+        s.horizon_bots = Some(t.0.join("nope"));
+        assert!(s.bots().unwrap_err().contains("not a file"));
     }
 }

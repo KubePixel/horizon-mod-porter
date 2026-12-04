@@ -527,8 +527,16 @@ fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[
     if has(&["compat", "integration", "jei", "emi", "rei", "kubejs"]) && imports().any(|i| foreign(i)) {
         return Some("compat module for another mod".into());
     }
+    if has(&["client"]) || imports().any(|i| CLIENT_ROOTS.iter().any(|r| i.starts_with(r))) {
+        return Some(CLIENT_REASON.into());
+    }
     None
 }
+
+/// Imports that make a class client code (drawing, screens, keybinds).
+const CLIENT_ROOTS: &[&str] = &["net.minecraft.client.", "com.mojang.blaze3d.", "net.neoforged.neoforge.client.", "net.fabricmc.fabric.api.client."];
+/// The skip reason of client classes: they are listed for the client-specialist, not translated by default.
+const CLIENT_REASON: &str = "client: port by hand with client-specialist";
 
 /// What kind of Horizon thing a class is, from its root superclass and interfaces.
 fn route(ci: &ClassInfo, has_subscribe: bool, is_mixin: bool) -> &'static str {
@@ -575,32 +583,48 @@ fn family_path(route: &str) -> Option<&'static str> {
 }
 
 /// The `//~ horizon` note above a method that overrides a vanilla method or listens to an event.
-fn hook_note(route: &str, mname: &str, annotations: &str, first_param_type: &str) -> (Option<String>, Option<String>) {
+fn hook_note(route: &str, mname: &str, annotations: &str, first_param_type: &str) -> (Option<String>, Option<String>, Vec<String>) {
     use crate::extras::{Answer, override_answer};
     if annotations.contains("SubscribeEvent") || annotations.contains("EventBusSubscriber") && !first_param_type.is_empty() {
         let e = first_param_type;
         let short = e.rsplit('.').next().unwrap_or(e);
         let hit = crate::hooks::all().find(|h| h.neoforge.split(',').any(|n| n == e || n.ends_with(&format!(".{e}")) || n == short || n.ends_with(&format!(".{short}"))));
         return match hit {
-            Some(h) => (Some(format!("hook `{}` ({}): {}", h.name, h.side, h.signature)), None),
-            None => (None, Some(format!("event:{e}"))),
+            Some(h) => (Some(format!("hook `{}` ({}): {}", h.name, h.side, h.signature)), None, vec![h.name.to_string()]),
+            None => (None, Some(format!("event:{e}")), vec![]),
         };
     }
     if let Some(p) = family_path(route) {
         match override_answer(p, mname) {
             Answer::Hook(names) => {
                 let sigs: Vec<String> = names.iter().map(|n| crate::hooks::get(n).map_or(n.to_string(), |h| format!("{} `{}`", h.owner, h.signature))).collect();
-                return (Some(format!("hook {}", sigs.join(" + "))), None);
+                return (Some(format!("hook {}", sigs.join(" + "))), None, names.iter().map(|n| n.to_string()).collect());
             }
-            Answer::Data(s) => return (Some(format!("data: {s}")), None),
+            Answer::Data(s) => return (Some(format!("data: {s}")), None, vec![]),
             Answer::None(_) => {}
         }
     }
-    (None, None)
+    (None, None, vec![])
+}
+
+/// A translated override or event listener, to be shown in the hook stub it answers (`src/lib.rs`).
+#[derive(Default, Clone)]
+pub struct Candidate {
+    pub hook: String,
+    pub class: String,
+    pub method: String,
+    /// The translated method (with its `//~ java:` lines still in; they are dropped when it is placed).
+    pub code: String,
+    pub stmts: usize,
+    pub stmts_ok: usize,
 }
 
 #[derive(Default)]
 pub struct ClassReport {
+    pub candidates: Vec<Candidate>,
+    /// The module file, and how many statements `--check` quarantined in it.
+    pub file: String,
+    pub quarantined: usize,
     pub fqn: String,
     pub route: String,
     pub package: String,
@@ -622,6 +646,9 @@ pub struct Summary {
     pub skipped_todos: usize,
     /// `--check`: what `cargo check --features ported` said and what was quarantined.
     pub check: Option<check::CheckReport>,
+    /// Translated overrides and listeners put into `src/lib.rs`'s stubs, and those without a stub there.
+    pub candidates_placed: usize,
+    pub candidates_unplaced: usize,
 }
 
 fn walk_java(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -654,6 +681,8 @@ pub struct Opts {
     pub include_skipped: bool,
     /// Run `cargo check --features ported` and quarantine what does not type-check (see `check.rs`).
     pub check: bool,
+    /// Translate the client classes too (drawing, screens): by default they are only listed in TRANSLATION.md.
+    pub include_client: bool,
 }
 
 pub fn run_with(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary, String> {
@@ -823,6 +852,13 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
             reasons[first[pi] + k] = r.clone();
         }
     }
+    if opts.include_client {
+        for r in reasons.iter_mut() {
+            if r.as_deref() == Some(CLIENT_REASON) {
+                *r = None;
+            }
+        }
+    }
     let mut skipped_list: Vec<(String, String, usize)> = vec![];
     for (pi, decls) in all_decls.iter().enumerate() {
         let Some(reason) = decls.first().and_then(|_| reasons[first[pi]].clone()) else { continue };
@@ -871,7 +907,7 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     index.host_methods = need;
 
     // ---- pass 2: emit
-    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors, skipped: 0, skipped_todos: 0, check: None };
+    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors, skipped: 0, skipped_todos: 0, check: None, candidates_placed: 0, candidates_unplaced: 0 };
     if !opts.include_skipped {
         summary.skipped = skipped_list.len();
         summary.skipped_todos = skipped_list.iter().map(|s| s.2).sum();
@@ -887,6 +923,7 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
         let mut body = String::new();
         let mut used: BTreeSet<usize> = BTreeSet::new();
         let this_module = index.classes[first[pi]].module.clone();
+        let first_report = reports.len();
         for (k, d) in decls.iter().enumerate() {
             let ci = &index.classes[first[pi] + k];
             let (code, rep, u, e) = emit_class(&map, &index, &p.file, &p.src, ci, d);
@@ -919,6 +956,9 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
         fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
         let header = format!("//! Translated from `{}` by horizon-mod-porter translate. Starting point: fix the `todo!`s, move code into the hooks it names.\n\n", p.path);
         fs::write(&path, format!("{header}{uses}\n{body}")).map_err(|e| format!("{}: {e}", path.display()))?;
+        for r in &mut reports[first_report..] {
+            r.file = path.to_string_lossy().into_owned();
+        }
         summary.files += 1;
         let parts: Vec<&str> = rel.split('/').collect();
         let mut prefix = String::new();
@@ -954,11 +994,124 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     )
     .map_err(|e| e.to_string())?;
     wire(dir)?;
+    (summary.candidates_placed, summary.candidates_unplaced) = place_candidates(dir, &reports)?;
     if opts.check {
         summary.check = Some(check::run(dir)?);
+        // `--check` turned statements into `todo!("quarantined: ...")`: count them per class.
+        for r in &mut reports {
+            r.quarantined = fs::read_to_string(&r.file).map_or(0, |t| t.matches("todo!(\"quarantined").count());
+        }
     }
     fs::write(dir.join("TRANSLATION.md"), report_md(&summary, &reports, &map, &skipped_list, opts.include_skipped)).map_err(|e| e.to_string())?;
     Ok(summary)
+}
+
+const CAND_BEGIN: &str = "//~ >>> translated candidate";
+const CAND_END: &str = "//~ <<< end candidate";
+
+/// `lib` without the candidate blocks an earlier `translate` placed (they are rewritten each run).
+fn strip_candidates(lib: &str) -> String {
+    let (mut out, mut inside) = (String::new(), false);
+    for l in lib.lines() {
+        let t = l.trim_start();
+        if t.starts_with(CAND_BEGIN) {
+            inside = true;
+        } else if inside && t.starts_with(CAND_END) {
+            inside = false;
+        } else if !inside {
+            out.push_str(l);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// `line` with the Java text of each `todo!("java: <call>; horizon: <hint>")` left out: the call is
+/// decompiled code and `src/lib.rs` is the mod's own source (the hint stays; the Java is in `out/`).
+pub fn without_java_text(line: &str) -> String {
+    const OPEN: &str = "todo!(\"java: ";
+    let (mut out, mut rest) = (String::new(), line);
+    while let Some(i) = rest.find(OPEN) {
+        out.push_str(&rest[..i]);
+        let body = &rest[i + OPEN.len()..];
+        // the end of the string literal: the first quote that is not escaped
+        let (mut end, mut esc) = (body.len(), false);
+        for (k, c) in body.char_indices() {
+            if esc {
+                esc = false;
+            } else if c == '\\' {
+                esc = true;
+            } else if c == '"' {
+                end = k;
+                break;
+            }
+        }
+        let hint = body[..end].split_once("; horizon: ").map_or("", |x| x.1);
+        out.push_str(&format!("todo!(\"java call left out; horizon: {hint}\""));
+        rest = &body[(end + 1).min(body.len())..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// One candidate as a block of `//~ ` lines (the decompiled `//~ java:` lines are left out: this goes
+/// into the mod's own source).
+fn candidate_block(c: &Candidate, indent: &str) -> String {
+    let mut o = format!(
+        "{indent}{CAND_BEGIN} for `{}` from `{}::{}` (reuse estimate: {} of {} statements mechanical, {} need work). Derived from the decompiled Java: delete this block once ported, never publish it.\n",
+        c.hook,
+        c.class,
+        c.method,
+        c.stmts_ok,
+        c.stmts,
+        c.stmts - c.stmts_ok.min(c.stmts)
+    );
+    for l in c.code.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("//~ java:") && !l.trim_start().starts_with("//~ horizon:")) {
+        o.push_str(&format!("{indent}//~ {}\n", without_java_text(l)));
+    }
+    o.push_str(&format!("{indent}{CAND_END}\n"));
+    o
+}
+
+/// Puts each translated override or listener into the commented stub of the hook it answers in
+/// `src/lib.rs` (the place a worker edits); candidates whose hook has no stub there go to the end.
+/// Returns (placed, unplaced).
+fn place_candidates(dir: &Path, reports: &[ClassReport]) -> Result<(usize, usize), String> {
+    let lib = dir.join("src/lib.rs");
+    let Ok(text) = fs::read_to_string(&lib) else { return Ok((0, 0)) };
+    let text = strip_candidates(&text);
+    let mut cands: Vec<&Candidate> = reports.iter().flat_map(|r| &r.candidates).collect();
+    cands.sort_by(|a, b| (&a.hook, &a.class, &a.method).cmp(&(&b.hook, &b.class, &b.method)));
+    let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+    let (mut placed, mut loose) = (0, vec![]);
+    for c in cands {
+        let needle = [format!("fn {}(", c.hook), format!("fn {}<", c.hook)];
+        let at = lines.iter().position(|l| l.trim_start().starts_with("//~ fn ") && needle.iter().any(|n| l.contains(n.as_str())));
+        match at {
+            Some(i) => {
+                let indent = " ".repeat(lines[i].len() - lines[i].trim_start().len());
+                let block: Vec<String> = candidate_block(c, &indent).lines().map(str::to_owned).collect();
+                // after the stub's own comment lines and any candidate already placed there
+                let mut k = i + 1;
+                while lines.get(k).is_some_and(|l| l.trim_start().starts_with("//~")) {
+                    k += 1;
+                }
+                lines.splice(k..k, block);
+                placed += 1;
+            }
+            None => loose.push(c),
+        }
+    }
+    let mut out = lines.join("\n");
+    out.push('\n');
+    if !loose.is_empty() {
+        out.push_str("\n// Translated overrides and listeners whose hook has no stub above: add the hook (`horizon-mod-porter api <name>`), then move the code.\n");
+        for c in &loose {
+            out.push_str(&candidate_block(c, ""));
+        }
+    }
+    fs::write(&lib, out).map_err(|e| format!("{}: {e}", lib.display()))?;
+    Ok((placed, loose.len()))
 }
 
 /// `[features] ported = []` in Cargo.toml and `mod ported;` behind it in src/lib.rs.
@@ -994,7 +1147,17 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
     o.push_str("## Totals\n\n| | |\n|---|---|\n");
     o.push_str(&format!("| classes | {} |\n| files (modules) | {} |\n| methods with a body | {} |\n| methods translated mechanically (no `todo!`) | {} ({}) |\n", s.classes, s.files, s.methods, s.mech_methods, pct(s.mech_methods, s.methods)));
     o.push_str(&format!("| statements | {} |\n| statements translated mechanically | {} ({}) |\n| Java lines in those statements | {} (mechanical {}) |\n", s.stats.stmts, s.stats.stmts_ok, pct(s.stats.stmts_ok, s.stats.stmts), s.stats.lines, pct(s.stats.lines_ok, s.stats.lines)));
-    o.push_str(&format!("| calls mapped through java-map.tsv ({} rows) | {mapped} |\n| `todo!` count | {todo} |\n| files with parse errors | {} |\n\n", map.rows, s.parse_errors));
+    o.push_str(&format!("| calls mapped through java-map.tsv ({} rows) | {mapped} |\n| `todo!` count | {todo} |\n| files with parse errors | {} |\n", map.rows, s.parse_errors));
+    let quarantined: usize = reps.iter().map(|r| r.quarantined).sum();
+    let reusable = s.stats.stmts_ok.saturating_sub(quarantined);
+    o.push_str(&format!(
+        "| **reuse estimate** (statements usable as they are, server-logic classes) | {reusable} of {} ({}): {} need work (`todo!`), {quarantined} quarantined by `--check` |\n| translated overrides and listeners placed as commented candidates in `src/lib.rs` | {} ({} without a stub there, at the end of the file) |\n\n",
+        s.stats.stmts,
+        pct(reusable, s.stats.stmts),
+        s.stats.stmts - s.stats.stmts_ok.min(s.stats.stmts),
+        s.candidates_placed,
+        s.candidates_unplaced
+    ));
     let ranked = |m: &BTreeMap<String, usize>, n: usize| {
         let mut v: Vec<_> = m.iter().collect();
         v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
@@ -1040,6 +1203,16 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
             }
         }
     }
+    let client: Vec<&(String, String, usize)> = skipped.iter().filter(|x| x.1 == CLIENT_REASON).collect();
+    if !client.is_empty() && !included {
+        o.push_str(&format!(
+            "\n## Client classes: port by hand with client-specialist\n\nThese {} classes draw, open screens or read keys. Horizon draws differently (no `RenderSystem` or `BufferBuilder`; see `api-map.md`, the `client-specialist` role and `cookbook.md`), so a mechanical translation would be mostly `todo!`s: they are **not** translated unless you pass `--include-client`. Hand them to the `client-specialist` with their Java.\n\n| class | `todo!`s a translation would hold |\n|---|---|\n",
+            client.len()
+        ));
+        for (fqn, _, todos) in &client {
+            o.push_str(&format!("| `{fqn}` | {todos} |\n"));
+        }
+    }
     if !skipped.is_empty() {
         let mut by: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
         for (fqn, reason, todos) in skipped {
@@ -1060,7 +1233,7 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
             o.push_str(&format!("| {reason} | `{pkg}` | {c} | {t} |\n"));
         }
     }
-    o.push_str("\n## By class\n\n| class | route | methods | mechanical | statements ok | mapped | todo! | top unmapped |\n|---|---|---|---|---|---|---|---|\n");
+    o.push_str("\n## By class\n\n`reuse estimate` = statements usable as they are / all statements: the rest hold a `todo!` (unmapped call) or were quarantined by `--check`.\n\n| class | route | methods | mechanical | statements ok | reuse estimate | mapped | todo! | top unmapped |\n|---|---|---|---|---|---|---|---|---|\n");
     let mut sorted: Vec<&ClassReport> = reps.iter().collect();
     sorted.sort_by(|a, b| a.fqn.cmp(&b.fqn));
     for r in sorted {
@@ -1068,13 +1241,21 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
         top.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
         let mut top: Vec<String> = top.iter().take(3).map(|(k, v)| format!("`{k}` {v}")).collect();
         top.extend(r.unmapped_events.iter().map(|e| format!("`{e}`")));
+        let reuse = format!(
+            "{}/{}: {} todo, {} quarantined",
+            r.stats.stmts_ok.saturating_sub(r.quarantined),
+            r.stats.stmts,
+            r.stats.stmts - r.stats.stmts_ok.min(r.stats.stmts),
+            r.quarantined
+        );
         o.push_str(&format!(
-            "| `{}` | {} | {} | {} | {} | {} | {} | {} |\n",
+            "| `{}` | {} | {} | {} | {} | {} | {} | {} | {} |\n",
             r.fqn,
             r.route,
             r.methods,
             r.mech_methods,
             pct(r.stats.stmts_ok, r.stats.stmts),
+            reuse,
             r.stats.mapped.values().sum::<usize>(),
             r.stats.todo_total(),
             top.join(", ")
@@ -1223,7 +1404,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     None
                 };
                 let e0 = edges_acc.len();
-                let ((s, miss), mst) = with_ctx!(st_method, is_ctor, |c| {
+                let ((s, miss, hnames), mst) = with_ctx!(st_method, is_ctor, |c| {
                     c.erased.extend(type_params(src, *m));
                     c.takes_host = !is_ctor && index.host_methods.contains(&(jname.to_string(), nparams));
                     let ps = params_of(&mut c, m.child_by_field_name("parameters"));
@@ -1258,7 +1439,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     }
                     // the override / listener note
                     let first_p = m.child_by_field_name("parameters").and_then(|p| kids(p).first().and_then(|f| f.child_by_field_name("type"))).map(|x| t(x).to_string()).unwrap_or_default();
-                    let (note, miss) = if is_ctor { (None, None) } else { hook_note(rt, jname, md, &first_p) };
+                    let (note, miss, hnames) = if is_ctor { (None, None, vec![]) } else { hook_note(rt, jname, md, &first_p) };
                     let mut s = String::new();
                     if let Some(nt) = note {
                         s.push_str(&format!("    //~ horizon: {nt}\n"));
@@ -1288,7 +1469,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     } else {
                         s.push_str(&format!("    {sig} {body_code}\n"));
                     }
-                    (s, miss)
+                    (s, miss, hnames)
                 });
                 let ok = mst.todo_total() == 0;
                 index.host_graph.borrow_mut().push(((jname.to_string(), nparams), mentions_host(&s), edges_acc[e0..].to_vec()));
@@ -1303,6 +1484,11 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     trait_impls.entry(i).or_default().push_str(&s.replacen("pub fn", "fn", 1));
                 } else {
                     target.push_str(&s);
+                }
+                if body.is_some() && !is_ctor {
+                    for h in &hnames {
+                        rep.candidates.push(Candidate { hook: h.clone(), class: ci.fqn.clone(), method: jname.to_string(), code: s.clone(), stmts: mst.stmts, stmts_ok: mst.stmts_ok });
+                    }
                 }
                 stats.merge(&mst);
                 if body.is_some() {

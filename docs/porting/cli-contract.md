@@ -8,12 +8,13 @@ This page describes what the CLI **does today** (`src/kitcli.rs`, `src/script.rs
 | Command | Behaviour |
 |---|---|
 | `horizon-mod-porter api <query> [--horizon-src DIR]` | **The authoritative signature lookup.** Reads the CURRENT Horizon checkout (`HORIZON_SRC`, `--horizon-src`, or a `horizon-src` beside the project): the vocabulary source (`crates/horizon-mod-vocab/src`: hooks, host methods, Part methods, types), the compiled `mod_api_generated.rs` (exact trait methods and event structs) when it is newer than the sources, and `horizon-core`/`horizon-mod-api` for types such as `BlockPos`, `Compound`, `Direction`. The query is a name (`animate_tick`, `LevelRef`, `ClipHit`), `Owner::name` (`BlockPart::use_on`; `Owner::` lists an owner's items), or a NeoForge name (`addHitEffects`); case and underscores do not matter. Each hit prints kind, owner, `file:line`, the `#[hook]` side/scope/NeoForge label, the doc comment and the signature (a struct or enum with its fields). The first line names the checkout rev. A type's methods may live on a trait it implements (`LevelRef::block_state` is `LevelHost::block_state`): query the bare name. `api-map.md` and `host-methods.md` are generated from the pinned rev and say which hook answers a Java name; use `api` to confirm any signature before coding. |
+| `horizon-mod-porter convert <input> [--decompile] [--translate] [--out DIR]` | Besides the crate (see AGENTS.md): writes `<out>/.gitignore` (`/.target/`, `*/target/`, `*/decompiled/`, `*/src/ported/`, `*/.cargo/`...) so a `git add -A` in a project that keeps `out/` never swallows the shared build folder (existing lines are kept, missing ones added), and, when a `horizon-src` checkout is found (beside the project, `--horizon-src` of the kit commands, `HORIZON_SRC`), an uncommitted `<crate>/.cargo/config.toml` that patches `horizon-mod-api` to that checkout, so `cargo check` and `cargo test` in the crate build against the same Horizon the kit's runner uses (the crate's `.gitignore` lists it; it is never packed). |
 | `horizon-mod-porter warm [<crate>] [--release\|--fast]` | Pre-builds Horizon (the runner's dependencies) in the shared target folder, without the mod, so the first `build` of every mod only compiles the mod. Without a crate it uses the first `out/*/horizon-mod.toml` folder. Log: `<crate>/target/kit/test/warm.log`. |
-| `horizon-mod-porter translate <crate> [--force] [--include-skipped] [--check] [--map FILE]` | Pre-translates `<crate>/decompiled/` into `<crate>/src/ported/` (cargo feature `ported`) and writes `<crate>/TRANSLATION.md`. Refuses to touch an existing `src/ported/` without `--force` (then it is kept as `src/ported.orig-N/`). `convert --decompile --translate` does it right after the conversion. Library, tutorial, datagen and compat classes are skipped (`--include-skipped` forces them; see `docs/porting/translate.md`); `--check` runs `cargo check --features ported` and replaces each statement that fails with a `todo!("quarantined: ...")`. Mapping table: `docs/porting/java-map.tsv`, plus `<crate>/java-map.tsv` and each `--map FILE` (later rows win). |
+| `horizon-mod-porter translate <crate> [--force] [--include-skipped] [--include-client] [--check] [--map FILE]` | Pre-translates `<crate>/decompiled/` into `<crate>/src/ported/` (cargo feature `ported`) and writes `<crate>/TRANSLATION.md`. Refuses to touch an existing `src/ported/` without `--force` (then it is kept as `src/ported.orig-N/`). `convert --decompile --translate` does it right after the conversion. Library, tutorial, datagen, compat and **client** classes (renderers, screens, anything importing `net.minecraft.client`) are skipped (`--include-skipped` forces them, `--include-client` only the client ones; see `docs/porting/translate.md`): the client classes are listed in TRANSLATION.md under "Client classes: port by hand with client-specialist". Each translated override or event listener is also placed as a commented candidate (`//~ >>> translated candidate ... <<<`, without the decompiled lines) inside the hook stub it answers in `src/lib.rs`, with a reuse estimate (statements mechanical / all, todo, quarantined); `--check` runs `cargo check --features ported` and replaces each statement that fails with a `todo!("quarantined: ...")`. Mapping table: `docs/porting/java-map.tsv`, plus `<crate>/java-map.tsv` and each `--map FILE` (later rows win). |
 | `horizon-mod-porter build <crate> [--release\|--fast]` | Builds the crate's runner and assembles the package (default profile: debug) in the one shared target folder (below). Cold: ~6 min (15 on a busy machine) the first time anywhere, 20-45 s afterwards; a line says so up front. For a fast API-fixing loop use `cargo check` in the crate (about 3 s) and build only to run a scenario. Do not edit the crate while it builds: cargo restarts the runner build (a mid-build edit cost a benchmark 4 min 40 s). Log: `<crate>/target/kit/test/build-runner.log`. Exit 0 only when it builds. |
 | `horizon-mod-porter server <crate> [script]` | Starts the packaged dedicated server (`<crate>/target/kit/test/server`), waits until it is ready, runs the script, prints every answer, stops with a plain `stop`. Exit 1 when an `@expect` or `@reject` fails, a log line is flagged (error, exception, missing asset...), or the server does not stop cleanly (crash reports). Log: `<crate>/target/kit/test/server.log`. |
 | `horizon-mod-porter client <crate> [script] [--shots DIR]` | Launches an offscreen client through `horizon-ctl`, runs the script (default: `@wait 2`, `@shot start`), checks every screenshot for missing textures, prints their paths. Screenshots: `<crate>/verify/screenshots/<name>.png` (`--shots DIR` to move them). Log: `<crate>/target/kit/test/client.log`. Exit 1 on a failed step, a flagged screenshot or log line. |
-| `horizon-mod-porter verify <crate> [--release\|--fast] [--no-client] [--skip-tests] [--ignore TEXT]` | **Builds the debug profile, exactly like `build`** (so a green `build` is reused: no rebuild); `--release` is opt-in (cold ~15 min) and prints a note up front. Runs the crate's `cargo test` (`target/kit/test/cargo-test.log`), a smoke server and client scenario, then every `<crate>/scenarios/*.server` and `*.client`; writes `<crate>/VERIFY.md` (one check per line with status, time, evidence) and exits non-zero on any failure. `--ignore TEXT` suppresses log lines containing TEXT, on top of the built-in list (`logscan::DEFAULT_IGNORE`: the harmless `No key layers in MapLike[{}]` error the kit's flat default world logs on every boot). |
+| `horizon-mod-porter verify <crate> [--release\|--fast] [--no-client] [--skip-tests] [--ignore TEXT]` | **Builds the debug profile, exactly like `build`** (so a green `build` is reused: no rebuild); `--release` is opt-in (cold ~15 min) and prints a note up front. Runs the crate's `cargo test` in the shared target folder, so Horizon is not rebuilt (`target/kit/test/cargo-test.log`), a smoke server and client scenario, then every `<crate>/scenarios/*.server` and `*.client`; writes `<crate>/VERIFY.md` (one check per line with status, time, evidence) and exits non-zero on any failure. `--ignore TEXT` suppresses log lines containing TEXT, on top of the built-in list (`logscan::DEFAULT_IGNORE`: the harmless `No key layers in MapLike[{}]` error the kit's flat default world logs on every boot). |
 | `horizon-mod-porter package <crate> [--pin COMMIT]` | Packs a copy of the crate without its kit folders (`decompiled/`, `src/ported/`, `src/ported.orig-*/`, `target/`, `verify/`, `scenarios/`, `.git`, `.cargo`, `java-source/`): they are never packed and never make the packer refuse. Packs the mod into `<crate>/target/horizon-mod/<id>.hmod` and reads it back with the package crate's own checks. `--pin COMMIT` (40 lowercase hex) replaces the `[native] horizon` commit and also unpacks the files to `target/horizon-mod/staged/<id>/`, a project folder for `horizon-launcher native-build`. |
 
 The script is a positional argument after the crate, or `--script FILE`. A relative path is tried under the crate folder first (`scenarios/u0.server` works from any directory), then as given.
@@ -41,7 +42,10 @@ setblock 3 -60 3 mymod:lantern     # a console command
 @reject-since "ERROR"              # server: this text must not appear in the output since the previous command
 @restart                           # server: stop (no save-all) and start again, to test persistence
 @shot lantern                      # client (also @screenshot): <shots dir>/lantern.png; the name is letters, digits, _ - .
-@click 200 120                     # client: a GUI pixel click
+@click 200 120                     # client: a GUI pixel click (GUI scale 3 at 1280x720 = 426x240 GUI pixels)
+@click-ui 600 400                  # client: the same, in screen pixels of the window
+@look-block 3 -60 3                # client: aim at the block's centre
+@bots 1 --goto 0.5,80,0.5          # server: a bot joins; @count TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N] counts entities in a box
 @key e                             # client: tap one key
 ```
 
@@ -56,7 +60,7 @@ setblock 3 -60 3 mymod:lantern     # a console command
 | `@seed N` | `level-seed` |
 | `@gamerule NAME VALUE` | `gamerule NAME VALUE` once the server is up; the old names `doMobSpawning`, `doDaylightCycle`, `doWeatherCycle` map to `spawn_mobs`, `advance_time`, `advance_weather` (26.x renamed game rules to snake case); a refused rule fails the scenario |
 | `@time day\|noon\|sunset\|night\|midnight\|sunrise\|TICKS` | `time set TICKS` (1000, 6000, 12000, 13000, 18000, 23000) |
-| `@property KEY VALUE` | any `server.properties` key (`spawn-animals`, `spawn-monsters`, `spawn-protection`, `view-distance`, `max-players`...) |
+| `@property KEY VALUE` | any `server.properties` key (`spawn-animals`, `spawn-monsters`, `spawn-protection`, `view-distance`, `max-players`, `white-list`...) |
 
 Natural-spawn recipe: `@world normal`, `@difficulty hard`, `@gamerule doMobSpawning true`, `@time midnight`. With any of `@world`, `@difficulty`, `@seed`, `@property` the test server's `server.properties` is rewritten from the kit defaults plus your keys; without them a hand-edited file is kept.
 
@@ -74,22 +78,43 @@ Natural-spawn recipe: `@world normal`, `@difficulty hard`, `@gamerule doMobSpawn
 
 Replies are JSON on stdout of `horizon-ctl`; the kit prints them and fails the step when a reply looks like a failure (`"ok":false`, `error`, `unknown`...). There is no `@expect` on a client script: assert by reading the printed replies (`entities 32 zombie` prints the entities as JSON), or run the same check on a server script.
 
-**Bots are not available yet** (the Horizon fix is in progress): `horizon-bots` is refused by any `side = "both"` mod and by the default whitelist, and a `server` scenario has **no player**, so nothing that needs one (natural spawns near a player, menus, rendering) can be proved there. **Prove spawns with a client scenario**: a creative single-player world, a controlled box, then count and compare:
+**Bots in a server scenario.** A natural spawn, a siege, a menu or anything else that needs a player on a `server` scenario uses Horizon's own bots (`horizon-bots`):
+
+| Directive | Effect |
+|---|---|
+| `@bots N [--goto X,Y,Z] [--behaviour stand\|goto\|...] [more horizon-bots flags]` | starts N bots against the test server (`--accept-server-mods`, so a `side = "both"` mod accepts them; flying bots, creative server) and waits until the server logged their joins (a bot that exits early is started again, up to 3 tries). Default behaviour `stand` (`goto` with `--goto`): they stay where the server puts them, use `tp`. They are stopped before the server is. `@restart` disconnects them (start them again). `horizon-mod-porter server <crate> script --bots N` is a first `@bots N`. |
+| `@count TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N\|<=N\|=N]` | counts the entities of TYPE (`minecraft:zombie` or `zombie`; a `#tag` is passed to the selector as written, but count by type to be sure: in the kit's own run `#minecraft:undead` counted 0 while 10 zombies stood in the box) in the block box (corners inclusive) with `execute if entity @e[...]` and prints the parseable line `COUNT type=minecraft:zombie box=X1,Y1,Z1..X2,Y2,Z2 n=3`; with a check the scenario fails when the count does not satisfy it. A following `@expect "n=3"` sees the line. The console answers `Test passed. Count: N` or `Test failed` (no match); the kit reads both. |
+
+Where `horizon-bots` comes from: with a local Horizon checkout the kit's runner crate has a second binary `porter-bots` (built by `build`, in the shared target folder, so there is nothing else to build); else `--horizon-bots EXE`, `HORIZON_BOTS`, `horizon_bots` in `horizon-porter.toml`, a build in the checkout (`target/*/horizon-bots`) or the PATH. The kit's `server.properties` has `white-list=false`, `force-gamemode=true` and `allow-flight=true`. Bot output is in `target/kit/test/bots.log`, its report in `bots.json`.
+
+`server.log` is written **while the scenario runs** (each line when it arrives), so another process can wait on it (`Done (`, `joined the game`). A native mod's `log::info!` / `warn!` lines are in it too: Horizon writes records of mod crates (target `mod_<id>`) only to the server's `logs/latest.log`, never to the console, so the kit follows that file and forwards those lines (`[12:00:00] [Server thread/INFO]: [mod_tm] text`) to `server.log`, to the scenario output and to `@expect` (the command's window also waits ~150 ms for them once a mod has logged).
+
+Spawn proof, one scenario (see the cookbook, "Prove a spawn with a bot"):
 
 ```
-# scenarios/spawn.client
-command gamerule spawn_mobs true
-command difficulty hard
-time 18000
-tp 0.5 80 0.5
-@wait 5
-entities 32 zombie        # before
-wait 600                  # 30 s of game time
-entities 32 zombie        # after: the new entries are the spawns; compare ids and positions in the replies
-@shot night
+@world normal
+@difficulty hard
+@gamerule doMobSpawning true
+@time midnight
+@bots 1 --goto 0.5,80,0.5
+@wait 60
+@count minecraft:zombie -40 60 -40 40 100 40 >=1
 ```
 
-Not supported: `@bots`, `@join`, `@hover`. Planners keep scenarios inside this list and mark the rest "manual".
+Large regions: `fill` and `blocks` over more than 32768 blocks (the server's limit per command) are split by the kit into boxes of at most 32768 blocks (`fill ... block [mode]` keeps its extra words; a `blocks` count is then printed per box).
+Without a bot, a `client` scenario (creative single-player world) also proves things: `summon`, `entities 32 zombie`, `wait 600`, `entities`, `@shot`.
+
+Client scenario directives (besides `@shot`, `@key`, `@wait`):
+
+| Directive | Effect |
+|---|---|
+| `@click X Y` (= `click-at X Y`) | **GUI pixels at the current GUI scale**: the window's pixels divided by the scale (a 1280x720 window has scale 3, so 426x240 GUI pixels; `ui`/`screen` bounds are in GUI pixels; a mod screen's click hook gets coordinates relative to the screen) |
+| `@click-ui X Y` | the same click given in **screen pixels** of the window; the driver divides by the GUI scale (auto scale: the largest whole number leaving 320x240 GUI pixels, 3 at 1280x720) |
+| `@look-block X Y Z` | aims at the block's centre (`look-at X+.5 Y+.5 Z+.5`), waits, aims again (retries) and prints `looking-at`; reliable for small blocks where `look-at block` says "no face visible" |
+| `@stage [Y]` (also `@world flat`) | the client cannot create a flat world: this puts a 33x33 stone stage at Y (default 200) with 8 blocks of air above it and the player on it, before the first step |
+| `give ITEM` then `select` | the kit waits 12 ticks between a `give` and the next `select` (the stack is not in the inventory for ~10 ticks) unless a `wait`/`@wait` already came |
+
+Not supported: `@join`, `@hover`. Planners keep scenarios inside this list and mark the rest "manual".
 
 **Content values.** A block declaration's `"sounds"` is the id of a block whose sound type to use (`"minecraft:oak_planks"`, not `"minecraft:wood"`). A bad content value crashes the server while it loads: the kit then prints the first error lines of the server log as the likely cause plus its last 40 lines (an early exit is detected within a second; it does not wait for the boot timeout).
 
@@ -103,9 +128,11 @@ For `build`, `server`, `client`, `verify`: a flag, then an environment variable,
 | a Horizon checkout to build against (default: a `horizon-src` beside the project or the working directory) | `--horizon-src DIR` | `HORIZON_SRC` | `horizon_src` |
 | `horizon-ctl` (default: `<horizon-src>/target/{fast,release,debug}`, then `PATH`) | `--horizon-ctl EXE` | `HORIZON_CTL` | `horizon_ctl` |
 
+| `horizon-bots` for `@bots` (default: `porter-bots` built into the shared target folder with a local checkout, else `<horizon-src>/target/*/horizon-bots`, else the PATH) | `--horizon-bots EXE` | `HORIZON_BOTS` | `horizon_bots` |
+
 | the ONE cargo target folder of every mod's runner (default `<out>/.target`, beside the crate folders) | `--target-dir DIR` | `HORIZON_PORTER_TARGET` | `target_dir` |
 
-All mods share that folder, so Horizon compiles once (first build ~6-15 min, then 20-45 s per mod); `warm` does the first build alone. Builds in one folder queue on cargo's lock: run one at a time. A second folder is a second cold build.
+The crate's own `cargo test` (run by `verify`) uses that folder too. All mods share it, so Horizon compiles once (first build ~6-15 min, then 20-45 s per mod); `warm` does the first build alone. Builds in one folder queue on cargo's lock: run one at a time. A second folder is a second cold build.
 
 `horizon-porter.toml` is looked up at `$HORIZON_PORTER_CONFIG`, the working directory, the project's ancestors, then `~/.horizon-mod-porter.toml`. `CARGO_BUILD_JOBS` is inherited by the cargo runs; `CARGO_TARGET_DIR` is not (use `--target-dir`).
 

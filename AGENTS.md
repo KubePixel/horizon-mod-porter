@@ -46,7 +46,7 @@ cargo run -- convert pack.mrpack --out out [--fetch]                 # a modpack
 cargo run -- convert mod.jar --decompile --out out                   # opt-in: Java into out/<modid>/decompiled/
 cargo run -- report mod.jar                                          # just the report, on stdout
 cargo run -- convert mod.jar --decompile --translate --out out     # plus the annotated pre-translation: out/<modid>/src/ported/ + TRANSLATION.md
-cargo run -- translate out/<modid> [--force] [--include-skipped] [--check] [--map extra.tsv]  # (re)translate decompiled/ (--force keeps the old src/ported as src.orig-N; --check type-checks and quarantines)
+cargo run -- translate out/<modid> [--force] [--include-skipped] [--include-client] [--check] [--map extra.tsv]  # (re)translate decompiled/ (--force keeps the old src/ported as src.orig-N; --check type-checks and quarantines)
 cargo run -- build out/<modid>                                       # build the crate (also: server, client, verify; see docs/porting/cli-contract.md)
 cargo run -- verify out/<modid>                                      # build + scenarios -> out/<modid>/VERIFY.md, non-zero exit on failure
 ```
@@ -135,7 +135,7 @@ Drawing is 0% without a screenshot; a unit is `done` only with tests plus its sc
   notice. Do not poll with `sleep` or `until` loops, and do not start the same build again while one runs.
 - One game client per machine at a time (ports, graphics memory); servers on distinct ports.
 
-Building against a local Horizon checkout: the commented `path` line in the crate's `Cargo.toml`, or
+Building against a local Horizon checkout: when a `horizon-src` sits beside the project, `convert` writes an uncommitted `.cargo/config.toml` into the crate (a `[patch]` of `horizon-mod-api` to that checkout, git-ignored, never packed) so `cargo check`/`cargo test` use the same Horizon the kit runs; `cargo test` through the kit uses the shared target folder (no second cold build). `convert` also writes `<out>/.gitignore` (`/.target/`, per-crate `target/`, `decompiled/`, `src/ported/`, `.cargo/`). Otherwise the commented `path` line in the crate's `Cargo.toml`, or
 `cargo check --config 'patch."https://github.com/KubePixel/horizon".horizon-mod-api.path="../horizon-src/crates/horizon-mod-api"'`.
 
 ### Headless, one command
