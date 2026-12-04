@@ -1405,8 +1405,10 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                 let _ = st;
                 fields = cfields.0;
                 let args: Vec<String> = cfields.1.iter().map(|nm| format!("{nm}: {}", fields.lines().find(|l| l.trim_start().starts_with(&format!("pub {nm}:"))).map(|l| l.split_once(": ").unwrap().1.trim_end_matches(',').to_string()).unwrap_or("JavaType".into()))).collect();
-                let acc: String = cfields.1.iter().map(|nm| format!("    pub fn {nm}(&self) -> {} {{ self.{nm}.clone() }}\n", fields.lines().find(|l| l.trim_start().starts_with(&format!("pub {nm}:"))).map(|l| l.split_once(": ").unwrap().1.trim_end_matches(',').to_string()).unwrap_or("JavaType".into()))).collect();
-                let declared = mem.iter().any(|m| m.kind() == "constructor_declaration" && m.child_by_field_name("parameters").map_or(0, |p| kids(p).len()) == cfields.1.len());
+                // a record may write its own accessor
+                let own_accessor = |nm: &String| mem.iter().any(|m| m.kind() == "method_declaration" && m.child_by_field_name("parameters").is_some_and(|p| kids(p).is_empty()) && m.child_by_field_name("name").is_some_and(|x| rust_ident(&snake(t(x))) == *nm));
+                let acc: String = cfields.1.iter().filter(|nm| !own_accessor(nm)).map(|nm| format!("    pub fn {nm}(&self) -> {} {{ self.{nm}.clone() }}\n", fields.lines().find(|l| l.trim_start().starts_with(&format!("pub {nm}:"))).map(|l| l.split_once(": ").unwrap().1.trim_end_matches(',').to_string()).unwrap_or("JavaType".into()))).collect();
+                let declared = mem.iter().any(|m| m.kind() == "compact_constructor_declaration" || m.kind() == "constructor_declaration" && m.child_by_field_name("parameters").map_or(0, |p| kids(p).len()) == cfields.1.len());
                 let canonical = if declared { String::new() } else { format!("    pub fn new({}) -> Self {{ Self {{ {} }} }}\n", args.join(", "), cfields.1.join(", ")) };
                 inst.push_str(&format!("{canonical}{acc}"));
             }

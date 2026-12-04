@@ -153,6 +153,20 @@ fn stmt_span(lines: &[String], e: usize, lo: usize) -> (usize, usize) {
             _ => break,
         }
     }
+    let (s, mut end) = block_end(lines, s);
+    // an `if` goes on through its `else` branches (each on a line of its own after the closing brace)
+    loop {
+        let next = (end + 1..lines.len()).find(|&i| is_code(&lines[i]));
+        match next {
+            Some(n) if lines[n].trim_start().starts_with("else") && n > s => end = block_end(lines, n).1,
+            _ => break,
+        }
+    }
+    (s, end.max(e))
+}
+
+/// The lines from `s` to where the statement or block that starts there closes.
+fn block_end(lines: &[String], s: usize) -> (usize, usize) {
     let mut d = 0;
     let first_closes = lines[s].trim_start().starts_with('}');
     for (t, line) in lines.iter().enumerate().skip(s) {
@@ -169,7 +183,7 @@ fn stmt_span(lines: &[String], e: usize, lo: usize) -> (usize, usize) {
             return (s, t);
         }
     }
-    (s, e)
+    (s, s)
 }
 
 fn todo_text(code: &str, msg: &str) -> String {
@@ -224,6 +238,14 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
         return Some((1, 0, e.line, e.line));
     }
     let (ms, me) = method_of(lines, e.line)?;
+    // an arm that is already a todo and still fails: the pattern or the scrutinee is wrong, the whole match goes
+    if l.contains("=> todo!(\"quarantined") {
+        let pad = indent(&l);
+        if let Some(k) = (ms + 1..e.line).rev().find(|&k| is_code(&lines[k]) && indent(&lines[k]) < pad && (lines[k].trim_start().starts_with("match ") || lines[k].contains("= match "))) {
+            let e2 = Err1 { file: String::new(), line: k, code: e.code.clone(), msg: e.msg.clone() };
+            return quarantine(lines, &e2);
+        }
+    }
     // an `else if` condition keeps its block
     let tl = l.trim_start();
     if tl.starts_with("} else if ") && l.trim_end().ends_with('{') && e.line > ms {
@@ -236,7 +258,9 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
     }
     if e.line == ms {
         // the signature (or a one-line method): a one-liner keeps its signature, others become comments
+        let duplicate = matches!(e.code.as_str(), "E0592" | "E0428");
         if lines[ms].trim_end().ends_with('}')
+            && !duplicate
             && ms == me
             && let (Some(a), Some(_)) = (l.find(" { "), l.rfind(" }"))
         {

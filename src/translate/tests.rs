@@ -336,6 +336,11 @@ fn check_handles_impl_headers_recursive_structs_and_lambda_blocks() {
     let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
     quarantine_text(&mut lines, 5, "E0308", "x").unwrap();
     assert!(lines[5].starts_with("        else if todo!(") && lines[5].ends_with('{') && lines[6].contains("d();"), "{lines:#?}");
+    // an `if` whose header fails takes its `else` branches with it
+    let src = "impl X {\n    pub fn f(&mut self) {\n        if a {\n            b();\n        }\n        //~ java: else if c\n        else if c {\n            d();\n        } else {\n            e();\n        }\n        g();\n    }\n}\n";
+    let mut lines: Vec<String> = src.lines().map(str::to_string).collect();
+    quarantine_text(&mut lines, 2, "E0308", "x").unwrap();
+    assert!(!lines.iter().any(|l| l.contains("d();") || l.contains("e();") || l.contains("else")) && lines.iter().any(|l| l.contains("g();")), "{lines:#?}");
     // a lambda block closes at column 0 in older output: it is not the end of the method
     let src = "impl X {\n    pub fn f(&mut self) {\n        run(|x| {\n    foo(x);\n}));\n        bar();\n    }\n}\n";
     let mut lines: Vec<String> = src.lines().map(str::to_string).collect();

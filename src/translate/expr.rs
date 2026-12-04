@@ -1561,7 +1561,10 @@ impl<'a> Ctx<'a> {
                 for c in kids(*l) {
                     if c.kind() == "identifier" {
                         match enum_idx {
-                            Some(i) => pats.push(format!("{}::{}", self.idx.classes[i].rust, self.t(c))),
+                            Some(i) => {
+                                self.used.borrow_mut().insert(i);
+                                pats.push(format!("{}::{}", self.idx.classes[i].rust, self.t(c)))
+                            }
                             None => return self.todo("switch", text, "switch on a type this translator cannot resolve"),
                         }
                     } else if matches!(c.kind(), "pattern" | "type_pattern" | "record_pattern") {
@@ -1621,7 +1624,8 @@ impl<'a> Ctx<'a> {
         if !has_default && !(as_expr && enum_idx.is_some()) {
             arms.push_str("        _ => {}\n");
         }
-        Ex { code: format!("match {} {{\n{arms}    }}", sel.code), ..Default::default() }
+        let scrutinee = if sel.ty.is_string() { format!("{}.as_str()", atom(&sel.code)) } else { sel.code.clone() };
+        Ex { code: format!("match {scrutinee} {{\n{arms}    }}"), ..Default::default() }
     }
 }
 

@@ -66,4 +66,7 @@ Runs `cargo check --features ported` on the crate and replaces every statement w
 error becomes `//~ quarantined` comments), then checks again until the crate is clean (at most 30 rounds). The
 `Type-check` section of `TRANSLATION.md` has the first-round error count and what was quarantined; search `quarantined`
 in `src/ported/`. Needs `cargo` and the crate's dependencies. `HMP_CHECK_LOG=1` prints each first-round error with the
-generated line, to find the next translation fix.
+generated line, to find the next translation fix. `--check-only` runs just the check loop on a crate that is already
+translated. rustc reports in phases (resolution and item errors first, then bodies), so a big crate shows its errors in
+waves: the first-round count is a lower bound of what quarantining ends up replacing, and the `Type-check` section counts
+every statement replaced in all rounds.
