@@ -8,7 +8,7 @@ run in parallel, or a Mixin routing table is needed.
 
 ## Inputs
 - `out/<modid>/PORTING.md` (what `convert` found), the Java source the user gave (`--source`) or `out/<modid>/decompiled/`.
-  Nothing else: never fetch or guess third-party code. **Prefer official source:** when the licence is open and the metadata names a repository, the user can run
+  Nothing else: never fetch or guess third-party code. A jar alone is ported from `decompiled/` (the default of the workflow, any licence). **Prefer official source:** when the licence is open and the metadata names a repository, the user can run
   `convert --fetch-source` (-> `out/<modid>/source/`, recorded in PORTING.md); plan from that instead of `decompiled/` (Parchment names are applied to decompiled code, but source is better).
 - `docs/porting/api-map.md`, `cookbook.md`, `pitfalls.md` in the porter repository.
 - `out/<modid>/TRANSLATION.md` and `src/ported/` when `translate` ran (decompiled input): totals, the ranked unmapped-API list, and a package and a class table.

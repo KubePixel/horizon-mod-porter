@@ -90,7 +90,7 @@ horizon-mod-porter convert mymod.jar --source ~/code/mymod/src/main/java --out p
 horizon-mod-porter convert mymod.jar --source mymod-src.zip            # a zip of your source works too
 horizon-mod-porter convert mods.zip --source ~/code/sources --out ports # <sources>/<modid>/ per mod
 horizon-mod-porter convert pack.mrpack --out ports --fetch
-horizon-mod-porter convert mymod.jar --decompile                        # opt-in, see the Disclaimer
+horizon-mod-porter convert mymod.jar --decompile                        # see the Disclaimer (the AI workflow runs this by default without --source)
 horizon-mod-porter report mymod.jar                                     # only the report, on stdout
 horizon-mod-porter convert mymod.jar --decompile --translate           # plus an annotated Rust pre-translation of the Java
 horizon-mod-porter translate out/mymod [--check]                       # translate an already decompiled crate (again: --force; --check quarantines what does not type-check)

@@ -29,7 +29,7 @@ Code map:
 | `src/hooks.rs`, `src/hooks.tsv` | Hook signatures (snapshot) and the hook catalog's answer per NeoForge name |
 | `src/generate.rs` | The generated `Cargo.toml`, `horizon-mod.toml`, `src/lib.rs`, `src/content.rs` |
 | `src/porting.rs` | `PORTING.md` and the multi-mod summary |
-| `src/decompile.rs` | Opt-in `--decompile` with Vineflower (download, hash check, cache) |
+| `src/decompile.rs` | `--decompile` with Vineflower (download, hash check, cache); the default of the agent workflow when there is no source |
 | `src/net.rs` | Bounded, hash-checked, cached downloads (user cache folder) |
 | `src/mappings.rs`, `src/remap.rs` | Remapping old jars to Mojang names before everything else: Mojang's official mappings, MCPConfig (SRG) or Fabric intermediary, composed in memory and applied by AutoRenamingTool / tiny-remapper run as `java -jar` (jar into `<out>/.remapped/`) |
 | `src/parchment.rs` | Parchment parameter names and javadoc applied to decompiled Mojang-named code (tree-sitter, matched by method name and parameter types) |
@@ -47,7 +47,7 @@ cargo run -- convert path/to/mod.jar --out out                      # -> out/<mo
 cargo run -- convert mod.jar --source path/to/java/src --out out     # with the author's source
 cargo run -- convert mods.zip --out out                              # every jar inside -> out/<modid>/, plus out/PORTING.md
 cargo run -- convert pack.mrpack --out out [--fetch]                 # a modpack; --fetch downloads listed jars (Modrinth)
-cargo run -- convert mod.jar --decompile --out out                   # opt-in: Java into out/<modid>/decompiled/
+cargo run -- convert mod.jar --decompile --out out                   # Java into out/<modid>/decompiled/ (the agent workflow's default without --source)
 cargo run -- convert mod.jar --fetch-source --out out                # opt-in: official source into out/<modid>/source/ (open licence; --allow-licence for unknown)
 cargo run -- convert mod.jar --decompile [--no-parchment] [--no-remap]   # Mojang names first (SRG/intermediary jars are remapped), Parchment names in decompiled/
 cargo run -- report mod.jar [--no-remap]                             # just the report, on stdout
@@ -71,8 +71,10 @@ setup allows). **One source of truth for each role:** `.agents/roles/*.md` (core
 `docs/porting/` (`api-map.md` Java to Horizon, `cookbook.md` recipes, `pitfalls.md` traps seen in real ports, `host-methods.md`,
 `cli-contract.md` for what `build|server|client|verify` do, `libraries.md` for libraries already ported).
 
-1. **Convert.** `horizon-mod-porter convert <mod.jar> --source <java source> --out out` (add `--decompile` only if the user asks for it and
-   has no source). The crate is `out/<modid>/`. Read `out/<modid>/PORTING.md`: identity, carried content, every referenced loader API with
+1. **Convert.** A jar alone is enough: `horizon-mod-porter convert <mod.jar> --decompile --translate --out out` is the **default** when the user gives no
+   `--source` (whatever the mod's licence: conversion, decompiling, remapping, translating, building, verifying and packing are never gated on it; the notice informs and the user
+   is responsible). With the author's source: `convert <mod.jar> --source <java source> --out out`. With `--fetch-source` the official source is used when the licence allows it
+   (open licence, GitHub), else it falls back to decompiling. The crate is `out/<modid>/`. Read `out/<modid>/PORTING.md`: identity, carried content, every referenced loader API with
    its Horizon answer, block declarations to check (marked guesses), recipe types, `c:` tags, Mixins and overrides, missing parts, checklist.
    **Pre-translate** (when the Java is `decompiled/`; add `--translate` to `convert --decompile`, or run `horizon-mod-porter translate out/<modid>`).
    Every class gets a Rust module `out/<modid>/src/ported/<package>/<class>.rs` (feature `ported`, off until you enable it module by module) with
@@ -157,8 +159,9 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
 ## Rules
 
 - Port only from the source the user provides (`--source`), from `source/` when the user ran
-  `--fetch-source` (official repository, open licence only; never ARR), or from `decompiled/` when the user ran
-  `--decompile`. Never fetch, read or guess a third party's code otherwise. Prefer official source over decompiled code.
+  `--fetch-source` (official repository; only this download is licence-gated: open licence, `--allow-licence` for unknown, never ARR; refused or none, decompile instead),
+  or from `decompiled/` (the default for a jar alone, any licence). Never fetch, read or guess a third party's code otherwise. Prefer official source over decompiled code.
+  Never commit or publish decompiled code; `package` of a mod whose licence is not open warns that distributing the `.hmod` needs the author's permission, and still packs.
 - Never commit or publish `decompiled/` (the generated `.gitignore` excludes it). Decompiled code is the
   mod author's work; the user is responsible for having the right to use it (see `PORTING.md`).
 - Keep the behaviour: a port does what the original does, numbers and edge cases included. When Horizon

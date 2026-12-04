@@ -34,11 +34,6 @@ fn compile(dir: &Path, files: &[(String, String)]) -> PathBuf {
     classes
 }
 
-fn stub(name: &str, simple: &str) -> (String, String) {
-    let (pkg, _) = name.rsplit_once('/').unwrap();
-    (format!("{name}.java"), format!("package {};\npublic class {simple} {{}}\n", pkg.replace('/', ".")))
-}
-
 fn srg_jar(dir: &Path) -> PathBuf {
     // `ty` keeps vanilla names but the stubs live in package net.minecraft: the descriptors must be
     // the real ones, so the fixture's types are declared under their real packages instead.

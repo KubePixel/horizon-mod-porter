@@ -114,17 +114,119 @@ fn srg_mappings(mc: &str) -> Result<(Vec<mappings::SrgClass>, String), String> {
     Ok((mappings::parse_tsrg2(&net::zip_text(&zip, "config/joined.tsrg")?), format!("MCPConfig {ver}")))
 }
 
-fn members_of(jar: &Path) -> Result<Vec<mappings::Member>, String> {
+/// What the jar's classes declare and reference.
+#[derive(Default)]
+struct Scan {
+    members: Vec<mappings::Member>,
+    /// Classes the jar owns.
+    own: std::collections::BTreeSet<String>,
+}
+
+fn scan_jar(jar: &Path) -> Result<Scan, String> {
     let mut zip = archive::open(jar)?;
     let mut budget = Budget::archive();
-    let mut out = Vec::new();
+    let mut out = Scan::default();
     for name in archive::names(&zip)? {
         if name.ends_with(".class") && archive::safe_name(&name) {
             let bytes = archive::read(&mut zip, &name, &mut budget, 64 << 20)?;
-            out.extend(mappings::class_members(&bytes).unwrap_or_default());
+            out.members.extend(mappings::class_members(&bytes).unwrap_or_default());
+            if let Some(c) = crate::classfile::parse(&bytes) {
+                out.own.insert(c.name);
+            }
         }
     }
     Ok(out)
+}
+
+/// A class file with no code: `name extends Object` with the given native methods and fields.
+fn stub_class(name: &str, members: &[(String, Option<String>)]) -> Vec<u8> {
+    let mut cp: Vec<u8> = Vec::new();
+    let mut n = 1u16;
+    let mut idx = std::collections::HashMap::new();
+    let mut utf = |s: &str, cp: &mut Vec<u8>, n: &mut u16| -> u16 {
+        *idx.entry(s.to_owned()).or_insert_with(|| {
+            cp.push(1);
+            cp.extend((s.len() as u16).to_be_bytes());
+            cp.extend(s.as_bytes());
+            *n += 1;
+            *n - 1
+        })
+    };
+    let this_u = utf(name, &mut cp, &mut n);
+    let obj_u = utf("java/lang/Object", &mut cp, &mut n);
+    let class = |u: u16, cp: &mut Vec<u8>, n: &mut u16| {
+        cp.push(7);
+        cp.extend(u.to_be_bytes());
+        *n += 1;
+        *n - 1
+    };
+    let this_c = class(this_u, &mut cp, &mut n);
+    let super_c = class(obj_u, &mut cp, &mut n);
+    let obj_desc = utf("Ljava/lang/Object;", &mut cp, &mut n);
+    let (mut fields, mut methods) = (vec![], vec![]);
+    for (m, desc) in members {
+        let mu = utf(m, &mut cp, &mut n);
+        match desc {
+            Some(d) => methods.push((mu, utf(d, &mut cp, &mut n))),
+            None => fields.push((mu, obj_desc)),
+        }
+    }
+    let mut out = vec![0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 52];
+    out.extend(n.to_be_bytes());
+    out.extend(cp);
+    for v in [0x0021u16, this_c, super_c, 0, fields.len() as u16] {
+        out.extend(v.to_be_bytes());
+    }
+    for (a, b) in &fields {
+        for v in [0x0001u16, *a, *b, 0] {
+            out.extend(v.to_be_bytes());
+        }
+    }
+    out.extend((methods.len() as u16).to_be_bytes());
+    for (a, b) in &methods {
+        for v in [0x0101u16, *a, *b, 0] {
+            out.extend(v.to_be_bytes());
+        }
+    }
+    out.extend(0u16.to_be_bytes());
+    out
+}
+
+type Stubs = Vec<(String, Vec<(String, Option<String>)>)>;
+
+/// The classes of a mapping text with their members, for stubs. TSRG: `A A` / `\tname desc moj` /
+/// `\tname moj`; tiny v2: `c A moj` / `\tm\tdesc\tname\tmoj` / `\tf\tdesc\tname\tmoj`.
+fn stubs_of(text: &str, tiny: bool) -> Stubs {
+    let mut out: Stubs = vec![];
+    for l in text.lines().skip(usize::from(tiny)) {
+        if let Some(m) = l.strip_prefix('\t') {
+            let p: Vec<&str> = m.split(if tiny { '\t' } else { ' ' }).collect();
+            let Some((_, v)) = out.last_mut() else { continue };
+            match (tiny, p.as_slice()) {
+                (true, ["m", desc, name, _]) | (false, [name, desc, _]) if desc.starts_with('(') => {
+                    v.push((name.to_string(), Some(desc.to_string())))
+                }
+                (true, ["f", _, name, _]) | (false, [name, _]) => v.push((name.to_string(), None)),
+                _ => {}
+            }
+        } else if let Some(n) = l.split(if tiny { '\t' } else { ' ' }).nth(usize::from(tiny)) {
+            out.push((n.to_owned(), vec![]));
+        }
+    }
+    out
+}
+
+/// A library jar of code-less stubs for every class the mapping names that the jar does not own:
+/// the remappers look up every class they map, and the Minecraft jar is not at hand.
+fn stub_jar(classes: Stubs, scan: &Scan, to: &Path) -> Result<(), String> {
+    use std::io::Write;
+    let mut w = zip::ZipWriter::new(fs::File::create(to).map_err(|e| e.to_string())?);
+    for (name, members) in classes.into_iter().filter(|(n, _)| !scan.own.contains(n)) {
+        w.start_file(format!("{name}.class"), zip::write::SimpleFileOptions::default()).map_err(|e| e.to_string())?;
+        w.write_all(&stub_class(&name, &members)).map_err(|e| e.to_string())?;
+    }
+    w.finish().map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 fn java(args: &[&std::ffi::OsStr]) -> Result<(), String> {
@@ -146,7 +248,7 @@ fn java(args: &[&std::ffi::OsStr]) -> Result<(), String> {
 /// Remaps `jar` to Mojang names into `out_jar`, for `kind` and Minecraft `mc`.
 pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remapped, String> {
     let official = Official::parse(&mojang_mappings(mc)?);
-    let members = members_of(jar)?;
+    let scan = scan_jar(jar)?;
     let scratch = crate::convert::Scratch::new("remap")?;
     if let Some(d) = out_jar.parent() {
         fs::create_dir_all(d).map_err(|e| e.to_string())?;
@@ -157,13 +259,16 @@ pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remappe
         Kind::Srg => {
             let (srg, from) = srg_mappings(mc)?;
             let map = scratch.0.join("srg-to-mojang.tsrg");
-            fs::write(&map, mappings::srg_to_mojang(&official, &srg, &members)).map_err(|e| e.to_string())?;
+            let tsrg = mappings::srg_to_mojang(&official, &srg, &scan.members);
+            fs::write(&map, &tsrg).map_err(|e| e.to_string())?;
+            let stubs = scratch.0.join("minecraft-stubs.jar");
+            stub_jar(stubs_of(&tsrg, false), &scan, &stubs)?;
             let art = tool(
                 &format!("AutoRenamingTool-{ART_VERSION}-all.jar"),
                 &format!("https://maven.neoforged.net/releases/net/neoforged/AutoRenamingTool/{ART_VERSION}/AutoRenamingTool-{ART_VERSION}-all.jar"),
                 ART_SHA256,
             )?;
-            java(&["-jar".as_ref(), art.as_os_str(), "--input".as_ref(), a, "--output".as_ref(), b, "--map".as_ref(), map.as_os_str()])?;
+            java(&["-jar".as_ref(), art.as_os_str(), "--input".as_ref(), a, "--output".as_ref(), b, "--map".as_ref(), map.as_os_str(), "--lib".as_ref(), stubs.as_os_str()])?;
             format!("SRG to Mojang names with AutoRenamingTool {ART_VERSION} (LGPL-2.1), {from}, Mojang official mappings for {mc}")
         }
         Kind::Intermediary => {
@@ -174,16 +279,24 @@ pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remappe
             )?;
             let tiny = mappings::parse_tiny2(&net::zip_text(&ijar, "mappings/mappings.tiny")?);
             let map = scratch.0.join("intermediary-to-mojang.tiny");
-            fs::write(&map, mappings::intermediary_to_mojang(&official, &tiny, &members)).map_err(|e| e.to_string())?;
+            let text = mappings::intermediary_to_mojang(&official, &tiny, &scan.members);
+            fs::write(&map, &text).map_err(|e| e.to_string())?;
+            let stubs = scratch.0.join("minecraft-stubs.jar");
+            stub_jar(stubs_of(&text, true), &scan, &stubs)?;
             let tr = tool(
                 &format!("tiny-remapper-{TINY_VERSION}-fat.jar"),
                 &format!("https://maven.fabricmc.net/net/fabricmc/tiny-remapper/{TINY_VERSION}/tiny-remapper-{TINY_VERSION}-fat.jar"),
                 TINY_SHA256,
             )?;
-            java(&["-jar".as_ref(), tr.as_os_str(), a, b, map.as_os_str(), "intermediary".as_ref(), "named".as_ref(), "--ignoreConflicts".as_ref()])?;
+            java(&["-jar".as_ref(), tr.as_os_str(), a, b, map.as_os_str(), "intermediary".as_ref(), "named".as_ref(), stubs.as_os_str(), "--ignoreConflicts".as_ref()])?;
             format!("intermediary to Mojang names with tiny-remapper {TINY_VERSION} (LGPL-3.0), Fabric intermediary {mc}, Mojang official mappings for {mc}")
         }
     };
+    // Debugging aid: keep the composed mapping where HORIZON_PORTER_KEEP_MAPPING points.
+    if let Some(keep) = std::env::var_os("HORIZON_PORTER_KEEP_MAPPING") {
+        let map = scratch.0.join(if kind == Kind::Srg { "srg-to-mojang.tsrg" } else { "intermediary-to-mojang.tiny" });
+        let _ = fs::copy(map, keep);
+    }
     if !out_jar.is_file() {
         return Err("the remapper wrote no jar".into());
     }
