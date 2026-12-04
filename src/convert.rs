@@ -163,6 +163,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     let refs = scan::scan(jar, &catalog)?;
     let analysis = analyze::read(jar)?;
     let jar_names = archive::names(&archive::open(jar)?)?;
+    if let Some((short, all)) = decompile::obfuscated(&jar_names) {
+        notes.push(format!("The jar looks obfuscated (ProGuard-style short class names: {short} of {all} classes): names in decompiled code are meaningless (a, b, method_1...); it is decompiled anyway."));
+    }
     prepare(&dir, opts.force)?;
     let gi = opts.out.join(".gitignore");
     write(&gi, &generate::out_gitignore(&fs::read_to_string(&gi).unwrap_or_default()))?;
@@ -311,8 +314,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
                 fetched = Some((to, f));
             }
             Err(e) => {
-                eprintln!("warning ({id}): {e}");
-                notes.push(format!("Official source not fetched: {e}"));
+                let then = if opts.decompile { " Falling back to decompiling the jar." } else { " (add --decompile to port from the jar instead)." };
+                eprintln!("warning ({id}): {e}.{then}");
+                notes.push(format!("Official source not fetched: {e}.{then}"));
             }
         }
     }

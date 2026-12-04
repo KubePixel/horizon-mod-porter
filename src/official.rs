@@ -48,6 +48,18 @@ pub fn judge(jar: &str, modrinth: &str) -> Licence {
     }
 }
 
+/// The one-line warning `package` prints when the mod's licence is not open: the `.hmod` carries
+/// the mod's assets, so distributing it needs the author's permission. Never blocks packing.
+pub fn distribution_warning(licence: &str) -> Option<String> {
+    match classify(licence) {
+        Licence::Open(_) => None,
+        Licence::Reserved(l) | Licence::Unknown(l) => Some(format!(
+            "warning: the mod's licence is {}: distributing this .hmod (it carries the mod's assets) needs the author's permission",
+            if l.trim().is_empty() { "not stated".to_owned() } else { format!("{l:?}") }
+        )),
+    }
+}
+
 /// `owner/repo` of a GitHub URL (`.git`, `/issues`, `/tree/x` and a trailing slash dropped).
 pub fn github_repo(url: &str) -> Option<(String, String)> {
     let rest = url.split("github.com/").nth(1).or_else(|| url.split("github.com:").nth(1))?;
@@ -238,6 +250,14 @@ mod tests {
         }
         assert!(matches!(judge("MIT", "LicenseRef-All-Rights-Reserved"), Licence::Reserved(_)));
         assert!(matches!(judge("", "MIT"), Licence::Open(_)));
+    }
+
+    #[test]
+    fn packing_warns_unless_the_licence_is_open() {
+        assert_eq!(distribution_warning("MIT"), None);
+        assert!(distribution_warning("All Rights Reserved").unwrap().contains("author's permission"));
+        assert!(distribution_warning("").unwrap().contains("not stated"));
+        assert!(distribution_warning("Custom licence").is_some());
     }
 
     #[test]

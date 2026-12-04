@@ -35,10 +35,15 @@ fn compile(dir: &Path, files: &[(String, String)]) -> PathBuf {
 }
 
 fn srg_jar(dir: &Path) -> PathBuf {
+    srg_jar_with(dir, "MIT", "")
+}
+
+/// The SRG fixture with a licence and extra `[[mods]]` lines (`displayURL=...`).
+fn srg_jar_with(dir: &Path, licence: &str, extra: &str) -> PathBuf {
     // `ty` keeps vanilla names but the stubs live in package net.minecraft: the descriptors must be
     // the real ones, so the fixture's types are declared under their real packages instead.
-    let toml = "modLoader=\"javafml\"\nloaderVersion=\"[47,)\"\nlicense=\"MIT\"\n[[mods]]\nmodId=\"fix\"\nversion=\"1.0.0\"\ndisplayName=\"Fix\"\n[[dependencies.fix]]\nmodId=\"minecraft\"\nmandatory=true\nversionRange=\"[1.20.1]\"\nside=\"BOTH\"\n";
-    real_named_jar(dir, "net/minecraft/world/level/block/Block", "m_6227_", ("META-INF/mods.toml", toml))
+    let toml = format!("modLoader=\"javafml\"\nloaderVersion=\"[47,)\"\nlicense=\"{licence}\"\n[[mods]]\n{extra}modId=\"fix\"\nversion=\"1.0.0\"\ndisplayName=\"Fix\"\n[[dependencies.fix]]\nmodId=\"minecraft\"\nmandatory=true\nversionRange=\"[1.20.1]\"\nside=\"BOTH\"\n");
+    real_named_jar(dir, "net/minecraft/world/level/block/Block", "m_6227_", ("META-INF/mods.toml", &toml))
 }
 
 fn fabric_jar(dir: &Path) -> PathBuf {
@@ -221,4 +226,29 @@ fn fetch_source_downloads_and_records_the_repository() {
     assert!(out.join("fix/source/Cargo.toml").is_file());
     let porting = fs::read_to_string(out.join("fix/PORTING.md")).unwrap();
     assert!(porting.contains("github.com/KubePixel/horizon-mod-porter") && porting.contains("LGPL-3.0-or-later"), "{porting}");
+}
+
+/// The user's decision: a licence never blocks the jar-only flow. `--fetch-source` is refused for
+/// All Rights Reserved, and the run falls back to decompiling (with a Vineflower jar cached by an
+/// earlier `--decompile`; skipped without one).
+#[test]
+fn refused_fetch_falls_back_to_decompiling() {
+    let Some(vf) = horizon_mod_porter::decompile::cache_dir()
+        .map(|d| d.join(format!("vineflower-{}.jar", horizon_mod_porter::decompile::VERSION)))
+        .filter(|p| p.is_file())
+    else {
+        return eprintln!("SKIPPED: no cached Vineflower");
+    };
+    if !javac() {
+        return eprintln!("SKIPPED: no javac");
+    }
+    let tmp = Scratch::new("fallback-test").unwrap();
+    let jar = srg_jar_with(&tmp.0, "All Rights Reserved", "displayURL=\"https://github.com/KubePixel/horizon-mod-porter\"\n");
+    let out = tmp.0.join("out");
+    let o = Options { out: out.clone(), fetch_source: true, decompile: true, vineflower: Some(vf), no_remap: true, no_parchment: true, ..Options::default() };
+    input::convert(&jar, &o).unwrap();
+    assert!(!out.join("fix/source").exists());
+    assert!(out.join("fix/decompiled/com/fix/MyBlock.java").is_file());
+    let porting = fs::read_to_string(out.join("fix/PORTING.md")).unwrap();
+    assert!(porting.contains("Falling back to decompiling") && porting.contains("## Decompiled code"), "{porting}");
 }
