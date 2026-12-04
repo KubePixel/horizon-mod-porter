@@ -184,7 +184,7 @@ A natural spawn needs a player nearby; `@bots` starts one (a headless Horizon bo
 @bots 1 --goto 0.5,80,0.5          # waits until the server logged "joined the game"
 @wait 60                           # game time to spawn in; add more for rarer mobs
 @count minecraft:zombie -40 60 -40 40 100 40 >=1      # prints COUNT type=minecraft:zombie box=... n=3; fails when n < 1
-@count #minecraft:undead -40 60 -40 40 100 40         # a tag works too; no check = just print
+@count minecraft:zombie -40 60 -40 40 100 40 =0       # =N, <=N, >=N; no check = just print the COUNT line
 ```
 
 For a spawn rule you ported (a hook that blocks or allows), run the same scenario twice (rule on, rule off) and compare the `n=` values, or assert `=0` with the rule on.

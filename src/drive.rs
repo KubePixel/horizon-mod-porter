@@ -239,7 +239,9 @@ fn tail_mod_log(path: PathBuf, tx: mpsc::Sender<String>, log: Option<fs::File>, 
         let (mut pos, mut log) = (0u64, log);
         loop {
             let last = stop.load(Ordering::SeqCst);
-            if let Ok(bytes) = fs::read(&path) {
+            // Reading a big log every 25 ms would cost: look at the size first.
+            let grown = fs::metadata(&path).is_ok_and(|m| m.len() != pos);
+            if let Some(bytes) = grown.then(|| fs::read(&path).ok()).flatten() {
                 if (bytes.len() as u64) < pos {
                     pos = 0;
                 }
@@ -601,6 +603,29 @@ pub struct ClientRun {
     pub shots: Vec<PathBuf>,
     pub boot: Duration,
     pub total: Duration,
+    /// The GUI scale `@click-ui` divided by (and the window it was worked out from).
+    pub gui_scale: u32,
+    pub window: (u32, u32),
+}
+
+/// `width` and `height` of a `screenshot` reply (`{"height":720,"ok":true,"width":1280}`).
+pub fn window_of_reply(lines: &[String]) -> Option<(u32, u32)> {
+    lines.iter().find_map(|l| {
+        let v: serde_json::Value = serde_json::from_str(l.trim()).ok()?;
+        Some((u32::try_from(v["width"].as_u64()?).ok()?, u32::try_from(v["height"].as_u64()?).ok()?))
+    })
+}
+
+/// The window the offscreen client opens (1280x720 unless `HORIZON_PORTER_WINDOW=WxH`) and the GUI
+/// scale Minecraft picks for it (or `HORIZON_PORTER_GUI_SCALE`).
+pub fn window_and_scale(probed: Option<(u32, u32)>) -> ((u32, u32), u32) {
+    let env = |k: &str| std::env::var(k).ok();
+    let window = env("HORIZON_PORTER_WINDOW")
+        .and_then(|v| v.split_once('x').and_then(|(w, h)| Some((w.trim().parse().ok()?, h.trim().parse().ok()?))))
+        .or(probed)
+        .unwrap_or((1280, 720));
+    let scale = env("HORIZON_PORTER_GUI_SCALE").and_then(|v| v.trim().parse().ok()).unwrap_or_else(|| script::auto_gui_scale(window.0, window.1));
+    (window, scale)
 }
 
 fn ctl(ctl_exe: &Path, socket: &Path, cwd: &Path, home: &Path, args: &[&str], timeout: Duration) -> Result<Vec<String>, String> {
@@ -638,9 +663,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         socket = std::env::temp_dir().join(format!("porter-{}.sock", std::process::id()));
     }
     let _ = fs::remove_file(&socket);
-    let ctl_script = script::ctl_script(steps, &shots)?;
     let script_file = kit::canon(&p.test()).map_err(|e| e.to_string())?.join("client-script.txt");
-    fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
     let start = Instant::now();
     let res = resources.to_string_lossy().into_owned();
     let exe = kit::canon(&p.exe()).map_err(|e| e.to_string())?;
@@ -648,7 +671,14 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let t = Duration::from_secs(420);
     let launch = ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "launch", "--game", &exe, "--wait", "--world", world, "--creative", "--offscreen", "--resources", &res], t)?;
     let boot = start.elapsed();
-    let mut run = ClientRun { boot, log: launch, ..ClientRun::default() };
+    // The window's real size (a screenshot's reply says it) gives the GUI scale `@click-ui` divides by.
+    let probe = shots.join(".window-probe.png");
+    let probed = ctl(&ctl_exe, &socket, &cwd, &home, &["screenshot", &probe.to_string_lossy().replace('\\', "/")], Duration::from_secs(60)).ok().and_then(|l| window_of_reply(&l));
+    let _ = fs::remove_file(&probe);
+    let (window, gui_scale) = window_and_scale(probed);
+    let ctl_script = script::ctl_script_scaled(steps, &shots, gui_scale)?;
+    fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
+    let mut run = ClientRun { boot, log: launch, gui_scale, window, ..ClientRun::default() };
     let sf = script_file.to_string_lossy().into_owned();
     let replies = ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "script", &sf, "--keep-going"], Duration::from_secs(3600));
     match &replies {
@@ -708,6 +738,15 @@ mod tests {
         assert!(text.contains("level-type=minecraft\\:normal") && !text.contains("flat"));
         assert!(text.contains("difficulty=hard") && !text.contains("peaceful"));
         assert!(text.contains("spawn-animals=true") && text.contains("online-mode=false"));
+    }
+
+    #[test]
+    fn the_window_comes_from_the_screenshot_reply_and_sets_the_gui_scale() {
+        let reply = vec![r#"{"height":1080,"ok":true,"width":1920}"#.to_owned()];
+        assert_eq!(window_of_reply(&reply), Some((1920, 1080)));
+        assert_eq!(window_of_reply(&["nope".into()]), None);
+        assert_eq!(window_and_scale(Some((1920, 1080))).1, 4);
+        assert_eq!(window_and_scale(None), ((1280, 720), 3));
     }
 
     #[test]

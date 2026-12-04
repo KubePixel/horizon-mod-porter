@@ -131,7 +131,8 @@ pub fn count_command(c: &Count) -> String {
 /// The count in a console answer (`Test passed, count: 3` is 3, `Test failed` is 0).
 pub fn parse_count_answer(lines: &[String]) -> Option<u64> {
     lines.iter().find_map(|l| {
-        if let Some(i) = l.find("count: ") {
+        // the console says `Test passed. Count: 1` (and `Test failed`)
+        if let Some(i) = l.to_ascii_lowercase().find("count: ") {
             l[i + 7..].split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
         } else if l.contains("Test failed") {
             Some(0)
@@ -205,7 +206,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 let n = t.next().and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=64).contains(n)).ok_or_else(|| at("@bots needs a count 1..64, then optional horizon-bots flags (--goto X,Y,Z, --behaviour stand|goto|...)"))?;
                 Step::Bots(n, t.map(str::to_owned).collect())
             }
-            "count" => parse_count(arg).ok_or_else(|| at("@count needs TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N|<=N|=N] (TYPE: minecraft:zombie or #minecraft:undead)"))?,
+            "count" => parse_count(arg).ok_or_else(|| at("@count needs TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N|<=N|=N] (TYPE: minecraft:zombie or zombie)"))?,
             "click-ui" => match arg.split_whitespace().collect::<Vec<_>>()[..] {
                 [x, y] if x.parse::<f64>().is_ok() && y.parse::<f64>().is_ok() => Step::ClickUi(x.into(), y.into()),
                 _ => return Err(at("@click-ui needs X Y (screen pixels of the window)")),
@@ -442,6 +443,7 @@ mod tests {
         assert_eq!(count_command(&c), "execute if entity @e[type=minecraft:zombie,x=0,y=-60,z=0,dx=16,dy=11,dz=16]");
         assert!(parse("@count zombie 0 0 0 1 1 1 >2").is_err() && parse("@count zombie 1 2").is_err());
         assert_eq!(parse_count_answer(&["Test passed, count: 12".into()]), Some(12));
+        assert_eq!(parse_count_answer(&["[02:10:13] [Server thread/INFO]: System chat: Test passed. Count: 1".into()]), Some(1));
         assert_eq!(parse_count_answer(&["Test failed".into()]), Some(0));
         assert_eq!(parse_count_answer(&["nothing".into()]), None);
         assert!(parse("@click-ui 640 360").is_ok() && parse("@click-ui 1").is_err());

@@ -179,6 +179,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             let st = steps(&a, &p.dir, "@wait 2\n@shot start\n")?;
             let run = drive::run_client(&p, &s, &st, &shots)?;
             run.replies.iter().for_each(|l| println!("{l}"));
+            println!("gui scale {} (window {}x{}): @click and click-at take GUI pixels, @click-ui screen pixels", run.gui_scale, run.window.0, run.window.1);
             let mut bad = 0;
             for l in run.replies.iter().filter(|l| verify::looks_failed(l)) {
                 eprintln!("FAIL: {l}");
