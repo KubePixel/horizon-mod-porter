@@ -109,16 +109,53 @@ Then build the crate: `cargo check`, and `horizon-launcher native-build out/mymo
 --trust-native-code` to play it in Horizon (see the
 [native mod guide](https://github.com/KubePixel/horizon/blob/main/docs/modding/src/start/first-mod.md)).
 
-## With Claude Code or Codex
+## Port a mod with an AI agent
 
-The repository carries the instructions agents need:
+`convert` does the mechanical part; an agent ports the **logic**. The repository carries a complete workflow for Claude Code and Codex:
+convert, then plan, port independent units in parallel, verify in a real game server and client, and loop until it passes or only missing
+Horizon APIs remain.
 
-- `AGENTS.md` (Codex, and every agent): the workflow, rules and where Horizon's API docs are.
-- `CLAUDE.md` loads `AGENTS.md` for Claude Code, and `/port-mod <jar|zip> [source]` runs the workflow
-  (`.claude/skills/port-mod/`).
+```sh
+horizon-mod-porter convert mymod.jar --source ~/code/mymod/src/main/java --out out   # content + crate + PORTING.md
+horizon-mod-porter build  out/mymod      # compile the crate
+horizon-mod-porter server out/mymod scenarios/u1.server   # dedicated server with the mod, run a script, print the answers
+horizon-mod-porter client out/mymod scenarios/u1.client   # offscreen client, screenshots into out/mymod/verify/
+horizon-mod-porter verify out/mymod      # build + every scenario -> out/mymod/VERIFY.md, non-zero exit on failure
+```
 
-The workflow: convert → read `PORTING.md` → port the logic from your `--source` (or `decompiled/`)
-file by file into the generated hooks → `cargo check` → run it in Horizon.
+What the agents use (all in this repository):
+
+| What | Where |
+|---|---|
+| Workflow and rules (Codex reads it, Claude Code loads it through `CLAUDE.md`) | `AGENTS.md`, section "Port a mod" |
+| Role prompts, one source of truth | `.agents/roles/{planner,worker,verifier,gap-reporter}.md` |
+| Claude Code subagents and the orchestrating `/port-mod` skill | `.claude/agents/`, `.claude/skills/port-mod/` |
+| Java to Horizon map (generated from a Horizon checkout by `tools/gen_api_map.py`), host methods | `docs/porting/api-map.md`, `host-methods.md` |
+| Recipes (blocks, block entities, menus, items, recipes, spawns, commands, config, networking, rendering, moving structures...) | `docs/porting/cookbook.md` |
+| Traps found in real ports | `docs/porting/pitfalls.md` |
+
+What the run produces in `out/<modid>/`: `PLAN.md` (units, files, scenarios), the ported crate with unit tests, `scenarios/`, `VERIFY.md` with
+screenshots, `ISSUES.md`, `GAPS.md` (exact hooks or host methods Horizon still lacks, with the workaround used) and `REPORT.md` (feature
+checklist with the evidence for each item). Interactive: open Claude Code here and type `/port-mod mymod.jar --source <src>`, or tell Codex
+"port mymod.jar following AGENTS.md".
+
+### One command, no supervision
+
+```sh
+# Claude Code
+claude -p "/port-mod mymod.jar --source ~/code/mymod/src/main/java" --allowedTools "Bash,Edit,Write,Read,Glob,Grep,Agent"
+# Codex
+codex exec --sandbox danger-full-access "Port mymod.jar to Horizon following AGENTS.md section 'Port a mod' and .agents/roles/. Source: ~/code/mymod/src/main/java. Output in out/."
+```
+
+The permission flags are what an unattended port needs: shell commands (`cargo`, `git`, the game's server and client), file edits and, in Codex,
+a sandbox that allows building and launching the game. Flags change between versions; check `claude --help` and `codex exec --help`.
+
+**Warning: an unattended run executes commands on your machine, decides for itself which ones, and edits files without asking. It can start
+processes, use the network (crate and Horizon downloads) and write files. Run it in a throw-away checkout or a virtual machine, with nothing in
+the working copy you cannot lose, and read the diff afterwards. What it does is your responsibility, as is having the rights to the mod and
+its source (see the Disclaimer).** `--dangerously-skip-permissions` and `--dangerously-bypass-approvals-and-sandbox` are stronger still and
+not needed.
 
 ## Limits
 
