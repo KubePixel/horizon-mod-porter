@@ -112,6 +112,10 @@ pub fn fetch(mc: &str) -> Result<(Index, String), String> {
     for p in (0..=patch).rev() {
         tries.push(if p == 0 { format!("1.{minor}") } else { format!("1.{minor}.{p}") });
     }
+    // a later patch of the same minor is as close as an earlier one (1.20 has no release, 1.20.1 has)
+    for p in patch + 1..=6 {
+        tries.push(format!("1.{minor}.{p}"));
+    }
     for m in (minor.saturating_sub(2)..minor).rev() {
         for p in (0..=8).rev() {
             tries.push(if p == 0 { format!("1.{m}") } else { format!("1.{m}.{p}") });
