@@ -81,6 +81,13 @@ pub struct ClassInfo {
     pub superclass: Option<String>,
     pub ifaces: Vec<String>,
     pub super_idx: Option<usize>,
+    /// Translated interfaces implemented (or extended) directly.
+    pub iface_idx: Vec<usize>,
+    /// The enclosing type, for the statics a nested class sees by simple name.
+    pub outer_idx: Option<usize>,
+    pub is_abstract: bool,
+    /// Number of type parameters.
+    pub ngen: usize,
     pub root_super: Option<String>,
     pub fields: HashMap<String, FieldInfo>,
     pub methods: HashMap<String, Vec<MethodInfo>>,
@@ -88,29 +95,19 @@ pub struct ClassInfo {
     pub variants: Vec<String>,
 }
 
+/// A member found by walking superclasses (`hops` = how many `super_` embeddings deep) then interfaces.
+pub struct Hit<'a, T> {
+    pub owner: usize,
+    pub hops: usize,
+    pub item: &'a T,
+}
+
 impl ClassInfo {
     pub fn static_owner(&self) -> String {
         if self.kind == Kind::Interface { format!("{}Statics", self.rust) } else { self.rust.clone() }
     }
     pub fn find_field<'a>(&'a self, idx: &'a Index, name: &str) -> Option<&'a FieldInfo> {
-        let mut c = self;
-        for _ in 0..16 {
-            if let Some(f) = c.fields.get(name) {
-                return Some(f);
-            }
-            c = &idx.classes[c.super_idx?];
-        }
-        None
-    }
-    pub fn find_method<'a>(&'a self, idx: &'a Index, name: &str, argc: usize) -> Option<(&'a MethodInfo, bool)> {
-        let mut c = self;
-        for depth in 0..16 {
-            if let Some(m) = c.methods.get(name).and_then(|v| v.iter().find(|m| m.arity == argc)) {
-                return Some((m, depth == 0));
-            }
-            c = &idx.classes[c.super_idx?];
-        }
-        None
+        idx.lookup_field(idx.class_idx(self)?, name).map(|h| h.item)
     }
     pub fn ctor_name(&self, argc: usize) -> String {
         self.ctors.iter().find(|(a, _)| *a == argc).map_or_else(|| "new".to_string(), |(_, n)| n.clone())
@@ -122,18 +119,81 @@ pub struct FileCtx {
     pub package: String,
     pub imports: HashMap<String, String>,
     pub wildcards: Vec<String>,
+    /// Every import as written (for the skip routes).
+    pub all_imports: Vec<String>,
+    /// `import static Owner.member;` as (owner fqn, Some(member)) or (owner fqn, None) for `.*`.
+    pub static_imports: Vec<(String, Option<String>)>,
     pub local: std::cell::RefCell<HashMap<String, usize>>,
 }
 
 #[derive(Default)]
 pub struct Index {
     pub classes: Vec<ClassInfo>,
+    /// Why a class is skipped (library, tutorial, datagen, compat); skipped classes resolve like external types.
+    pub skip: Vec<Option<String>>,
+    /// (name, arity) of the methods that take the hook's `host` as first parameter: those that use it, and those that call one.
+    pub host_methods: HashSet<(String, usize)>,
+    /// Per method (name, arity): uses `host` directly, the own-class methods it calls. Filled by emission.
+    pub host_graph: std::cell::RefCell<Vec<((String, usize), bool, Vec<(String, usize)>)>>,
     by_fqn: HashMap<String, usize>,
     by_simple: HashMap<String, Vec<usize>>,
 }
 
 impl Index {
+    /// The index of a class (by its fully qualified name).
+    pub fn class_idx(&self, c: &ClassInfo) -> Option<usize> {
+        self.by_fqn.get(&c.fqn).copied()
+    }
+    pub fn by_fqn(&self, fqn: &str) -> Option<usize> {
+        self.by_fqn.get(fqn).copied().filter(|i| self.skip.get(*i).is_none_or(|s| s.is_none()))
+    }
+    fn walk<'a, T>(&'a self, cls: usize, hops: usize, seen: &mut Vec<usize>, get: &dyn Fn(&'a ClassInfo) -> Option<&'a T>) -> Option<Hit<'a, T>> {
+        if seen.contains(&cls) {
+            return None;
+        }
+        seen.push(cls);
+        let c = &self.classes[cls];
+        if let Some(item) = get(c) {
+            return Some(Hit { owner: cls, hops, item });
+        }
+        if let Some(s) = c.super_idx
+            && let Some(h) = self.walk(s, hops + 1, seen, get)
+        {
+            return Some(h);
+        }
+        c.iface_idx.iter().find_map(|&i| self.walk(i, hops, seen, get))
+    }
+    pub fn lookup_field(&self, cls: usize, name: &str) -> Option<Hit<'_, FieldInfo>> {
+        self.walk(cls, 0, &mut vec![], &|c| c.fields.get(name))
+    }
+    pub fn lookup_method(&self, cls: usize, name: &str, argc: usize) -> Option<Hit<'_, MethodInfo>> {
+        self.walk(cls, 0, &mut vec![], &|c| c.methods.get(name).and_then(|v| v.iter().find(|m| m.arity == argc)))
+    }
+    /// Every translated interface a class implements, through superclasses and super-interfaces.
+    pub fn iface_closure(&self, cls: usize, through_super: bool) -> Vec<usize> {
+        let mut out = vec![];
+        let mut stack = vec![cls];
+        let mut seen = vec![];
+        while let Some(c) = stack.pop() {
+            if seen.contains(&c) {
+                continue;
+            }
+            seen.push(c);
+            let ci = &self.classes[c];
+            if c != cls && ci.kind == Kind::Interface {
+                out.push(c);
+            }
+            if through_super {
+                stack.extend(ci.super_idx);
+            }
+            stack.extend(ci.iface_idx.iter().copied());
+        }
+        out
+    }
     pub fn resolve(&self, simple: &str, f: &FileCtx) -> Option<usize> {
+        self.resolve_any(simple, f).filter(|i| self.skip.get(*i).is_none_or(|s| s.is_none()))
+    }
+    fn resolve_any(&self, simple: &str, f: &FileCtx) -> Option<usize> {
         if let Some(i) = f.local.borrow().get(simple) {
             return Some(*i);
         }
@@ -258,6 +318,10 @@ fn pass1(p: &Parsed, decls: &[Decl], index: &mut Index, pkg_dirs: &HashSet<Strin
             superclass: n.child_by_field_name("superclass").and_then(|s| kids(s).first().map(|t| simple_of(text(src, *t)))),
             ifaces: vec![],
             super_idx: None,
+            iface_idx: vec![],
+            outer_idx: None,
+            is_abstract: has_word(mods(src, n), "abstract"),
+            ngen: type_params(src, n).len(),
             root_super: None,
             fields: HashMap::new(),
             methods: HashMap::new(),
@@ -374,6 +438,60 @@ impl Ctx<'_> {
     }
 }
 
+/// The mod's own package root: the most common three-segment package prefix.
+fn own_root(parsed: &[Parsed]) -> String {
+    let mut n: HashMap<String, usize> = HashMap::new();
+    for p in parsed {
+        let seg: Vec<&str> = p.file.package.split('.').collect();
+        *n.entry(seg[..seg.len().min(3)].join(".")).or_default() += 1;
+    }
+    n.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0))).map(|x| x.0).unwrap_or_default()
+}
+
+/// Imports that are part of the platform and say nothing about a third-party library.
+const PLATFORM_ROOTS: &[&str] = &["net.minecraft.", "net.neoforged.", "net.minecraftforge.", "net.fabricmc.", "java.", "javax.", "com.mojang.", "org.slf4j.", "org.apache.", "com.google.", "it.unimi.", "io.netty.", "org.jetbrains.", "org.lwjgl.", "org.joml.", "com.electronwill.", "org.jspecify."];
+
+/// Whether a field of this Rust type has a `Default` (the translated struct's `Default` builds from them).
+fn default_ty(t: &str) -> bool {
+    let type_param = t.len() <= 2 && t.chars().next().is_some_and(|c| c.is_ascii_uppercase());
+    !(type_param || t.starts_with("Box<") || t.starts_with("mod_api::") && t != "mod_api::Vec3" || t.starts_with("&"))
+}
+
+/// Whether translated code names the hook's `host` (comment lines do not count).
+pub fn mentions_host(code: &str) -> bool {
+    code.lines().filter(|l| !l.trim_start().starts_with("//")).any(|l| {
+        l.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| w == "host")
+    })
+}
+
+/// The `skip` route of a file: library and tutorial code, datagen, tests, compat modules for other mods.
+/// `extra` are package prefixes from `translate-skip.txt`.
+fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[String], extra: &[String]) -> Option<String> {
+    let pkg = f.package.as_str();
+    if let Some(x) = extra.iter().find(|x| pkg == x.as_str() || pkg.starts_with(&format!("{x}."))) {
+        return Some(format!("listed in translate-skip.txt ({x})"));
+    }
+    let seg: Vec<&str> = pkg.split('.').collect();
+    let has = |names: &[&str]| seg.iter().any(|s| names.contains(s));
+    let imports = || f.all_imports.iter().chain(f.static_imports.iter().map(|(o, _)| o));
+    if has(&["ponder"]) || imports().any(|i| i.contains("SceneBuilder") || i.contains("SceneBuildingUtil") || i.contains("PonderStoryBoard")) {
+        return Some("tutorial (Ponder scenes)".into());
+    }
+    if has(&["gametest", "gametests", "test", "tests"]) {
+        return Some("game tests".into());
+    }
+    let sup_provider = superclass.into_iter().chain(ifaces.iter().map(|s| s.as_str())).any(|s| s.ends_with("Provider") || s.ends_with("DataGenerator"));
+    let data_import = imports().any(|i| i.starts_with("net.minecraft.data.") || i.starts_with("net.neoforged.neoforge.common.data.") || i.contains("registrate.providers") || i.ends_with(".DataGenContext"));
+    if has(&["datagen"]) || (data_import && (has(&["data"]) || sup_provider)) {
+        return Some("datagen".into());
+    }
+    let foreign = |i: &str| !i.starts_with(own_root) && !PLATFORM_ROOTS.iter().any(|r| i.starts_with(r));
+    if has(&["compat", "integration", "jei", "emi", "rei", "kubejs"]) && imports().any(|i| foreign(i)) {
+        return Some("compat module for another mod".into());
+    }
+    None
+}
+
 /// What kind of Horizon thing a class is, from its root superclass and interfaces.
 fn route(ci: &ClassInfo, has_subscribe: bool, is_mixin: bool) -> &'static str {
     if is_mixin {
@@ -461,6 +579,9 @@ pub struct Summary {
     pub stats: Stats,
     pub files: usize,
     pub parse_errors: usize,
+    /// Classes left out by a `skip` route, and the `todo!`s their translation would have held.
+    pub skipped: usize,
+    pub skipped_todos: usize,
 }
 
 fn walk_java(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -483,17 +604,29 @@ fn alias_ok(n: &str) -> bool {
 /// Translates every decompiled class of the crate at `dir`. Runs on a big stack: decompiled code
 /// has deep expression chains and the translation recurses on them.
 pub fn run(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary, String> {
-    let (d, m) = (dir.to_path_buf(), extra_maps.to_vec());
+    run_with(dir, &Opts { force, ..Default::default() }, extra_maps)
+}
+
+#[derive(Default, Clone)]
+pub struct Opts {
+    pub force: bool,
+    /// Translate the classes the `skip` routes would leave out.
+    pub include_skipped: bool,
+}
+
+pub fn run_with(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary, String> {
+    let (d, m, o) = (dir.to_path_buf(), extra_maps.to_vec(), opts.clone());
     std::thread::Builder::new()
         .stack_size(1 << 30)
-        .spawn(move || run_inner(&d, force, &m))
+        .spawn(move || run_inner(&d, &o, &m))
         .map_err(|e| e.to_string())?
         .join()
         .map_err(|_| "translate panicked".to_string())?
 }
 
 #[allow(clippy::too_many_lines)]
-fn run_inner(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary, String> {
+fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary, String> {
+    let force = opts.force;
     let dec = dir.join("decompiled");
     if !dec.is_dir() {
         return Err(format!("{}: no decompiled/ folder (run convert with --decompile first)", dir.display()));
@@ -537,10 +670,17 @@ fn run_inner(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary,
                 "package_declaration" => fc.package = kids(c).first().map(|x| text(&src, *x).to_string()).unwrap_or_default(),
                 "import_declaration" => {
                     let t = text(&src, c);
+                    let name = kids(c).first().map(|x| text(&src, *x).to_string()).unwrap_or_default();
+                    fc.all_imports.push(name.clone());
                     if t.contains("static ") {
+                        // `import static a.B.NAME;` (member) or `import static a.B.*;` (all members)
+                        if t.trim_end_matches(';').ends_with('*') {
+                            fc.static_imports.push((name, None));
+                        } else if let Some((o, m)) = name.rsplit_once('.') {
+                            fc.static_imports.push((o.to_string(), Some(m.to_string())));
+                        }
                         continue;
                     }
-                    let name = kids(c).first().map(|x| text(&src, *x).to_string()).unwrap_or_default();
                     if t.trim_end_matches(';').ends_with('*') {
                         fc.wildcards.push(name);
                     } else if let Some(s) = name.rsplit('.').next() {
@@ -603,6 +743,10 @@ fn run_inner(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary,
             let sup = index.classes[i].superclass.clone();
             let sidx = sup.as_ref().and_then(|s| index.resolve(s, &parsed[pi].file));
             index.classes[i].super_idx = sidx.filter(|s| *s != i);
+            let ifs: Vec<usize> = index.classes[i].ifaces.clone().iter().filter_map(|s| index.resolve(s, &parsed[pi].file)).filter(|j| *j != i).collect();
+            index.classes[i].iface_idx = ifs;
+            let outer = index.classes[i].fqn.rsplit_once('.').and_then(|(o, _)| index.by_fqn.get(o).copied());
+            index.classes[i].outer_idx = outer.filter(|o| *o != i);
         }
     }
     for i in 0..index.classes.len() {
@@ -620,14 +764,79 @@ fn run_inner(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary,
         index.classes[i].root_super = if index.classes[i].super_idx.is_some() || root.is_some() { root } else { None };
     }
 
+    // ---- skip routes: library, tutorial, datagen and compat classes are not translated by default
+    let own_root = own_root(&parsed);
+    let skip_extra: Vec<String> = fs::read_to_string(dir.join("translate-skip.txt")).map(|t| t.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect()).unwrap_or_default();
+    let mut reasons: Vec<Option<String>> = vec![None; index.classes.len()];
+    for (pi, decls) in all_decls.iter().enumerate() {
+        if decls.is_empty() {
+            continue;
+        }
+        let c0 = &index.classes[first[pi]];
+        let r = skip_reason(&parsed[pi].file, &own_root, c0.superclass.as_deref(), &c0.ifaces, &skip_extra);
+        for k in 0..decls.len() {
+            reasons[first[pi] + k] = r.clone();
+        }
+    }
+    let mut skipped_list: Vec<(String, String, usize)> = vec![];
+    for (pi, decls) in all_decls.iter().enumerate() {
+        let Some(reason) = decls.first().and_then(|_| reasons[first[pi]].clone()) else { continue };
+        let mut todos = 0;
+        for (k, d) in decls.iter().enumerate() {
+            let (_, rep, _, _) = emit_class(&map, &index, &parsed[pi].file, &parsed[pi].src, &index.classes[first[pi] + k], d);
+            todos += rep.stats.todo_total();
+        }
+        skipped_list.push((index.classes[first[pi]].fqn.clone(), reason, todos));
+    }
+    if !opts.include_skipped {
+        index.skip = reasons;
+        // a skipped class is no supertype, no enclosing type
+        let gone: Vec<bool> = index.skip.iter().map(|s| s.is_some()).collect();
+        for c in index.classes.iter_mut() {
+            c.super_idx = c.super_idx.filter(|s| !gone[*s]);
+            c.iface_idx.retain(|s| !gone[*s]);
+            c.outer_idx = c.outer_idx.filter(|s| !gone[*s]);
+        }
+    }
+
+    // ---- pass 1b: which methods need the hook's `host` (they use it, or call one that does); the
+    // fixpoint is by (name, arity), so an override and its interface method agree.
+    for (pi, decls) in all_decls.iter().enumerate() {
+        if decls.is_empty() || index.skip.get(first[pi]).is_some_and(|s| s.is_some()) {
+            continue;
+        }
+        for (k, d) in decls.iter().enumerate() {
+            let _ = emit_class(&map, &index, &parsed[pi].file, &parsed[pi].src, &index.classes[first[pi] + k], d);
+        }
+    }
+    let graph = index.host_graph.take();
+    let mut need: HashSet<(String, usize)> = graph.iter().filter(|e| e.1).map(|e| e.0.clone()).collect();
+    loop {
+        let mut changed = false;
+        for (key, _, callees) in &graph {
+            if !need.contains(key) && callees.iter().any(|c| need.contains(c)) {
+                need.insert(key.clone());
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    index.host_methods = need;
+
     // ---- pass 2: emit
-    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors };
+    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors, skipped: 0, skipped_todos: 0 };
+    if !opts.include_skipped {
+        summary.skipped = skipped_list.len();
+        summary.skipped_todos = skipped_list.iter().map(|s| s.2).sum();
+    }
     let mut reports: Vec<ClassReport> = vec![];
     let mut ext_all: BTreeSet<String> = BTreeSet::new();
     let mut tree_dirs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for (pi, p) in parsed.iter().enumerate() {
         let decls = &all_decls[pi];
-        if decls.is_empty() {
+        if decls.is_empty() || index.skip.get(first[pi]).is_some_and(|s| s.is_some()) {
             continue;
         }
         let mut body = String::new();
@@ -648,7 +857,9 @@ fn run_inner(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary,
         }
         let mut uses = String::from("use crate::ported::prelude::*;\n");
         let mut names = HashSet::new();
-        for i in used {
+        // a call on a value of a used class needs the traits it implements in scope
+        let with_traits: BTreeSet<usize> = used.iter().flat_map(|&i| std::iter::once(i).chain(index.iface_closure(i, true))).collect();
+        for i in with_traits {
             let c = &index.classes[i];
             if c.module == this_module || !names.insert(c.rust.clone()) {
                 continue;
@@ -694,11 +905,11 @@ fn run_inner(dir: &Path, force: bool, extra_maps: &[PathBuf]) -> Result<Summary,
     fs::write(out.join("types.rs"), types).map_err(|e| e.to_string())?;
     fs::write(
         out.join("prelude.rs"),
-        "//! What every translated module imports.\npub use super::types::*;\n\n/// A Java type with no Horizon form (yet).\n#[derive(Default, Clone, Debug, PartialEq)]\npub struct JavaType;\n",
+        include_str!("prelude.rs.in"),
     )
     .map_err(|e| e.to_string())?;
     wire(dir)?;
-    fs::write(dir.join("TRANSLATION.md"), report_md(&summary, &reports, &map)).map_err(|e| e.to_string())?;
+    fs::write(dir.join("TRANSLATION.md"), report_md(&summary, &reports, &map, &skipped_list, opts.include_skipped)).map_err(|e| e.to_string())?;
     Ok(summary)
 }
 
@@ -728,7 +939,7 @@ fn pct(a: usize, b: usize) -> String {
     if b == 0 { "n/a".into() } else { format!("{:.0}%", a as f64 * 100.0 / b as f64) }
 }
 
-fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap) -> String {
+fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(String, String, usize)], included: bool) -> String {
     let mut o = String::from("# TRANSLATION.md\n\nGenerated by `horizon-mod-porter translate`. The Rust under `src/ported/` is an annotated pre-translation of `decompiled/` (feature `ported`).\nIt holds decompiled lines in its `//~ java:` comments: keep it in this folder, never publish it.\n\n");
     let mapped: usize = s.stats.mapped.values().sum();
     let todo = s.stats.todo_total();
@@ -766,6 +977,26 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap) -> String {
         top.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
         let top: Vec<String> = top.iter().take(3).map(|(k, v)| format!("`{k}` {v}")).collect();
         o.push_str(&format!("| `{p}` | {c} | {m} | {mm} | {} | {} | {} |\n", pct(st.stmts_ok, st.stmts), st.todo_total(), top.join(", ")));
+    }
+    if !skipped.is_empty() {
+        let mut by: BTreeMap<(String, String), (usize, usize)> = BTreeMap::new();
+        for (fqn, reason, todos) in skipped {
+            let pkg = fqn.rsplit_once('.').map_or("", |x| x.0).to_string();
+            let e = by.entry((reason.clone(), pkg)).or_default();
+            e.0 += 1;
+            e.1 += todos;
+        }
+        let total: usize = skipped.iter().map(|s| s.2).sum();
+        o.push_str(&format!(
+            "\n## Skipped classes (route `skip`)\n\n{} classes are {} (library, tutorial, datagen, test and compat code): {} `todo!`s {}. Rules in `src/translate/mod.rs` (`skip_reason`); add package prefixes to `translate-skip.txt` in the crate; `translate --include-skipped` forces them in.\n\n| reason | package | classes | todo! (not emitted) |\n|---|---|---|---|\n",
+            skipped.len(),
+            if included { "translated anyway (`--include-skipped`)" } else { "not translated" },
+            total,
+            if included { "are in the totals above" } else { "are not in the totals above" }
+        ));
+        for ((reason, pkg), (c, t)) in &by {
+            o.push_str(&format!("| {reason} | `{pkg}` | {c} | {t} |\n"));
+        }
     }
     o.push_str("\n## By class\n\n| class | route | methods | mechanical | statements ok | mapped | todo! | top unmapped |\n|---|---|---|---|---|---|---|---|\n");
     let mut sorted: Vec<&ClassReport> = reps.iter().collect();
@@ -811,6 +1042,12 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
     let mut finit = String::new();
     let mut traitbody = String::new();
     let is_iface = ci.kind == Kind::Interface;
+    let cls_idx = index.class_idx(ci).unwrap_or(0);
+    let mut edges_acc: Vec<(String, usize)> = vec![];
+    let mut field_names: Vec<(String, String)> = vec![];
+    let mut trait_impls: BTreeMap<usize, String> = BTreeMap::new();
+    let client_side = rt == "client renderer / screen" || file.all_imports.iter().any(|i| i.starts_with("net.minecraft.client"));
+    let host_ty = if client_side { "&mut dyn mod_api::ClientHost" } else { "&mut dyn mod_api::ServerHost" };
     let has_finit = mem.iter().any(|m| {
         !is_iface && matches!(m.kind(), "field_declaration" | "constant_declaration") && !has_word(mods(src, *m), "static") && kids(*m).iter().any(|d| d.kind() == "variable_declarator" && d.child_by_field_name("value").is_some())
     });
@@ -824,6 +1061,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
             let r = $body;
             used.extend($c.used.borrow().iter().copied());
             ext.extend($c.ext.borrow().iter().cloned());
+            edges_acc.extend($c.host_edges.borrow().iter().cloned());
             (r, $c.stats.clone())
         }};
     }
@@ -840,7 +1078,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     ty.dims += 1;
                 }
                 ty.dims += p.child_by_field_name("dimensions").map_or(0, |d| t(d).matches('[').count());
-                v.push(format!("{}: {}", rust_ident(&snake(t(nm))), c.rt(&ty)));
+                v.push(format!("mut {}: {}", rust_ident(&snake(t(nm))), c.rt(&ty)));
                 c.declare(t(nm), ty);
             }
         }
@@ -883,6 +1121,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                         }
                     } else {
                         fields.push_str(&format!("    pub {}: {rty},\n", rust_ident(&snake(nm))));
+                        field_names.push((rust_ident(&snake(nm)), rty.clone()));
                         if let Some(v) = dc.child_by_field_name("value") {
                             let (e, st) = with_ctx!(false, true, |c| c.expr(v).code);
                             stats.stmts += 1;
@@ -905,11 +1144,18 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                 let nparams = m.child_by_field_name("parameters").map_or(0, |p| kids(p).len());
                 let body = m.child_by_field_name("body");
                 let st_method = is_static || (is_iface && body.is_some() && is_static);
+                let e0 = edges_acc.len();
                 let ((s, miss), mst) = with_ctx!(st_method, is_ctor, |c| {
                     for tp in type_params(src, *m) {
                         c.declare(&tp, JType::named(&tp));
                     }
+                    c.takes_host = !is_ctor && index.host_methods.contains(&(jname.to_string(), nparams));
                     let ps = params_of(&mut c, m.child_by_field_name("parameters"));
+                    let ps = match (c.takes_host, ps.is_empty()) {
+                        (false, _) => ps,
+                        (true, true) => format!("host: {host_ty}"),
+                        (true, false) => format!("host: {host_ty}, {ps}"),
+                    };
                     let mg = type_params(src, *m);
                     let mg = if mg.is_empty() { String::new() } else { format!("<{}>", mg.join(", ")) };
                     let rust_name = if is_ctor {
@@ -920,7 +1166,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let mut ret = m.child_by_field_name("type").map(|x| c.jtype(x)).unwrap_or_default();
                     ret.dims += m.child_by_field_name("dimensions").map_or(0, |d| t(d).matches('[').count());
                     let rets = if is_ctor { " -> Self".to_string() } else if ret.name == "void" || ret.is_unknown() { String::new() } else { format!(" -> {}", c.rt(&ret)) };
-                    let recv = if st_method || is_ctor { String::new() } else if ps.is_empty() { "&self".to_string() } else { "&self, ".to_string() };
+                    let recv = if st_method || is_ctor { String::new() } else if ps.is_empty() { "&mut self".to_string() } else { "&mut self, ".to_string() };
                     let mut sig = format!("pub fn {rust_name}{mg}({recv}{ps}){rets}");
                     if is_iface && !st_method && !mg.is_empty() {
                         sig.push_str(" where Self: Sized"); // keeps the trait usable as `dyn`
@@ -935,9 +1181,9 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let body_code = match body {
                         Some(b) => {
                             let mut blk = c.block(b, 2);
-                            if blk.contains("host") {
+                            if !c.takes_host && mentions_host(&blk) {
                                 // templates use the hook's `host` argument: bind it where the body starts
-                                blk = blk.replacen("{\n", "{\n        let host: &dyn mod_api::Host = todo!(\"thread the hook's host argument through\");\n", 1);
+                                blk = blk.replacen("{\n", &format!("{{\n        let host: {host_ty} = todo!(\"thread the hook's host argument through (a constructor or initializer cannot take it)\");\n"), 1);
                             }
                             if is_ctor {
                                 let init = if !has_finit { "Self::default()".to_string() } else { "Self::field_defaults()".to_string() };
@@ -948,9 +1194,7 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                         }
                         None => format!("{{ todo!({}) }}", rstr("abstract or native method")),
                     };
-                    if is_iface && body.is_none() {
-                        s.push_str(&format!("    {sig};\n").replace("pub fn", "fn"));
-                    } else if is_iface && !st_method {
+                    if is_iface && !st_method {
                         s.push_str(&format!("    {sig} {body_code}\n").replacen("pub fn", "fn", 1));
                     } else {
                         s.push_str(&format!("    {sig} {body_code}\n"));
@@ -958,8 +1202,19 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     (s, miss)
                 });
                 let ok = mst.todo_total() == 0;
+                index.host_graph.borrow_mut().push(((jname.to_string(), nparams), mentions_host(&s), edges_acc[e0..].to_vec()));
+                // a method that implements a translated interface's method goes into `impl Trait for Class`
+                let decl_iface = if !is_iface && !is_static && !is_ctor {
+                    index.iface_closure(cls_idx, false).into_iter().find(|&i| index.classes[i].methods.get(jname).is_some_and(|v| v.iter().any(|x| x.arity == nparams)))
+                } else {
+                    None
+                };
                 let target = if is_iface && (body.is_none() || !is_static) { &mut traitbody } else if is_static && is_iface { &mut statics } else { &mut inst };
-                target.push_str(&s);
+                if let Some(i) = decl_iface {
+                    trait_impls.entry(i).or_default().push_str(&s.replacen("pub fn", "fn", 1));
+                } else {
+                    target.push_str(&s);
+                }
                 stats.merge(&mst);
                 if body.is_some() {
                     rep.methods += 1;
@@ -990,7 +1245,47 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
         if top.is_empty() { String::new() } else { format!("\n/// Unmapped APIs: {}", top.iter().map(|(k, v)| format!("{k} x{v}")).collect::<Vec<_>>().join(", ")) }
     }));
     if let Some(s) = &ci.superclass {
-        head.push_str(&format!("/// extends `{s}`{}\n", if ci.super_idx.is_some() { " (translated: its fields and methods are not inherited here, use its module)" } else { "" }));
+        head.push_str(&format!("/// extends `{s}`{}\n", if ci.super_idx.is_some() { " (translated: embedded as the field `super_`; inherited members are reached through it)" } else { " (not translated: its behaviour is a `todo!` on `super.`)" }));
+    }
+    // type arguments written in `implements A<X>` / `extends A<X>`, by interface name
+    let mut iface_args: HashMap<String, Vec<String>> = HashMap::new();
+    for k in kids(n) {
+        if matches!(k.kind(), "super_interfaces" | "extends_interfaces") {
+            for tl in kids(k) {
+                for ty in kids(tl) {
+                    let jt = Ctx::jtype_free(src, ty);
+                    let (args, _) = with_ctx!(false, false, |c| jt.args.iter().map(|a| c.rt(a)).collect::<Vec<_>>());
+                    iface_args.insert(jt.name.clone(), args);
+                }
+            }
+        }
+    }
+    let targs = |i: usize| -> String {
+        let ic = &index.classes[i];
+        let mut a = iface_args.get(&ic.name).cloned().unwrap_or_default();
+        a.resize(ic.ngen, "JavaType".to_string());
+        if a.is_empty() { String::new() } else { format!("<{}>", a.join(", ")) }
+    };
+    let super_field = ci.super_idx.map(|s| {
+        let sty = n.child_by_field_name("superclass").and_then(|sc| kids(sc).first().copied()).map(|tn| Ctx::jtype_free(src, tn)).unwrap_or_else(|| JType::named(&index.classes[s].name));
+        with_ctx!(false, false, |c| c.rt(&sty)).0
+    });
+    let mut trait_head = String::from(" AsAny");
+    for &i in &ci.iface_idx {
+        used.insert(i);
+        trait_head.push_str(&format!(" + {}{}", index.classes[i].rust, targs(i)));
+    }
+    let mut impls = String::new();
+    if !is_iface {
+        for i in index.iface_closure(cls_idx, false) {
+            used.insert(i);
+            let body = trait_impls.remove(&i).unwrap_or_default();
+            impls.push_str(&format!("\nimpl{generics} {}{} for {}{generics} {{\n{body}}}\n", index.classes[i].rust, targs(i), ci.rust));
+        }
+    }
+    let default_ok = field_names.iter().all(|(_, t)| default_ty(t));
+    if !default_ok && matches!(ci.kind, Kind::Class | Kind::Record) {
+        *stats.todo.entry("no-default".to_string()).or_default() += 1;
     }
     if !ci.ifaces.is_empty() {
         head.push_str(&format!("/// implements {}\n", ci.ifaces.iter().map(|i| format!("`{i}`")).collect::<Vec<_>>().join(", ")));
@@ -1024,15 +1319,33 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                 let acc: String = cfields.1.iter().map(|nm| format!("    pub fn {nm}(&self) -> {} {{ self.{nm}.clone() }}\n", fields.lines().find(|l| l.trim_start().starts_with(&format!("pub {nm}:"))).map(|l| l.split_once(": ").unwrap().1.trim_end_matches(',').to_string()).unwrap_or("JavaType".into()))).collect();
                 inst.push_str(&format!("    pub fn new({}) -> Self {{ Self {{ {} }} }}\n{acc}", args.join(", "), cfields.1.join(", ")));
             }
-            out.push_str(&format!("#[derive(Default)]\npub struct {r}{generics} {{\n{fields}{marker}}}\n\nimpl{generics} {r}{generics} {{\n{finit_fn}{statics}{inst}}}\n"));
+            let sup = super_field.as_ref().map(|s| format!("    pub super_: {s},\n")).unwrap_or_default();
+            let mut inits: Vec<String> = field_names.iter().map(|(f, _)| format!("{f}: Default::default()")).collect();
+            if ci.kind == Kind::Record {
+                inits = fields.lines().filter_map(|l| l.trim_start().strip_prefix("pub ")).filter_map(|l| l.split_once(':')).map(|(f, _)| format!("{f}: Default::default()")).collect();
+            }
+            if super_field.is_some() {
+                inits.push("super_: Default::default()".into());
+            }
+            if !tparams.is_empty() {
+                inits.push("_marker: Default::default()".into());
+            }
+            let default_body = if default_ok || ci.kind == Kind::Record {
+                format!("Self {{ {} }}", inits.join(", "))
+            } else {
+                "todo!(\"java: a field type has no default value (null in Java): build the object in the constructor instead of Self::default()\")".to_string()
+            };
+            out.push_str(&format!(
+                "pub struct {r}{generics} {{\n{sup}{fields}{marker}}}\n\nimpl{generics} Default for {r}{generics} {{\n    fn default() -> Self {{ {default_body} }}\n}}\n\nimpl{generics} {r}{generics} {{\n{finit_fn}{statics}{inst}}}\n{impls}"
+            ));
         }
         Kind::Enum => {
             let vs: Vec<String> = ci.variants.iter().enumerate().map(|(i, v)| format!("    {}{v},\n", if i == 0 { "#[default]\n    " } else { "" })).collect();
             let fcomment: String = fields.lines().map(|l| format!("    //~ enum field (store it per variant with a match): {}\n", l.trim().trim_end_matches(','))).collect();
-            out.push_str(&format!("#[derive(Default, Clone, Copy, PartialEq, Eq, Debug, Hash)]\npub enum {r} {{\n{}}}\n\nimpl {r} {{\n{fcomment}{statics}{inst}}}\n", vs.concat()));
+            out.push_str(&format!("#[derive(Default, Clone, Copy, PartialEq, Eq, Debug, Hash)]\npub enum {r} {{\n{}}}\n\nimpl {r} {{\n{fcomment}{statics}{inst}}}\n{impls}", vs.concat()));
         }
         Kind::Interface => {
-            out.push_str(&format!("pub trait {r}{generics} {{\n{traitbody}}}\n"));
+            out.push_str(&format!("pub trait {r}{generics}:{trait_head} {{\n{traitbody}}}\n"));
             if !statics.is_empty() {
                 out.push_str(&format!("\n/// The static members of the interface `{}`.\npub struct {r}Statics;\n\nimpl {r}Statics {{\n{statics}}}\n", ci.name));
             } else {
