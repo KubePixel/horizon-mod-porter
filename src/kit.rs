@@ -17,9 +17,15 @@ pub enum Horizon {
     Path(PathBuf),
 }
 
+/// `fs::canonicalize` without Windows' `\\?\` prefix, which MSVC tools and `cc` choke on.
+pub fn canon(p: &Path) -> std::io::Result<PathBuf> {
+    let c = fs::canonicalize(p)?;
+    Ok(PathBuf::from(c.to_string_lossy().trim_start_matches(r"\\?\")))
+}
+
 /// A path as TOML wants it: absolute, forward slashes, no `\\?\` prefix.
 pub fn toml_path(p: &Path) -> String {
-    let s = fs::canonicalize(p).unwrap_or_else(|_| p.to_owned());
+    let s = canon(p).unwrap_or_else(|_| p.to_owned());
     s.to_string_lossy()
         .trim_start_matches(r"\\?\")
         .replace('\\', "/")

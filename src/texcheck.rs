@@ -78,7 +78,13 @@ mod tests {
     use super::*;
 
     fn image(w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 3]) -> Vec<u8> {
-        (0..h).flat_map(|y| (0..w).flat_map(move |x| f(x, y))).collect()
+        let mut v = Vec::new();
+        for y in 0..h {
+            for x in 0..w {
+                v.extend(f(x, y));
+            }
+        }
+        v
     }
     const M: [u8; 3] = [255, 0, 255];
     const K: [u8; 3] = [0, 0, 0];

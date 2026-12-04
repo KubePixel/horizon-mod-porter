@@ -345,9 +345,9 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let _ = fs::remove_dir_all(cwd.join("saves").join(world));
     fs::create_dir_all(&cwd).map_err(|e| e.to_string())?;
     fs::create_dir_all(shots).map_err(|e| e.to_string())?;
-    let shots = fs::canonicalize(shots).map_err(|e| e.to_string())?;
+    let shots = kit::canon(shots).map_err(|e| e.to_string())?;
     // Unix-domain socket paths are short: keep it in the test folder, or the temp folder when that is deep.
-    let mut socket = fs::canonicalize(p.test()).map_err(|e| e.to_string())?.join("c.sock");
+    let mut socket = kit::canon(&p.test()).map_err(|e| e.to_string())?.join("c.sock");
     if socket.as_os_str().len() > 90 {
         socket = std::env::temp_dir().join(format!("porter-{}.sock", std::process::id()));
     }
@@ -357,7 +357,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
     let start = Instant::now();
     let res = resources.to_string_lossy().into_owned();
-    let exe = fs::canonicalize(p.exe()).map_err(|e| e.to_string())?;
+    let exe = kit::canon(&p.exe()).map_err(|e| e.to_string())?;
     let exe = exe.to_string_lossy().trim_start_matches(r"\\?\").to_owned();
     let t = Duration::from_secs(420);
     let launch = ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "launch", "--game", &exe, "--wait", "--world", world, "--creative", "--offscreen", "--resources", &res], t)?;

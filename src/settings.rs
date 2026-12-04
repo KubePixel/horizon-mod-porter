@@ -29,7 +29,7 @@ fn config_file(project: &Path) -> Option<toml::Table> {
     if let Ok(cwd) = std::env::current_dir() {
         candidates.push(cwd.join("horizon-porter.toml"));
     }
-    let abs = std::fs::canonicalize(project).unwrap_or_else(|_| project.to_owned());
+    let abs = crate::kit::canon(project).unwrap_or_else(|_| project.to_owned());
     candidates.extend(abs.ancestors().skip(1).map(|a| a.join("horizon-porter.toml")));
     if let Some(h) = env_path("USERPROFILE").or_else(|| env_path("HOME")) {
         candidates.push(h.join(".horizon-mod-porter.toml"));
@@ -46,7 +46,7 @@ impl Settings {
             cfg.as_ref()
                 .and_then(|t| t.get(k)?.as_str().map(PathBuf::from))
         };
-        let abs = std::fs::canonicalize(project).unwrap_or_else(|_| project.to_owned());
+        let abs = crate::kit::canon(project).unwrap_or_else(|_| project.to_owned());
         // A `horizon-src` folder beside the project or any ancestor, or beside the working directory.
         let sibling = abs
             .ancestors()
