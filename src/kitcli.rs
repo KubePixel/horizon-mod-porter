@@ -358,6 +358,17 @@ mod kit_tests {
     }
 
     #[test]
+    fn server_bots_flag_is_a_first_bots_step() {
+        let a = parse(["out/tm", "s.server", "--bots", "2", "--horizon-bots", "x.exe"].map(String::from).to_vec()).unwrap();
+        let t = crate::convert::Scratch::new("botsflag").unwrap();
+        fs::write(t.0.join("s.server"), "say hi\n").unwrap();
+        let st = steps(&Args { script: Some(t.0.join("s.server")), ..a }, &t.0, "").unwrap();
+        assert_eq!(st[0], script::Step::Bots(2, vec![]));
+        assert_eq!(st[1], script::Step::Cmd("say hi".into()));
+        assert!(parse(vec!["--bots".into(), "0".into()]).is_err());
+    }
+
+    #[test]
     fn verify_builds_debug_like_build_and_scripts_resolve_under_the_crate() {
         assert_eq!(verify_profile(None), Profile::Debug);
         assert_eq!(verify_profile(Some(Profile::Release)), Profile::Release);
