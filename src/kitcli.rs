@@ -1,0 +1,146 @@
+//! The `build`, `server`, `client` and `verify` subcommands: they act on a converted crate folder.
+use crate::{
+    drive::{self, Profile},
+    logscan, script,
+    settings::{Overrides, Project, Settings},
+    texcheck, verify,
+};
+use std::{
+    fs,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+pub const HELP: &str = "
+BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
+    horizon-mod-porter build  <crate> [--release|--fast]     crate tests' dependencies and the runner, package in <crate>/run/
+    horizon-mod-porter server <crate> [--script file]        packaged dedicated server in <crate>/test/server, console script
+    horizon-mod-porter client <crate> [--script file] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
+    horizon-mod-porter verify <crate> [--debug|--fast] [--no-client] [--skip-tests] [--ignore TEXT]   writes <crate>/VERIFY.md
+
+    --resources <dir>    prepared Horizon resources (or HORIZON_RESOURCES, or `resources` in horizon-porter.toml)
+    --horizon-src <dir>  a Horizon checkout to build against (or HORIZON_SRC; default: a horizon-src beside the project)
+    --horizon-ctl <exe>  horizon-ctl (or HORIZON_CTL; default: <horizon-src>/target/{fast,release,debug})
+
+Scripts: one step per line, `#` comments; `@wait N` seconds; `@shot NAME` (client); `@expect TEXT` (server: the
+previous command's answer must contain TEXT); anything else is a server console command or a horizon-ctl command.
+";
+
+#[derive(Default)]
+struct Args {
+    dir: Option<PathBuf>,
+    profile: Option<Profile>,
+    script: Option<PathBuf>,
+    shots: Option<PathBuf>,
+    over: Overrides,
+    verify: verify::Options,
+}
+
+fn parse(args: Vec<String>) -> Result<Args, String> {
+    let mut a = Args::default();
+    let mut it = args.into_iter();
+    while let Some(x) = it.next() {
+        let mut val = |f: &str| it.next().ok_or(format!("{f} needs a value"));
+        match x.as_str() {
+            "--release" => a.profile = Some(Profile::Release),
+            "--fast" => a.profile = Some(Profile::Fast),
+            "--debug" => a.profile = Some(Profile::Debug),
+            "--script" => a.script = Some(val("--script")?.into()),
+            "--shots" => a.shots = Some(val("--shots")?.into()),
+            "--resources" => a.over.resources = Some(val("--resources")?.into()),
+            "--horizon-src" => a.over.horizon_src = Some(val("--horizon-src")?.into()),
+            "--horizon-ctl" => a.over.horizon_ctl = Some(val("--horizon-ctl")?.into()),
+            "--ignore" => a.verify.ignore.push(val("--ignore")?),
+            "--no-client" => a.verify.no_client = true,
+            "--skip-tests" => a.verify.skip_tests = true,
+            f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
+            _ if a.dir.is_none() => a.dir = Some(x.into()),
+            _ => return Err(format!("unexpected argument {x}")),
+        }
+    }
+    Ok(a)
+}
+
+fn steps(a: &Args, default: &str) -> Result<Vec<script::Step>, String> {
+    match &a.script {
+        Some(f) => script::parse(&fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?),
+        None => script::parse(default),
+    }
+}
+
+/// Runs a kit command; Ok(exit code).
+pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
+    let mut a = parse(args)?;
+    let dir = a.dir.take().ok_or("which crate? give the folder `convert` wrote (out/<mod id>)")?;
+    let p = Project::open(&dir)?;
+    let s = Settings::resolve(&dir, &a.over);
+    let started = Instant::now();
+    match command {
+        "build" => {
+            drive::build(&p, &s, a.profile.unwrap_or(Profile::Debug))?;
+            println!("built in {:.0}s: {}", started.elapsed().as_secs_f64(), p.exe().display());
+            println!("package: {} (Jugar.bat, Servidor.bat, LEEME.txt)", p.run().display());
+            Ok(0)
+        }
+        "server" => {
+            let run = drive::run_server(&p, &s, &steps(&a, "")?, Duration::from_secs(300))?;
+            for r in &run.results {
+                println!(">>> {}", r.cmd);
+                r.lines.iter().for_each(|l| println!("{l}"));
+            }
+            let mut bad = 0;
+            for r in run.results.iter().filter(|r| r.expect_failed.is_some()) {
+                eprintln!("FAIL: `{}` did not answer {:?}", r.cmd, r.expect_failed.as_deref().unwrap());
+                bad += 1;
+            }
+            for f in logscan::scan(&run.log, std::slice::from_ref(&p.id), &[]) {
+                eprintln!("FAIL [{}]: {}", f.kind.word(), f.line);
+                bad += 1;
+            }
+            if !run.clean_exit || !run.crash_reports.is_empty() {
+                eprintln!("FAIL: the server did not stop cleanly (crash reports: {:?})", run.crash_reports);
+                bad += 1;
+            }
+            println!("server: boot {:.1}s, total {:.1}s, log {}", run.boot.unwrap_or_default().as_secs_f64(), run.total.as_secs_f64(), p.test().join("server.log").display());
+            Ok(i32::from(bad > 0))
+        }
+        "client" => {
+            let shots = a.shots.clone().unwrap_or_else(|| p.test().join("shots"));
+            let st = steps(&a, "@wait 2\n@shot start\n")?;
+            let run = drive::run_client(&p, &s, &st, &shots)?;
+            run.replies.iter().for_each(|l| println!("{l}"));
+            let mut bad = 0;
+            for f in &run.shots {
+                let r = png_region(f)?;
+                println!("{}: {}", f.display(), if r.flagged { "MISSING TEXTURE" } else { "ok" });
+                if r.flagged {
+                    eprintln!("FAIL: missing texture in {} (magenta {} px, {} checker edges)", f.display(), r.magenta, r.checker_edges);
+                    bad += 1;
+                }
+            }
+            for f in logscan::scan(&run.log, std::slice::from_ref(&p.id), &[]) {
+                eprintln!("FAIL [{}]: {}", f.kind.word(), f.line);
+                bad += 1;
+            }
+            println!("client: boot {:.1}s, total {:.1}s, log {}", run.boot.as_secs_f64(), run.total.as_secs_f64(), p.test().join("client.log").display());
+            Ok(i32::from(bad > 0))
+        }
+        "verify" => {
+            a.verify.profile = a.profile;
+            let checks = verify::run(&p, &s, &a.verify)?;
+            let md = verify::report(&p, &checks, started.elapsed());
+            let f = p.dir.join("VERIFY.md");
+            fs::write(&f, &md).map_err(|e| format!("{}: {e}", f.display()))?;
+            for c in &checks {
+                println!("{:8} {:<48} {:>7.1}s", format!("{:?}", c.status).to_uppercase(), c.name, c.secs);
+            }
+            println!("written {}", f.display());
+            Ok(i32::from(checks.iter().any(|c| c.status == verify::Status::Fail)))
+        }
+        _ => Err(format!("unknown command {command}")),
+    }
+}
+
+fn png_region(f: &std::path::Path) -> Result<texcheck::Report, String> {
+    texcheck::analyze_png(f, None)
+}

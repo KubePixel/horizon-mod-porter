@@ -10,10 +10,19 @@ pub mod convert;
 pub mod decompile;
 pub mod generate;
 pub mod hooks;
+pub mod drive;
 pub mod input;
+pub mod kit;
+pub mod kitcli;
+pub mod logscan;
 pub mod meta;
 pub mod porting;
 pub mod scan;
+pub mod scenario;
+pub mod script;
+pub mod settings;
+pub mod texcheck;
+pub mod verify;
 
 pub use convert::Options;
 
