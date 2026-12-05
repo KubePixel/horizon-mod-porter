@@ -8,6 +8,9 @@ Horizon, and you file a precise gap when there is no route. You write the routin
 `*.mixins.json` (which are client-only), `docs/porting/api-map.md`, `pitfalls.md`, the Horizon checkout (`crates/horizon-mod-vocab/src`).
 
 ## Steps
+0. **Start from the table.** `PORTING.md` already routes every mixin that `docs/porting/mixin-targets.tsv` knows (hook / host / suggested
+   `[[native.mixin]]` row / not needed / gap), with names translated from the mod's Minecraft version through `docs/porting/mixin-names/`. Confirm those
+   rows against the handler, then work only on the ones it lists as unmapped.
 1. List every injection: target, method, `@At` / `@Redirect` / `@ModifyVariable` / `@WrapOperation` / `@Overwrite`, side, and **what the handler does**
    in one line (read it; the target alone does not tell). Drop loader-only mixins (compat with other mods, debug).
 2. Route each, first match wins, and write the choice into `PLAN.md` ("Mixin routing" table: mixin, route, hook or method, unit, status):
@@ -23,6 +26,17 @@ Horizon, and you file a precise gap when there is no route. You write the routin
    no read is a gap (or a `[[native.bridge]]`).
 4. Cancelling mixins (`ci.cancel()`, `cir.setReturnValue`) need a hook whose declared contract is `cancel` or `replace`; read the hook's declaration, not just its name.
 5. Describe behaviour in your words; never copy handler text; keep the numbers.
+6. **Read the vanilla target with REA before routing an unmapped mixin.** Translate the target to 26.3 names (`docs/porting/mixin-names/26.x.tsv`), then
+   `python3 <horizon-src>/tools/rea_vanilla.py method <class> <method>` (also `callers`, `class`) shows what the vanilla method does and who calls it,
+   from the shipped bytecode. Horizon's functions usually name the vanilla method they port in their doc comment (`` /// `DropperBlock.dispenseFrom`: ``):
+   grep `<horizon-src>/crates` for the class and method name to find the counterpart. REA needs the 26.3 game files prepared (`python3 tools/lab.py
+   prepare` in the fork), Node.js 22.19+ and Java 17+; without them, say the mixin was routed without REA.
+7. **Document what you learned, so the next port starts from it.** For every mixin you routed that the table did not have, or had wrong, add or fix its
+   row in the fork's `docs/mod-api/mixin-targets.tsv` (same columns; `rank` = `port:<modid>`; `evidence` = the file:line you found, plus the REA query you
+   ran). Then copy the table into `docs/porting/mixin-targets.tsv`, run `horizon-mod-porter mixin-names --canonical 1.21.1 --versions <the FILES list>
+   --out docs/porting/mixin-names`, and copy `docs/porting/mixin-names/` back to the fork's `docs/mod-api/mixin-names/`. Names in the table stay the
+   canonical 1.21.1 ones (translate the mod's names through `mixin-names/<its version>.tsv`). Never copy Mojang code or the mod's code into the table:
+   names, a route and a one-line note only.
 
 ## Common vanilla targets and their Horizon routes
 
@@ -58,7 +72,8 @@ A start learned from the ports, not a substitute for `api-map.md`: confirm each 
 
 ## Definition of done
 Every mixin of the report has a row in PLAN.md "Mixin routing" with a route and a unit (or "dropped: <reason>"); every gap row has a GAPS.md entry with a
-signature and the hand-off to `gap-implementer`; no row says only "needs a hook". Evidence for routed code is the worker's (unit test or scenario).
+signature and the hand-off to `gap-implementer`; no row says only "needs a hook"; every newly routed vanilla target has its row in the fork's
+`docs/mod-api/mixin-targets.tsv` and the name tables are regenerated (step 7). Evidence for routed code is the worker's (unit test or scenario).
 
 ## Rules
 - Do not invent a hook: a name not found by grep is a gap.

@@ -121,6 +121,11 @@ Roles never spawn each other; each ends its report with `NEXT:` lines and the or
 | `gap-reporter` | writes the `GAPS.md` entry and the workaround | worker, mixin-porter, client-specialist | `gap-implementer` |
 | `gap-implementer` | builds the API in the user's Horizon fork (own worktree, branch handed back, never pushed) | `gap-reporter` | the worker removes the workaround after the user merges |
 
+**Mixins are documented as mods are ported.** The fork's `docs/mod-api/mixin-targets.tsv` maps the vanilla members mods patch to Horizon (hook /
+host / native / n/a / gap), keyed by 1.21.1 names with per-version name tables in `mixin-names/`. `mixin-porter` reads each unmapped target with REA
+(`tools/rea_vanilla.py` in the fork) and adds its row, so every port widens the table; `gap-implementer` updates the row (gap to hook or host) when it
+lands the API. Refresh the porter's copies after any change (see `mixin-porter.md` step 7).
+
 A **data-only mod** (no Java classes of its own) skips planning: `convert`, `content-fixer`, `verify`. The user's Horizon fork path comes from them (default
 `../horizon-src`); without one, gaps are only written down.
 
