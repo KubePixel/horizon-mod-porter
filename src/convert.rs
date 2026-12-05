@@ -232,7 +232,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     findings.recipe_classes = analysis.recipe_classes.iter().cloned().collect();
     findings.conv_tags = extras::convention_tags(&dir);
     findings.light_values = analysis.light_values.iter().copied().collect();
-    let (overrides, mixins, mut extra_stubs) = extras::behaviour(&analysis);
+    let (overrides, mixins, mut extra_stubs) = extras::behaviour(&analysis, &info.minecraft);
     findings.overrides = overrides;
     findings.mixins = mixins;
     for c in &analysis.menus {

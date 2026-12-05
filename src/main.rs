@@ -9,6 +9,7 @@ USAGE:
     horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--include-client] [--check] [--map <java-map.tsv>]
     horizon-mod-porter api <query> [--horizon-src <dir>]
     horizon-mod-porter mixin-census <jars-dir> --out <file-prefix>
+    horizon-mod-porter mixin-names --canonical 1.21.1 --versions <v,v,...> --out <dir>
 
 `api` is the FIRST lookup when porting: the signature, doc comment and file:line of a hook, host method,
 Part method, struct or enum, read from the CURRENT Horizon checkout (HORIZON_SRC, or ../horizon-src), e.g.
@@ -105,6 +106,20 @@ fn run() -> Result<(), String> {
     }
     if command == "api" {
         return api(args.collect());
+    }
+    if command == "mixin-names" {
+        let (mut canonical, mut versions, mut out) = ("1.21.1".to_owned(), vec![], None);
+        while let Some(a) = args.next() {
+            match a.as_str() {
+                "--canonical" => canonical = args.next().ok_or("--canonical needs a Minecraft version")?,
+                "--versions" => versions = args.next().ok_or("--versions needs a comma list")?.split(',').map(str::to_owned).collect(),
+                "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a folder")?)),
+                f => return Err(format!("unknown option {f} (see --help)")),
+            }
+        }
+        let out = out.ok_or("--out <dir> is required")?;
+        println!("{}", horizon_mod_porter::mixin_names::run(&canonical, &versions, &out)?);
+        return Ok(());
     }
     if command == "mixin-census" {
         let (mut dir, mut out) = (None, None);

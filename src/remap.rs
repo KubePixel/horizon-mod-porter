@@ -92,6 +92,16 @@ pub fn mojang_mappings(mc: &str) -> Result<String, String> {
     fs::read_to_string(path).map_err(|e| e.to_string())
 }
 
+/// Fabric's intermediary (obf -> intermediary, tiny v2) for `mc`, hash-checked and cached.
+pub fn intermediary(mc: &str) -> Result<Vec<mappings::TinyClass>, String> {
+    let ijar = net::cached(
+        &format!("intermediary-{mc}-v2.jar"),
+        &format!("https://maven.fabricmc.net/net/fabricmc/intermediary/{mc}/intermediary-{mc}-v2.jar"),
+        &Check::MavenSha1,
+    )?;
+    Ok(mappings::parse_tiny2(&net::zip_text(&ijar, "mappings/mappings.tiny")?))
+}
+
 fn latest(url: &str, prefix: &str) -> Result<String, String> {
     let xml = net::get_text(url)?;
     xml.split("<version>")
@@ -274,12 +284,7 @@ pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remappe
             format!("SRG to Mojang names with AutoRenamingTool {ART_VERSION} (LGPL-2.1), {from}, Mojang official mappings for {mc}")
         }
         Kind::Intermediary => {
-            let ijar = net::cached(
-                &format!("intermediary-{mc}-v2.jar"),
-                &format!("https://maven.fabricmc.net/net/fabricmc/intermediary/{mc}/intermediary-{mc}-v2.jar"),
-                &Check::MavenSha1,
-            )?;
-            let tiny = mappings::parse_tiny2(&net::zip_text(&ijar, "mappings/mappings.tiny")?);
+            let tiny = intermediary(mc)?;
             let map = scratch.0.join("intermediary-to-mojang.tiny");
             let text = mappings::intermediary_to_mojang(&official, &tiny, &scan.members);
             fs::write(&map, &text).map_err(|e| e.to_string())?;

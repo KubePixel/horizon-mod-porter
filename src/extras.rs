@@ -287,9 +287,21 @@ pub enum MixinRoute {
 /// Where a Mixin injection into a vanilla method goes. Order: the built-in rules, the fork's table
 /// (`docs/porting/mixin-targets.tsv`, wins over Hopper), then the Hopper map.
 pub fn mixin_route(target: &str, method: &str, at: &str) -> MixinRoute {
-    let class = target.rsplit('/').next().unwrap_or(target);
+    mixin_route_in("", target, method, at)
+}
+
+/// `mixin_route` for a mod of Minecraft `mc` (its metadata's version or range): the target is first
+/// translated to the canonical 1.21.1 names through `docs/porting/mixin-names/` (no file for `mc`, or a
+/// name the table does not know: the name stays as it is).
+pub fn mixin_route_in(mc: &str, target: &str, method: &str, at: &str) -> MixinRoute {
     // Injection targets come as `name(descriptor)`, e.g. `pickBlock()V`; the tables key on the name.
     let method = method.split('(').next().unwrap_or(method);
+    let (target, method) = match crate::mixin_names::translate(mc, target, method) {
+        Some((c, m, _)) => (c, m),
+        None => (target.to_owned(), method.to_owned()),
+    };
+    let (target, method) = (target.as_str(), method.as_str());
+    let class = target.rsplit('/').next().unwrap_or(target);
     let built_in = built_in_mixin_hooks(class, method, at.contains("HEAD"));
     if !built_in.is_empty() {
         return MixinRoute::Hooks(built_in);
@@ -419,7 +431,7 @@ fn note_suffix(note: &str) -> String {
 }
 
 /// PORTING.md lines for the vanilla overrides and Mixins, and the hooks to stub.
-pub fn behaviour(a: &Analysis) -> (Vec<String>, Vec<String>, BTreeMap<String, Vec<String>>) {
+pub fn behaviour(a: &Analysis, mc: &str) -> (Vec<String>, Vec<String>, BTreeMap<String, Vec<String>>) {
     let mut stubs: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut overrides = vec![];
     for o in &a.overrides {
@@ -466,7 +478,7 @@ pub fn behaviour(a: &Analysis) -> (Vec<String>, Vec<String>, BTreeMap<String, Ve
             let route = m
                 .targets
                 .iter()
-                .map(|t| mixin_route(t, method, at))
+                .map(|t| mixin_route_in(mc, t, method, at))
                 .find(|r| *r != MixinRoute::Unmapped)
                 .unwrap_or(MixinRoute::Unmapped);
             let text = match &route {
@@ -598,5 +610,31 @@ mod mixin_table_tests {
         assert_eq!(hopper_hooks("GuiGraphics", "renderItemDecorations"), ["item_decorations"]);
         assert_eq!(hopper_hooks("Camera", "setup"), ["camera_pose"]);
         assert_eq!(hopper_hooks(MINECRAFT.rsplit('/').next().unwrap(), "pickBlock"), ["interaction_key_mapping_triggered"]);
+    }
+}
+
+#[cfg(test)]
+mod mixin_names_tests {
+    use super::*;
+
+    #[test]
+    fn a_1_20_1_named_target_finds_the_canonical_row() {
+        let camera = "net/minecraft/client/Camera";
+        assert_eq!(
+            mixin_route_in("[1.20.1,1.21)", camera, "move(DDD)V", ""),
+            MixinRoute::Hooks(vec!["camera_pose", "camera_distance"])
+        );
+        // a version with no file keeps the old behaviour
+        assert_eq!(mixin_route_in("1.19.2", camera, "move", ""), mixin_route(camera, "move", ""));
+    }
+
+    #[test]
+    fn a_renamed_member_reaches_the_canonical_row() {
+        let tl = "net/minecraft/tags/TagLoader";
+        assert_eq!(crate::mixin_names::translate("1.21.3", tl, "tryBuildTag(Ljava/util/Map;)V").map(|t| t.1).as_deref(), Some("build"));
+        assert_eq!(mixin_route_in("1.21.3", tl, "tryBuildTag", ""), mixin_route(tl, "build", ""));
+        assert_ne!(mixin_route_in("1.21.3", tl, "tryBuildTag", ""), MixinRoute::Unmapped);
+        // the member is missing in 1.20.1's mappings: reported
+        assert!(crate::mixin_names::missing_in("1.20.1").iter().any(|m| m.1 == "byType"));
     }
 }
