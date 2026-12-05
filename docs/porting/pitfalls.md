@@ -129,7 +129,8 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). Each is a conve
 54. **Other declaration faults.**
     - Item-only things (`machine_frame`) are declared as blocks.
     - A multipart `none|input|output` blockstate is not turned into `state_properties`.
-    - `occludes` belongs inside `properties`; at the top level it is refused.
+    - `occludes`, `push_reaction` and `random_ticks` belong inside `properties`; at the top level they are refused.
+    - Classes that attach to a face lose their `face` property; shapes are taken from models instead of the Java's `VoxelShape`s.
     - Assets and data for mods that are not ported (Patchouli books) are carried and fail the asset check.
     - Custom placement modifier types and `copy_components` with the original's component ids are carried unchanged: replace or drop them.
 55. **Libraries.** The kit runs one mod. A ported library is a Cargo path dependency with default features off, so its own `#[horizon_mod]`
@@ -153,17 +154,22 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). Each is a conve
     - Truncate the log before an `@expect` that follows a run.
     - `@expect` sees only one sub-box of a large `fill` the kit split: keep boxes under 32,768 blocks.
 60. **Kit defaults.**
+    - A full hotbar from one client scenario makes the next fail: start each with `command clear`.
     - The server has `generate-structures=false`: set `@property generate-structures true` before `locate`.
     - `setblock` far from spawn needs `forceload add` first.
     - Mod config files must be copied into `target/kit/test/server/config/<mod>/` by hand.
     - The "game runs" check needs `HORIZON_RESOURCES`.
 61. **The automatic verify does not judge models.** A door whose model faced the camera while its outline was turned 90° passed. Open every
     screenshot, and place a vanilla block with the same facing rule beside the mod's block.
+    The screenshot check flags purple next to black as a missing texture, so legitimately purple art (lights, ornaments) fails it. Do not
+    recolour the mod's textures to pass: note the false positive in REPORT.md.
 
 62. **`block_signal`'s `face` is the side the reader touches**, the opposite of vanilla's `direction` argument: compare with care or the
     signal lands on the wrong side.
 63. **Stubbed hooks are not routes.** The converter un-stubs hooks by event name; check that the hook can actually do what the Java does
     (none of Rebind Narrator's three stubs can change the narrator key). A feature with no route is a gap, not a port.
+64. **Off-hand clicks after a handled main-hand click.** The Horizon client sends an off-hand use after a main-hand use that a block Part
+    handled, so a toggle runs twice. Ignore the off hand in the Part until Horizon stops sending it.
 
 ## Reporting honestly
 
