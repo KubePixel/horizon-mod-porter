@@ -18,6 +18,7 @@ pub mod kitcli;
 pub mod logscan;
 pub mod mappings;
 pub mod meta;
+pub mod mixin_census;
 pub mod net;
 pub mod official;
 pub mod parchment;

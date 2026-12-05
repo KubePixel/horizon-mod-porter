@@ -8,6 +8,7 @@ USAGE:
     horizon-mod-porter report  <mod.jar|mods.zip|pack.mrpack> [--fetch]
     horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--include-client] [--check] [--map <java-map.tsv>]
     horizon-mod-porter api <query> [--horizon-src <dir>]
+    horizon-mod-porter mixin-census <jars-dir> --out <file-prefix>
 
 `api` is the FIRST lookup when porting: the signature, doc comment and file:line of a hook, host method,
 Part method, struct or enum, read from the CURRENT Horizon checkout (HORIZON_SRC, or ../horizon-src), e.g.
@@ -104,6 +105,21 @@ fn run() -> Result<(), String> {
     }
     if command == "api" {
         return api(args.collect());
+    }
+    if command == "mixin-census" {
+        let (mut dir, mut out) = (None, None);
+        while let Some(a) = args.next() {
+            match a.as_str() {
+                "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a file prefix")?)),
+                f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
+                _ if dir.is_none() => dir = Some(PathBuf::from(a)),
+                _ => return Err(format!("unexpected argument {a} (see --help)")),
+            }
+        }
+        let dir = dir.ok_or("which folder of jars? (mixin-census <jars-dir> --out <prefix>)")?;
+        let out = out.ok_or("--out <file-prefix> is required")?;
+        println!("{}", horizon_mod_porter::mixin_census::run(&dir, &out)?);
+        return Ok(());
     }
     if matches!(command.as_str(), "build" | "server" | "client" | "verify" | "package" | "warm") {
         return match horizon_mod_porter::kitcli::run(&command, args.collect())? {

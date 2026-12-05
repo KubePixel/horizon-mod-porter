@@ -81,10 +81,18 @@ impl Method {
 }
 
 #[derive(Debug, Clone, Default)]
+pub struct Field {
+    pub name: String,
+    pub desc: String,
+    pub annotations: Vec<Annotation>,
+}
+
+#[derive(Debug, Clone, Default)]
 pub struct ClassFile {
     pub name: String,
     pub superclass: String,
     pub interfaces: Vec<String>,
+    pub fields: Vec<Field>,
     pub methods: Vec<Method>,
     pub annotations: Vec<Annotation>,
     /// Every Utf8 entry of the constant pool (names, descriptors, string constants).
@@ -222,14 +230,23 @@ pub fn parse(bytes: &[u8]) -> Option<ClassFile> {
     let interfaces = (0..n)
         .map(|_| class(r.u2()?))
         .collect::<Option<Vec<_>>>()?;
-    // Fields: skipped.
+    let mut fields = Vec::new();
     for _ in 0..r.u2()? {
-        r.take(6)?;
+        r.u2()?;
+        let mut f = Field {
+            name: utf8(r.u2()?)?,
+            desc: utf8(r.u2()?)?,
+            ..Field::default()
+        };
         for _ in 0..r.u2()? {
-            r.u2()?;
+            let attr = utf8(r.u2()?)?;
             let len = r.u4()? as usize;
-            r.take(len)?;
+            let body = r.take(len)?;
+            if attr == "RuntimeVisibleAnnotations" || attr == "RuntimeInvisibleAnnotations" {
+                f.annotations.extend(annotations(body, &cp).unwrap_or_default());
+            }
         }
+        fields.push(f);
     }
     let mut methods = Vec::new();
     for _ in 0..r.u2()? {
@@ -277,6 +294,7 @@ pub fn parse(bytes: &[u8]) -> Option<ClassFile> {
         name,
         superclass,
         interfaces,
+        fields,
         methods,
         annotations: anns,
         utf8,
