@@ -110,11 +110,15 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). Each is a conve
     - block containers with their menu, `open` state and sounds;
     - block-item fuel;
     - properties that do not change the model (`powered`): build the state list from `createBlockStateDefinition`.
+    - item tint layers: a model with two tint layers is kept, but nothing tints them without an item tint source.
+    `max_stack_size` goes at the top level of the item JSON; inside `components` the loader refuses it.
 51. **Old asset layouts.**
     - Models may point at `blocks/` and `items/` texture folders while textures were carried to `block/` and `item/`.
     - Forge-marker blockstates need rewriting as plain variants.
     - A carried `assets/minecraft/atlases/blocks.json` makes the asset check flag every vanilla parent model: delete it.
     - Some mods' assets (lang, GUI sprites) were not carried at all: compare `assets/` with the jar.
+    - Models that name a sprite the Java cuts at runtime need that sprite cut by hand.
+    - Files are carried for blocks the converter itself left out (models, blockstates): delete them or declare the block.
 52. **1.21 data that 26.x renamed or split.**
     - Recipes keep the 1.21 ingredient format.
     - Tags keep entity and item ids that 26.x split, such as `minecraft:potion` into `splash_potion` and `lingering_potion`; one bad entry
@@ -143,6 +147,9 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). Each is a conve
     - The "game runs" check needs `HORIZON_RESOURCES`.
 58. **The automatic verify does not judge models.** A door whose model faced the camera while its outline was turned 90° passed. Open every
     screenshot, and place a vanilla block with the same facing rule beside the mod's block.
+
+59. **Stubbed hooks are not routes.** The converter un-stubs hooks by event name; check that the hook can actually do what the Java does
+    (none of Rebind Narrator's three stubs can change the narrator key). A feature with no route is a gap, not a port.
 
 ## Reporting honestly
 

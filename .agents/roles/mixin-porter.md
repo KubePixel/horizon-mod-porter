@@ -34,7 +34,7 @@ Horizon, and you file a precise gap when there is no route. You write the routin
    grep `<horizon-src>/crates` for the class and method name to find the counterpart. REA needs the 26.3 game files prepared (`python3 tools/lab.py
    prepare` in the fork), Node.js 22.19+ and Java 17+; without them, say the mixin was routed without REA.
 7. **Document what you learned, so the next port starts from it.** For every mixin you routed that the table did not have, or had wrong, add or fix its
-   row in the fork's `docs/mod-api/mixin-targets.tsv` (same columns; `rank` = `port:<modid>`; `evidence` = the file:line you found, plus the REA query you
+   row in the fork's `docs/mod-api/mixin-targets.tsv` (same columns; a new row gets `rank` = `port:<modid>`; an existing row keeps its census rank and its note ends "Checked by port:<modid>."; `evidence` = the file:line you found, plus the REA query you
    ran). Then copy the table into `docs/porting/mixin-targets.tsv`, run `horizon-mod-porter mixin-names --canonical 1.21.1 --versions <the FILES list>
    --out docs/porting/mixin-names`, and copy `docs/porting/mixin-names/` back to the fork's `docs/mod-api/mixin-names/`. Names in the table stay the
    canonical 1.21.1 ones (translate the mod's names through `mixin-names/<its version>.tsv`). Never copy Mojang code or the mod's code into the table:

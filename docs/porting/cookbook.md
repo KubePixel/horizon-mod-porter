@@ -24,7 +24,8 @@ The content layer declares blocks; code only adds behaviour. A block is `data/<m
   "properties": { "hardness": 1.0, "explosion_resistance": 1.0, "light": 15,
                   "sounds": "minecraft:lantern", "map_color": 18 },
   "shapes": { "default": [[0.25, 0.0, 0.25, 0.75, 1.0, 0.75]] },
-  "state_properties": { "casing": ["none", "andesite", "brass"] },
+  "state_properties": { "casing": { "type": "enum", "values": ["none", "andesite", "brass"] },
+                        "lit": { "type": "boolean" } },
   "item": true,
   "components": { "minecraft:rarity": "common" } }
 ```
@@ -35,8 +36,9 @@ The content layer declares blocks; code only adds behaviour. A block is `data/<m
   `axis` that is not a log (an axe would strip it) such as `minecraft:iron_chain` or `minecraft:basalt`; nothing
   special -> `minecraft:stone`. A template whose property *names* match but whose *values* differ is wrong (stairs'
   `facing` has four values).
-- For properties the template lacks, declare `state_properties` (name -> list of values) on `minecraft:stone`; defaults
-  come from the first value unless the Java says otherwise.
+- For properties the template lacks, declare `state_properties` on `minecraft:stone`: name ->
+  `{"type": "enum", "values": [...]}` or `{"type": "boolean"}` (a bare list is refused). Set the default with
+  `default_state` when the Java's is not the first value.
 - Hardness, resistance, light, sounds, map colour are **not** in the jar's data: read them from the Java block
   registration (`strength(a, b)`, `lightLevel`, `sound`, `mapColor`) and write them into `properties`.
 - Shapes: `Block.box(x0,y0,z0,x1,y1,z1)` takes 0..16, the JSON takes 0..1 (divide by 16). Several boxes in the list =
