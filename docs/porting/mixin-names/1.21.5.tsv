@@ -202,6 +202,9 @@ net/minecraft/client/sounds/SoundManager	*		net/minecraft/client/sounds/SoundMan
 net/minecraft/client/sounds/SoundManager	soundEngine	Lnet/minecraft/client/sounds/SoundEngine;	net/minecraft/client/sounds/SoundManager	soundEngine	same	
 net/minecraft/data/recipes/RecipeProvider			net/minecraft/data/recipes/RecipeProvider	getName	missing	`getName` absent in V's mappings
 net/minecraft/data/recipes/RecipeProvider	*		net/minecraft/data/recipes/RecipeProvider	*	same	
+net/minecraft/data/recipes/RecipeProvider	has	(Lnet/minecraft/advancements/critereon/MinMaxBounds$Ints;Lnet/minecraft/world/level/ItemLike;)Lnet/minecraft/advancements/Criterion;	net/minecraft/data/recipes/RecipeProvider	has	same	
+net/minecraft/data/recipes/RecipeProvider	has	(Lnet/minecraft/tags/TagKey;)Lnet/minecraft/advancements/Criterion;	net/minecraft/data/recipes/RecipeProvider	has	same	
+net/minecraft/data/recipes/RecipeProvider	has	(Lnet/minecraft/world/level/ItemLike;)Lnet/minecraft/advancements/Criterion;	net/minecraft/data/recipes/RecipeProvider	has	same	
 net/minecraft/data/worldgen/placement/OrePlacements	*		net/minecraft/data/worldgen/placement/OrePlacements	*	same	
 net/minecraft/data/worldgen/placement/OrePlacements	commonOrePlacement	(ILnet/minecraft/world/level/levelgen/placement/PlacementModifier;)Ljava/util/List;	net/minecraft/data/worldgen/placement/OrePlacements	commonOrePlacement	same	
 net/minecraft/server/MinecraftServer	*		net/minecraft/server/MinecraftServer	*	same	

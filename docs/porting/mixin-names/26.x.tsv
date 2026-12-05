@@ -187,6 +187,7 @@ net/minecraft/client/sounds/SoundManager	*		net/minecraft/client/sounds/SoundMan
 net/minecraft/client/sounds/SoundManager	soundEngine		net/minecraft/client/sounds/SoundManager	soundEngine	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/data/recipes/RecipeProvider	*		net/minecraft/data/recipes/RecipeProvider	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/data/recipes/RecipeProvider	getName		net/minecraft/data/recipes/RecipeProvider	getName	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/data/recipes/RecipeProvider	has		net/minecraft/data/recipes/RecipeProvider	has	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/data/worldgen/placement/OrePlacements	*		net/minecraft/data/worldgen/placement/OrePlacements	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/data/worldgen/placement/OrePlacements	commonOrePlacement		net/minecraft/data/worldgen/placement/OrePlacements	commonOrePlacement	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/MinecraftServer	*		net/minecraft/server/MinecraftServer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

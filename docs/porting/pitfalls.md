@@ -124,31 +124,45 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). Each is a conve
     - Tags keep entity and item ids that 26.x split, such as `minecraft:potion` into `splash_potion` and `lingering_potion`; one bad entry
       refuses the whole tag.
     - Model overrides are not turned into range-dispatch item definitions.
-53. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
+53. **Access transformers are not in PORTING.md.** A jar with no `*.mixins.json` can still patch vanilla through AT lines
+    (`META-INF/accesstransformer.cfg`); read that file and route every line as a mixin row.
+54. **Other declaration faults.**
+    - Item-only things (`machine_frame`) are declared as blocks.
+    - A multipart `none|input|output` blockstate is not turned into `state_properties`.
+    - `occludes` belongs inside `properties`; at the top level it is refused.
+    - Assets and data for mods that are not ported (Patchouli books) are carried and fail the asset check.
+    - Custom placement modifier types and `copy_components` with the original's component ids are carried unchanged: replace or drop them.
+55. **Libraries.** The kit runs one mod. A ported library is a Cargo path dependency with default features off, so its own `#[horizon_mod]`
+    entry point is not linked twice. A port that needs the library's assets carries copies of them. Record the library in `libraries.md`.
+56. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
     registry code.
 
 ## Scenarios
 
-54. **Client timing.**
+57. **Client timing.**
     - `@wait` counts real seconds, and a busy client ticks slower, so aim and clicks lag: use `wait <ticks>`.
     - `interact --sneak` set sneak too late: use `key shift down`.
-55. **Quoting.**
+58. **Quoting.**
     - A client `command` strips quotes inside NBT: write `\"`.
     - `@expect` takes no escaped quotes.
     - `@reject "ERROR"` matches the harmless "No key layers in MapLike" line: reject a narrower text.
-56. **Assertions.**
+59. **Assertions.**
+    - `data get block ... <key>` drops the key from its answer, so `@expect "key"` fails: score it with `execute store result score`.
+    - `summon item` is not a kit command: use `command summon minecraft:item ~ ~ ~ {Item:{id:\"ns:x\",count:1}}`.
     - `execute if items ... 8..` never answers "passed": count items with `data get`.
     - Truncate the log before an `@expect` that follows a run.
     - `@expect` sees only one sub-box of a large `fill` the kit split: keep boxes under 32,768 blocks.
-57. **Kit defaults.**
+60. **Kit defaults.**
     - The server has `generate-structures=false`: set `@property generate-structures true` before `locate`.
     - `setblock` far from spawn needs `forceload add` first.
     - Mod config files must be copied into `target/kit/test/server/config/<mod>/` by hand.
     - The "game runs" check needs `HORIZON_RESOURCES`.
-58. **The automatic verify does not judge models.** A door whose model faced the camera while its outline was turned 90° passed. Open every
+61. **The automatic verify does not judge models.** A door whose model faced the camera while its outline was turned 90° passed. Open every
     screenshot, and place a vanilla block with the same facing rule beside the mod's block.
 
-59. **Stubbed hooks are not routes.** The converter un-stubs hooks by event name; check that the hook can actually do what the Java does
+62. **`block_signal`'s `face` is the side the reader touches**, the opposite of vanilla's `direction` argument: compare with care or the
+    signal lands on the wrong side.
+63. **Stubbed hooks are not routes.** The converter un-stubs hooks by event name; check that the hook can actually do what the Java does
     (none of Rebind Narrator's three stubs can change the narrator key). A feature with no route is a gap, not a port.
 
 ## Reporting honestly

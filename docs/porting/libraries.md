@@ -8,6 +8,7 @@ A row is edited only by `library-porter` (or a worker that widens a `partial` su
 
 | Library | Java version | Horizon mod id | Status | Ported surface / API notes | Port location |
 |---|---|---|---|---|---|
+| McJtyLib | 1.21-9.0.22 | `mcjtylib` | partial | `energy` (`GenericEnergyStorage`, `handle_sending_energy`, `send_to_neighbours`, `unsigned_clamp_to_int`), `redstone` (`RedstoneMode`, `MachineState`, `is_machine_enabled`), `infusable`, `container` (`ContainerFactory`, `SlotDefinition` -> `menu_json`, `screen`), `config` (`int_in_range`, `GENERAL_TOML`, `max_infuse`), `gui` (`energy_bar`, `button`, `window_background`, `slot_frame`, `player_inventory_frames`), `logic` (`LogicFacing`, `facing_for_placement`, `slab_box`, `redstone_output`), `command::Commands`, `typed::TypedMap`, `nbt`, `orientation`. Depend with `mcjtylib = { path = "../mcjtylib", package = "mod-mcjtylib", default-features = false }` in Cargo.toml (default features off: the library's own `#[horizon_mod]` entry point is not linked into the dependent) and list `mcjtylib` in `horizon-mod.toml` `[dependencies]` when packaging for the launcher. Not ported: GAPS.md (widget toolkit, multipart, render helpers, network, ownership, datagen, item component forms). | local port, not published |
 | GeckoLib | - | - | not ported | | |
 | Curios | - | - | not ported | check first whether slots map to a Horizon equipment API | |
 | Architectury | - | - | not ported | check first: loader abstraction is probably unnecessary on Horizon | |
