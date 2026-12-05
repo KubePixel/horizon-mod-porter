@@ -1,0 +1,5 @@
+# 1.21.1 names in a jar -> the 26.x names the Hopper map (mixin-map.tsv) uses. Read by src/extras.rs.
+# class	method	26.x class	26.x method
+Camera	setup	Camera	update
+Minecraft	pickBlock	Minecraft	pickBlockOrEntity
+GuiGraphics	renderItemDecorations	GuiGraphicsExtractor	itemDecorations

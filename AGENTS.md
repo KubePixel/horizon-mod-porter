@@ -213,5 +213,8 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
   `cargo run --example snapshot_hooks -- <checkout> <target>/debug/build/horizon-mod-vocab/*/out/mod_api_generated.rs` (the newest one)
   and run `cargo test -- --ignored every_hook_stub_cargo_checks`. `python tools/gen_api_map.py <checkout>` pins the same rev at the top of the docs; a test checks they agree. Remapping, Parchment and `--fetch-source` need the network
   (`cargo test -- --ignored` runs those tests); the remapper jars are pinned by SHA-256 in `src/remap.rs`, the rest is checked against the servers' published hashes.
+- Mixin targets: `docs/porting/mixin-targets.tsv` is a copy of the fork's `docs/mod-api/mixin-targets.tsv`. Refresh it with
+  `cp <horizon-src>/docs/mod-api/mixin-targets.tsv docs/porting/mixin-targets.tsv`, then run the tests. `docs/porting/mixin-aliases.tsv`
+  (1.21.1 names to the Hopper map's 26.x names) is ours; edit it by hand.
 - Commits: plain messages, no co-author trailers.
 - After moving to a newer Horizon, regenerate the API map: `python tools/gen_api_map.py <horizon-src>` and commit `docs/porting/`.

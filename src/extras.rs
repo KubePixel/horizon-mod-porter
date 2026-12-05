@@ -267,15 +267,115 @@ pub fn override_answer(vanilla: &str, method: &str) -> Answer {
     }
 }
 
-/// Hooks for a Mixin injection into a vanilla class, when one exists.
-pub fn mixin_hooks(target: &str, method: &str, at: &str) -> Vec<&'static str> {
+/// What a Mixin injection into a vanilla method maps to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MixinRoute {
+    /// Horizon hooks, by name.
+    Hooks(Vec<&'static str>),
+    /// Horizon has the state through a host method; no hook.
+    Host { horizon: String, note: String },
+    /// A native `[[native.mixin]]` row is needed: its target path and selector.
+    Native { target: String, selector: String, note: String },
+    /// Not needed in Horizon, and why.
+    NotNeeded(String),
+    /// A Horizon gap, and what is missing.
+    Gap(String),
+    /// Nothing in any table.
+    Unmapped,
+}
+
+/// Where a Mixin injection into a vanilla method goes. Order: the built-in rules, the fork's table
+/// (`docs/porting/mixin-targets.tsv`, wins over Hopper), then the Hopper map.
+pub fn mixin_route(target: &str, method: &str, at: &str) -> MixinRoute {
     let class = target.rsplit('/').next().unwrap_or(target);
-    let head = at.contains("HEAD");
-    let built_in = built_in_mixin_hooks(class, method, head);
+    // Injection targets come as `name(descriptor)`, e.g. `pickBlock()V`; the tables key on the name.
+    let method = method.split('(').next().unwrap_or(method);
+    let built_in = built_in_mixin_hooks(class, method, at.contains("HEAD"));
     if !built_in.is_empty() {
-        return built_in;
+        return MixinRoute::Hooks(built_in);
     }
-    mixin_table().get(&(class, method)).into_iter().flatten().filter_map(|h| hooks::get(h).map(|k| k.name)).collect()
+    if let Some(r) = target_rows().get(&format!("{class}#{method}")) {
+        match r.status.as_str() {
+            "hook" => {
+                let hooks = resolve_hooks(&r.horizon);
+                if !hooks.is_empty() {
+                    return MixinRoute::Hooks(hooks);
+                }
+            }
+            "host" => return MixinRoute::Host { horizon: r.horizon.clone(), note: r.notes.clone() },
+            "native" => {
+                return MixinRoute::Native { target: r.horizon.clone(), selector: r.selector.clone(), note: r.notes.clone() };
+            }
+            "n/a" => return MixinRoute::NotNeeded(r.notes.clone()),
+            "gap" => return MixinRoute::Gap(r.notes.clone()),
+            _ => {}
+        }
+    }
+    let hooks = hopper_hooks(class, method);
+    if hooks.is_empty() { MixinRoute::Unmapped } else { MixinRoute::Hooks(hooks) }
+}
+
+/// The hook names in a table's horizon column that the hook snapshot knows.
+fn resolve_hooks(horizon: &str) -> Vec<&'static str> {
+    horizon.split(',').map(str::trim).filter_map(|h| hooks::get(h).map(|k| k.name)).collect()
+}
+
+/// The Hopper map's hooks. Its names are 26.x, so a 1.21.1 name is also tried through the alias table.
+fn hopper_hooks(class: &str, method: &str) -> Vec<&'static str> {
+    let key = (class, method);
+    let found = mixin_table().get(&key).or_else(|| alias_table().get(&key).and_then(|&(c, m)| mixin_table().get(&(c, m))));
+    found.into_iter().flatten().filter_map(|h| hooks::get(h).map(|k| k.name)).collect()
+}
+
+/// One row of `docs/porting/mixin-targets.tsv` (a copy of the fork's table, see AGENTS.md).
+struct TargetRow {
+    status: String,
+    horizon: String,
+    selector: String,
+    notes: String,
+}
+
+/// The fork's table keyed by `Class#member` (simple class name).
+fn target_rows() -> &'static std::collections::HashMap<String, TargetRow> {
+    static T: std::sync::OnceLock<std::collections::HashMap<String, TargetRow>> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut m = std::collections::HashMap::new();
+        for l in include_str!("../docs/porting/mixin-targets.tsv").lines() {
+            if l.starts_with('#') || l.starts_with("rank\t") {
+                continue;
+            }
+            let f: Vec<&str> = l.splitn(10, '\t').collect();
+            if f.len() < 6 {
+                continue;
+            }
+            let field = |i: usize| f.get(i).copied().unwrap_or("").to_owned();
+            let class = f[1].rsplit('/').next().unwrap_or(f[1]);
+            m.entry(format!("{class}#{}", f[2])).or_insert(TargetRow {
+                status: field(5),
+                horizon: field(6),
+                selector: field(7),
+                notes: field(9),
+            });
+        }
+        m
+    })
+}
+
+type AliasTable = std::collections::HashMap<(&'static str, &'static str), (&'static str, &'static str)>;
+
+/// `docs/porting/mixin-aliases.tsv`: a 1.21.1 class and method to the 26.x names the Hopper map uses.
+fn alias_table() -> &'static AliasTable {
+    static T: std::sync::OnceLock<AliasTable> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        include_str!("../docs/porting/mixin-aliases.tsv")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .filter_map(|l| {
+                let f: Vec<&str> = l.split('\t').collect();
+                (f.len() == 4).then(|| ((f[0], f[1]), (f[2], f[3])))
+            })
+            .collect()
+    })
 }
 
 type MixinTable = std::collections::HashMap<(&'static str, &'static str), Vec<&'static str>>;
@@ -303,6 +403,7 @@ fn built_in_mixin_hooks(class: &str, method: &str, head: bool) -> Vec<&'static s
         ("MinecraftServer", "tickServer") => vec!["server_tick"],
         ("TitleScreen" | "Screen", "init") if head => vec!["screen_init_pre"],
         ("LivingEntity", "hurt" | "actuallyHurt") => vec!["living_incoming_damage"],
+        ("Minecraft", "tick") => vec![if head { "client_tick_pre" } else { "client_tick_post" }],
         ("Player" | "ServerPlayer", "tick") => vec![if head { "player_tick_pre" } else { "player_tick_post" }],
         ("ServerLevel", "tick") => vec![if head { "level_tick_pre" } else { "level_tick_post" }],
         ("Entity", "tick") => vec![if head { "entity_tick_pre" } else { "entity_tick_post" }],
@@ -311,6 +412,10 @@ fn built_in_mixin_hooks(class: &str, method: &str, head: bool) -> Vec<&'static s
     .into_iter()
     .filter(|h| hooks::get(h).is_some())
     .collect()
+}
+
+fn note_suffix(note: &str) -> String {
+    if note.is_empty() { String::new() } else { format!(" ({note})") }
 }
 
 /// PORTING.md lines for the vanilla overrides and Mixins, and the hooks to stub.
@@ -358,26 +463,29 @@ pub fn behaviour(a: &Analysis) -> (Vec<String>, Vec<String>, BTreeMap<String, Ve
         let targets = m.targets.join(", ");
         let mut inj = vec![];
         for (kind, method, at) in &m.injections {
-            let hooks: Vec<&str> = m
+            let route = m
                 .targets
                 .iter()
-                .flat_map(|t| mixin_hooks(t, method, at))
-                .collect();
-            for h in &hooks {
-                stubs
-                    .entry(h.to_string())
-                    .or_default()
-                    .push(format!("Mixin `{simple}` ({targets}.{method} {at})"));
-            }
-            inj.push(format!(
-                "{kind} `{method}`{} -> {}",
-                if at.is_empty() { String::new() } else { format!(" at {at}") },
-                if hooks.is_empty() {
-                    "no mapped hook: needs a native mixin or a lookup".to_owned()
-                } else {
-                    hooks.iter().map(|h| format!("`{h}`")).collect::<Vec<_>>().join(", ")
+                .map(|t| mixin_route(t, method, at))
+                .find(|r| *r != MixinRoute::Unmapped)
+                .unwrap_or(MixinRoute::Unmapped);
+            let text = match &route {
+                MixinRoute::Hooks(hs) => {
+                    for h in hs {
+                        stubs.entry(h.to_string()).or_default().push(format!("Mixin `{simple}` ({targets}.{method} {at})"));
+                    }
+                    hs.iter().map(|h| format!("`{h}`")).collect::<Vec<_>>().join(", ")
                 }
-            ));
+                MixinRoute::Host { horizon, note } => format!("host method `{horizon}`{}", note_suffix(note)),
+                MixinRoute::Native { target, selector, note } => {
+                    let sel = if selector.is_empty() { String::new() } else { format!(", selector {selector}") };
+                    format!("no hook; suggested `[[native.mixin]] target = \"{target}\"{sel}`{}", note_suffix(note))
+                }
+                MixinRoute::NotNeeded(n) => format!("not needed in Horizon: {n}"),
+                MixinRoute::Gap(n) => format!("Horizon gap: {n}"),
+                MixinRoute::Unmapped => "no mapped hook: needs a native mixin or a lookup".to_owned(),
+            };
+            inj.push(format!("{kind} `{method}`{} -> {text}", if at.is_empty() { String::new() } else { format!(" at {at}") }));
         }
         mixins.push(format!("`{simple}` targets `{targets}`: {}", inj.join("; ")));
     }
@@ -439,7 +547,7 @@ mod tests {
         let b = "net/minecraft/world/level/block/Block";
         assert!(matches!(override_answer(b, "onPlace"), Answer::Hook(["on_block_state_change"])));
         assert!(matches!(override_answer(b, "animateTick"), Answer::None(_)));
-        assert_eq!(mixin_hooks("net/minecraft/server/MinecraftServer", "tickServer", "TAIL"), ["server_tick"]);
+        assert_eq!(mixin_route("net/minecraft/server/MinecraftServer", "tickServer", "TAIL"), MixinRoute::Hooks(vec!["server_tick"]));
     }
 }
 
@@ -447,10 +555,48 @@ mod tests {
 mod mixin_table_tests {
     use super::*;
 
+    const MINECRAFT: &str = "net/minecraft/client/Minecraft";
+
     #[test]
     fn the_hopper_table_adds_targets_and_the_built_in_ones_win() {
-        assert_eq!(mixin_hooks("net/minecraft/world/entity/projectile/arrow/AbstractArrow", "onHitEntity", ""), ["projectile_impact"]);
-        assert_eq!(mixin_hooks("net/minecraft/world/entity/Entity", "tick", "HEAD"), ["entity_tick_pre"]);
-        assert!(mixin_hooks("a/b/NoSuch", "nothing", "").is_empty());
+        assert_eq!(
+            mixin_route("net/minecraft/world/entity/projectile/arrow/AbstractArrow", "onHitEntity", ""),
+            MixinRoute::Hooks(vec!["projectile_impact"])
+        );
+        assert_eq!(mixin_route("net/minecraft/world/entity/Entity", "tick", "HEAD"), MixinRoute::Hooks(vec!["entity_tick_pre"]));
+        assert_eq!(mixin_route("a/b/NoSuch", "nothing", ""), MixinRoute::Unmapped);
+    }
+
+    #[test]
+    fn a_hook_row_of_the_fork_table_gives_its_hooks() {
+        assert_eq!(
+            mixin_route("net/minecraft/client/Camera", "move", ""),
+            MixinRoute::Hooks(vec!["camera_pose", "camera_distance"])
+        );
+    }
+
+    #[test]
+    fn a_native_row_gives_the_target_path_for_a_native_mixin() {
+        let target = "horizon_client::game::inventory_slots::Game<'_>::draw_slot_item";
+        match mixin_route("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "renderSlot", "HEAD") {
+            MixinRoute::Native { target: t, .. } => assert_eq!(t, target),
+            other => panic!("expected a native route, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn minecraft_tick_at_head_is_client_tick_pre_and_at_tail_post() {
+        assert_eq!(mixin_route(MINECRAFT, "tick", "HEAD"), MixinRoute::Hooks(vec!["client_tick_pre"]));
+        assert_eq!(mixin_route(MINECRAFT, "tick", "TAIL"), MixinRoute::Hooks(vec!["client_tick_post"]));
+        // The jar's injection target carries its descriptor.
+        assert_eq!(mixin_route(MINECRAFT, "tick()V", "HEAD"), MixinRoute::Hooks(vec!["client_tick_pre"]));
+        assert!(matches!(mixin_route(MINECRAFT, "pickBlock()V", "INVOKE"), MixinRoute::Hooks(h) if h.contains(&"interaction_key_mapping_triggered")));
+    }
+
+    #[test]
+    fn a_1_21_1_name_resolves_through_the_alias_to_the_hopper_row() {
+        assert_eq!(hopper_hooks("GuiGraphics", "renderItemDecorations"), ["item_decorations"]);
+        assert_eq!(hopper_hooks("Camera", "setup"), ["camera_pose"]);
+        assert_eq!(hopper_hooks(MINECRAFT.rsplit('/').next().unwrap(), "pickBlock"), ["interaction_key_mapping_triggered"]);
     }
 }
