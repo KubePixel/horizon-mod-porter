@@ -280,6 +280,9 @@ pub enum MixinRoute {
     NotNeeded(String),
     /// A Horizon gap, and what is missing.
     Gap(String),
+    /// No table row, but Horizon code whose doc comment names the member (`docs/porting/mixin-candidates.tsv`):
+    /// a route to confirm with REA, not a checked one.
+    Candidate(String),
     /// Nothing in any table.
     Unmapped,
 }
@@ -324,7 +327,37 @@ pub fn mixin_route_in(mc: &str, target: &str, method: &str, at: &str) -> MixinRo
         }
     }
     let hooks = hopper_hooks(class, method);
-    if hooks.is_empty() { MixinRoute::Unmapped } else { MixinRoute::Hooks(hooks) }
+    if !hooks.is_empty() {
+        return MixinRoute::Hooks(hooks);
+    }
+    // The candidates are 26.x names: try the 1.21.1 name, then its alias.
+    let key = (class, method);
+    let alias = alias_table().get(&key).copied();
+    match [Some(key), alias].into_iter().flatten().find_map(|(c, m)| candidate_rows().get(&format!("{c}#{m}"))) {
+        Some(places) => MixinRoute::Candidate(places.clone()),
+        None => MixinRoute::Unmapped,
+    }
+}
+
+/// `docs/porting/mixin-candidates.tsv` (a copy of the fork's generated index) keyed by `Class#member`.
+fn candidate_rows() -> &'static std::collections::HashMap<String, String> {
+    static T: std::sync::OnceLock<std::collections::HashMap<String, String>> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut m = std::collections::HashMap::new();
+        for l in include_str!("../docs/porting/mixin-candidates.tsv").lines() {
+            if l.starts_with('#') || l.starts_with("class\t") {
+                continue;
+            }
+            let f: Vec<&str> = l.splitn(3, '\t').collect();
+            if let [owners, member, places] = f[..] {
+                for owner in owners.split(',') {
+                    let class = owner.rsplit('/').next().unwrap_or(owner);
+                    m.entry(format!("{class}#{member}")).or_insert_with(|| places.to_owned());
+                }
+            }
+        }
+        m
+    })
 }
 
 /// The hook names in a table's horizon column that the hook snapshot knows.
@@ -495,6 +528,9 @@ pub fn behaviour(a: &Analysis, mc: &str) -> (Vec<String>, Vec<String>, BTreeMap<
                 }
                 MixinRoute::NotNeeded(n) => format!("not needed in Horizon: {n}"),
                 MixinRoute::Gap(n) => format!("Horizon gap: {n}"),
+                MixinRoute::Candidate(places) => {
+                    format!("candidate, confirm with REA (`tools/rea_vanilla.py`): Horizon code that ports it: {places}")
+                }
                 MixinRoute::Unmapped => "no mapped hook: needs a native mixin or a lookup".to_owned(),
             };
             inj.push(format!("{kind} `{method}`{} -> {text}", if at.is_empty() { String::new() } else { format!(" at {at}") }));
@@ -577,6 +613,14 @@ mod mixin_table_tests {
         );
         assert_eq!(mixin_route("net/minecraft/world/entity/Entity", "tick", "HEAD"), MixinRoute::Hooks(vec!["entity_tick_pre"]));
         assert_eq!(mixin_route("a/b/NoSuch", "nothing", ""), MixinRoute::Unmapped);
+    }
+
+    #[test]
+    fn a_member_only_the_candidates_know_is_a_candidate_route() {
+        match mixin_route("net/minecraft/world/level/block/DropperBlock", "dispenseFrom(Lnet/minecraft/server/level/ServerLevel;)V", "") {
+            MixinRoute::Candidate(places) => assert!(places.contains("crates/"), "{places}"),
+            other => panic!("expected a candidate, got {other:?}"),
+        }
     }
 
     #[test]

@@ -220,7 +220,9 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
   (`cargo test -- --ignored` runs those tests); the remapper jars are pinned by SHA-256 in `src/remap.rs`, the rest is checked against the servers' published hashes.
 - Mixin targets: `docs/porting/mixin-targets.tsv` is a copy of the fork's `docs/mod-api/mixin-targets.tsv`. Refresh it with
   `cp <horizon-src>/docs/mod-api/mixin-targets.tsv docs/porting/mixin-targets.tsv`, then run the tests. `docs/porting/mixin-aliases.tsv`
-  (1.21.1 names to the Hopper map's 26.x names) is ours; edit it by hand.
+  (1.21.1 names to the Hopper map's 26.x names) is ours; edit it by hand. `docs/porting/mixin-candidates.tsv` is a copy of the fork's
+  generated `docs/mod-api/mixin-candidates.tsv` (vanilla members Horizon's doc comments say they port; `python tools/mixin_doc_index.py`
+  there): `extras::mixin_route_in` falls back to it after the table and the Hopper map, as a `candidate` route. Refresh it the same way.
 - Mixin names per Minecraft version: `docs/porting/mixin-names/<V>.tsv` (generated, see its README; `cargo run -- mixin-names ...`) translate a jar's V-named Mixin target to the table's 1.21.1 names (`src/mixin_names.rs`, used by `extras::mixin_route_in`). Regenerate after the table changes.
 - Commits: plain messages, no co-author trailers.
 - After moving to a newer Horizon, regenerate the API map: `python tools/gen_api_map.py <horizon-src>` and commit `docs/porting/`.

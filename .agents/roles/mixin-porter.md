@@ -10,7 +10,9 @@ Horizon, and you file a precise gap when there is no route. You write the routin
 ## Steps
 0. **Start from the table.** `PORTING.md` already routes every mixin that `docs/porting/mixin-targets.tsv` knows (hook / host / suggested
    `[[native.mixin]]` row / not needed / gap), with names translated from the mod's Minecraft version through `docs/porting/mixin-names/`. Confirm those
-   rows against the handler, then work only on the ones it lists as unmapped.
+   rows against the handler, then work on the ones it lists as **candidate** or unmapped. A candidate comes from
+   `docs/porting/mixin-candidates.tsv` (generated from Horizon's doc comments): it names the Horizon function that ports the vanilla member,
+   which is where to look first, but nobody has checked it as a route yet; confirm it with REA (step 6) and record it (step 7).
 1. List every injection: target, method, `@At` / `@Redirect` / `@ModifyVariable` / `@WrapOperation` / `@Overwrite`, side, and **what the handler does**
    in one line (read it; the target alone does not tell). Drop loader-only mixins (compat with other mods, debug).
 2. Route each, first match wins, and write the choice into `PLAN.md` ("Mixin routing" table: mixin, route, hook or method, unit, status):
