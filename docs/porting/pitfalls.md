@@ -90,6 +90,60 @@ Each entry: the symptom, the cause, the habit that avoids it. Many were found on
 41. **Spawn tests need pressure**: a single idle player sees no natural spawns in two minutes. Use night, `difficulty=hard`, sampling. The kit's default server is a FLAT, PEACEFUL world (no animals, no monsters, a summon of a hostile mob is refused): start the scenario with `@world normal`, `@difficulty hard`, `@gamerule doMobSpawning true`, `@time midnight`. A `server` scenario can have players: `@bots 1 --goto X,Y,Z` joins a Horizon bot (`horizon-bots`, flying, mods accepted; the whitelist is off in the kit's server), and `@count TYPE X1 Y1 Z1 X2 Y2 Z2 >=N` counts entities of a type in a box, so a spawn proof is one `.server` scenario (cookbook, "Prove a spawn with a bot"). `server.log` is written live; a native mod's `log::info!` lines reach it too (they are forwarded from the server's `logs/latest.log`, prefixed `[mod_<id>]`).
 42. **Do not wait for rare events** (a siege, a phantom): arm them with a command or a data merge, or mark the unit "unit-tested only" honestly.
 
+## Converter output to check by hand
+
+Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). Each is a converter fault still open: check it in every port until it is fixed.
+
+46. **One template guessed per mod.** The converter picks one template for a whole family from model or state names: `oak_*` for stone sets,
+    `carved_pumpkin`/`oak_door` for barrels, `carved_pumpkin`/`basalt`/`end_rod` for plain lit blocks. Take each block's template from the Java
+    registration it copies (`ofFullCopy(Blocks.X)`, `BlockBehaviour.Properties.of()` settings).
+47. **One-box `shapes` and `occludes: false` on partial blocks** (slab, wall, button, plate) override a correct template and break wall
+    connections. Remove them when the template already gives the shape.
+48. **Blocks the Java never registers.** Jar leftovers (unregistered blocks, `pale_oak` models without textures) become declarations,
+    creative-tab entries and failed asset checks. Declare only what the Java's registry code registers.
+49. **Blocks with no vanilla twin are dropped.** "No vanilla block to copy" left blocks out, and their recipes went to `outside/`. Declare them
+    on `minecraft:stone` with `state_properties` written as `{type: enum|boolean}` objects, not lists.
+50. **Not carried from the Java:**
+    - `lightLevel`, and per-state light;
+    - `stacksTo` as a top-level `max_stack_size`;
+    - `getName` overrides (use a `minecraft:item_name` component);
+    - block containers with their menu, `open` state and sounds;
+    - block-item fuel;
+    - properties that do not change the model (`powered`): build the state list from `createBlockStateDefinition`.
+51. **Old asset layouts.**
+    - Models may point at `blocks/` and `items/` texture folders while textures were carried to `block/` and `item/`.
+    - Forge-marker blockstates need rewriting as plain variants.
+    - A carried `assets/minecraft/atlases/blocks.json` makes the asset check flag every vanilla parent model: delete it.
+    - Some mods' assets (lang, GUI sprites) were not carried at all: compare `assets/` with the jar.
+52. **1.21 data that 26.x renamed or split.**
+    - Recipes keep the 1.21 ingredient format.
+    - Tags keep entity and item ids that 26.x split, such as `minecraft:potion` into `splash_potion` and `lingering_potion`; one bad entry
+      refuses the whole tag.
+    - Model overrides are not turned into range-dispatch item definitions.
+53. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
+    registry code.
+
+## Scenarios
+
+54. **Client timing.**
+    - `@wait` counts real seconds, and a busy client ticks slower, so aim and clicks lag: use `wait <ticks>`.
+    - `interact --sneak` set sneak too late: use `key shift down`.
+55. **Quoting.**
+    - A client `command` strips quotes inside NBT: write `\"`.
+    - `@expect` takes no escaped quotes.
+    - `@reject "ERROR"` matches the harmless "No key layers in MapLike" line: reject a narrower text.
+56. **Assertions.**
+    - `execute if items ... 8..` never answers "passed": count items with `data get`.
+    - Truncate the log before an `@expect` that follows a run.
+    - `@expect` sees only one sub-box of a large `fill` the kit split: keep boxes under 32,768 blocks.
+57. **Kit defaults.**
+    - The server has `generate-structures=false`: set `@property generate-structures true` before `locate`.
+    - `setblock` far from spawn needs `forceload add` first.
+    - Mod config files must be copied into `target/kit/test/server/config/<mod>/` by hand.
+    - The "game runs" check needs `HORIZON_RESOURCES`.
+58. **The automatic verify does not judge models.** A door whose model faced the camera while its outline was turned 90° passed. Open every
+    screenshot, and place a vanilla block with the same facing rule beside the mod's block.
+
 ## Reporting honestly
 
 43. A feature is **done** only with evidence: unit test (logic), a server run (state), a screenshot (drawing). "Compiles" is 0% for drawing.

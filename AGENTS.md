@@ -70,6 +70,8 @@ The goal: port the mod's **logic** quickly and mostly unattended, with evidence 
 setup allows). **One source of truth for each role:** `.agents/roles/*.md` (core: `planner`, `worker`, `verifier`, `gap-reporter`; specialists below). Knowledge base:
 `docs/porting/` (`api-map.md` Java to Horizon, `cookbook.md` recipes, `pitfalls.md` traps seen in real ports, `host-methods.md`,
 `cli-contract.md` for what `build|server|client|verify` do, `libraries.md` for libraries already ported).
+Read `pitfalls.md` "Converter output to check by hand" and "Scenarios" before porting. A port is not done until each problem in its REPORT.md
+"Porter problems" is already a `pitfalls.md` entry, or has been added as a new one.
 
 1. **Convert.** A jar alone is enough: `horizon-mod-porter convert <mod.jar> --decompile --translate --out out` is the **default** when the user gives no
    `--source` (whatever the mod's licence: conversion, decompiling, remapping, translating, building, verifying and packing are never gated on it; the notice informs and the user
