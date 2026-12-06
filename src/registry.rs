@@ -418,10 +418,17 @@ fn reg_of(stmt: &str) -> Option<Reg> {
     })?;
     let key = parse_key(args(stmt, call).first()?)?;
     let props = parse_props(stmt);
-    let item = props.is_none()
+    // The method says what it registers when it names one (`registerBlock`, `registerItem`); its arguments may name items either way.
+    let method = stmt[..call].rsplit('.').next().unwrap_or("");
+    let by_method = match (method.contains("Block") && !method.contains("Entity"), method.contains("Item")) {
+        (true, false) => Some(false),
+        (false, true) => Some(true),
+        _ => None,
+    };
+    let item = by_method.unwrap_or_else(|| props.is_none()
         && (stmt.contains("Item") || stmt.contains("ITEMS"))
         && !stmt.contains("DeferredBlock")
-        || stmt.contains("Item.Properties");
+        || stmt.contains("Item.Properties"));
     Some(Reg { key, class: first_new_class(stmt).or_else(|| method_ref_class(stmt)), props, stacks_to: stacks_to(stmt), item, text: stmt.trim().to_owned() })
 }
 
@@ -693,6 +700,12 @@ impl Registry {
                 }
             }
         }
+        // The inherited `FACING` of a `HorizontalDirectionalBlock` has the four horizontal values.
+        if self.chain(class).iter().any(|c| c == "HorizontalDirectionalBlock") {
+            for s in out.iter_mut().filter(|s| s.0 == "facing") {
+                s.1 = Some(Prop::Enum(["north", "south", "east", "west"].map(String::from).to_vec()));
+            }
+        }
         out
     }
 
@@ -858,5 +871,21 @@ BLOCKS.register(\"pipe\", () -> new Pipe());",
         assert_eq!(r.block("box").unwrap().class.as_deref(), Some("BoxBlock"));
         assert_eq!(r.states("BoxBlock"), [("mode".to_owned(), Some(Prop::Enum(["zebra", "ape", "mole"].map(String::from).to_vec())))]);
         assert_eq!(r.defaults("BoxBlock"), [("mode".to_owned(), "zebra".to_owned())]);
+    }
+
+    #[test]
+    fn horizontal_blocks_have_four_facings_and_every_block_of_a_class_is_a_block() {
+        let r = reg("handler.registerBlock(\"item_can\", () -> new Can(() -> item_can_tile, ItemCanContainer::new));\n\
+             handler.registerBlock(\"liquid_can\", () -> new Can(() -> liquid_can_tile, LiquidCanContainer::new));\n\
+             handler.registerItem(\"gem\", () -> new Gem(ItemProperties.create()));\n\
+             class Base extends HorizontalDirectionalBlock { void createBlockStateDefinition(Builder b) { b.add(new Property[]{FACING, BlockStateProperties.WATERLOGGED}); } }\n\
+             class Can extends Base { }");
+        for n in ["item_can", "liquid_can"] {
+            assert!(r.block(n).is_some(), "{n}");
+        }
+        assert!(r.block("gem").is_none() && r.item("gem").is_some());
+        let s = r.states("Can");
+        assert_eq!(s[0], ("facing".to_owned(), Some(Prop::Enum(["north", "south", "east", "west"].map(String::from).to_vec()))));
+        assert_eq!(s[1].0, "waterlogged");
     }
 }

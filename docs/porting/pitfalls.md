@@ -123,7 +123,7 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - Assets and data of Patchouli books are not carried.
     - Check by hand: custom placement modifier types and `copy_components` with the original's component ids are carried unchanged: replace or drop them.
     - Properties returned by a helper method (`glassProp()`), and classes extending `TransparentBlock` or `IronBarsBlock`, are not read: Glassential's 19 glass blocks came out as opaque stone. `ofFullCopy(Blocks.GLASS)` on a door or trapdoor class gave only the oak template. Give such blocks the glass template and properties by hand.
-    - `HorizontalDirectionalBlock`'s `facing` was declared with six values; it has the four horizontal ones.
+    - `HorizontalDirectionalBlock`'s inherited `FACING` is declared with the four horizontal values, and every block registered through `registerBlock(...)` of a class whose chain adds `WATERLOGGED` gets it (a registration whose arguments name `Item...` classes was taken for an item: Trash Cans' `item_trash_can` lost it). Check by hand: a `FACING` from a class the scan cannot reach.
     - A baked model that adds quads per state in code (Elevator's arrow overlay) leaves a single-variant blockstate: rewrite it as multipart by hand.
     - Models with a loader Horizon cannot run (`fusion:model`, a mod's own loader) make the client log an ERROR per model and fail the verify: drop `loader`, `type` and `connections`.
     - One menu is declared per `Menu` class, abstract base included, all `slots: 1`: delete the unused ones (torchmaster, dimstorage) and size the real one from its Java (slots, data slots, player inventory).
