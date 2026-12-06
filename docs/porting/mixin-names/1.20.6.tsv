@@ -309,8 +309,12 @@ net/minecraft/world/level/block/BaseEntityBlock	createTickerHelper	(Lnet/minecra
 net/minecraft/world/level/block/Blocks	*		net/minecraft/world/level/block/Blocks	*	same	
 net/minecraft/world/level/block/Blocks	never	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/Blocks	never	same	
 net/minecraft/world/level/block/Blocks	never	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/EntityType;)Ljava/lang/Boolean;	net/minecraft/world/level/block/Blocks	never	same	
+net/minecraft/world/level/block/FarmBlock	*		net/minecraft/world/level/block/FarmBlock	*	same	
+net/minecraft/world/level/block/FarmBlock	isNearWater	(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/FarmBlock	isNearWater	same	
 net/minecraft/world/level/block/FireBlock	*		net/minecraft/world/level/block/FireBlock	*	same	
 net/minecraft/world/level/block/FireBlock	checkBurnOut	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/util/RandomSource;I)V	net/minecraft/world/level/block/FireBlock	checkBurnOut	same	
+net/minecraft/world/level/block/SaplingBlock	*		net/minecraft/world/level/block/SaplingBlock	*	same	
+net/minecraft/world/level/block/SaplingBlock	treeGrower	Lnet/minecraft/world/level/block/grower/TreeGrower;	net/minecraft/world/level/block/SaplingBlock	treeGrower	same	
 net/minecraft/world/level/block/StairBlock	*		net/minecraft/world/level/block/StairBlock	*	same	
 net/minecraft/world/level/block/StairBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/StairBlock	<init>	same	
 net/minecraft/world/level/block/entity/BaseContainerBlockEntity	*		net/minecraft/world/level/block/entity/BaseContainerBlockEntity	*	same	

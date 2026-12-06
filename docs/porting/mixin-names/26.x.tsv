@@ -282,8 +282,12 @@ net/minecraft/world/level/block/BaseEntityBlock	*		net/minecraft/world/level/blo
 net/minecraft/world/level/block/BaseEntityBlock	createTickerHelper		net/minecraft/world/level/block/BaseEntityBlock	createTickerHelper	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/Blocks	*		net/minecraft/world/level/block/Blocks	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/Blocks	never		net/minecraft/world/level/block/Blocks	never	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/FarmBlock	*		net/minecraft/world/level/block/FarmBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/FarmlandBlock	isNearWater		net/minecraft/world/level/block/FarmBlock	isNearWater	alias	from mixin-aliases.tsv; the package of the class is assumed unchanged
 net/minecraft/world/level/block/FireBlock	*		net/minecraft/world/level/block/FireBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/FireBlock	checkBurnOut		net/minecraft/world/level/block/FireBlock	checkBurnOut	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/SaplingBlock	*		net/minecraft/world/level/block/SaplingBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/SaplingBlock	treeGrower		net/minecraft/world/level/block/SaplingBlock	treeGrower	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/StairBlock	*		net/minecraft/world/level/block/StairBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/StairBlock	<init>		net/minecraft/world/level/block/StairBlock	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/entity/BaseContainerBlockEntity	*		net/minecraft/world/level/block/entity/BaseContainerBlockEntity	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
