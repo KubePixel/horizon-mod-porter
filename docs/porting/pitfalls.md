@@ -144,6 +144,9 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - Mixins on `net/neoforged/` classes (capability internals) with no table route are labelled "loader internal, not a vanilla member". Data component types declared only in Java are not listed (use `Hooks::component_types`); a block entity's saved data kept on its drop (`saveTileData`) is not listed (use `block_drops`).
     - Mystical Agriculture: every item came out on the `stick` template, farmland on `stone` (use `minecraft:farmland`), junk blocks and items were declared, bare `crafting_shaped` recipes were not converted, `crop_component` ingredients stayed unresolved, and a custom load condition left in `data/` stops the server at boot: delete or rewrite those recipes.
     - A library crate cannot register ids in its own namespace when linked into a dependent: a library's recipe serializer ids go in the dependent's namespace (Cucumber's `shaped_transfer_*` as `mysticalagriculture:`).
+    - Structures (YUNG's): Horizon already runs `yungsapi:yung_jigsaw`, `yung_single_element` and the processor data types `horizon:pick`, `horizon:yung_pillar`, `horizon:spawner_mobs`, `horizon:ring_sections`, `horizon:avoid_biomes`, so YUNG mods are ported as data. The converter drops every Java processor without trying those types and skips a mod's own placement type silently (the set is left out and `locate` fails): rewrite processors with the engine's types and placements as `minecraft:random_spread` plus the horizon keys. Entity processors are dropped.
+    - 26.3 block states in structure data are `{"id": .., "properties": ..}`; the old `Name`/`Properties` form gives "missing block identifier" and the pool is left out with no verify failure.
+    - A data file in the `minecraft:` namespace refuses the whole mod with one log line: a mod cannot override vanilla structure sets (wanted `Registrar::disable_structure_set`).
 55. **Libraries.** The kit runs one mod. The converter generates a library crate with a `standalone` default feature (see entry 54). A ported library is a Cargo path dependency with default features off, so its own `#[horizon_mod]`
     entry point is not linked twice. A port that needs the library's assets carries copies of them. Record the library in `libraries.md`.
 56. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
@@ -207,6 +210,8 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - A later `@gamerule` line can be hoisted above an earlier one: keep one value per rule per scenario.
     - `data merge` of `Items` does not fill a mod container: insert through the mod's own path (a hopper, a click, a test command).
     - A seed is planted by `interact` on the `up` face of the farmland only.
+    - A server with no player pauses, so `forceload` and worldgen checks do nothing: add `@bots 1`.
+    - `fill A replace A` reports "No blocks were filled": count blocks with a `fill ... replace` into another block, or `execute if block`.
 
 ## Reporting honestly
 

@@ -331,6 +331,8 @@ net/minecraft/world/level/levelgen/structure/BoundingBox	minY	()I	net/minecraft/
 net/minecraft/world/level/levelgen/structure/BoundingBox	minY	I	net/minecraft/world/level/levelgen/structure/BoundingBox	minY	same	
 net/minecraft/world/level/levelgen/structure/BoundingBox	minZ	()I	net/minecraft/world/level/levelgen/structure/BoundingBox	minZ	same	
 net/minecraft/world/level/levelgen/structure/BoundingBox	minZ	I	net/minecraft/world/level/levelgen/structure/BoundingBox	minZ	same	
+net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	*		net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	*	same	
+net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlacementChunk	(Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;II)Z	net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlacementChunk	same	
 net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	*		net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	*	same	
 net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	elements	Ljava/util/List;	net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	elements	same	
 net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	*		net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	*	same	
