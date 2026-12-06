@@ -729,6 +729,7 @@ net/minecraft/world/entity/LightningBolt	powerLightningRod	()V	net/minecraft/wor
 net/minecraft/world/entity/LivingEntity			net/minecraft/world/entity/LivingEntity	hurt	missing	`hurt` absent in V's mappings
 net/minecraft/world/entity/LivingEntity	*		net/minecraft/world/entity/LivingEntity	*	same	
 net/minecraft/world/entity/LivingEntity	attackStrengthTicker	I	net/minecraft/world/entity/LivingEntity	attackStrengthTicker	same	
+net/minecraft/world/entity/LivingEntity	blockUsingItem	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V	net/minecraft/world/entity/LivingEntity	blockUsingShield	renamed	
 net/minecraft/world/entity/LivingEntity	canFreeze	()Z	net/minecraft/world/entity/LivingEntity	canFreeze	same	
 net/minecraft/world/entity/LivingEntity	completeUsingItem	()V	net/minecraft/world/entity/LivingEntity	completeUsingItem	same	
 net/minecraft/world/entity/LivingEntity	equipmentHasChanged	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z	net/minecraft/world/entity/LivingEntity	equipmentHasChanged	same	
@@ -770,6 +771,7 @@ net/minecraft/world/entity/ai/village/poi/PoiTypes	*		net/minecraft/world/entity
 net/minecraft/world/entity/ai/village/poi/PoiTypes	TYPE_BY_STATE	Ljava/util/Map;	net/minecraft/world/entity/ai/village/poi/PoiTypes	TYPE_BY_STATE	same	
 net/minecraft/world/entity/animal/armadillo/Armadillo	*		net/minecraft/world/entity/animal/armadillo/Armadillo	*	same	
 net/minecraft/world/entity/animal/armadillo/Armadillo	scuteTime	I	net/minecraft/world/entity/animal/armadillo/Armadillo	scuteTime	same	
+net/minecraft/world/entity/animal/golem/IronGolem	*		net/minecraft/world/entity/animal/IronGolem	*	class_moved	
 net/minecraft/world/entity/animal/wolf/Wolf	*		net/minecraft/world/entity/animal/Wolf	*	class_moved	
 net/minecraft/world/entity/animal/wolf/Wolf	setCollarColor	(Lnet/minecraft/world/item/DyeColor;)V	net/minecraft/world/entity/animal/Wolf	setCollarColor	class_moved	
 net/minecraft/world/entity/decoration/BlockAttachedEntity	*		net/minecraft/world/entity/decoration/BlockAttachedEntity	*	same	
@@ -789,6 +791,10 @@ net/minecraft/world/entity/item/PrimedTnt	*		net/minecraft/world/entity/item/Pri
 net/minecraft/world/entity/item/PrimedTnt	owner	Lnet/minecraft/world/entity/EntityReference;	net/minecraft/world/entity/item/PrimedTnt	owner	same	
 net/minecraft/world/entity/monster/Creeper	*		net/minecraft/world/entity/monster/Creeper	*	same	
 net/minecraft/world/entity/monster/Creeper	explodeCreeper	()V	net/minecraft/world/entity/monster/Creeper	explodeCreeper	same	
+net/minecraft/world/entity/monster/EnderMan	*		net/minecraft/world/entity/monster/EnderMan	*	same	
+net/minecraft/world/entity/monster/EnderMan	aiStep	()V	net/minecraft/world/entity/monster/EnderMan	aiStep	same	
+net/minecraft/world/entity/monster/EnderMan	isBeingStaredBy	(Lnet/minecraft/world/entity/player/Player;)Z	net/minecraft/world/entity/monster/EnderMan	isLookingAtMe	renamed	
+net/minecraft/world/entity/monster/EnderMan	setTarget	(Lnet/minecraft/world/entity/LivingEntity;)V	net/minecraft/world/entity/monster/EnderMan	setTarget	same	
 net/minecraft/world/entity/monster/piglin/PiglinAi			net/minecraft/world/entity/monster/piglin/PiglinAi	isWearingGold	missing	`isWearingGold` absent in V's mappings
 net/minecraft/world/entity/monster/piglin/PiglinAi	*		net/minecraft/world/entity/monster/piglin/PiglinAi	*	same	
 net/minecraft/world/entity/npc/villager/Villager	*		net/minecraft/world/entity/npc/Villager	*	class_moved	
@@ -1261,6 +1267,7 @@ net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	pa
 net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	placeInWorld	(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings;Lnet/minecraft/util/RandomSource;I)Z	net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	placeInWorld	same	
 net/minecraft/world/level/material/FlowingFluid	*		net/minecraft/world/level/material/FlowingFluid	*	same	
 net/minecraft/world/level/material/FlowingFluid	canPassThrough	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)Z	net/minecraft/world/level/material/FlowingFluid	canPassThrough	same	
+net/minecraft/world/level/material/FlowingFluid	getNewLiquid	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;	net/minecraft/world/level/material/FlowingFluid	getNewLiquid	same	
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*		net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*	same	
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/pathfinder/PathType;	net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData			net/minecraft/world/level/saveddata/maps/MapItemSavedData	load	missing	`load` absent in V's mappings

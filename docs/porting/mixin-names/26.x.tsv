@@ -673,6 +673,7 @@ net/minecraft/world/entity/LightningBolt	getStrikePosition		net/minecraft/world/
 net/minecraft/world/entity/LightningBolt	powerLightningRod		net/minecraft/world/entity/LightningBolt	powerLightningRod	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LivingEntity	*		net/minecraft/world/entity/LivingEntity	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LivingEntity	attackStrengthTicker		net/minecraft/world/entity/LivingEntity	attackStrengthTicker	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/LivingEntity	blockUsingShield		net/minecraft/world/entity/LivingEntity	blockUsingShield	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LivingEntity	canFreeze		net/minecraft/world/entity/LivingEntity	canFreeze	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LivingEntity	completeUsingItem		net/minecraft/world/entity/LivingEntity	completeUsingItem	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LivingEntity	equipmentHasChanged		net/minecraft/world/entity/LivingEntity	equipmentHasChanged	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -712,6 +713,7 @@ net/minecraft/world/entity/ai/sensing/SensorType	*		net/minecraft/world/entity/a
 net/minecraft/world/entity/ai/sensing/SensorType	<init>		net/minecraft/world/entity/ai/sensing/SensorType	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ai/village/poi/PoiTypes	*		net/minecraft/world/entity/ai/village/poi/PoiTypes	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ai/village/poi/PoiTypes	TYPE_BY_STATE		net/minecraft/world/entity/ai/village/poi/PoiTypes	TYPE_BY_STATE	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/animal/IronGolem	*		net/minecraft/world/entity/animal/IronGolem	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/Wolf	*		net/minecraft/world/entity/animal/Wolf	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/Wolf	setCollarColor		net/minecraft/world/entity/animal/Wolf	setCollarColor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/armadillo/Armadillo	*		net/minecraft/world/entity/animal/armadillo/Armadillo	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -732,6 +734,10 @@ net/minecraft/world/entity/item/PrimedTnt	*		net/minecraft/world/entity/item/Pri
 net/minecraft/world/entity/item/PrimedTnt	owner		net/minecraft/world/entity/item/PrimedTnt	owner	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/monster/Creeper	*		net/minecraft/world/entity/monster/Creeper	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/monster/Creeper	explodeCreeper		net/minecraft/world/entity/monster/Creeper	explodeCreeper	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/monster/EnderMan	*		net/minecraft/world/entity/monster/EnderMan	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/monster/EnderMan	aiStep		net/minecraft/world/entity/monster/EnderMan	aiStep	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/monster/EnderMan	isLookingAtMe		net/minecraft/world/entity/monster/EnderMan	isLookingAtMe	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/monster/EnderMan	setTarget		net/minecraft/world/entity/monster/EnderMan	setTarget	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/monster/piglin/PiglinAi	*		net/minecraft/world/entity/monster/piglin/PiglinAi	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/monster/piglin/PiglinAi	isWearingGold		net/minecraft/world/entity/monster/piglin/PiglinAi	isWearingGold	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/npc/Villager	*		net/minecraft/world/entity/npc/Villager	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1170,6 +1176,7 @@ net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	pa
 net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	placeInWorld		net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	placeInWorld	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/material/FlowingFluid	*		net/minecraft/world/level/material/FlowingFluid	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/material/FlowingFluid	canPassThrough		net/minecraft/world/level/material/FlowingFluid	canPassThrough	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/material/FlowingFluid	getNewLiquid		net/minecraft/world/level/material/FlowingFluid	getNewLiquid	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*		net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState		net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	*		net/minecraft/world/level/saveddata/maps/MapItemSavedData	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
