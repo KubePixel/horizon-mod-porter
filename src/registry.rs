@@ -398,6 +398,13 @@ fn first_new_class(text: &str) -> Option<String> {
     None
 }
 
+/// `EntangledBlock::new` as the class the supplier constructs.
+fn method_ref_class(text: &str) -> Option<String> {
+    let i = text.find("::new")?;
+    let name: String = text[..i].chars().rev().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<Vec<_>>().into_iter().rev().collect();
+    name.chars().next().filter(char::is_ascii_uppercase).map(|_| name)
+}
+
 fn stacks_to(text: &str) -> Option<i64> {
     let i = text.find(".stacksTo(")?;
     args(text, i + 9).first()?.parse().ok()
@@ -415,7 +422,7 @@ fn reg_of(stmt: &str) -> Option<Reg> {
         && (stmt.contains("Item") || stmt.contains("ITEMS"))
         && !stmt.contains("DeferredBlock")
         || stmt.contains("Item.Properties");
-    Some(Reg { key, class: first_new_class(stmt), props, stacks_to: stacks_to(stmt), item, text: stmt.trim().to_owned() })
+    Some(Reg { key, class: first_new_class(stmt).or_else(|| method_ref_class(stmt)), props, stacks_to: stacks_to(stmt), item, text: stmt.trim().to_owned() })
 }
 
 // ---- classes
@@ -839,5 +846,17 @@ BLOCKS.register(\"pipe\", () -> new Pipe());",
         assert!(r.may_register_block("bio_gen"));
         let r = reg("BLOCKS.register(\"a\", () -> new Block(Properties.of()));");
         assert!(r.trusted(&["a".into()]) && !r.trusted(&["a".into(), "b".into()]) && !r.trusted(&[]));
+    }
+
+    #[test]
+    fn a_method_reference_names_the_class_and_an_enum_keeps_its_java_order() {
+        let r = reg("handler.registerBlock(\"box\", BoxBlock::new);\n\
+             class BoxBlock extends BaseBlock { static final EnumProperty<BoxBlock.Mode> MODE = EnumProperty.create(\"mode\", BoxBlock.Mode.class);\n\
+             BoxBlock() { this.registerDefaultState(this.defaultBlockState().setValue(MODE, BoxBlock.Mode.ZEBRA)); }\n\
+             void createBlockStateDefinition(Builder b) { b.add(new Property[]{MODE}); }\n\
+             enum Mode implements StringRepresentable { ZEBRA, APE, MOLE; } }");
+        assert_eq!(r.block("box").unwrap().class.as_deref(), Some("BoxBlock"));
+        assert_eq!(r.states("BoxBlock"), [("mode".to_owned(), Some(Prop::Enum(["zebra", "ape", "mole"].map(String::from).to_vec())))]);
+        assert_eq!(r.defaults("BoxBlock"), [("mode".to_owned(), "zebra".to_owned())]);
     }
 }
