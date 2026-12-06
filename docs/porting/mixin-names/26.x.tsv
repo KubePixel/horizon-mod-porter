@@ -245,7 +245,6 @@ net/minecraft/world/entity/projectile/AbstractArrow	*		net/minecraft/world/entit
 net/minecraft/world/entity/projectile/AbstractArrow	piercingIgnoreEntityIds		net/minecraft/world/entity/projectile/AbstractArrow	piercingIgnoreEntityIds	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/projectile/AbstractArrow	setPierceLevel		net/minecraft/world/entity/projectile/AbstractArrow	setPierceLevel	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/vehicle/Boat	*		net/minecraft/world/entity/vehicle/Boat	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
-net/minecraft/world/entity/vehicle/Boat	onPlayerJump		net/minecraft/world/entity/vehicle/Boat	onPlayerJump	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/vehicle/Boat	status		net/minecraft/world/entity/vehicle/Boat	status	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/AbstractContainerMenu	*		net/minecraft/world/inventory/AbstractContainerMenu	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/AbstractContainerMenu	containerListeners		net/minecraft/world/inventory/AbstractContainerMenu	containerListeners	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

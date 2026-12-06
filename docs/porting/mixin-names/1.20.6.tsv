@@ -268,7 +268,6 @@ net/minecraft/world/entity/player/Player	tick	()V	net/minecraft/world/entity/pla
 net/minecraft/world/entity/projectile/AbstractArrow	*		net/minecraft/world/entity/projectile/AbstractArrow	*	same	
 net/minecraft/world/entity/projectile/AbstractArrow	piercingIgnoreEntityIds	Lit/unimi/dsi/fastutil/ints/IntOpenHashSet;	net/minecraft/world/entity/projectile/AbstractArrow	piercingIgnoreEntityIds	same	
 net/minecraft/world/entity/projectile/AbstractArrow	setPierceLevel	(B)V	net/minecraft/world/entity/projectile/AbstractArrow	setPierceLevel	same	
-net/minecraft/world/entity/vehicle/Boat			net/minecraft/world/entity/vehicle/Boat	onPlayerJump	missing	member absent in the canonical mappings
 net/minecraft/world/entity/vehicle/Boat	*		net/minecraft/world/entity/vehicle/Boat	*	same	
 net/minecraft/world/entity/vehicle/Boat	status	Lnet/minecraft/world/entity/vehicle/Boat$Status;	net/minecraft/world/entity/vehicle/Boat	status	same	
 net/minecraft/world/inventory/AbstractContainerMenu	*		net/minecraft/world/inventory/AbstractContainerMenu	*	same	
