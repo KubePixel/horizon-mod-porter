@@ -90,6 +90,8 @@ pub struct Field {
 #[derive(Debug, Clone, Default)]
 pub struct ClassFile {
     pub name: String,
+    /// Class access flags (`0x0400` is abstract).
+    pub access: u16,
     pub superclass: String,
     pub interfaces: Vec<String>,
     pub fields: Vec<Field>,
@@ -222,7 +224,7 @@ pub fn parse(bytes: &[u8]) -> Option<ClassFile> {
         Some(Entry::Class(n)) => utf8(*n),
         _ => None,
     };
-    r.u2()?;
+    let access = r.u2()?;
     let name = class(r.u2()?)?;
     let sup = r.u2()?;
     let superclass = if sup == 0 { String::new() } else { class(sup)? };
@@ -292,6 +294,7 @@ pub fn parse(bytes: &[u8]) -> Option<ClassFile> {
         .collect();
     Some(ClassFile {
         name,
+        access,
         superclass,
         interfaces,
         fields,

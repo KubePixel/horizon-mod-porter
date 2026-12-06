@@ -43,6 +43,10 @@ pub struct Analysis {
     pub overrides: BTreeSet<Override>,
     pub mixins: BTreeSet<Mixin>,
     pub light_values: BTreeSet<i32>,
+    /// Concrete classes whose constructor takes a `BaseContainerType` (SuperMartijn642 core): menus registered through a library, not declared.
+    pub library_menus: BTreeSet<String>,
+    /// Menu classes left out, with why: abstract, or never registered as a `MenuType`.
+    pub menus_skipped: BTreeMap<String, &'static str>,
     /// Menu classes (`net/.../FooMenu`).
     pub menus: BTreeSet<String>,
     pub creative_tab: bool,
@@ -115,6 +119,11 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
         }
         let uses = |needle: &str| chain.iter().any(|k| k.utf8.contains(needle));
         let simple = c.name.rsplit('/').next().unwrap_or(&c.name).to_owned();
+        if c.access & 0x0600 == 0
+            && chain.iter().any(|k| k.methods.iter().any(|m| m.name == "<init>" && m.desc.contains("/BaseContainerType;")))
+        {
+            a.library_menus.insert(c.name.clone());
+        }
         if top.starts_with("net/minecraft/") {
             let methods: Vec<String> = c
                 .methods
@@ -237,6 +246,18 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
             );
         }
     }
+    // A menu is declared only when it is concrete and some other class builds it for a `MenuType`.
+    let menu_types: Vec<&classfile::ClassFile> = own.values().filter(|c| c.utf8.iter().any(|u| u.contains("world/inventory/MenuType"))).collect();
+    for m in std::mem::take(&mut a.menus) {
+        let abstract_ = own.get(&m).is_some_and(|c| c.access & 0x0400 != 0);
+        if abstract_ {
+            a.menus_skipped.insert(m, "abstract");
+        } else if !menu_types.iter().any(|c| c.name != m && c.utf8.contains(&m)) {
+            a.menus_skipped.insert(m, "never registered as a `MenuType`");
+        } else {
+            a.menus.insert(m);
+        }
+    }
     a
 }
 
@@ -258,5 +279,54 @@ mod tests {
     #[test]
     fn class_names_become_block_names() {
         assert_eq!(snake("FeralFlareLantern"), "feral_flare_lantern");
+    }
+
+    #[test]
+    fn menus_are_declared_only_when_concrete_and_registered_as_a_menu_type() {
+        use classfile::{ClassFile, Method};
+        let menu = |name: &str, access: u16| ClassFile {
+            name: name.into(),
+            access,
+            superclass: "net/minecraft/world/inventory/AbstractContainerMenu".into(),
+            ..Default::default()
+        };
+        let registrar = ClassFile {
+            name: "p/Menus".into(),
+            utf8: ["net/minecraft/world/inventory/MenuType", "p/GoodMenu"].map(String::from).into(),
+            ..Default::default()
+        };
+        let lib_child = ClassFile {
+            name: "p/ItemContainer".into(),
+            superclass: "p/BaseContainer".into(),
+            ..Default::default()
+        };
+        let lib_base = ClassFile {
+            name: "p/BaseContainer".into(),
+            access: 0x0400,
+            superclass: "lib/Container".into(),
+            methods: vec![Method { name: "<init>".into(), desc: "(Lcom/x/gui/BaseContainerType;)V".into(), ..Default::default() }],
+            ..Default::default()
+        };
+        let own: BTreeMap<_, _> = [menu("p/GoodMenu", 1), menu("p/BaseMenu", 0x0401), menu("p/LostMenu", 1), registrar, lib_child, lib_base]
+            .into_iter()
+            .map(|c| (c.name.clone(), c))
+            .collect();
+        let a = analyze(&own);
+        assert_eq!(a.menus.iter().collect::<Vec<_>>(), ["p/GoodMenu"]);
+        assert_eq!(a.menus_skipped["p/BaseMenu"], "abstract");
+        assert!(a.menus_skipped["p/LostMenu"].contains("never registered"));
+        assert_eq!(a.library_menus.iter().collect::<Vec<_>>(), ["p/ItemContainer"]);
+    }
+
+    #[test]
+    fn a_screen_names_its_gui_textures() {
+        let screen = classfile::ClassFile {
+            name: "p/S".into(),
+            utf8: ["net/minecraft/client/gui/GuiGraphics", "textures/bg.png", "textures/gui/x.png"].map(String::from).into(),
+            ..Default::default()
+        };
+        let be = classfile::ClassFile { name: "p/R".into(), utf8: ["textures/body.png".to_owned()].into(), ..Default::default() };
+        let own = [screen, be].into_iter().map(|c| (c.name.clone(), c)).collect();
+        assert_eq!(analyze(&own).gui_textures.iter().collect::<Vec<_>>(), ["bg"]);
     }
 }

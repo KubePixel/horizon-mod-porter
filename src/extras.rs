@@ -174,6 +174,8 @@ pub fn menus(dir: &Path, id: &str, a: &Analysis) -> Vec<String> {
             "`menu/{name}.json` from `{class}`: GUESS `slots` 1, `data_slots` 0. Set them from the menu's `addSlot` / `addDataSlots` calls and its `MenuType` registration."
         ));
     }
+    out.extend(a.menus_skipped.iter().map(|(c, why)| format!("menu class `{c}` not declared: {why}.")));
+    out.extend(a.library_menus.iter().map(|c| format!("`{c}` is a menu registered through a library container type (`BaseContainerType`): not declared; read its slots and data from the Java and write `menu/<name>.json` by hand.")));
     out
 }
 
