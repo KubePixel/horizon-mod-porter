@@ -469,6 +469,7 @@ net/minecraft/client/renderer/entity/ItemRenderer	render	(Lnet/minecraft/world/i
 net/minecraft/client/renderer/entity/ItemRenderer	renderModelLists	(Lnet/minecraft/client/resources/model/BakedModel;Lnet/minecraft/world/item/ItemStack;IILcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;)V	net/minecraft/client/renderer/entity/ItemRenderer	renderModelLists	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer			net/minecraft/client/renderer/entity/LivingEntityRenderer	render	missing	`render` absent in V's mappings
 net/minecraft/client/renderer/entity/LivingEntityRenderer	*		net/minecraft/client/renderer/entity/LivingEntityRenderer	*	same	
+net/minecraft/client/renderer/entity/LivingEntityRenderer	addLayer	(Lnet/minecraft/client/renderer/entity/layers/RenderLayer;)Z	net/minecraft/client/renderer/entity/LivingEntityRenderer	addLayer	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	Ljava/util/List;	net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	render	(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/LivingEntityRenderer	render	same	
 net/minecraft/client/renderer/entity/layers/CapeLayer			net/minecraft/client/renderer/entity/layers/CapeLayer	render	missing	`render` absent in V's mappings
@@ -613,6 +614,11 @@ net/minecraft/server/ReloadableServerResources	recipes	Lnet/minecraft/world/item
 net/minecraft/server/commands/LocateCommand	*		net/minecraft/server/commands/LocateCommand	*	same	
 net/minecraft/server/commands/LocateCommand	ERROR_STRUCTURE_NOT_FOUND	Lcom/mojang/brigadier/exceptions/DynamicCommandExceptionType;	net/minecraft/server/commands/LocateCommand	ERROR_STRUCTURE_NOT_FOUND	same	
 net/minecraft/server/commands/LocateCommand	locateStructure	(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/commands/arguments/ResourceOrTagKeyArgument$Result;)I	net/minecraft/server/commands/LocateCommand	locateStructure	same	
+net/minecraft/server/dedicated/DedicatedServer	*		net/minecraft/server/dedicated/DedicatedServer	*	same	
+net/minecraft/server/dedicated/DedicatedServer	settings	Lnet/minecraft/server/dedicated/DedicatedServerSettings;	net/minecraft/server/dedicated/DedicatedServer	settings	same	
+net/minecraft/server/dedicated/Settings	*		net/minecraft/server/dedicated/Settings	*	same	
+net/minecraft/server/dedicated/Settings	cloneProperties	()Ljava/util/Properties;	net/minecraft/server/dedicated/Settings	cloneProperties	same	
+net/minecraft/server/dedicated/Settings	getStringRaw	(Ljava/lang/String;)Ljava/lang/String;	net/minecraft/server/dedicated/Settings	getStringRaw	same	
 net/minecraft/server/level/ChunkMap	*		net/minecraft/server/level/ChunkMap	*	same	
 net/minecraft/server/level/ChunkMap	<init>	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lcom/mojang/datafixers/DataFixer;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Ljava/util/concurrent/Executor;Lnet/minecraft/util/thread/BlockableEventLoop;Lnet/minecraft/world/level/chunk/LightChunkGetter;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/server/level/progress/ChunkProgressListener;Lnet/minecraft/world/level/entity/ChunkStatusUpdateListener;Ljava/util/function/Supplier;IZ)V	net/minecraft/server/level/ChunkMap	<init>	same	
 net/minecraft/server/level/ChunkMap	getChunks	()Ljava/lang/Iterable;	net/minecraft/server/level/ChunkMap	getChunks	same	
@@ -670,6 +676,7 @@ net/minecraft/server/players/GameProfileCache	*		net/minecraft/server/players/Ga
 net/minecraft/server/players/GameProfileCache	profilesByName	Ljava/util/Map;	net/minecraft/server/players/GameProfileCache	profilesByName	same	
 net/minecraft/server/players/PlayerList	*		net/minecraft/server/players/PlayerList	*	same	
 net/minecraft/server/players/PlayerList	broadcast	(Lnet/minecraft/world/entity/player/Player;DDDDLnet/minecraft/resources/ResourceKey;Lnet/minecraft/network/protocol/Packet;)V	net/minecraft/server/players/PlayerList	broadcast	same	
+net/minecraft/server/players/PlayerList	maxPlayers	I	net/minecraft/server/players/PlayerList	maxPlayers	same	
 net/minecraft/server/players/PlayerList	placeNewPlayer	(Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/network/CommonListenerCookie;)V	net/minecraft/server/players/PlayerList	placeNewPlayer	same	
 net/minecraft/tags/TagLoader	*		net/minecraft/tags/TagLoader	*	same	
 net/minecraft/tags/TagLoader	build	(Ljava/util/Map;)Ljava/util/Map;	net/minecraft/tags/TagLoader	build	same	

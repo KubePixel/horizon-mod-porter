@@ -435,6 +435,7 @@ net/minecraft/client/renderer/entity/ItemRenderer	blockEntityRenderer		net/minec
 net/minecraft/client/renderer/entity/ItemRenderer	render		net/minecraft/client/renderer/entity/ItemRenderer	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/ItemRenderer	renderModelLists		net/minecraft/client/renderer/entity/ItemRenderer	renderModelLists	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/LivingEntityRenderer	*		net/minecraft/client/renderer/entity/LivingEntityRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/entity/LivingEntityRenderer	addLayer		net/minecraft/client/renderer/entity/LivingEntityRenderer	addLayer	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/LivingEntityRenderer	layers		net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/LivingEntityRenderer	render		net/minecraft/client/renderer/entity/LivingEntityRenderer	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/layers/CapeLayer	*		net/minecraft/client/renderer/entity/layers/CapeLayer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -564,6 +565,11 @@ net/minecraft/server/ReloadableServerResources	recipes		net/minecraft/server/Rel
 net/minecraft/server/commands/LocateCommand	*		net/minecraft/server/commands/LocateCommand	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/commands/LocateCommand	ERROR_STRUCTURE_NOT_FOUND		net/minecraft/server/commands/LocateCommand	ERROR_STRUCTURE_NOT_FOUND	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/commands/LocateCommand	locateStructure		net/minecraft/server/commands/LocateCommand	locateStructure	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/server/dedicated/DedicatedServer	*		net/minecraft/server/dedicated/DedicatedServer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/server/dedicated/DedicatedServer	settings		net/minecraft/server/dedicated/DedicatedServer	settings	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/server/dedicated/Settings	*		net/minecraft/server/dedicated/Settings	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/server/dedicated/Settings	cloneProperties		net/minecraft/server/dedicated/Settings	cloneProperties	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/server/dedicated/Settings	getStringRaw		net/minecraft/server/dedicated/Settings	getStringRaw	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/level/ChunkMap	*		net/minecraft/server/level/ChunkMap	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/level/ChunkMap	<init>		net/minecraft/server/level/ChunkMap	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/level/ChunkMap	getChunks		net/minecraft/server/level/ChunkMap	getChunks	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -615,6 +621,7 @@ net/minecraft/server/players/GameProfileCache	*		net/minecraft/server/players/Ga
 net/minecraft/server/players/GameProfileCache	profilesByName		net/minecraft/server/players/GameProfileCache	profilesByName	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/players/PlayerList	*		net/minecraft/server/players/PlayerList	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/players/PlayerList	broadcast		net/minecraft/server/players/PlayerList	broadcast	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/server/players/PlayerList	maxPlayers		net/minecraft/server/players/PlayerList	maxPlayers	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/players/PlayerList	placeNewPlayer		net/minecraft/server/players/PlayerList	placeNewPlayer	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/tags/TagLoader	*		net/minecraft/tags/TagLoader	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/tags/TagLoader	build		net/minecraft/tags/TagLoader	build	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

@@ -231,6 +231,18 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
 70. **A library's data registries become Rust registries on the library port.** A mod on Placebo's `DynamicRegistry` (JSON under `data/<ns>/<path>/`, read at `AddReloadListenerEvent`) calls `placebo::reload::DynamicRegistry::register_to_bus` from `add_server_reload_listeners` and decodes with its own `serde_json` function; a screen or tooltip on the client needs the data too, and the client cannot read server data, so the dependent owns a level `AttachmentType<Compound>` that carries `sync_payload()` and applies it with `apply_sync` in `client_tick_post` (skip the apply when the payload equals the live one: an integrated client shares the server's statics). A validation that depends on the other registry (`RequiredData` against the tiers) cannot run in `prepare` (it may not read another listener's new state): run it in `on_validate_all` of the registry it checks, or skip it and say so.
 71. **Gradient and other library-registered colours in data.** `"name_color": "rainbow"` is a Placebo `GradientColor` added to `TextColor.NAMED_COLORS`; a plain colour parser refuses it and the file is skipped with one `ERROR` line (the sheep model), which `verify` flags. Parse the name through `placebo::color::GradientColor::by_name` (first entry as the solid colour; `at(ticks)` where a screen draws its own text); a `Text` colour cannot animate (GAPS.md of `placebo`).
 
+72. **Mobs and biome data (Creeper Overhaul port).**
+    - A mod mob is `data/<ns>/horizon/entity_type/<name>.json` with a living template (`zombie`, `villager`, `wandering_trader`, `cat`, `parrot`, `wolf`; no creeper, no water mob). A zombie template burns in daylight: give it endless hidden `minecraft:fire_resistance` from code. Hit box, category and swim speed are not data.
+    - Goals cannot read their own target back, and have no writer: queue explosions and other writes and do them in `server_tick`.
+    - A `summon` more than 128 blocks from every player despawns at once: in `@world flat` the bot starts at y -60, so build the stage at y -61 and not at y 100.
+    - `c:` biome tags (`c:is_jungle`, `is_desert`...) are not built in: the server logs `unknown biome tag #c:is_jungle: skipped` and `verify` does not flag it; ship `data/c/tags/worldgen/biome/is_*.json` from vanilla tags.
+    - A config file must start with the declaring mod's id (`crepperoverhaul-client.jsonc` is refused: warning only).
+    - 26.x has no `template_spawn_egg` tint: carried spawn-egg models show missing textures; each egg needs its own texture. Eggs of mod types do nothing (no template).
+    - A payload the bots cannot answer must be `.optional()` or the bot is refused at join.
+    - `options-set chat_visibility hidden` is an unknown option: a client script cannot hide the chat.
+    - A server scenario's `@reject` sees the whole log, use `@reject-since`; a status effect read with `data get` has often expired after a long `@wait`.
+    - `data/minecraft/tags/entity_type/*.json` of a mod loaded without refusing it (pitfall 124 is about other files).
+
 ## Reporting honestly
 
 43. A feature is **done** only with evidence: unit test (logic), a server run (state), a screenshot (drawing). "Compiles" is 0% for drawing.
