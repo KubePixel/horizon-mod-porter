@@ -12,13 +12,13 @@ pub struct Rect {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Report {
     pub magenta: usize,
-    /// Magenta pixels with a black pixel one or two pixels away along a row or column.
+    /// Crossings of the exact magenta/black checker (a 2x2 pixel block alternating the two colours).
     pub checker_edges: usize,
     pub flagged: bool,
 }
 
 const MIN_MAGENTA: usize = 100;
-const MIN_EDGES: usize = 8;
+const MIN_EDGES: usize = 4;
 
 fn magenta(p: &[u8]) -> bool {
     p[0] >= 120 && p[2] >= 120 && p[1] <= 40 && p[0].abs_diff(p[2]) <= 40
@@ -39,16 +39,16 @@ pub fn analyze(width: u32, height: u32, rgb: &[u8], region: Option<Rect>) -> Rep
     let mut rep = Report::default();
     for y in r.y..y1 {
         for x in r.x..x1 {
-            if !magenta(px(x, y)) {
-                continue;
+            if magenta(px(x, y)) {
+                rep.magenta += 1;
             }
-            rep.magenta += 1;
-            let near = |dx: i64, dy: i64| {
-                let (nx, ny) = (x as i64 + dx, y as i64 + dy);
-                nx >= r.x as i64 && ny >= r.y as i64 && nx < x1 as i64 && ny < y1 as i64 && black(px(nx as u32, ny as u32))
-            };
-            if [1, 2].iter().any(|&d| near(d, 0) || near(-d, 0) || near(0, d) || near(0, -d)) {
-                rep.checker_edges += 1;
+            // A crossing of the checker: this pixel and its diagonal neighbour one way, the two
+            // others the other way (purple art beside black has edges but no such crossing).
+            if x + 1 < x1 && y + 1 < y1 {
+                let (a, b, c, d) = (px(x, y), px(x + 1, y), px(x, y + 1), px(x + 1, y + 1));
+                if (magenta(a) && magenta(d) && black(b) && black(c)) || (black(a) && black(d) && magenta(b) && magenta(c)) {
+                    rep.checker_edges += 1;
+                }
             }
         }
     }
@@ -105,6 +105,13 @@ mod tests {
         assert!(!analyze(64, 64, &image(64, 64, |_, _| [128, 128, 128]), None).flagged);
         let red = image(64, 64, |x, y| if (x / 8 + y / 8) % 2 == 0 { [150, 20, 20] } else { K });
         assert!(!analyze(64, 64, &red, None).flagged);
+    }
+
+    #[test]
+    fn purple_art_beside_black_is_not_a_missing_texture() {
+        let img = image(64, 64, |x, _| if x % 16 < 8 { [160, 0, 190] } else { K });
+        let r = analyze(64, 64, &img, None);
+        assert!(r.magenta >= MIN_MAGENTA && !r.flagged, "{r:?}");
     }
 
     #[test]

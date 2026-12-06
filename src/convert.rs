@@ -1,6 +1,6 @@
 //! One mod (a jar, a jar renamed to .zip, or a data/resource pack zip) into one crate.
 use crate::{
-    analyze, archive, blocks, decompile, extras,
+    analyze, archive, assetfix, blockfix, blocks, datafix, decompile, extras, registry,
     generate::{self, Content, Plan},
     hooks, meta,
     porting::{self, Findings, Logic, Row},
@@ -126,6 +126,68 @@ pub fn mod_id(jar: &Path) -> Result<String, String> {
 }
 
 /// Converts the mod at `jar` into `<opts.out>/<mod id>/`. `source` is this mod's own source.
+/// The mod's own lang, GUI sprites, sounds, fonts and particles from the jar, for what the carry did not bring.
+fn complement_assets(jar: &Path, dir: &Path, own: &[String]) -> Vec<String> {
+    let (Ok(mut zip), Some(names)) = (archive::open(jar), archive::open(jar).ok().and_then(|z| archive::names(&z).ok())) else {
+        return vec![];
+    };
+    let mut budget = horizon_port_pack::entry::Budget::archive();
+    let mut n = 0;
+    for name in names.iter().filter(|n| !n.ends_with('/') && assetfix::complement_dirs(n, own) && archive::safe_name(n)) {
+        let to = dir.join(name);
+        if to.exists() {
+            continue;
+        }
+        if let Ok(bytes) = archive::read(&mut zip, name, &mut budget, 1 << 24)
+            && fs::create_dir_all(to.parent().unwrap()).is_ok()
+            && fs::write(&to, bytes).is_ok()
+        {
+            n += 1;
+        }
+    }
+    if n > 0 { vec![format!("{n} lang, GUI sprite, sound, font or particle files of the mod's own namespaces carried from the jar (the carry brought none)")] } else { vec![] }
+}
+
+/// Asset and data tidying after the carry: texture folders, atlases, Forge markers, books, orphan models, 1.21 data.
+fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats) -> Vec<String> {
+    let mut out = vec![];
+    let assets = dir.join("assets");
+    let n = assetfix::fix_texture_folders(&assets);
+    if n > 0 {
+        out.push(format!("{n} models: `blocks/` and `items/` texture references rewritten to `block/` and `item/`"));
+    }
+    let n = assetfix::remove_atlases(&assets);
+    if n > 0 {
+        out.push(format!("{n} `assets/minecraft/atlases/*.json` not carried (they make the asset check flag every vanilla parent model)"));
+    }
+    let (n, left) = assetfix::fix_forge_markers(&assets);
+    if n > 0 {
+        out.push(format!("{n} Forge-marker blockstates rewritten as plain variants"));
+    }
+    out.extend(left.into_iter().map(|f| format!("blockstate `{f}` is a Forge marker the converter cannot rewrite (per-variant textures or submodels): rewrite it by hand")));
+    out.extend(assetfix::remove_unported(dir).into_iter().map(|p| format!("`{p}` not carried (a book of Patchouli, which is not ported)")));
+    let gone = assetfix::remove_orphan_models(&assets, own);
+    if !gone.is_empty() {
+        out.push(format!("{} models nothing reaches and with a missing texture or parent removed: {}", gone.len(), gone.join(", ")));
+    }
+    let (n, left) = datafix::fix_recipes(&dir.join("data"));
+    if n > 0 {
+        out.push(format!("{n} recipes: 1.21 ingredients rewritten in the 26.x format"));
+    }
+    out.extend(left.into_iter().map(|f| format!("recipe `{f}` holds an ingredient with no 26.x form (a tag inside a list, or a custom type): fix it by hand")));
+    out.extend(datafix::fix_tags(&dir.join("data")));
+    if stats.declared > 0 {
+        out.push(format!("{} blocks with no vanilla twin declared on `minecraft:stone` with their own state properties ({} of their recipes moved back from `outside/`)", stats.declared, stats.recipes_back));
+    }
+    if !stats.pruned.is_empty() {
+        out.push(format!("{} blocks the Java never registers left out with their files: {}", stats.pruned.len(), stats.pruned.join(", ")));
+    }
+    if !stats.items_only.is_empty() {
+        out.push(format!("registered as items, not blocks: {}", stats.items_only.join(", ")));
+    }
+    out
+}
+
 pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<Row, String> {
     let info = jar::read(jar_in)?;
     let id = mod_id(jar_in)?;
@@ -219,88 +281,16 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         })
         .unwrap_or_default();
 
-    let lang = Content::read(&dir, &id).lang_keys;
-    findings.block_notes = blocks::refine(&dir, &analysis);
-    findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis);
-    findings.menus = extras::menus(&dir, &id, &analysis);
     let mut own_ns = namespaces.clone();
     own_ns.push(id.clone());
     own_ns.push(info.mod_id.clone());
-    let (own_types, foreign_types) = extras::recipe_types(&dir, &own_ns);
-    findings.recipe_own = own_types;
-    findings.recipe_foreign = foreign_types;
-    findings.recipe_classes = analysis.recipe_classes.iter().cloned().collect();
-    findings.conv_tags = extras::convention_tags(&dir);
-    findings.light_values = analysis.light_values.iter().copied().collect();
-    let (overrides, mixins, mut extra_stubs) = extras::behaviour(&analysis, &info.minecraft);
-    findings.overrides = overrides;
-    findings.mixins = mixins;
-    for c in &analysis.menus {
-        for h in ["menu_still_valid", "menu_slot_rules"] {
-            extra_stubs.entry(h.into()).or_default().push(format!("menu `{c}`"));
-        }
-    }
-    let config = (!analysis.config_classes.is_empty()).then(|| generate::ConfigSkeleton {
-        file: analysis
-            .config_files
-            .iter()
-            .next()
-            .cloned()
-            .unwrap_or_else(|| format!("{}-common.toml", info.mod_id)),
-        kind: match analysis.config_kinds.iter().next().map(String::as_str) {
-            Some("CLIENT") => "Client",
-            Some("SERVER") => "Server",
-            Some("STARTUP") => "Startup",
-            _ => "Common",
-        }
-        .into(),
-        options: extras::config_options(&info.mod_id, &lang),
-    });
-    findings.config = config.as_ref().map(|c| {
-        format!(
-            "`src/config.rs`: skeleton for `{}` ({} config, kind from the class constants; {} option names from lang keys). Register it with the commented `register_configs` stub; parse with `toml` / `serde_json` (add them to Cargo.toml).",
-            c.file,
-            c.kind,
-            c.options.len()
-        )
-    });
+    own_ns.sort();
+    own_ns.dedup();
     findings.nested = extras::nested_jars(&jar_names);
-
-    let plan = Plan {
-        recipe_types: findings.recipe_own.keys().cloned().collect(),
-        config,
-        extra_stubs,
-        id: id.clone(),
-        name: info.name.clone(),
-        // A data pack states no version; Horizon's manifest needs one.
-        version: if info.version.is_empty() {
-            "0.0.0".into()
-        } else {
-            info.version.clone()
-        },
-        loader: check.loader.clone(),
-        minecraft: meta.minecraft.clone(),
-        license: info.license.clone(),
-        description: meta.description.clone(),
-        authors: meta.authors.clone(),
-        url: meta.url.clone(),
-        issues: meta.issues.clone(),
-        original_id: info.mod_id.clone(),
-        namespaces,
-        content: Content::read(&dir, &id),
-        neoforge: refs
-            .neoforge
-            .iter()
-            .map(|n| (n.clone(), hooks::answer(&catalog, n)))
-            .collect(),
-        fabric: refs
-            .fabric
-            .iter()
-            .map(|c| (c.clone(), hooks::fabric(c)))
-            .collect(),
-    };
-
+    // The carry refuses a jar whose metadata names an older Minecraft: its lang and GUI sprites still belong to the port.
+    findings.fixes.extend(complement_assets(jar, &dir, &own_ns));
     let mut logic = Logic::default();
+    let mut java_root: Option<PathBuf> = None;
     let mut fetched = None;
     if source.is_none() && opts.fetch_source {
         let urls: Vec<String> = [&meta.sources, &meta.url, &meta.issues].into_iter().filter(|u| !u.is_empty()).cloned().collect();
@@ -330,13 +320,14 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             archive::unpack(source, &to)?;
             to
         };
+        java_root = Some(root.clone());
         logic.from = format!("your source in `{}` (file by file)", root.display());
         logic.files = sorted_files(&root, ".java");
         if let Some((_, f)) = &fetched {
             logic.from = format!("the official source in `source/` ({}, {}, licence {})", f.repo, f.git_ref, f.licence);
         }
     } else if opts.decompile && !refs.classes.is_empty() {
-        let notice = decompile::notice(&plan.name, &plan.license, &plan.url);
+        let notice = decompile::notice(&info.name, &info.license, &meta.url);
         eprintln!("NOTICE ({id}): {notice}");
         let vineflower = decompile::vineflower(opts.vineflower.as_deref())?;
         let to = dir.join("decompiled");
@@ -378,6 +369,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             }
         }
         findings.nested_decompiled = !findings.nested.is_empty();
+        java_root = Some(to.clone());
         logic.from = "`decompiled/` (Vineflower output; see the notice above)".into();
         logic.files = sorted_files(&to, ".java")
             .into_iter()
@@ -394,6 +386,89 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             .map(|c| format!("{}.class", c))
             .collect();
     }
+
+    findings.java_registry = java_root.is_some();
+    let reg = java_root.as_deref().map(registry::scan);
+    let mut stats = blockfix::prepare(&dir, &own_ns, reg.as_ref(), &mut findings.block_notes);
+    let lang = Content::read(&dir, &id).lang_keys;
+    findings.block_notes.extend(blocks::refine(&dir, &analysis));
+    blockfix::apply(&dir, reg.as_ref(), &mut findings.block_notes, &mut stats);
+    blockfix::fix_items(&dir, reg.as_ref(), &mut findings.fixes);
+    findings.fixes.extend(tidy(&dir, &own_ns, &stats));
+    findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis);
+    findings.menus = extras::menus(&dir, &id, &analysis);
+    let (own_types, foreign_types) = extras::recipe_types(&dir, &own_ns);
+    findings.recipe_own = own_types;
+    findings.recipe_foreign = foreign_types;
+    findings.recipe_classes = analysis.recipe_classes.iter().cloned().collect();
+    findings.conv_tags = extras::convention_tags(&dir);
+    findings.light_values = analysis.light_values.iter().copied().collect();
+    let (overrides, mixins, mut extra_stubs) = extras::behaviour(&analysis, &info.minecraft);
+    findings.overrides = overrides;
+    findings.mixins = mixins;
+    for c in &analysis.menus {
+        for h in ["menu_still_valid", "menu_slot_rules"] {
+            extra_stubs.entry(h.into()).or_default().push(format!("menu `{c}`"));
+        }
+    }
+    let config = (!analysis.config_classes.is_empty()).then(|| generate::ConfigSkeleton {
+        file: analysis
+            .config_files
+            .iter()
+            .next()
+            .cloned()
+            .unwrap_or_else(|| format!("{}-common.toml", info.mod_id)),
+        kind: match analysis.config_kinds.iter().next().map(String::as_str) {
+            Some("CLIENT") => "Client",
+            Some("SERVER") => "Server",
+            Some("STARTUP") => "Startup",
+            _ => "Common",
+        }
+        .into(),
+        options: extras::config_options(&info.mod_id, &lang),
+    });
+    findings.config = config.as_ref().map(|c| {
+        format!(
+            "`src/config.rs`: skeleton for `{}` ({} config, kind from the class constants; {} option names from lang keys). Register it with the commented `register_configs` stub; parse with `toml` / `serde_json` (add them to Cargo.toml).",
+            c.file,
+            c.kind,
+            c.options.len()
+        )
+    });
+
+    let plan = Plan {
+        recipe_types: findings.recipe_own.keys().cloned().collect(),
+        config,
+        extra_stubs,
+        id: id.clone(),
+        name: info.name.clone(),
+        // A data pack states no version; Horizon's manifest needs one.
+        version: if info.version.is_empty() {
+            "0.0.0".into()
+        } else {
+            info.version.clone()
+        },
+        loader: check.loader.clone(),
+        minecraft: meta.minecraft.clone(),
+        license: info.license.clone(),
+        description: meta.description.clone(),
+        authors: meta.authors.clone(),
+        url: meta.url.clone(),
+        issues: meta.issues.clone(),
+        original_id: info.mod_id.clone(),
+        namespaces,
+        content: Content::read(&dir, &id),
+        neoforge: refs
+            .neoforge
+            .iter()
+            .map(|n| (n.clone(), hooks::answer(&catalog, n)))
+            .collect(),
+        fabric: refs
+            .fabric
+            .iter()
+            .map(|c| (c.clone(), hooks::fabric(c)))
+            .collect(),
+    };
 
     logic.notes = notes;
     write(&dir.join("Cargo.toml"), &generate::cargo_toml(&plan))?;
@@ -420,6 +495,10 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         write(&dir.join(".cargo/config.toml"), &generate::cargo_patch_config(src))?;
     }
     crate::kit::write_runner(&dir, &id, &plan.version, &horizon)?;
+    outside.clear();
+    files_under(&dir.join("outside"), &dir.join("outside"), &mut outside);
+    outside.sort();
+    outside.retain(|f| !f.starts_with("data/c/tags/"));
     write(
         &dir.join("PORTING.md"),
         &porting::porting_md(&plan, &check, &logic, &outside, &findings),

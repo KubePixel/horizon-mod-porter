@@ -23,6 +23,9 @@ Code map:
 | `src/convert.rs` | One mod into one crate: carry, scan, generate, safe overwrite |
 | `src/classfile.rs`, `src/analyze.rs` | A small class-file reader (descriptors, bodies of constant lambdas, annotations, string constants) and what it finds: vanilla overrides, Mixins, menus, config specs, block classes |
 | `src/blocks.rs` | Block declarations derived from blockstates, models and tags (template choice, `state_properties`, shapes, air-like blocks) |
+| `src/registry.rs` | The mod's registration code (`--source` or `decompiled/`) read as text: block and item keys (literals, `String.format`, `+` patterns), `Properties` chains, class chains, `createBlockStateDefinition`, `registerDefaultState`, `getBurnTime` |
+| `src/blockfix.rs` | The Java-aware pass over block declarations: template, `properties`, typed `state_properties`, `state_light`, fuel and stack size from `registry`; declares blocks with no twin on stone, drops unregistered ones, keeps item-only registrations items, moves recipes back from `outside/` |
+| `src/assetfix.rs`, `src/datafix.rs` | Asset tidying (texture folders, atlases, Forge markers, books, orphan models, own lang/GUI sprites a refused carry skipped) and 1.21 data (recipe ingredients, split or renamed tag entries) |
 | `src/extras.rs` | `c:` tags used, recipe types, creative tab / menu / config declarations, override and Mixin to hook mappings, junk assets, packed libraries |
 | `src/scan.rs` | Loader APIs a jar references (constant pools and member names, via horizon-port-pack) |
 | `src/api.rs` | `api <query>`: signatures and docs read from the current Horizon checkout (vocab source plus the compiled `mod_api_generated.rs` when fresh) |

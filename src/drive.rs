@@ -511,12 +511,12 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                 run.failures.extend(expect_failure(&run.log, window, after.as_deref(), text));
             }
             Step::RejectSince(text) => {
-                if let Some(l) = run.log[window.min(run.log.len())..].iter().find(|l| l.contains(text.as_str())) {
+                if let Some(l) = run.log[window.min(run.log.len())..].iter().find(|l| l.contains(text.as_str()) && !crate::logscan::is_default_ignored(l)) {
                     run.failures.push(format!("@reject-since {text:?}: found `{l}` in the output since {}", after.as_deref().unwrap_or("the start")));
                 }
             }
             Step::Reject(text) => {
-                if let Some(l) = run.log.iter().find(|l| l.contains(text.as_str())) {
+                if let Some(l) = run.log.iter().find(|l| l.contains(text.as_str()) && !crate::logscan::is_default_ignored(l)) {
                     run.failures.push(format!("@reject {text:?}: found `{l}`"));
                 }
             }

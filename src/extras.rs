@@ -459,6 +459,67 @@ fn built_in_mixin_hooks(class: &str, method: &str, head: bool) -> Vec<&'static s
     .collect()
 }
 
+/// The PORTING.md answer for a route; a hook route also files `from` under that hook's stub.
+fn route_text(route: &MixinRoute, stubs: &mut BTreeMap<String, Vec<String>>, from: &str) -> String {
+    match route {
+        MixinRoute::Hooks(hs) => {
+            for h in hs {
+                stubs.entry(h.to_string()).or_default().push(from.to_owned());
+            }
+            hs.iter().map(|h| format!("`{h}`")).collect::<Vec<_>>().join(", ")
+        }
+        MixinRoute::Host { horizon, note } => format!("host method `{horizon}`{}", note_suffix(note)),
+        MixinRoute::Native { target, selector, note } => {
+            let sel = if selector.is_empty() { String::new() } else { format!(", selector {selector}") };
+            format!("no hook; suggested `[[native.mixin]] target = \"{target}\"{sel}`{}", note_suffix(note))
+        }
+        MixinRoute::NotNeeded(n) => format!("not needed in Horizon: {n}"),
+        MixinRoute::Gap(n) => format!("Horizon gap: {n}"),
+        MixinRoute::Candidate(places) => {
+            format!("candidate, confirm with REA (`tools/rea_vanilla.py`): Horizon code that ports it: {places}")
+        }
+        MixinRoute::Unmapped => "no mapped hook: needs a native mixin or a lookup".to_owned(),
+    }
+}
+
+/// One line of `META-INF/accesstransformer.cfg`: `public-f net.minecraft.Foo field_or_method()V`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct AtLine {
+    pub modifier: String,
+    pub class: String,
+    /// Empty for a whole class.
+    pub member: String,
+}
+
+pub fn parse_access_transformer(text: &str) -> Vec<AtLine> {
+    let mut out = vec![];
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or("").trim();
+        let mut w = line.split_whitespace();
+        let (Some(modifier), Some(class)) = (w.next(), w.next()) else { continue };
+        if !["public", "protected", "private", "default"].iter().any(|m| modifier.starts_with(m)) {
+            continue;
+        }
+        out.push(AtLine { modifier: modifier.to_owned(), class: class.to_owned(), member: w.next().unwrap_or("").to_owned() });
+    }
+    out
+}
+
+/// PORTING.md rows for access-transformer lines, routed through the same table as Mixins.
+pub fn access_transformer_rows(lines: &[AtLine], mc: &str, stubs: &mut BTreeMap<String, Vec<String>>) -> Vec<String> {
+    lines
+        .iter()
+        .map(|l| {
+            let class = l.class.replace('.', "/");
+            let method = l.member.split('(').next().unwrap_or("");
+            let target = if method.is_empty() { l.class.clone() } else { format!("{}.{method}", l.class) };
+            let route = if method.is_empty() { MixinRoute::Unmapped } else { mixin_route_in(mc, &class, &l.member, "") };
+            let text = route_text(&route, stubs, &format!("access transformer `{} {target}`", l.modifier));
+            format!("access transformer `{} {target}` -> {text}", l.modifier)
+        })
+        .collect()
+}
+
 fn note_suffix(note: &str) -> String {
     if note.is_empty() { String::new() } else { format!(" ({note})") }
 }
@@ -514,29 +575,12 @@ pub fn behaviour(a: &Analysis, mc: &str) -> (Vec<String>, Vec<String>, BTreeMap<
                 .map(|t| mixin_route_in(mc, t, method, at))
                 .find(|r| *r != MixinRoute::Unmapped)
                 .unwrap_or(MixinRoute::Unmapped);
-            let text = match &route {
-                MixinRoute::Hooks(hs) => {
-                    for h in hs {
-                        stubs.entry(h.to_string()).or_default().push(format!("Mixin `{simple}` ({targets}.{method} {at})"));
-                    }
-                    hs.iter().map(|h| format!("`{h}`")).collect::<Vec<_>>().join(", ")
-                }
-                MixinRoute::Host { horizon, note } => format!("host method `{horizon}`{}", note_suffix(note)),
-                MixinRoute::Native { target, selector, note } => {
-                    let sel = if selector.is_empty() { String::new() } else { format!(", selector {selector}") };
-                    format!("no hook; suggested `[[native.mixin]] target = \"{target}\"{sel}`{}", note_suffix(note))
-                }
-                MixinRoute::NotNeeded(n) => format!("not needed in Horizon: {n}"),
-                MixinRoute::Gap(n) => format!("Horizon gap: {n}"),
-                MixinRoute::Candidate(places) => {
-                    format!("candidate, confirm with REA (`tools/rea_vanilla.py`): Horizon code that ports it: {places}")
-                }
-                MixinRoute::Unmapped => "no mapped hook: needs a native mixin or a lookup".to_owned(),
-            };
+            let text = route_text(&route, &mut stubs, &format!("Mixin `{simple}` ({targets}.{method} {at})"));
             inj.push(format!("{kind} `{method}`{} -> {text}", if at.is_empty() { String::new() } else { format!(" at {at}") }));
         }
         mixins.push(format!("`{simple}` targets `{targets}`: {}", inj.join("; ")));
     }
+    mixins.extend(access_transformer_rows(&a.access_transformers, mc, &mut stubs));
     (overrides, mixins, stubs)
 }
 
@@ -580,6 +624,21 @@ pub fn nested_jars(names: &[String]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn access_transformer_lines_become_mixin_rows() {
+        let at = parse_access_transformer("# comment
+public net.minecraft.server.MinecraftServer tickServer(Ljava/util/function/BooleanSupplier;)V # why
+public-f net.minecraft.world.level.block.Block foo
+not an at line
+");
+        assert_eq!(at.len(), 2);
+        assert_eq!(at[0].class, "net.minecraft.server.MinecraftServer");
+        let mut stubs = BTreeMap::new();
+        let rows = access_transformer_rows(&at, "1.21.1", &mut stubs);
+        assert!(rows[0].starts_with("access transformer `public net.minecraft.server.MinecraftServer.tickServer` -> "), "{rows:?}");
+        assert!(rows[1].contains("`public-f net.minecraft.world.level.block.Block.foo`") && rows[1].ends_with("no mapped hook: needs a native mixin or a lookup"), "{rows:?}");
+    }
 
     #[test]
     fn tag_refs_find_both_spellings() {

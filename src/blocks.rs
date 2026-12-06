@@ -85,7 +85,7 @@ const CANDS: &[Cand] = &[
     Cand { id: "minecraft:oak_sapling", props: &[("stage", ANY)], plain: false },
 ];
 
-type StateProps = BTreeMap<String, Vec<String>>;
+pub(crate) type StateProps = BTreeMap<String, Vec<String>>;
 
 fn add(out: &mut StateProps, k: &str, v: &str) {
     let e = out.entry(k.to_owned()).or_default();
@@ -163,7 +163,7 @@ fn choose<'a>(name: &str, props: &'a StateProps) -> (&'static str, Vec<&'a str>)
 
 type Box6 = [f64; 6];
 
-fn read_json(p: &Path) -> Option<Value> {
+pub(crate) fn read_json(p: &Path) -> Option<Value> {
     serde_json::from_slice(&fs::read(p).ok()?).ok()
 }
 
@@ -343,7 +343,7 @@ fn tag_has(root: &Path, tag: &str, id: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn declared(name: &str, values: &[String]) -> Value {
+pub(crate) fn declared(name: &str, values: &[String]) -> Value {
     if values.iter().all(|v| v == "true" || v == "false") {
         return json!({"type": "boolean"});
     }
@@ -361,7 +361,7 @@ fn declared(name: &str, values: &[String]) -> Value {
     json!({"type": "enum", "values": v})
 }
 
-fn decls(dir: &Path) -> Vec<(String, String, std::path::PathBuf)> {
+pub(crate) fn decls(dir: &Path) -> Vec<(String, String, std::path::PathBuf)> {
     fn walk(d: &Path, prefix: &str, ns: &str, out: &mut Vec<(String, String, std::path::PathBuf)>) {
         for e in fs::read_dir(d).into_iter().flatten().flatten() {
             let n = e.file_name().to_string_lossy().into_owned();

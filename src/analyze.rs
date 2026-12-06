@@ -51,6 +51,8 @@ pub struct Analysis {
     pub config_kinds: BTreeSet<String>,
     /// Recipe and recipe-serializer classes of the mod.
     pub recipe_classes: BTreeSet<String>,
+    /// Lines of `META-INF/accesstransformer*.cfg`.
+    pub access_transformers: Vec<crate::extras::AtLine>,
     /// Block classes by simple name.
     pub blocks: BTreeMap<String, BlockClass>,
 }
@@ -84,7 +86,16 @@ pub fn read(jar: &Path) -> Result<Analysis, String> {
             own.insert(c.name.clone(), c);
         }
     }
-    Ok(analyze(&own))
+    let mut a = analyze(&own);
+    let names = archive::names(&zip)?;
+    for name in names.iter().filter(|n| n.starts_with("META-INF/accesstransformer") && n.ends_with(".cfg")) {
+        if let Ok(bytes) = archive::read(&mut zip, name, &mut budget, 1 << 20) {
+            a.access_transformers.extend(crate::extras::parse_access_transformer(&String::from_utf8_lossy(&bytes)));
+        }
+    }
+    a.access_transformers.sort();
+    a.access_transformers.dedup();
+    Ok(a)
 }
 
 pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {

@@ -45,6 +45,12 @@ const NOISY: &[&str] = &["couldn't load tag", "unresolved required"];
 /// The flat generator of the kit's `server.properties` logs the first one on every boot.
 pub const DEFAULT_IGNORE: &[&str] = &["no key layers in maplike"];
 
+/// True for a line `DEFAULT_IGNORE` excuses: `@reject` skips these, so `@reject "ERROR"` does not trip on them.
+pub fn is_default_ignored(line: &str) -> bool {
+    let l = line.to_ascii_lowercase();
+    DEFAULT_IGNORE.iter().any(|i| l.contains(i))
+}
+
 /// Findings in `lines`; `ids` are the mod's namespaces, `ignore` substrings that excuse a line.
 pub fn scan(lines: &[String], ids: &[String], ignore: &[String]) -> Vec<Finding> {
     let mut out = Vec::new();
@@ -106,6 +112,12 @@ mod tests {
         let l = vec!["[10:00:00] [Server thread/ERROR]: No key layers in MapLike[{}]".to_owned()];
         assert!(scan(&l, &[], &[]).is_empty());
         assert_eq!(scan(&["[x/ERROR]: other".to_owned()], &[], &[]).len(), 1);
+    }
+
+    #[test]
+    fn reject_skips_the_default_ignored_line() {
+        assert!(is_default_ignored("[x/ERROR]: No key layers in MapLike[{}]"));
+        assert!(!is_default_ignored("[x/ERROR]: other"));
     }
 
     #[test]

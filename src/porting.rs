@@ -29,6 +29,10 @@ fn cell(s: &str) -> String {
 #[derive(Debug, Default)]
 pub struct Findings {
     pub block_notes: Vec<String>,
+    /// The Java registration code was read (source or decompiled), so block lines say what it decided.
+    pub java_registry: bool,
+    /// What the converter tidied or declared beyond the carry (assets, data, left-out blocks).
+    pub fixes: Vec<String>,
     pub conv_tags: Vec<crate::extras::ConvTag>,
     pub recipe_own: std::collections::BTreeMap<String, usize>,
     pub recipe_foreign: std::collections::BTreeMap<String, usize>,
@@ -151,10 +155,15 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
     section(
         &mut o,
         "Block declarations (derived from the jar's data)",
-        "Template, state properties, shapes and tool hints come from each block's blockstate, models and tags, and from block classes whose name matches the block. Everything here is a GUESS to check against the original: hardness, resistance, sounds, map colour and light level are in code and are not carried (a block keeps its template's).",
+        if f.java_registry {
+            "Lines saying `from the Java` were read from the registration code (`ofFullCopy`, the `Properties` chain, the class chain, `createBlockStateDefinition`): template, hardness, resistance, sound, light, occlusion, push reaction, random ticks, state properties, fuel and stack size. Lines marked `(guess)` or `kept as guessed` come from names, blockstates, models and tags only: check them against the original. Map colour and `getName` are not carried."
+        } else {
+            "Template, state properties, shapes and tool hints come from each block's blockstate, models and tags, and from block classes whose name matches the block. Everything here is a GUESS to check against the original: hardness, resistance, sounds, map colour and light level are in code and are not carried (a block keeps its template's). Run with `--decompile` or `--source` and the registration code is read instead."
+        },
         &f.block_notes,
     );
-    if !f.light_values.is_empty() {
+    section(&mut o, "Tidied or declared by the converter", "Beyond the carry; check what matters to the port:", &f.fixes);
+    if !f.light_values.is_empty() && !f.java_registry {
         o += &format!("\nThe classes set light levels in code (constant lambdas returning {:?}); which block each belongs to is not resolved, so no `light` was written.\n", f.light_values);
     }
     if !f.conv_tags.is_empty() {
@@ -277,6 +286,9 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
     }
     o += "\n## Checklist\n\n";
     o += &format!("Port from: {}.\n\n", logic.from);
+    if !stubs.is_empty() {
+        o += "The hook stubs below were matched by event or method NAME. A name match is not a route: check that the hook can do what the Java does before un-stubbing it (a feature with no route is a gap, not a port).\n\n";
+    }
     for (hook, from) in stubs.values() {
         o += &format!(
             "- [ ] `{}::{}` ({})\n",

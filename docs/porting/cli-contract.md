@@ -133,6 +133,8 @@ For `build`, `server`, `client`, `verify`: a flag, then an environment variable,
 
 | the ONE cargo target folder of every mod's runner (default `<out>/.target`, beside the crate folders) | `--target-dir DIR` | `HORIZON_PORTER_TARGET` | `target_dir` |
 
+**`verify` needs the resources.** Without `HORIZON_RESOURCES` (or `--resources`, or `resources` in `horizon-porter.toml`) the checks up to "assets: lang keys, models, textures" run and the "game runs" check fails with the missing-resources message, so `server` and `client` scenarios never start. Set it before the first `verify`.
+
 The crate's own `cargo test` (run by `verify`) uses that folder too. All mods share it, so Horizon compiles once (first build ~6-15 min, then 20-45 s per mod); `warm` does the first build alone. Builds in one folder queue on cargo's lock: run one at a time. A second folder is a second cold build.
 
 `horizon-porter.toml` is looked up at `$HORIZON_PORTER_CONFIG`, the working directory, the project's ancestors, then `~/.horizon-mod-porter.toml`. `CARGO_BUILD_JOBS` is inherited by the cargo runs; `CARGO_TARGET_DIR` is not (use `--target-dir`).

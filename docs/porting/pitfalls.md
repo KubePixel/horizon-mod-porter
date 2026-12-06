@@ -92,47 +92,29 @@ Each entry: the symptom, the cause, the habit that avoids it. Many were found on
 
 ## Converter output to check by hand
 
-Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). Each is a converter fault still open: check it in every port until it is fixed.
+Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter now handles most of them **when it can read the Java** (`--source`, `--fetch-source` or `--decompile`; a jar alone still guesses from names, and PORTING.md marks those lines `(guess)`). What is left to check by hand is written under each entry.
 
-46. **One template guessed per mod.** The converter picks one template for a whole family from model or state names: `oak_*` for stone sets,
-    `carved_pumpkin`/`oak_door` for barrels, `carved_pumpkin`/`basalt`/`end_rod` for plain lit blocks. Take each block's template from the Java
-    registration it copies (`ofFullCopy(Blocks.X)`, `BlockBehaviour.Properties.of()` settings).
-47. **One-box `shapes` and `occludes: false` on partial blocks** (slab, wall, button, plate) override a correct template and break wall
-    connections. Remove them when the template already gives the shape.
-48. **Blocks the Java never registers.** Jar leftovers (unregistered blocks, `pale_oak` models without textures) become declarations,
-    creative-tab entries and failed asset checks. Declare only what the Java's registry code registers.
-49. **Blocks with no vanilla twin are dropped.** "No vanilla block to copy" left blocks out, and their recipes went to `outside/`. Declare them
-    on `minecraft:stone` with `state_properties` written as `{type: enum|boolean}` objects, not lists.
-50. **Not carried from the Java:**
-    - `lightLevel`, and per-state light;
-    - `stacksTo` as a top-level `max_stack_size`;
+46. **One template guessed per mod.** The converter reads each block's registration (`ofFullCopy(Blocks.X)`, the `Properties.of()` chain, the class chain) and takes the template, `hardness`, `explosion_resistance`, `sounds`, `light` (or a per-state `state_light` on `lit`), `occludes`, `push_reaction`, `random_ticks` and `requires_tool` from it. Check by hand: a copy of a vanilla block the converter has no property list for keeps the guess (the PORTING.md line says `kept as guessed`); a light level behind a helper method is flagged `WARNING` (it assumes the lit state); `sounds` names a block, and a sound type with no row in the table is left to the template; map colour is not carried.
+47. **One-box `shapes` and `occludes: false` on partial blocks.** Removed when the template is a slab, stairs, wall, button, plate, fence, gate, door, trapdoor, pane, carpet, lantern, chain or torch; `occludes: false` stays only when the Java says `noOcclusion()`. Check by hand: shapes of custom blocks still come from the model's elements, not from the Java's `VoxelShape`s.
+48. **Blocks the Java never registers.** A blockstate whose name is not a registration key and appears in no string literal of the Java is left out with its models, loot table and recipe; orphan models with a missing texture or parent are removed. Check by hand: names built by code the scan cannot follow (a name read from a map) are kept, so a leftover can survive; read the "Tidied or declared" list in PORTING.md.
+49. **Blocks with no vanilla twin.** Declared on `minecraft:stone` (or the family template their class chain reaches) with typed `state_properties` read from `createBlockStateDefinition` and the blockstate, `default_state` from `registerDefaultState`, and their recipes moved back from `outside/` to `data/`. Check by hand: a property the Java names but whose values it does not (a constant of another class) is listed as not declared; an enum's values come in the Java's order, the first being the default.
+50. **From the Java, now carried:** `lightLevel` (constant or per-state), `stacksTo` (`max_stack_size` at the top of an item's JSON, `minecraft:max_stack_size` in a block's `components`), block-item fuel (`getBurnTime`, as `minecraft:cooking_fuel`), the state list from `createBlockStateDefinition`. **Still by hand:**
     - `getName` overrides (use a `minecraft:item_name` component);
     - block containers with their menu, `open` state and sounds;
-    - block-item fuel;
-    - properties that do not change the model (`powered`): build the state list from `createBlockStateDefinition`.
     - item tint layers: a model with two tint layers is kept, but nothing tints them without an item tint source.
-    `max_stack_size` goes at the top level of the item JSON; inside `components` the loader refuses it.
-51. **Old asset layouts.**
-    - Models may point at `blocks/` and `items/` texture folders while textures were carried to `block/` and `item/`.
-    - Forge-marker blockstates need rewriting as plain variants.
-    - A carried `assets/minecraft/atlases/blocks.json` makes the asset check flag every vanilla parent model: delete it.
-    - Some mods' assets (lang, GUI sprites) were not carried at all: compare `assets/` with the jar.
-    - Models that name a sprite the Java cuts at runtime need that sprite cut by hand.
-    - Files are carried for blocks the converter itself left out (models, blockstates): delete them or declare the block.
+    `max_stack_size` goes at the top level of the item JSON; inside `components` the loader refuses it (the converter moves it).
+51. **Old asset layouts.** The converter rewrites `blocks/` and `items/` texture references to the folders the textures were carried to, does not carry `assets/minecraft/atlases/*.json`, turns Forge-marker blockstates into plain variants (one that holds per-variant textures or submodels is listed, rewrite it by hand), carries the mod's own lang, GUI sprites, sounds, fonts and particles even when the carry refuses the jar (AppleSkin's metadata says 1.19), does not carry Patchouli books and removes files of the blocks it left out. Check by hand: models that name a sprite the Java cuts at runtime need that sprite cut by hand.
 52. **1.21 data that 26.x renamed or split.**
-    - Recipes keep the 1.21 ingredient format.
-    - Tags keep entity and item ids that 26.x split, such as `minecraft:potion` into `splash_potion` and `lingering_potion`; one bad entry
-      refuses the whole tag.
-    - Model overrides are not turned into range-dispatch item definitions.
-53. **Access transformers are not in PORTING.md.** A jar with no `*.mixins.json` can still patch vanilla through AT lines
-    (`META-INF/accesstransformer.cfg`); read that file and route every line as a mixin row.
+    - Recipes of vanilla types get 26.x ingredients (including `input` and `material`); one holding a tag inside a list, or a custom type, has no 26.x form and is listed in PORTING.md.
+    - Entity-type tags lose `minecraft:potion` for `splash_potion` + `lingering_potion`; renamed ids (`minecraft:chain`) are updated in tags. Check by hand: other ids 26.x split are not known to the converter; one bad entry refuses the whole tag, so read the tag errors of the server log.
+    - Model overrides: not checked by the converter; look at items whose 1.21 model has `overrides`.
+53. **Access transformers.** Every line of `META-INF/accesstransformer*.cfg` is a row in PORTING.md's Mixins section, routed through the same table as the Mixins. Check by hand: a row is only as good as the table's entry; `no mapped hook` means look the member up.
 54. **Other declaration faults.**
-    - Item-only things (`machine_frame`) are declared as blocks.
-    - A multipart `none|input|output` blockstate is not turned into `state_properties`.
-    - `occludes`, `push_reaction` and `random_ticks` belong inside `properties`; at the top level they are refused.
-    - Classes that attach to a face lose their `face` property; shapes are taken from models instead of the Java's `VoxelShape`s.
-    - Assets and data for mods that are not ported (Patchouli books) are carried and fail the asset check.
-    - Custom placement modifier types and `copy_components` with the original's component ids are carried unchanged: replace or drop them.
+    - An item the Java registers as an item (`machine_frame`) is declared as an item, and its blockstate is dropped.
+    - A multipart `none|input|output` blockstate gives `state_properties`; classes that attach to a face keep `face` and `facing`.
+    - `occludes`, `push_reaction` and `random_ticks` are moved inside `properties`.
+    - Assets and data of Patchouli books are not carried.
+    - Check by hand: custom placement modifier types and `copy_components` with the original's component ids are carried unchanged: replace or drop them.
 55. **Libraries.** The kit runs one mod. A ported library is a Cargo path dependency with default features off, so its own `#[horizon_mod]`
     entry point is not linked twice. A port that needs the library's assets carries copies of them. Record the library in `libraries.md`.
 56. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
@@ -146,7 +128,7 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). Each is a conve
 58. **Quoting.**
     - A client `command` strips quotes inside NBT: write `\"`.
     - `@expect` takes no escaped quotes.
-    - `@reject "ERROR"` matches the harmless "No key layers in MapLike" line: reject a narrower text.
+    - `@reject` skips the harmless "No key layers in MapLike" line the default server logs, so `@reject "ERROR"` works; other expected error lines still match.
 59. **Assertions.**
     - `data get block ... <key>` drops the key from its answer, so `@expect "key"` fails: score it with `execute store result score`.
     - `summon item` is not a kit command: use `command summon minecraft:item ~ ~ ~ {Item:{id:\"ns:x\",count:1}}`.
@@ -158,15 +140,15 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). Each is a conve
     - The server has `generate-structures=false`: set `@property generate-structures true` before `locate`.
     - `setblock` far from spawn needs `forceload add` first.
     - Mod config files must be copied into `target/kit/test/server/config/<mod>/` by hand.
-    - The "game runs" check needs `HORIZON_RESOURCES`.
+    - The "game runs" check needs `HORIZON_RESOURCES` (or `--resources`): without it `verify` stops there (see `cli-contract.md`, Settings).
 61. **The automatic verify does not judge models.** A door whose model faced the camera while its outline was turned 90° passed. Open every
     screenshot, and place a vanilla block with the same facing rule beside the mod's block.
-    The screenshot check flags purple next to black as a missing texture, so legitimately purple art (lights, ornaments) fails it. Do not
-    recolour the mod's textures to pass: note the false positive in REPORT.md.
+    The screenshot check looks for the exact magenta/black checker crossing (a 2x2 pixel block alternating the two), so purple art beside black no
+    longer trips it; an image of a texture that really alternates the two colours still would. Do not recolour the mod's textures to pass: note a false positive in REPORT.md.
 
 62. **`block_signal`'s `face` is the side the reader touches**, the opposite of vanilla's `direction` argument: compare with care or the
     signal lands on the wrong side.
-63. **Stubbed hooks are not routes.** The converter un-stubs hooks by event name; check that the hook can actually do what the Java does
+63. **Stubbed hooks are not routes.** The converter un-stubs hooks by event name (PORTING.md's checklist now says so above the list); check that the hook can actually do what the Java does
     (none of Rebind Narrator's three stubs can change the narrator key). A feature with no route is a gap, not a port.
 64. **Off-hand clicks after a handled main-hand click.** The Horizon client sends an off-hand use after a main-hand use that a block Part
     handled, so a toggle runs twice. Ignore the off hand in the Part until Horizon stops sending it.
