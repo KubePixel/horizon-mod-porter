@@ -15,6 +15,8 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/RenderType$CompositeState	*	missing	class absent in V's mappings
 			net/minecraft/client/renderer/RenderType$CompositeState	textureState	missing	class absent in V's mappings
 			net/minecraft/world/item/crafting/Ingredient$Value	*	missing	class absent in V's mappings
+			net/minecraft/world/level/block/entity/BlockEntity$ComponentHelper	*	missing	class absent in V's mappings
+			net/minecraft/world/level/block/entity/BlockEntity$DataComponentInput	*	missing	class absent in V's mappings
 com/mojang/blaze3d/platform/NativeImage	*		com/mojang/blaze3d/platform/NativeImage	*	same	
 com/mojang/blaze3d/platform/NativeImage	pixels	J	com/mojang/blaze3d/platform/NativeImage	pixels	same	
 com/mojang/blaze3d/platform/Window	*		com/mojang/blaze3d/platform/Window	*	same	
@@ -456,24 +458,224 @@ net/minecraft/world/item/enchantment/EnchantmentHelper	runIterationOnItem	(Lnet/
 net/minecraft/world/item/enchantment/EnchantmentHelper	runIterationOnItem	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/enchantment/EnchantmentHelper$EnchantmentVisitor;)V	net/minecraft/world/item/enchantment/EnchantmentHelper	runIterationOnItem	same	
 net/minecraft/world/item/enchantment/EnchantmentHelper$EnchantmentVisitor	*		net/minecraft/world/item/enchantment/EnchantmentHelper$EnchantmentVisitor	*	same	
 net/minecraft/world/level/BaseSpawner	*		net/minecraft/world/level/BaseSpawner	*	same	
+net/minecraft/world/level/BaseSpawner	isNearPlayer	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/BaseSpawner	isNearPlayer	same	
+net/minecraft/world/level/BaseSpawner	maxNearbyEntities	I	net/minecraft/world/level/BaseSpawner	maxNearbyEntities	same	
+net/minecraft/world/level/BaseSpawner	maxSpawnDelay	I	net/minecraft/world/level/BaseSpawner	maxSpawnDelay	same	
+net/minecraft/world/level/BaseSpawner	minSpawnDelay	I	net/minecraft/world/level/BaseSpawner	minSpawnDelay	same	
 net/minecraft/world/level/BaseSpawner	nextSpawnData	Lnet/minecraft/world/level/SpawnData;	net/minecraft/world/level/BaseSpawner	nextSpawnData	same	
+net/minecraft/world/level/BaseSpawner	requiredPlayerRange	I	net/minecraft/world/level/BaseSpawner	requiredPlayerRange	same	
+net/minecraft/world/level/BaseSpawner	serverTick	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V	net/minecraft/world/level/BaseSpawner	serverTick	same	
+net/minecraft/world/level/BaseSpawner	spawnCount	I	net/minecraft/world/level/BaseSpawner	spawnCount	same	
+net/minecraft/world/level/BaseSpawner	spawnPotentials	Lnet/minecraft/util/random/WeightedList;	net/minecraft/world/level/BaseSpawner	spawnPotentials	same	
+net/minecraft/world/level/BaseSpawner	spawnRange	I	net/minecraft/world/level/BaseSpawner	spawnRange	same	
+net/minecraft/world/level/Level	*		net/minecraft/world/level/Level	*	same	
+net/minecraft/world/level/Level	blockEntityTickers	Ljava/util/List;	net/minecraft/world/level/Level	blockEntityTickers	same	
+net/minecraft/world/level/Level	getEntities	()Lnet/minecraft/world/level/entity/LevelEntityGetter;	net/minecraft/world/level/Level	getEntities	same	
+net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;	net/minecraft/world/level/Level	getEntities	same	
+net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;	net/minecraft/world/level/Level	getEntities	same	
+net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;Ljava/util/List;)V	net/minecraft/world/level/Level	getEntities	same	
+net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;Ljava/util/List;I)V	net/minecraft/world/level/Level	getEntities	same	
+net/minecraft/world/level/StructureManager	*		net/minecraft/world/level/StructureManager	*	same	
+net/minecraft/world/level/StructureManager	structureCheck	Lnet/minecraft/world/level/levelgen/structure/StructureCheck;	net/minecraft/world/level/StructureManager	structureCheck	same	
+net/minecraft/world/level/biome/Biome	*		net/minecraft/world/level/biome/Biome	*	same	
+net/minecraft/world/level/biome/Biome	getTemperature	(Lnet/minecraft/core/BlockPos;I)F	net/minecraft/world/level/biome/Biome	getTemperature	same	
+net/minecraft/world/level/biome/Biome$ClimateSettings	*		net/minecraft/world/level/biome/Biome$ClimateSettings	*	same	
+net/minecraft/world/level/biome/Biome$ClimateSettings	<init>	(ZFLnet/minecraft/world/level/biome/Biome$TemperatureModifier;F)V	net/minecraft/world/level/biome/Biome$ClimateSettings	<init>	same	
+net/minecraft/world/level/biome/BiomeManager	*		net/minecraft/world/level/biome/BiomeManager	*	same	
+net/minecraft/world/level/biome/BiomeManager	biomeZoomSeed	J	net/minecraft/world/level/biome/BiomeManager	biomeZoomSeed	same	
+net/minecraft/world/level/biome/BiomeManager	noiseBiomeSource	Lnet/minecraft/world/level/biome/BiomeManager$NoiseBiomeSource;	net/minecraft/world/level/biome/BiomeManager	noiseBiomeSource	same	
+net/minecraft/world/level/biome/BiomeSource	*		net/minecraft/world/level/biome/BiomeSource	*	same	
+net/minecraft/world/level/biome/BiomeSource	codec	()Lcom/mojang/serialization/MapCodec;	net/minecraft/world/level/biome/BiomeSource	codec	same	
+net/minecraft/world/level/biome/Climate$RTree	*		net/minecraft/world/level/biome/Climate$RTree	*	same	
+net/minecraft/world/level/block/BaseCoralFanBlock	*		net/minecraft/world/level/block/BaseCoralFanBlock	*	same	
+net/minecraft/world/level/block/BaseCoralFanBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/BaseCoralFanBlock	<init>	same	
+net/minecraft/world/level/block/BaseCoralPlantBlock	*		net/minecraft/world/level/block/BaseCoralPlantBlock	*	same	
+net/minecraft/world/level/block/BaseCoralPlantBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/BaseCoralPlantBlock	<init>	same	
+net/minecraft/world/level/block/BaseCoralWallFanBlock	*		net/minecraft/world/level/block/BaseCoralWallFanBlock	*	same	
+net/minecraft/world/level/block/BaseCoralWallFanBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/BaseCoralWallFanBlock	<init>	same	
 net/minecraft/world/level/block/BaseEntityBlock	*		net/minecraft/world/level/block/BaseEntityBlock	*	same	
 net/minecraft/world/level/block/BaseEntityBlock	createTickerHelper	(Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/world/level/block/entity/BlockEntityTicker;)Lnet/minecraft/world/level/block/entity/BlockEntityTicker;	net/minecraft/world/level/block/BaseEntityBlock	createTickerHelper	same	
+net/minecraft/world/level/block/Block	*		net/minecraft/world/level/block/Block	*	same	
+net/minecraft/world/level/block/Block	OCCLUSION_CACHE	Ljava/lang/ThreadLocal;	net/minecraft/world/level/block/Block	OCCLUSION_CACHE	same	
 net/minecraft/world/level/block/Blocks	*		net/minecraft/world/level/block/Blocks	*	same	
 net/minecraft/world/level/block/Blocks	never	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/Blocks	never	same	
 net/minecraft/world/level/block/Blocks	never	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/EntityType;)Ljava/lang/Boolean;	net/minecraft/world/level/block/Blocks	never	same	
+net/minecraft/world/level/block/ButtonBlock	*		net/minecraft/world/level/block/ButtonBlock	*	same	
+net/minecraft/world/level/block/ButtonBlock	<init>	(Lnet/minecraft/world/level/block/state/properties/BlockSetType;ILnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/ButtonBlock	<init>	same	
+net/minecraft/world/level/block/CampfireBlock	*		net/minecraft/world/level/block/CampfireBlock	*	same	
+net/minecraft/world/level/block/CampfireBlock	isSmokeSource	(Lnet/minecraft/world/level/block/state/BlockState;)Z	net/minecraft/world/level/block/CampfireBlock	isSmokeSource	same	
+net/minecraft/world/level/block/ChiseledBookShelfBlock			net/minecraft/world/level/block/ChiseledBookShelfBlock	getHitSlot	missing	`getHitSlot` absent in V's mappings
+net/minecraft/world/level/block/ChiseledBookShelfBlock			net/minecraft/world/level/block/ChiseledBookShelfBlock	getRelativeHitCoordinatesForBlockFace	missing	`getRelativeHitCoordinatesForBlockFace` absent in V's mappings
+net/minecraft/world/level/block/ChiseledBookShelfBlock	*		net/minecraft/world/level/block/ChiseledBookShelfBlock	*	same	
+net/minecraft/world/level/block/ConcretePowderBlock	*		net/minecraft/world/level/block/ConcretePowderBlock	*	same	
+net/minecraft/world/level/block/ConcretePowderBlock	concrete	Lnet/minecraft/world/level/block/Block;	net/minecraft/world/level/block/ConcretePowderBlock	concrete	same	
+net/minecraft/world/level/block/CoralFanBlock	*		net/minecraft/world/level/block/CoralFanBlock	*	same	
+net/minecraft/world/level/block/CoralFanBlock	<init>	(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/CoralFanBlock	<init>	same	
+net/minecraft/world/level/block/CoralPlantBlock	*		net/minecraft/world/level/block/CoralPlantBlock	*	same	
+net/minecraft/world/level/block/CoralPlantBlock	<init>	(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/CoralPlantBlock	<init>	same	
+net/minecraft/world/level/block/CoralWallFanBlock	*		net/minecraft/world/level/block/CoralWallFanBlock	*	same	
+net/minecraft/world/level/block/CoralWallFanBlock	<init>	(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/CoralWallFanBlock	<init>	same	
+net/minecraft/world/level/block/CropBlock	*		net/minecraft/world/level/block/CropBlock	*	same	
+net/minecraft/world/level/block/CropBlock	mayPlaceOn	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/CropBlock	mayPlaceOn	same	
+net/minecraft/world/level/block/DirtPathBlock	*		net/minecraft/world/level/block/DirtPathBlock	*	same	
+net/minecraft/world/level/block/DirtPathBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/DirtPathBlock	<init>	same	
+net/minecraft/world/level/block/DispenserBlock	*		net/minecraft/world/level/block/DispenserBlock	*	same	
+net/minecraft/world/level/block/DispenserBlock	DISPENSER_REGISTRY	Ljava/util/Map;	net/minecraft/world/level/block/DispenserBlock	DISPENSER_REGISTRY	same	
+net/minecraft/world/level/block/DispenserBlock	getDispenseMethod	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/core/dispenser/DispenseItemBehavior;	net/minecraft/world/level/block/DispenserBlock	getDispenseMethod	same	
+net/minecraft/world/level/block/DoorBlock	*		net/minecraft/world/level/block/DoorBlock	*	same	
+net/minecraft/world/level/block/DoorBlock	playSound	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)V	net/minecraft/world/level/block/DoorBlock	playSound	same	
+net/minecraft/world/level/block/DoublePlantBlock	*		net/minecraft/world/level/block/DoublePlantBlock	*	same	
+net/minecraft/world/level/block/DoublePlantBlock	preventDropFromBottomPart	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V	net/minecraft/world/level/block/DoublePlantBlock	preventDropFromBottomPart	same	
+net/minecraft/world/level/block/DryVegetationBlock	*		net/minecraft/world/level/block/DeadBushBlock	*	class_moved	
+net/minecraft/world/level/block/DryVegetationBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/DeadBushBlock	<init>	class_moved	
 net/minecraft/world/level/block/FarmBlock	*		net/minecraft/world/level/block/FarmBlock	*	same	
+net/minecraft/world/level/block/FarmBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/FarmBlock	<init>	same	
 net/minecraft/world/level/block/FarmBlock	isNearWater	(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/FarmBlock	isNearWater	same	
+net/minecraft/world/level/block/FenceBlock	*		net/minecraft/world/level/block/FenceBlock	*	same	
+net/minecraft/world/level/block/FenceBlock	connectsTo	(Lnet/minecraft/world/level/block/state/BlockState;ZLnet/minecraft/core/Direction;)Z	net/minecraft/world/level/block/FenceBlock	connectsTo	same	
 net/minecraft/world/level/block/FireBlock	*		net/minecraft/world/level/block/FireBlock	*	same	
 net/minecraft/world/level/block/FireBlock	checkBurnOut	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/util/RandomSource;I)V	net/minecraft/world/level/block/FireBlock	checkBurnOut	same	
+net/minecraft/world/level/block/FireBlock	getStateWithAge	(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;I)Lnet/minecraft/world/level/block/state/BlockState;	net/minecraft/world/level/block/FireBlock	getStateWithAge	same	
+net/minecraft/world/level/block/FireBlock	setFlammable	(Lnet/minecraft/world/level/block/Block;II)V	net/minecraft/world/level/block/FireBlock	setFlammable	same	
+net/minecraft/world/level/block/FlowerPotBlock	*		net/minecraft/world/level/block/FlowerPotBlock	*	same	
+net/minecraft/world/level/block/FlowerPotBlock	POTTED_BY_CONTENT	Ljava/util/Map;	net/minecraft/world/level/block/FlowerPotBlock	POTTED_BY_CONTENT	same	
+net/minecraft/world/level/block/HalfTransparentBlock	*		net/minecraft/world/level/block/HalfTransparentBlock	*	same	
+net/minecraft/world/level/block/HalfTransparentBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/HalfTransparentBlock	<init>	same	
+net/minecraft/world/level/block/IronBarsBlock	*		net/minecraft/world/level/block/IronBarsBlock	*	same	
+net/minecraft/world/level/block/IronBarsBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/IronBarsBlock	<init>	same	
+net/minecraft/world/level/block/IronBarsBlock	attachsTo	(Lnet/minecraft/world/level/block/state/BlockState;Z)Z	net/minecraft/world/level/block/IronBarsBlock	attachsTo	same	
+net/minecraft/world/level/block/LanternBlock	*		net/minecraft/world/level/block/LanternBlock	*	same	
+net/minecraft/world/level/block/LanternBlock	canSurvive	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/LanternBlock	canSurvive	same	
+net/minecraft/world/level/block/LiquidBlock	*		net/minecraft/world/level/block/LiquidBlock	*	same	
+net/minecraft/world/level/block/LiquidBlock	<init>	(Lnet/minecraft/world/level/material/FlowingFluid;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/LiquidBlock	<init>	same	
+net/minecraft/world/level/block/LiquidBlock	fluid	Lnet/minecraft/world/level/material/FlowingFluid;	net/minecraft/world/level/block/LiquidBlock	fluid	same	
+net/minecraft/world/level/block/MangroveRootsBlock	*		net/minecraft/world/level/block/MangroveRootsBlock	*	same	
+net/minecraft/world/level/block/MangroveRootsBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/MangroveRootsBlock	<init>	same	
 net/minecraft/world/level/block/SaplingBlock	*		net/minecraft/world/level/block/SaplingBlock	*	same	
+net/minecraft/world/level/block/SaplingBlock	<init>	(Lnet/minecraft/world/level/block/grower/TreeGrower;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/SaplingBlock	<init>	same	
 net/minecraft/world/level/block/SaplingBlock	treeGrower	Lnet/minecraft/world/level/block/grower/TreeGrower;	net/minecraft/world/level/block/SaplingBlock	treeGrower	same	
+net/minecraft/world/level/block/SkullBlock	*		net/minecraft/world/level/block/SkullBlock	*	same	
+net/minecraft/world/level/block/SkullBlock	<init>	(Lnet/minecraft/world/level/block/SkullBlock$Type;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/SkullBlock	<init>	same	
+net/minecraft/world/level/block/SnowyDirtBlock	*		net/minecraft/world/level/block/SnowyDirtBlock	*	same	
+net/minecraft/world/level/block/SnowyDirtBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/SnowyDirtBlock	<init>	same	
+net/minecraft/world/level/block/SpreadingSnowyDirtBlock	*		net/minecraft/world/level/block/SpreadingSnowyDirtBlock	*	same	
+net/minecraft/world/level/block/SpreadingSnowyDirtBlock	canBeGrass	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/SpreadingSnowyDirtBlock	canBeGrass	same	
 net/minecraft/world/level/block/StairBlock	*		net/minecraft/world/level/block/StairBlock	*	same	
 net/minecraft/world/level/block/StairBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/StairBlock	<init>	same	
+net/minecraft/world/level/block/TallGrassBlock	*		net/minecraft/world/level/block/TallGrassBlock	*	same	
+net/minecraft/world/level/block/TallGrassBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/TallGrassBlock	<init>	same	
+net/minecraft/world/level/block/TntBlock	*		net/minecraft/world/level/block/TntBlock	*	same	
+net/minecraft/world/level/block/TntBlock	prime	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/TntBlock	explode	renamed	
+net/minecraft/world/level/block/TntBlock	prime	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;)Z	net/minecraft/world/level/block/TntBlock	explode	renamed	
+net/minecraft/world/level/block/TorchBlock	*		net/minecraft/world/level/block/TorchBlock	*	same	
+net/minecraft/world/level/block/TorchBlock	<init>	(Lnet/minecraft/core/particles/SimpleParticleType;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/TorchBlock	<init>	same	
+net/minecraft/world/level/block/WallBlock	*		net/minecraft/world/level/block/WallBlock	*	same	
+net/minecraft/world/level/block/WallBlock	connectsTo	(Lnet/minecraft/world/level/block/state/BlockState;ZLnet/minecraft/core/Direction;)Z	net/minecraft/world/level/block/WallBlock	connectsTo	same	
+net/minecraft/world/level/block/WallSkullBlock	*		net/minecraft/world/level/block/WallSkullBlock	*	same	
+net/minecraft/world/level/block/WallSkullBlock	<init>	(Lnet/minecraft/world/level/block/SkullBlock$Type;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/WallSkullBlock	<init>	same	
+net/minecraft/world/level/block/WallTorchBlock	*		net/minecraft/world/level/block/WallTorchBlock	*	same	
+net/minecraft/world/level/block/WallTorchBlock	<init>	(Lnet/minecraft/core/particles/SimpleParticleType;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/WallTorchBlock	<init>	same	
+net/minecraft/world/level/block/WaterlilyBlock	*		net/minecraft/world/level/block/WaterlilyBlock	*	same	
+net/minecraft/world/level/block/WaterlilyBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/WaterlilyBlock	<init>	same	
+net/minecraft/world/level/block/WaterloggedTransparentBlock	*		net/minecraft/world/level/block/WaterloggedTransparentBlock	*	same	
+net/minecraft/world/level/block/WaterloggedTransparentBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/WaterloggedTransparentBlock	<init>	same	
+net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity			net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	cookingProgress	missing	`cookingProgress` absent in V's mappings
+net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	*		net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity	*	same	
 net/minecraft/world/level/block/entity/BaseContainerBlockEntity	*		net/minecraft/world/level/block/entity/BaseContainerBlockEntity	*	same	
 net/minecraft/world/level/block/entity/BaseContainerBlockEntity	lockKey	Lnet/minecraft/world/LockCode;	net/minecraft/world/level/block/entity/BaseContainerBlockEntity	lockKey	same	
+net/minecraft/world/level/block/entity/BaseContainerBlockEntity	name	Lnet/minecraft/network/chat/Component;	net/minecraft/world/level/block/entity/BaseContainerBlockEntity	name	same	
+net/minecraft/world/level/block/entity/BlockEntityType	*		net/minecraft/world/level/block/entity/BlockEntityType	*	same	
+net/minecraft/world/level/block/entity/BlockEntityType	validBlocks	Ljava/util/Set;	net/minecraft/world/level/block/entity/BlockEntityType	validBlocks	same	
+net/minecraft/world/level/block/entity/BrushableBlockEntity	*		net/minecraft/world/level/block/entity/BrushableBlockEntity	*	same	
+net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTable	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTable	same	
+net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTableSeed	J	net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTableSeed	same	
+net/minecraft/world/level/block/entity/SkullBlockEntity			net/minecraft/world/level/block/entity/SkullBlockEntity	fetchGameProfile	missing	`fetchGameProfile` absent in V's mappings
+net/minecraft/world/level/block/entity/SkullBlockEntity	*		net/minecraft/world/level/block/entity/SkullBlockEntity	*	same	
+net/minecraft/world/level/block/piston/PistonBaseBlock	*		net/minecraft/world/level/block/piston/PistonBaseBlock	*	same	
+net/minecraft/world/level/block/piston/PistonBaseBlock	isSticky	Z	net/minecraft/world/level/block/piston/PistonBaseBlock	isSticky	same	
+net/minecraft/world/level/block/piston/PistonMovingBlockEntity	*		net/minecraft/world/level/block/piston/PistonMovingBlockEntity	*	same	
+net/minecraft/world/level/block/piston/PistonMovingBlockEntity	movedState	Lnet/minecraft/world/level/block/state/BlockState;	net/minecraft/world/level/block/piston/PistonMovingBlockEntity	movedState	same	
+net/minecraft/world/level/block/piston/PistonMovingBlockEntity	tick	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V	net/minecraft/world/level/block/piston/PistonMovingBlockEntity	tick	same	
+net/minecraft/world/level/block/piston/PistonStructureResolver	*		net/minecraft/world/level/block/piston/PistonStructureResolver	*	same	
+net/minecraft/world/level/block/piston/PistonStructureResolver	pushDirection	Lnet/minecraft/core/Direction;	net/minecraft/world/level/block/piston/PistonStructureResolver	pushDirection	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	*		net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	*	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getDestroyProgress	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getDestroyProgress	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/core/Holder;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/core/HolderSet;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/resources/ResourceKey;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/tags/TagKey;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/tags/TagKey;Ljava/util/function/Predicate;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/world/level/block/Block;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	*		net/minecraft/world/level/block/state/BlockBehaviour$Properties	*	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	destroyTime	(F)Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;	net/minecraft/world/level/block/state/BlockBehaviour$Properties	destroyTime	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	destroyTime	F	net/minecraft/world/level/block/state/BlockBehaviour$Properties	destroyTime	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	explosionResistance	(F)Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;	net/minecraft/world/level/block/state/BlockBehaviour$Properties	explosionResistance	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	explosionResistance	F	net/minecraft/world/level/block/state/BlockBehaviour$Properties	explosionResistance	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	hasCollision	Z	net/minecraft/world/level/block/state/BlockBehaviour$Properties	hasCollision	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	jumpFactor	(F)Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;	net/minecraft/world/level/block/state/BlockBehaviour$Properties	jumpFactor	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	jumpFactor	F	net/minecraft/world/level/block/state/BlockBehaviour$Properties	jumpFactor	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	lightEmission	Ljava/util/function/ToIntFunction;	net/minecraft/world/level/block/state/BlockBehaviour$Properties	lightEmission	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	speedFactor	(F)Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;	net/minecraft/world/level/block/state/BlockBehaviour$Properties	speedFactor	same	
+net/minecraft/world/level/block/state/BlockBehaviour$Properties	speedFactor	F	net/minecraft/world/level/block/state/BlockBehaviour$Properties	speedFactor	same	
+net/minecraft/world/level/block/state/StateHolder	*		net/minecraft/world/level/block/state/StateHolder	*	same	
+net/minecraft/world/level/block/state/StateHolder	neighbours	Ljava/util/Map;	net/minecraft/world/level/block/state/StateHolder	neighbours	same	
+net/minecraft/world/level/block/state/properties/BlockSetType	*		net/minecraft/world/level/block/state/properties/BlockSetType	*	same	
+net/minecraft/world/level/block/state/properties/BlockSetType	register	(Lnet/minecraft/world/level/block/state/properties/BlockSetType;)Lnet/minecraft/world/level/block/state/properties/BlockSetType;	net/minecraft/world/level/block/state/properties/BlockSetType	register	same	
+net/minecraft/world/level/block/state/properties/IntegerProperty	*		net/minecraft/world/level/block/state/properties/IntegerProperty	*	same	
+net/minecraft/world/level/block/state/properties/IntegerProperty	max	I	net/minecraft/world/level/block/state/properties/IntegerProperty	max	same	
+net/minecraft/world/level/block/state/properties/WoodType	*		net/minecraft/world/level/block/state/properties/WoodType	*	same	
+net/minecraft/world/level/block/state/properties/WoodType	register	(Lnet/minecraft/world/level/block/state/properties/WoodType;)Lnet/minecraft/world/level/block/state/properties/WoodType;	net/minecraft/world/level/block/state/properties/WoodType	register	same	
+net/minecraft/world/level/chunk/ChunkAccess	*		net/minecraft/world/level/chunk/ChunkAccess	*	same	
 net/minecraft/world/level/chunk/ChunkGenerator	*		net/minecraft/world/level/chunk/ChunkGenerator	*	same	
 net/minecraft/world/level/chunk/ChunkGenerator	tryGenerateStructure	(Lnet/minecraft/world/level/levelgen/structure/StructureSet$StructureSelectionEntry;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;JLnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/core/SectionPos;Lnet/minecraft/resources/ResourceKey;)Z	net/minecraft/world/level/chunk/ChunkGenerator	tryGenerateStructure	same	
+net/minecraft/world/level/chunk/ChunkGeneratorStructureState	*		net/minecraft/world/level/chunk/ChunkGeneratorStructureState	*	same	
+net/minecraft/world/level/chunk/ChunkGeneratorStructureState	biomeSource	Lnet/minecraft/world/level/biome/BiomeSource;	net/minecraft/world/level/chunk/ChunkGeneratorStructureState	biomeSource	same	
+net/minecraft/world/level/chunk/LevelChunk	*		net/minecraft/world/level/chunk/LevelChunk	*	same	
+net/minecraft/world/level/chunk/LevelChunk	<init>	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ProtoChunk;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;)V	net/minecraft/world/level/chunk/LevelChunk	<init>	same	
+net/minecraft/world/level/chunk/LevelChunk	<init>	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/ChunkPos;)V	net/minecraft/world/level/chunk/LevelChunk	<init>	same	
+net/minecraft/world/level/chunk/LevelChunk	<init>	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/UpgradeData;Lnet/minecraft/world/ticks/LevelChunkTicks;Lnet/minecraft/world/ticks/LevelChunkTicks;J[Lnet/minecraft/world/level/chunk/LevelChunkSection;Lnet/minecraft/world/level/chunk/LevelChunk$PostLoadProcessor;Lnet/minecraft/world/level/levelgen/blending/BlendingData;)V	net/minecraft/world/level/chunk/LevelChunk	<init>	same	
+net/minecraft/world/level/chunk/LevelChunk	promotePendingBlockEntity	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/block/entity/BlockEntity;	net/minecraft/world/level/chunk/LevelChunk	promotePendingBlockEntity	same	
+net/minecraft/world/level/chunk/storage/SerializableChunkData	*		net/minecraft/world/level/chunk/storage/ChunkSerializer	*	class_moved	
+net/minecraft/world/level/chunk/storage/SerializableChunkData	read	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/ai/village/poi/PoiManager;Lnet/minecraft/world/level/chunk/storage/RegionStorageInfo;Lnet/minecraft/world/level/ChunkPos;)Lnet/minecraft/world/level/chunk/ProtoChunk;	net/minecraft/world/level/chunk/storage/ChunkSerializer	read	class_moved	
+net/minecraft/world/level/chunk/storage/SerializableChunkData	write	()Lnet/minecraft/nbt/CompoundTag;	net/minecraft/world/level/chunk/storage/ChunkSerializer	write	class_moved	
+net/minecraft/world/level/entity/TransientEntitySectionManager	*		net/minecraft/world/level/entity/TransientEntitySectionManager	*	same	
+net/minecraft/world/level/entity/TransientEntitySectionManager	sectionStorage	Lnet/minecraft/world/level/entity/EntitySectionStorage;	net/minecraft/world/level/entity/TransientEntitySectionManager	sectionStorage	same	
+net/minecraft/world/level/levelgen/Beardifier			net/minecraft/world/level/levelgen/Beardifier	junctionIterator	missing	`junctionIterator` absent in V's mappings
+net/minecraft/world/level/levelgen/Beardifier			net/minecraft/world/level/levelgen/Beardifier	pieceIterator	missing	`pieceIterator` absent in V's mappings
+net/minecraft/world/level/levelgen/Beardifier	*		net/minecraft/world/level/levelgen/Beardifier	*	same	
+net/minecraft/world/level/levelgen/DensityFunctions$EndIslandDensityFunction	*		net/minecraft/world/level/levelgen/DensityFunctions$EndIslandDensityFunction	*	same	
+net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator	*		net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator	*	same	
+net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator	settings	Lnet/minecraft/core/Holder;	net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator	settings	same	
+net/minecraft/world/level/levelgen/NoiseGeneratorSettings	*		net/minecraft/world/level/levelgen/NoiseGeneratorSettings	*	same	
+net/minecraft/world/level/levelgen/NoiseGeneratorSettings	noiseRouter	()Lnet/minecraft/world/level/levelgen/NoiseRouter;	net/minecraft/world/level/levelgen/NoiseGeneratorSettings	noiseRouter	same	
+net/minecraft/world/level/levelgen/NoiseGeneratorSettings	surfaceRule	()Lnet/minecraft/world/level/levelgen/SurfaceRules$RuleSource;	net/minecraft/world/level/levelgen/NoiseGeneratorSettings	surfaceRule	same	
+net/minecraft/world/level/levelgen/NoiseRouterData	*		net/minecraft/world/level/levelgen/NoiseRouterData	*	same	
+net/minecraft/world/level/levelgen/NoiseRouterData	SHIFT_X	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/levelgen/NoiseRouterData	SHIFT_X	same	
+net/minecraft/world/level/levelgen/NoiseRouterData	SHIFT_Z	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/levelgen/NoiseRouterData	SHIFT_Z	same	
+net/minecraft/world/level/levelgen/SurfaceRules$Condition	*		net/minecraft/world/level/levelgen/SurfaceRules$Condition	*	same	
+net/minecraft/world/level/levelgen/SurfaceRules$Context	*		net/minecraft/world/level/levelgen/SurfaceRules$Context	*	same	
+net/minecraft/world/level/levelgen/SurfaceRules$Context	biome	Ljava/util/function/Supplier;	net/minecraft/world/level/levelgen/SurfaceRules$Context	biome	same	
+net/minecraft/world/level/levelgen/SurfaceRules$Context	blockY	I	net/minecraft/world/level/levelgen/SurfaceRules$Context	blockY	same	
+net/minecraft/world/level/levelgen/SurfaceRules$Context	stoneDepthBelow	I	net/minecraft/world/level/levelgen/SurfaceRules$Context	stoneDepthBelow	same	
+net/minecraft/world/level/levelgen/SurfaceRules$Context	system	Lnet/minecraft/world/level/levelgen/SurfaceSystem;	net/minecraft/world/level/levelgen/SurfaceRules$Context	system	same	
+net/minecraft/world/level/levelgen/SurfaceSystem	*		net/minecraft/world/level/levelgen/SurfaceSystem	*	same	
+net/minecraft/world/level/levelgen/SurfaceSystem	noiseRandom	Lnet/minecraft/world/level/levelgen/PositionalRandomFactory;	net/minecraft/world/level/levelgen/SurfaceSystem	noiseRandom	same	
+net/minecraft/world/level/levelgen/feature/BasaltColumnsFeature	*		net/minecraft/world/level/levelgen/feature/BasaltColumnsFeature	*	same	
+net/minecraft/world/level/levelgen/feature/BasaltColumnsFeature	canPlaceAt	(Lnet/minecraft/world/level/LevelAccessor;ILnet/minecraft/core/BlockPos$MutableBlockPos;)Z	net/minecraft/world/level/levelgen/feature/BasaltColumnsFeature	canPlaceAt	same	
+net/minecraft/world/level/levelgen/feature/GeodeFeature	*		net/minecraft/world/level/levelgen/feature/GeodeFeature	*	same	
+net/minecraft/world/level/levelgen/feature/GeodeFeature	place	(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z	net/minecraft/world/level/levelgen/feature/GeodeFeature	place	same	
+net/minecraft/world/level/levelgen/feature/LakeFeature	*		net/minecraft/world/level/levelgen/feature/LakeFeature	*	same	
+net/minecraft/world/level/levelgen/feature/LakeFeature	place	(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z	net/minecraft/world/level/levelgen/feature/LakeFeature	place	same	
+net/minecraft/world/level/levelgen/feature/TreeFeature	*		net/minecraft/world/level/levelgen/feature/TreeFeature	*	same	
+net/minecraft/world/level/levelgen/feature/TreeFeature	place	(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z	net/minecraft/world/level/levelgen/feature/TreeFeature	place	same	
+net/minecraft/world/level/levelgen/feature/UnderwaterMagmaFeature	*		net/minecraft/world/level/levelgen/feature/UnderwaterMagmaFeature	*	same	
+net/minecraft/world/level/levelgen/feature/UnderwaterMagmaFeature	place	(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z	net/minecraft/world/level/levelgen/feature/UnderwaterMagmaFeature	place	same	
+net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacerType	*		net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacerType	*	same	
+net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacerType	<init>	(Lcom/mojang/serialization/MapCodec;)V	net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacerType	<init>	same	
+net/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProviderType	*		net/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProviderType	*	same	
+net/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProviderType	<init>	(Lcom/mojang/serialization/MapCodec;)V	net/minecraft/world/level/levelgen/feature/stateproviders/BlockStateProviderType	<init>	same	
+net/minecraft/world/level/levelgen/feature/trunkplacers/TrunkPlacerType	*		net/minecraft/world/level/levelgen/feature/trunkplacers/TrunkPlacerType	*	same	
+net/minecraft/world/level/levelgen/feature/trunkplacers/TrunkPlacerType	<init>	(Lcom/mojang/serialization/MapCodec;)V	net/minecraft/world/level/levelgen/feature/trunkplacers/TrunkPlacerType	<init>	same	
 net/minecraft/world/level/levelgen/structure/BoundingBox	*		net/minecraft/world/level/levelgen/structure/BoundingBox	*	same	
 net/minecraft/world/level/levelgen/structure/BoundingBox	maxX	()I	net/minecraft/world/level/levelgen/structure/BoundingBox	maxX	same	
 net/minecraft/world/level/levelgen/structure/BoundingBox	maxX	I	net/minecraft/world/level/levelgen/structure/BoundingBox	maxX	same	
@@ -487,22 +689,82 @@ net/minecraft/world/level/levelgen/structure/BoundingBox	minY	()I	net/minecraft/
 net/minecraft/world/level/levelgen/structure/BoundingBox	minY	I	net/minecraft/world/level/levelgen/structure/BoundingBox	minY	same	
 net/minecraft/world/level/levelgen/structure/BoundingBox	minZ	()I	net/minecraft/world/level/levelgen/structure/BoundingBox	minZ	same	
 net/minecraft/world/level/levelgen/structure/BoundingBox	minZ	I	net/minecraft/world/level/levelgen/structure/BoundingBox	minZ	same	
+net/minecraft/world/level/levelgen/structure/PoolElementStructurePiece	*		net/minecraft/world/level/levelgen/structure/PoolElementStructurePiece	*	same	
+net/minecraft/world/level/levelgen/structure/PoolElementStructurePiece	rotation	Lnet/minecraft/world/level/block/Rotation;	net/minecraft/world/level/levelgen/structure/PoolElementStructurePiece	rotation	same	
+net/minecraft/world/level/levelgen/structure/PoolElementStructurePiece	structureTemplateManager	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;	net/minecraft/world/level/levelgen/structure/PoolElementStructurePiece	structureTemplateManager	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	*		net/minecraft/world/level/levelgen/structure/StructureCheck	*	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	biomeSource	Lnet/minecraft/world/level/biome/BiomeSource;	net/minecraft/world/level/levelgen/structure/StructureCheck	biomeSource	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	chunkGenerator	Lnet/minecraft/world/level/chunk/ChunkGenerator;	net/minecraft/world/level/levelgen/structure/StructureCheck	chunkGenerator	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	dimension	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/levelgen/structure/StructureCheck	dimension	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	fixerUpper	Lcom/mojang/datafixers/DataFixer;	net/minecraft/world/level/levelgen/structure/StructureCheck	fixerUpper	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	heightAccessor	Lnet/minecraft/world/level/LevelHeightAccessor;	net/minecraft/world/level/levelgen/structure/StructureCheck	heightAccessor	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	randomState	Lnet/minecraft/world/level/levelgen/RandomState;	net/minecraft/world/level/levelgen/structure/StructureCheck	randomState	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	registryAccess	Lnet/minecraft/core/RegistryAccess;	net/minecraft/world/level/levelgen/structure/StructureCheck	registryAccess	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	seed	J	net/minecraft/world/level/levelgen/structure/StructureCheck	seed	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	storageAccess	Lnet/minecraft/world/level/chunk/storage/ChunkScanAccess;	net/minecraft/world/level/levelgen/structure/StructureCheck	storageAccess	same	
+net/minecraft/world/level/levelgen/structure/StructureCheck	structureTemplateManager	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;	net/minecraft/world/level/levelgen/structure/StructureCheck	structureTemplateManager	same	
+net/minecraft/world/level/levelgen/structure/StructurePiece	*		net/minecraft/world/level/levelgen/structure/StructurePiece	*	same	
+net/minecraft/world/level/levelgen/structure/StructurePiece	boundingBox	Lnet/minecraft/world/level/levelgen/structure/BoundingBox;	net/minecraft/world/level/levelgen/structure/StructurePiece	boundingBox	same	
 net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	*		net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	*	same	
 net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlacementChunk	(Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;II)Z	net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlacementChunk	same	
+net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	*		net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	*	same	
+net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	feature	Lnet/minecraft/core/Holder;	net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	feature	same	
 net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	*		net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	*	same	
 net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	elements	Ljava/util/List;	net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	elements	same	
 net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	*		net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	*	same	
+net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	getTemplate	(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate;	net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	getTemplate	same	
+net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	processors	Lnet/minecraft/core/Holder;	net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	processors	same	
 net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	template	Lcom/mojang/datafixers/util/Either;	net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	template	same	
 net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	*		net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	*	same	
+net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	CODEC_REFERENCE	Lorg/apache/commons/lang3/mutable/MutableObject;	net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	CODEC_REFERENCE	same	
+net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	lambda$static$1	(Lcom/mojang/serialization/codecs/RecordCodecBuilder$Instance;)Lcom/mojang/datafixers/kinds/App;	net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	lambda$static$1	same	
 net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	rawTemplates	Ljava/util/List;	net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	rawTemplates	same	
 net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	templates	Lit/unimi/dsi/fastutil/objects/ObjectArrayList;	net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool	templates	same	
+net/minecraft/world/level/levelgen/structure/structures/JigsawStructure	*		net/minecraft/world/level/levelgen/structure/structures/JigsawStructure	*	same	
+net/minecraft/world/level/levelgen/structure/structures/JigsawStructure	poolAliases	Ljava/util/List;	net/minecraft/world/level/levelgen/structure/structures/JigsawStructure	poolAliases	same	
+net/minecraft/world/level/levelgen/structure/structures/MineshaftPieces$MineShaftPiece	*		net/minecraft/world/level/levelgen/structure/structures/MineshaftPieces$MineShaftPiece	*	same	
 net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessor	*		net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessor	*	same	
 net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessor	getType	()Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorType;	net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessor	getType	same	
+net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList	*		net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList	*	same	
+net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList	list	()Ljava/util/List;	net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList	list	same	
+net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList	list	Ljava/util/List;	net/minecraft/world/level/levelgen/structure/templatesystem/StructureProcessorList	list	same	
 net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	*		net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	*	same	
+net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	entityInfoList	Ljava/util/List;	net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	entityInfoList	same	
 net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	fillFromWorld	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Vec3i;ZLjava/util/List;)V	net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	fillFromWorld	same	
 net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	palettes	Ljava/util/List;	net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	palettes	same	
 net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	placeInWorld	(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings;Lnet/minecraft/util/RandomSource;I)Z	net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	placeInWorld	same	
+net/minecraft/world/level/material/FlowingFluid	*		net/minecraft/world/level/material/FlowingFluid	*	same	
+net/minecraft/world/level/material/FlowingFluid	canPassThrough	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)Z	net/minecraft/world/level/material/FlowingFluid	canPassThrough	same	
+net/minecraft/world/level/saveddata/maps/MapItemSavedData			net/minecraft/world/level/saveddata/maps/MapItemSavedData	load	missing	`load` absent in V's mappings
+net/minecraft/world/level/saveddata/maps/MapItemSavedData			net/minecraft/world/level/saveddata/maps/MapItemSavedData	save	missing	`save` absent in V's mappings
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	*		net/minecraft/world/level/saveddata/maps/MapItemSavedData	*	same	
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerX	I	net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerX	same	
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerZ	I	net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerZ	same	
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	decorations	Ljava/util/Map;	net/minecraft/world/level/saveddata/maps/MapItemSavedData	decorations	same	
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	removeDecoration	(Ljava/lang/String;)V	net/minecraft/world/level/saveddata/maps/MapItemSavedData	removeDecoration	same	
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	scale	B	net/minecraft/world/level/saveddata/maps/MapItemSavedData	scale	same	
+net/minecraft/world/level/storage/DimensionDataStorage	*		net/minecraft/world/level/storage/DimensionDataStorage	*	same	
+net/minecraft/world/level/storage/DimensionDataStorage	cache	Ljava/util/Map;	net/minecraft/world/level/storage/DimensionDataStorage	cache	same	
+net/minecraft/world/level/storage/LevelResource	*		net/minecraft/world/level/storage/LevelResource	*	same	
+net/minecraft/world/level/storage/LevelResource	<init>	(Ljava/lang/String;)V	net/minecraft/world/level/storage/LevelResource	<init>	same	
+net/minecraft/world/level/storage/loot/LootContext	*		net/minecraft/world/level/storage/loot/LootContext	*	same	
+net/minecraft/world/level/storage/loot/LootContext	params	Lnet/minecraft/world/level/storage/loot/LootParams;	net/minecraft/world/level/storage/loot/LootContext	params	same	
 net/minecraft/world/level/storage/loot/LootPool	*		net/minecraft/world/level/storage/loot/LootPool	*	same	
 net/minecraft/world/level/storage/loot/LootPool	entries	Ljava/util/List;	net/minecraft/world/level/storage/loot/LootPool	entries	same	
 net/minecraft/world/level/storage/loot/LootTable	*		net/minecraft/world/level/storage/loot/LootTable	*	same	
 net/minecraft/world/level/storage/loot/LootTable	pools	Ljava/util/List;	net/minecraft/world/level/storage/loot/LootTable	pools	same	
+net/minecraft/world/level/storage/loot/LootTable	randomSequence	Ljava/util/Optional;	net/minecraft/world/level/storage/loot/LootTable	randomSequence	same	
+net/minecraft/world/level/storage/loot/entries/CompositeEntryBase	*		net/minecraft/world/level/storage/loot/entries/CompositeEntryBase	*	same	
+net/minecraft/world/level/storage/loot/entries/CompositeEntryBase	children	Ljava/util/List;	net/minecraft/world/level/storage/loot/entries/CompositeEntryBase	children	same	
+net/minecraft/world/level/storage/loot/entries/LootItem	*		net/minecraft/world/level/storage/loot/entries/LootItem	*	same	
+net/minecraft/world/level/storage/loot/entries/LootItem	item	Lnet/minecraft/core/Holder;	net/minecraft/world/level/storage/loot/entries/LootItem	item	same	
+net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer	*		net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer	*	same	
+net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer	conditions	Ljava/util/List;	net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer	conditions	same	
+net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	*		net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	*	same	
+net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	functions	Ljava/util/List;	net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	functions	same	
+net/minecraft/world/level/storage/loot/entries/NestedLootTable	*		net/minecraft/world/level/storage/loot/entries/NestedLootTable	*	same	
+net/minecraft/world/level/storage/loot/entries/NestedLootTable	contents	Lcom/mojang/datafixers/util/Either;	net/minecraft/world/level/storage/loot/entries/NestedLootTable	contents	same	
+net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	*		net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	*	same	
+net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	enchantment	Lnet/minecraft/core/Holder;	net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	enchantment	same	
+net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	*		net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	*	same	
+net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	enchantment	Lnet/minecraft/core/Holder;	net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	enchantment	same	
