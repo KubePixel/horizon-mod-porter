@@ -9,11 +9,16 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/world/item/crafting/CraftingInput	<init>	missing	class absent in V's mappings
 			net/minecraft/world/level/block/entity/BlockEntity$ComponentHelper	*	missing	class absent in V's mappings
 			net/minecraft/world/level/block/entity/BlockEntity$DataComponentInput	*	missing	class absent in V's mappings
+			net/minecraft/world/level/levelgen/feature/EndPlatformFeature	*	missing	class absent in V's mappings
+			net/minecraft/world/level/levelgen/feature/EndPlatformFeature	createEndPlatform	missing	class absent in V's mappings
 com/mojang/blaze3d/platform/NativeImage	*		com/mojang/blaze3d/platform/NativeImage	*	same	
 com/mojang/blaze3d/platform/NativeImage	pixels	J	com/mojang/blaze3d/platform/NativeImage	pixels	same	
 com/mojang/blaze3d/platform/Window	*		com/mojang/blaze3d/platform/Window	*	same	
 com/mojang/blaze3d/platform/Window	<init>	(Lcom/mojang/blaze3d/platform/WindowEventHandler;Lcom/mojang/blaze3d/platform/ScreenManager;Lcom/mojang/blaze3d/platform/DisplayData;Ljava/lang/String;Ljava/lang/String;)V	com/mojang/blaze3d/platform/Window	<init>	same	
 com/mojang/blaze3d/platform/Window	setMode	()V	com/mojang/blaze3d/platform/Window	setMode	same	
+net/minecraft/Util	*		net/minecraft/Util	*	same	
+net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;)V	net/minecraft/Util	logAndPauseIfInIde	same	
+net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;Ljava/lang/Throwable;)V	net/minecraft/Util	logAndPauseIfInIde	same	
 net/minecraft/client/Camera	*		net/minecraft/client/Camera	*	same	
 net/minecraft/client/Camera	getMaxZoom	(D)D	net/minecraft/client/Camera	getMaxZoom	same	
 net/minecraft/client/Camera	move	(DDD)V	net/minecraft/client/Camera	move	same	
@@ -237,6 +242,8 @@ net/minecraft/server/level/ServerChunkCache	*		net/minecraft/server/level/Server
 net/minecraft/server/level/ServerChunkCache	mainThread	Ljava/lang/Thread;	net/minecraft/server/level/ServerChunkCache	mainThread	same	
 net/minecraft/server/level/ServerLevel	*		net/minecraft/server/level/ServerLevel	*	same	
 net/minecraft/server/level/ServerLevel	<init>	(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/storage/ServerLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;Lnet/minecraft/server/level/progress/ChunkProgressListener;ZJLjava/util/List;ZLnet/minecraft/world/RandomSequences;)V	net/minecraft/server/level/ServerLevel	<init>	same	
+net/minecraft/server/level/ServerLevel	saveLevelData	()V	net/minecraft/server/level/ServerLevel	saveLevelData	same	
+net/minecraft/server/level/ServerLevel	tick	(Ljava/util/function/BooleanSupplier;)V	net/minecraft/server/level/ServerLevel	tick	same	
 net/minecraft/server/level/ServerPlayer	*		net/minecraft/server/level/ServerPlayer	*	same	
 net/minecraft/server/level/ServerPlayer	tick	()V	net/minecraft/server/level/ServerPlayer	tick	same	
 net/minecraft/server/network/ServerGamePacketListenerImpl	*		net/minecraft/server/network/ServerGamePacketListenerImpl	*	same	
@@ -358,6 +365,7 @@ net/minecraft/world/entity/projectile/AbstractArrow	life	I	net/minecraft/world/e
 net/minecraft/world/entity/projectile/AbstractArrow	piercedAndKilledEntities	Ljava/util/List;	net/minecraft/world/entity/projectile/AbstractArrow	piercedAndKilledEntities	same	
 net/minecraft/world/entity/projectile/AbstractArrow	piercingIgnoreEntityIds	Lit/unimi/dsi/fastutil/ints/IntOpenHashSet;	net/minecraft/world/entity/projectile/AbstractArrow	piercingIgnoreEntityIds	same	
 net/minecraft/world/entity/projectile/AbstractArrow	setPierceLevel	(B)V	net/minecraft/world/entity/projectile/AbstractArrow	setPierceLevel	same	
+net/minecraft/world/entity/projectile/AbstractArrow	tickDespawn	()V	net/minecraft/world/entity/projectile/AbstractArrow	tickDespawn	same	
 net/minecraft/world/entity/projectile/Projectile	*		net/minecraft/world/entity/projectile/Projectile	*	same	
 net/minecraft/world/entity/projectile/Projectile	checkLeftOwner	()Z	net/minecraft/world/entity/projectile/Projectile	checkLeftOwner	same	
 net/minecraft/world/entity/projectile/Projectile	getOwner	()Lnet/minecraft/world/entity/Entity;	net/minecraft/world/entity/projectile/Projectile	getOwner	same	
@@ -480,6 +488,8 @@ net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/entity/Entity;
 net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;	net/minecraft/world/level/Level	getEntities	same	
 net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;Ljava/util/List;)V	net/minecraft/world/level/Level	getEntities	same	
 net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;Ljava/util/List;I)V	net/minecraft/world/level/Level	getEntities	same	
+net/minecraft/world/level/NaturalSpawner	*		net/minecraft/world/level/NaturalSpawner	*	same	
+net/minecraft/world/level/NaturalSpawner	isInNetherFortressBounds	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/world/level/StructureManager;)Z	net/minecraft/world/level/NaturalSpawner	isInNetherFortressBounds	same	
 net/minecraft/world/level/StructureManager	*		net/minecraft/world/level/StructureManager	*	same	
 net/minecraft/world/level/StructureManager	structureCheck	Lnet/minecraft/world/level/levelgen/structure/StructureCheck;	net/minecraft/world/level/StructureManager	structureCheck	same	
 net/minecraft/world/level/biome/Biome	*		net/minecraft/world/level/biome/Biome	*	same	
@@ -597,6 +607,9 @@ net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTableSeed	J	net/
 net/minecraft/world/level/block/entity/SkullBlockEntity			net/minecraft/world/level/block/entity/SkullBlockEntity	fetchGameProfile	missing	`fetchGameProfile` absent in V's mappings
 net/minecraft/world/level/block/entity/SkullBlockEntity	*		net/minecraft/world/level/block/entity/SkullBlockEntity	*	same	
 net/minecraft/world/level/block/entity/SkullBlockEntity	fetchGameProfile	(Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture;	net/minecraft/world/level/block/entity/SkullBlockEntity	fetchGameProfile	same	
+net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity	*		net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity	*	same	
+net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity	findTallestBlock	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;IZ)Lnet/minecraft/core/BlockPos;	net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity	findTallestBlock	same	
+net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity	findValidSpawnInChunk	(Lnet/minecraft/world/level/chunk/LevelChunk;)Lnet/minecraft/core/BlockPos;	net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity	findValidSpawnInChunk	same	
 net/minecraft/world/level/block/piston/PistonBaseBlock	*		net/minecraft/world/level/block/piston/PistonBaseBlock	*	same	
 net/minecraft/world/level/block/piston/PistonBaseBlock	isSticky	Z	net/minecraft/world/level/block/piston/PistonBaseBlock	isSticky	same	
 net/minecraft/world/level/block/piston/PistonMovingBlockEntity	*		net/minecraft/world/level/block/piston/PistonMovingBlockEntity	*	same	
@@ -604,6 +617,8 @@ net/minecraft/world/level/block/piston/PistonMovingBlockEntity	movedState	Lnet/m
 net/minecraft/world/level/block/piston/PistonMovingBlockEntity	tick	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V	net/minecraft/world/level/block/piston/PistonMovingBlockEntity	tick	same	
 net/minecraft/world/level/block/piston/PistonStructureResolver	*		net/minecraft/world/level/block/piston/PistonStructureResolver	*	same	
 net/minecraft/world/level/block/piston/PistonStructureResolver	pushDirection	Lnet/minecraft/core/Direction;	net/minecraft/world/level/block/piston/PistonStructureResolver	pushDirection	same	
+net/minecraft/world/level/block/state/BlockBehaviour	*		net/minecraft/world/level/block/state/BlockBehaviour	*	same	
+net/minecraft/world/level/block/state/BlockBehaviour	canSurvive	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/state/BlockBehaviour	canSurvive	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	*		net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	*	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getDestroyProgress	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getDestroyProgress	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/core/Holder;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
@@ -644,6 +659,10 @@ net/minecraft/world/level/chunk/LevelChunk	promotePendingBlockEntity	(Lnet/minec
 net/minecraft/world/level/chunk/storage/ChunkSerializer	*		net/minecraft/world/level/chunk/storage/ChunkSerializer	*	same	
 net/minecraft/world/level/chunk/storage/ChunkSerializer	read	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/ai/village/poi/PoiManager;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/chunk/ProtoChunk;	net/minecraft/world/level/chunk/storage/ChunkSerializer	read	same	
 net/minecraft/world/level/chunk/storage/ChunkSerializer	write	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;)Lnet/minecraft/nbt/CompoundTag;	net/minecraft/world/level/chunk/storage/ChunkSerializer	write	same	
+net/minecraft/world/level/dimension/end/EndDragonFight	*		net/minecraft/world/level/dimension/end/EndDragonFight	*	same	
+net/minecraft/world/level/dimension/end/EndDragonFight	<init>	(Lnet/minecraft/server/level/ServerLevel;JLnet/minecraft/world/level/dimension/end/EndDragonFight$Data;)V	net/minecraft/world/level/dimension/end/EndDragonFight	<init>	same	
+net/minecraft/world/level/dimension/end/EndDragonFight	<init>	(Lnet/minecraft/server/level/ServerLevel;JLnet/minecraft/world/level/dimension/end/EndDragonFight$Data;Lnet/minecraft/core/BlockPos;)V	net/minecraft/world/level/dimension/end/EndDragonFight	<init>	same	
+net/minecraft/world/level/dimension/end/EndDragonFight	tick	()V	net/minecraft/world/level/dimension/end/EndDragonFight	tick	same	
 net/minecraft/world/level/entity/TransientEntitySectionManager	*		net/minecraft/world/level/entity/TransientEntitySectionManager	*	same	
 net/minecraft/world/level/entity/TransientEntitySectionManager	sectionStorage	Lnet/minecraft/world/level/entity/EntitySectionStorage;	net/minecraft/world/level/entity/TransientEntitySectionManager	sectionStorage	same	
 net/minecraft/world/level/levelgen/Beardifier	*		net/minecraft/world/level/levelgen/Beardifier	*	same	
@@ -668,10 +687,21 @@ net/minecraft/world/level/levelgen/SurfaceSystem	*		net/minecraft/world/level/le
 net/minecraft/world/level/levelgen/SurfaceSystem	noiseRandom	Lnet/minecraft/world/level/levelgen/PositionalRandomFactory;	net/minecraft/world/level/levelgen/SurfaceSystem	noiseRandom	same	
 net/minecraft/world/level/levelgen/feature/BasaltColumnsFeature	*		net/minecraft/world/level/levelgen/feature/BasaltColumnsFeature	*	same	
 net/minecraft/world/level/levelgen/feature/BasaltColumnsFeature	canPlaceAt	(Lnet/minecraft/world/level/LevelAccessor;ILnet/minecraft/core/BlockPos$MutableBlockPos;)Z	net/minecraft/world/level/levelgen/feature/BasaltColumnsFeature	canPlaceAt	same	
+net/minecraft/world/level/levelgen/feature/EndGatewayFeature	*		net/minecraft/world/level/levelgen/feature/EndGatewayFeature	*	same	
+net/minecraft/world/level/levelgen/feature/EndGatewayFeature	place	(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z	net/minecraft/world/level/levelgen/feature/EndGatewayFeature	place	same	
+net/minecraft/world/level/levelgen/feature/Feature	*		net/minecraft/world/level/levelgen/feature/Feature	*	same	
+net/minecraft/world/level/levelgen/feature/Feature	place	(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z	net/minecraft/world/level/levelgen/feature/Feature	place	same	
+net/minecraft/world/level/levelgen/feature/Feature	place	(Lnet/minecraft/world/level/levelgen/feature/configurations/FeatureConfiguration;Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/levelgen/feature/Feature	place	same	
 net/minecraft/world/level/levelgen/feature/GeodeFeature	*		net/minecraft/world/level/levelgen/feature/GeodeFeature	*	same	
 net/minecraft/world/level/levelgen/feature/GeodeFeature	place	(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z	net/minecraft/world/level/levelgen/feature/GeodeFeature	place	same	
 net/minecraft/world/level/levelgen/feature/LakeFeature	*		net/minecraft/world/level/levelgen/feature/LakeFeature	*	same	
 net/minecraft/world/level/levelgen/feature/LakeFeature	place	(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z	net/minecraft/world/level/levelgen/feature/LakeFeature	place	same	
+net/minecraft/world/level/levelgen/feature/SpikeFeature	*		net/minecraft/world/level/levelgen/feature/SpikeFeature	*	same	
+net/minecraft/world/level/levelgen/feature/SpikeFeature	getSpikesForLevel	(Lnet/minecraft/world/level/WorldGenLevel;)Ljava/util/List;	net/minecraft/world/level/levelgen/feature/SpikeFeature	getSpikesForLevel	same	
+net/minecraft/world/level/levelgen/feature/SpikeFeature	placeSpike	(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/feature/configurations/SpikeConfiguration;Lnet/minecraft/world/level/levelgen/feature/SpikeFeature$EndSpike;)V	net/minecraft/world/level/levelgen/feature/SpikeFeature	placeSpike	same	
+net/minecraft/world/level/levelgen/feature/SpikeFeature$EndSpike	*		net/minecraft/world/level/levelgen/feature/SpikeFeature$EndSpike	*	same	
+net/minecraft/world/level/levelgen/feature/SpikeFeature$EndSpike	<init>	(IIIIZ)V	net/minecraft/world/level/levelgen/feature/SpikeFeature$EndSpike	<init>	same	
+net/minecraft/world/level/levelgen/feature/SpikeFeature$EndSpike	getHeight	()I	net/minecraft/world/level/levelgen/feature/SpikeFeature$EndSpike	getHeight	same	
 net/minecraft/world/level/levelgen/feature/TreeFeature	*		net/minecraft/world/level/levelgen/feature/TreeFeature	*	same	
 net/minecraft/world/level/levelgen/feature/TreeFeature	place	(Lnet/minecraft/world/level/levelgen/feature/FeaturePlaceContext;)Z	net/minecraft/world/level/levelgen/feature/TreeFeature	place	same	
 net/minecraft/world/level/levelgen/feature/UnderwaterMagmaFeature	*		net/minecraft/world/level/levelgen/feature/UnderwaterMagmaFeature	*	same	
@@ -713,6 +743,7 @@ net/minecraft/world/level/levelgen/structure/StructurePiece	*		net/minecraft/wor
 net/minecraft/world/level/levelgen/structure/StructurePiece	boundingBox	Lnet/minecraft/world/level/levelgen/structure/BoundingBox;	net/minecraft/world/level/levelgen/structure/StructurePiece	boundingBox	same	
 net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	*		net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	*	same	
 net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlacementChunk	(Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;II)Z	net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlacementChunk	same	
+net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isStructureChunk	(Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;II)Z	net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isStructureChunk	same	
 net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	*		net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	*	same	
 net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	feature	Lnet/minecraft/core/Holder;	net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	feature	same	
 net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	*		net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	*	same	
@@ -753,6 +784,9 @@ net/minecraft/world/level/storage/DimensionDataStorage	*		net/minecraft/world/le
 net/minecraft/world/level/storage/DimensionDataStorage	cache	Ljava/util/Map;	net/minecraft/world/level/storage/DimensionDataStorage	cache	same	
 net/minecraft/world/level/storage/LevelResource	*		net/minecraft/world/level/storage/LevelResource	*	same	
 net/minecraft/world/level/storage/LevelResource	<init>	(Ljava/lang/String;)V	net/minecraft/world/level/storage/LevelResource	<init>	same	
+net/minecraft/world/level/storage/PrimaryLevelData	*		net/minecraft/world/level/storage/PrimaryLevelData	*	same	
+net/minecraft/world/level/storage/PrimaryLevelData	parse	(Lcom/mojang/serialization/Dynamic;Lnet/minecraft/world/level/LevelSettings;Lnet/minecraft/world/level/storage/PrimaryLevelData$SpecialWorldProperty;Lnet/minecraft/world/level/levelgen/WorldOptions;Lcom/mojang/serialization/Lifecycle;)Lnet/minecraft/world/level/storage/PrimaryLevelData;	net/minecraft/world/level/storage/PrimaryLevelData	parse	same	
+net/minecraft/world/level/storage/PrimaryLevelData	setTagData	(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/nbt/CompoundTag;)V	net/minecraft/world/level/storage/PrimaryLevelData	setTagData	same	
 net/minecraft/world/level/storage/loot/LootContext	*		net/minecraft/world/level/storage/loot/LootContext	*	same	
 net/minecraft/world/level/storage/loot/LootContext	params	Lnet/minecraft/world/level/storage/loot/LootParams;	net/minecraft/world/level/storage/loot/LootContext	params	same	
 net/minecraft/world/level/storage/loot/LootPool	*		net/minecraft/world/level/storage/loot/LootPool	*	same	
