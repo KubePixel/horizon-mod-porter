@@ -98,6 +98,9 @@ com/mojang/blaze3d/vertex/BufferBuilder	building	Z	com/mojang/blaze3d/vertex/Buf
 com/mojang/blaze3d/vertex/BufferBuilder	elementsToFill	I	com/mojang/blaze3d/vertex/BufferBuilder	elementsToFill	same	
 com/mojang/blaze3d/vertex/BufferBuilder	offsetsByElement	[I	com/mojang/blaze3d/vertex/BufferBuilder	offsetsByElement	same	
 com/mojang/blaze3d/vertex/BufferBuilder	vertexPointer	J	com/mojang/blaze3d/vertex/BufferBuilder	vertexPointer	same	
+com/mojang/blaze3d/vertex/VertexMultiConsumer$Double	*		com/mojang/blaze3d/vertex/VertexMultiConsumer$Double	*	same	
+com/mojang/blaze3d/vertex/VertexMultiConsumer$Double	first	Lcom/mojang/blaze3d/vertex/VertexConsumer;	com/mojang/blaze3d/vertex/VertexMultiConsumer$Double	first	same	
+com/mojang/blaze3d/vertex/VertexMultiConsumer$Double	second	Lcom/mojang/blaze3d/vertex/VertexConsumer;	com/mojang/blaze3d/vertex/VertexMultiConsumer$Double	second	same	
 net/minecraft/SystemReport	*		net/minecraft/SystemReport	*	same	
 net/minecraft/SystemReport	<init>	()V	net/minecraft/SystemReport	<init>	same	
 net/minecraft/client/Camera	*		net/minecraft/client/Camera	*	same	
@@ -398,6 +401,7 @@ net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/Leve
 net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	renderClouds	missing	`renderClouds` absent in V's mappings
 net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	renderShape	missing	`renderShape` absent in V's mappings
 net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	renderSky	missing	`renderSky` absent in V's mappings
+net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	renderedEntities	missing	`renderedEntities` absent in V's mappings
 net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	skyBuffer	missing	`skyBuffer` absent in V's mappings
 net/minecraft/client/renderer/LevelRenderer	*		net/minecraft/client/renderer/LevelRenderer	*	same	
 net/minecraft/client/renderer/LevelRenderer	allChanged	()V	net/minecraft/client/renderer/LevelRenderer	allChanged	same	
@@ -408,12 +412,15 @@ net/minecraft/client/renderer/LevelRenderer	minecraft	Lnet/minecraft/client/Mine
 net/minecraft/client/renderer/LevelRenderer	renderBuffers	Lnet/minecraft/client/renderer/RenderBuffers;	net/minecraft/client/renderer/LevelRenderer	renderBuffers	same	
 net/minecraft/client/renderer/LevelRenderer	renderHitOutline	(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;DDDLnet/minecraft/client/renderer/state/BlockOutlineRenderState;IF)V	net/minecraft/client/renderer/LevelRenderer	renderHitOutline	same	
 net/minecraft/client/renderer/LevelRenderer	renderLevel	(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V	net/minecraft/client/renderer/LevelRenderer	renderLevel	same	
+net/minecraft/client/renderer/LevelRenderer	shouldShowEntityOutlines	()Z	net/minecraft/client/renderer/LevelRenderer	shouldShowEntityOutlines	same	
 net/minecraft/client/renderer/LevelRenderer	ticks	I	net/minecraft/client/renderer/LevelRenderer	ticks	same	
 net/minecraft/client/renderer/LevelRenderer	viewArea	Lnet/minecraft/client/renderer/ViewArea;	net/minecraft/client/renderer/LevelRenderer	viewArea	same	
 net/minecraft/client/renderer/LevelRenderer	visibleSections	Lit/unimi/dsi/fastutil/objects/ObjectArrayList;	net/minecraft/client/renderer/LevelRenderer	visibleSections	same	
 net/minecraft/client/renderer/MultiBufferSource$BufferSource	*		net/minecraft/client/renderer/MultiBufferSource$BufferSource	*	same	
 net/minecraft/client/renderer/MultiBufferSource$BufferSource	fixedBuffers	Ljava/util/SequencedMap;	net/minecraft/client/renderer/MultiBufferSource$BufferSource	fixedBuffers	same	
 net/minecraft/client/renderer/MultiBufferSource$BufferSource	sharedBuffer	Lcom/mojang/blaze3d/vertex/ByteBufferBuilder;	net/minecraft/client/renderer/MultiBufferSource$BufferSource	sharedBuffer	same	
+net/minecraft/client/renderer/OutlineBufferSource$EntityOutlineGenerator	*		net/minecraft/client/renderer/OutlineBufferSource$EntityOutlineGenerator	*	same	
+net/minecraft/client/renderer/OutlineBufferSource$EntityOutlineGenerator	<init>	(Lcom/mojang/blaze3d/vertex/VertexConsumer;I)V	net/minecraft/client/renderer/OutlineBufferSource$EntityOutlineGenerator	<init>	same	
 net/minecraft/client/renderer/PostChain	*		net/minecraft/client/renderer/PostChain	*	same	
 net/minecraft/client/renderer/PostChain	passes	Ljava/util/List;	net/minecraft/client/renderer/PostChain	passes	same	
 net/minecraft/client/renderer/Sheets	*		net/minecraft/client/renderer/Sheets	*	same	
@@ -490,6 +497,11 @@ net/minecraft/client/renderer/texture/TextureAtlas	getWidth	()I	net/minecraft/cl
 net/minecraft/client/renderer/texture/TextureAtlas	sprites	Ljava/util/List;	net/minecraft/client/renderer/texture/TextureAtlas	sprites	same	
 net/minecraft/client/renderer/texture/TextureAtlas	texturesByName	Ljava/util/Map;	net/minecraft/client/renderer/texture/TextureAtlas	texturesByName	same	
 net/minecraft/client/renderer/texture/TextureAtlas	upload	(Lnet/minecraft/client/renderer/texture/SpriteLoader$Preparations;)V	net/minecraft/client/renderer/texture/TextureAtlas	upload	same	
+net/minecraft/client/renderer/texture/TextureManager			net/minecraft/client/renderer/texture/TextureManager	getTexture	missing	`getTexture` absent in V's mappings
+net/minecraft/client/renderer/texture/TextureManager			net/minecraft/client/renderer/texture/TextureManager	register	missing	`register` absent in V's mappings
+net/minecraft/client/renderer/texture/TextureManager	*		net/minecraft/client/renderer/texture/TextureManager	*	same	
+net/minecraft/client/renderer/texture/TextureManager	getTexture	(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/renderer/texture/AbstractTexture;	net/minecraft/client/renderer/texture/TextureManager	getTexture	same	
+net/minecraft/client/renderer/texture/TextureManager	register	(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/renderer/texture/AbstractTexture;)V	net/minecraft/client/renderer/texture/TextureManager	register	same	
 net/minecraft/client/resources/language/ClientLanguage	*		net/minecraft/client/resources/language/ClientLanguage	*	same	
 net/minecraft/client/resources/language/ClientLanguage	getOrDefault	(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;	net/minecraft/client/resources/language/ClientLanguage	getOrDefault	same	
 net/minecraft/client/resources/language/ClientLanguage	has	(Ljava/lang/String;)Z	net/minecraft/client/resources/language/ClientLanguage	has	same	
@@ -524,6 +536,7 @@ net/minecraft/core/MappedRegistry	byValue	Ljava/util/Map;	net/minecraft/core/Map
 net/minecraft/core/MappedRegistry	registrationInfos	Ljava/util/Map;	net/minecraft/core/MappedRegistry	registrationInfos	same	
 net/minecraft/core/MappedRegistry	toId	Lit/unimi/dsi/fastutil/objects/Reference2IntMap;	net/minecraft/core/MappedRegistry	toId	same	
 net/minecraft/core/component/PatchedDataComponentMap	*		net/minecraft/core/component/PatchedDataComponentMap	*	same	
+net/minecraft/core/component/PatchedDataComponentMap	copyOnWrite	Z	net/minecraft/core/component/PatchedDataComponentMap	copyOnWrite	same	
 net/minecraft/core/component/PatchedDataComponentMap	prototype	Lnet/minecraft/core/component/DataComponentMap;	net/minecraft/core/component/PatchedDataComponentMap	prototype	same	
 net/minecraft/core/particles/SimpleParticleType	*		net/minecraft/core/particles/SimpleParticleType	*	same	
 net/minecraft/core/particles/SimpleParticleType	<init>	(Z)V	net/minecraft/core/particles/SimpleParticleType	<init>	same	
@@ -680,6 +693,7 @@ net/minecraft/world/entity/LivingEntity			net/minecraft/world/entity/LivingEntit
 net/minecraft/world/entity/LivingEntity	*		net/minecraft/world/entity/LivingEntity	*	same	
 net/minecraft/world/entity/LivingEntity	attackStrengthTicker	I	net/minecraft/world/entity/LivingEntity	attackStrengthTicker	same	
 net/minecraft/world/entity/LivingEntity	completeUsingItem	()V	net/minecraft/world/entity/LivingEntity	completeUsingItem	same	
+net/minecraft/world/entity/LivingEntity	equipmentHasChanged	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z	net/minecraft/world/entity/LivingEntity	equipmentHasChanged	same	
 net/minecraft/world/entity/LivingEntity	getAttributeValue	(Lnet/minecraft/core/Holder;)D	net/minecraft/world/entity/LivingEntity	getAttributeValue	same	
 net/minecraft/world/entity/LivingEntity	getAttributes	()Lnet/minecraft/world/entity/ai/attributes/AttributeMap;	net/minecraft/world/entity/LivingEntity	getAttributes	same	
 net/minecraft/world/entity/LivingEntity	getDimensions	(Lnet/minecraft/world/entity/Pose;)Lnet/minecraft/world/entity/EntityDimensions;	net/minecraft/world/entity/LivingEntity	getDimensions	same	
@@ -765,7 +779,10 @@ net/minecraft/world/inventory/AbstractContainerMenu	*		net/minecraft/world/inven
 net/minecraft/world/inventory/AbstractContainerMenu	carried	Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/inventory/AbstractContainerMenu	carried	same	
 net/minecraft/world/inventory/AbstractContainerMenu	containerId	I	net/minecraft/world/inventory/AbstractContainerMenu	containerId	same	
 net/minecraft/world/inventory/AbstractContainerMenu	containerListeners	Ljava/util/List;	net/minecraft/world/inventory/AbstractContainerMenu	containerListeners	same	
+net/minecraft/world/inventory/AbstractContainerMenu	doClick	(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V	net/minecraft/world/inventory/AbstractContainerMenu	doClick	same	
 net/minecraft/world/inventory/AbstractContainerMenu	lastSlots	Lnet/minecraft/core/NonNullList;	net/minecraft/world/inventory/AbstractContainerMenu	lastSlots	same	
+net/minecraft/world/inventory/AbstractContainerMenu	synchronizeSlotToRemote	(ILnet/minecraft/world/item/ItemStack;Ljava/util/function/Supplier;)V	net/minecraft/world/inventory/AbstractContainerMenu	synchronizeSlotToRemote	same	
+net/minecraft/world/inventory/AbstractContainerMenu	triggerSlotListeners	(ILnet/minecraft/world/item/ItemStack;Ljava/util/function/Supplier;)V	net/minecraft/world/inventory/AbstractContainerMenu	triggerSlotListeners	same	
 net/minecraft/world/inventory/ItemCombinerMenu	*		net/minecraft/world/inventory/ItemCombinerMenu	*	same	
 net/minecraft/world/inventory/ItemCombinerMenu	player	Lnet/minecraft/world/entity/player/Player;	net/minecraft/world/inventory/ItemCombinerMenu	player	same	
 net/minecraft/world/inventory/MenuType	*		net/minecraft/world/inventory/MenuType	*	same	
@@ -818,6 +835,8 @@ net/minecraft/world/item/ItemStack	<init>	(Lnet/minecraft/world/level/ItemLike;)
 net/minecraft/world/item/ItemStack	<init>	(Lnet/minecraft/world/level/ItemLike;I)V	net/minecraft/world/item/ItemStack	<init>	same	
 net/minecraft/world/item/ItemStack	<init>	(Lnet/minecraft/world/level/ItemLike;ILnet/minecraft/core/component/PatchedDataComponentMap;)V	net/minecraft/world/item/ItemStack	<init>	same	
 net/minecraft/world/item/ItemStack	getTooltipLines	(Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/TooltipFlag;)Ljava/util/List;	net/minecraft/world/item/ItemStack	getTooltipLines	same	
+net/minecraft/world/item/ItemStack	isSameItemSameComponents	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z	net/minecraft/world/item/ItemStack	isSameItemSameComponents	same	
+net/minecraft/world/item/ItemStack	split	(I)Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/item/ItemStack	split	same	
 net/minecraft/world/item/MinecartItem	*		net/minecraft/world/item/MinecartItem	*	same	
 net/minecraft/world/item/MinecartItem	type	Lnet/minecraft/world/entity/EntityType;	net/minecraft/world/item/MinecartItem	type	same	
 net/minecraft/world/item/MobBucketItem	*		net/minecraft/world/item/MobBucketItem	*	same	
