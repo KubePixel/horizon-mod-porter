@@ -10,6 +10,7 @@ com/mojang/blaze3d/platform/NativeImage	*		com/mojang/blaze3d/platform/NativeIma
 com/mojang/blaze3d/platform/NativeImage	pixels	J	com/mojang/blaze3d/platform/NativeImage	pixels	same	
 com/mojang/blaze3d/platform/Window	*		com/mojang/blaze3d/platform/Window	*	same	
 com/mojang/blaze3d/platform/Window	<init>	(Lcom/mojang/blaze3d/platform/WindowEventHandler;Lcom/mojang/blaze3d/platform/ScreenManager;Lcom/mojang/blaze3d/platform/DisplayData;Ljava/lang/String;Ljava/lang/String;)V	com/mojang/blaze3d/platform/Window	<init>	same	
+com/mojang/blaze3d/platform/Window	setMode	()V	com/mojang/blaze3d/platform/Window	setMode	same	
 net/minecraft/client/Camera	*		net/minecraft/client/Camera	*	same	
 net/minecraft/client/Camera	getMaxZoom	(F)F	net/minecraft/client/Camera	getMaxZoom	same	
 net/minecraft/client/Camera	move	(FFF)V	net/minecraft/client/Camera	move	same	
@@ -41,6 +42,7 @@ net/minecraft/client/gui/Font	getFontSet	(Lnet/minecraft/resources/ResourceLocat
 net/minecraft/client/gui/Gui	*		net/minecraft/client/gui/Gui	*	same	
 net/minecraft/client/gui/Gui	minecraft	Lnet/minecraft/client/Minecraft;	net/minecraft/client/gui/Gui	minecraft	same	
 net/minecraft/client/gui/Gui	overlayMessageTime	I	net/minecraft/client/gui/Gui	overlayMessageTime	same	
+net/minecraft/client/gui/Gui	renderSlot	(Lnet/minecraft/client/gui/GuiGraphics;IILnet/minecraft/client/DeltaTracker;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;I)V	net/minecraft/client/gui/Gui	renderSlot	same	
 net/minecraft/client/gui/Gui	renderTextureOverlay	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/resources/ResourceLocation;F)V	net/minecraft/client/gui/Gui	renderTextureOverlay	same	
 net/minecraft/client/gui/GuiGraphics			net/minecraft/client/gui/GuiGraphics	bufferSource	missing	`bufferSource` absent in V's mappings
 net/minecraft/client/gui/GuiGraphics			net/minecraft/client/gui/GuiGraphics	flushIfUnmanaged	missing	`flushIfUnmanaged` absent in V's mappings
@@ -130,6 +132,7 @@ net/minecraft/client/player/LocalPlayer	aiStep	()V	net/minecraft/client/player/L
 net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	loadEffect	missing	`loadEffect` absent in V's mappings
 net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	reloadShaders	missing	`reloadShaders` absent in V's mappings
 net/minecraft/client/renderer/GameRenderer	*		net/minecraft/client/renderer/GameRenderer	*	same	
+net/minecraft/client/renderer/GameRenderer	getDepthFar	()F	net/minecraft/client/renderer/GameRenderer	getDepthFar	same	
 net/minecraft/client/renderer/GameRenderer	getNightVisionScale	(Lnet/minecraft/world/entity/LivingEntity;F)F	net/minecraft/client/renderer/GameRenderer	getNightVisionScale	same	
 net/minecraft/client/renderer/GameRenderer	minecraft	Lnet/minecraft/client/Minecraft;	net/minecraft/client/renderer/GameRenderer	minecraft	same	
 net/minecraft/client/renderer/GameRenderer	render	(Lnet/minecraft/client/DeltaTracker;Z)V	net/minecraft/client/renderer/GameRenderer	render	same	
@@ -172,6 +175,8 @@ net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*		net/minecraft/
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register	(Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/client/renderer/blockentity/BlockEntityRendererProvider;)V	net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register	same	
 net/minecraft/client/renderer/blockentity/SignRenderer	*		net/minecraft/client/renderer/blockentity/SignRenderer	*	same	
 net/minecraft/client/renderer/blockentity/SignRenderer	renderSignText	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/SignText;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IIIZ)V	net/minecraft/client/renderer/blockentity/SignRenderer	renderSignText	same	
+net/minecraft/client/renderer/debug/DebugRenderer	*		net/minecraft/client/renderer/debug/DebugRenderer	*	same	
+net/minecraft/client/renderer/debug/DebugRenderer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/culling/Frustum;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;DDD)V	net/minecraft/client/renderer/debug/DebugRenderer	render	same	
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	*		net/minecraft/client/renderer/entity/EntityRenderDispatcher	*	same	
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	render	(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/EntityRenderer;)V	net/minecraft/client/renderer/entity/EntityRenderDispatcher	render	same	
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderFlame	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lorg/joml/Quaternionf;)V	net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderFlame	same	
@@ -270,6 +275,8 @@ net/minecraft/world/inventory/Slot	x	I	net/minecraft/world/inventory/Slot	x	same
 net/minecraft/world/inventory/Slot	y	I	net/minecraft/world/inventory/Slot	y	same	
 net/minecraft/world/item/ItemStack	*		net/minecraft/world/item/ItemStack	*	same	
 net/minecraft/world/item/ItemStack	getTooltipLines	(Lnet/minecraft/world/item/Item$TooltipContext;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/TooltipFlag;)Ljava/util/List;	net/minecraft/world/item/ItemStack	getTooltipLines	same	
+net/minecraft/world/item/SmithingTemplateItem			net/minecraft/world/item/SmithingTemplateItem	upgradeDescription	missing	`upgradeDescription` absent in V's mappings
+net/minecraft/world/item/SmithingTemplateItem	*		net/minecraft/world/item/SmithingTemplateItem	*	same	
 net/minecraft/world/item/alchemy/PotionBrewing	*		net/minecraft/world/item/alchemy/PotionBrewing	*	same	
 net/minecraft/world/item/alchemy/PotionBrewing	potionMixes	Ljava/util/List;	net/minecraft/world/item/alchemy/PotionBrewing	potionMixes	same	
 net/minecraft/world/item/context/UseOnContext	*		net/minecraft/world/item/context/UseOnContext	*	same	

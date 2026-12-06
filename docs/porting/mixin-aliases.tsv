@@ -3,3 +3,5 @@
 Camera	setup	Camera	update
 Minecraft	pickBlock	Minecraft	pickBlockOrEntity
 GuiGraphics	renderItemDecorations	GuiGraphicsExtractor	itemDecorations
+LiquidBlockRenderer	isFaceOccludedByState	FluidRenderer	isFaceOccludedByState
+Gui	renderSlot	Hud	extractSlot

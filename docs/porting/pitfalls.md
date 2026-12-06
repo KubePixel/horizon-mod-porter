@@ -130,6 +130,11 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - A Mixin that adds an interface to a vanilla class (`Boat implements PlayerRideableJumping`) lists the interface's methods as "no Horizon answer yet" without naming the interface: look the interface up.
     - Assets under a namespace other than the mod id (`assets/borderless/` for `borderlesswindow`) are moved to `outside/`: move the ones the mod uses back.
     - A jar whose `neoforge.mods.toml` names no `minecraft` dependency gets "Minecraft unknown" in the verdict: read the version from the jar name.
+    - A third-party library shaded into the jar (`FastNoiseLite` in Auroras) is decompiled and translated as mod logic: use a crate (`fastnoise-lite`) instead.
+    - Config skeletons are named `<modid>-common.toml` even for a client spec: take the file name and kind from the `ModConfigSpec` registration.
+    - A Mixin with an empty handler, or one that applies only when another mod is loaded (a Mixin plugin's condition), is listed as unmapped: read the handler before routing it.
+    - The generated crate has no `log` dependency: add it before using `log::info!`.
+    - `--translate` output could not be used for invtweaks, moreoverlays or Auroras: treat it as notes, not as code.
 55. **Libraries.** The kit runs one mod. A ported library is a Cargo path dependency with default features off, so its own `#[horizon_mod]`
     entry point is not linked twice. A port that needs the library's assets carries copies of them. Record the library in `libraries.md`.
 56. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
@@ -181,6 +186,11 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - The kit's client `summon` refuses boats: use `command summon`.
     - A boat (any vehicle the client steers) ignores server-side velocity and teleports while a player rides it: a server push only works on an empty boat.
     - `@count` boxes for spawn proofs must stay inside the area the mod affects: caves below a torch's cube hold unaffected monsters.
+    - `horizon-ctl key` cannot press backslash, F7 or F9: rebind the mod's key in `target/kit/test/client/horizon-mods.txt` for the scenario.
+    - `open-inventory` in the kit's creative world opens the creative screen, which inventory mods skip: switch to survival first.
+    - Long client replies are cut in the kit's output: assert on a short `data get` instead.
+    - Adding a crate dependency makes the next build rebuild Horizon (about 150 s); run that build in the background, not under a 180 s tool limit.
+    - A key or config scenario can pass without its setup ever running: assert a state only that path changes, or the pass proves nothing.
 
 ## Reporting honestly
 
