@@ -118,6 +118,7 @@ net/minecraft/client/gui/components/Button	*		net/minecraft/client/gui/component
 net/minecraft/client/gui/components/Button	onPress		net/minecraft/client/gui/components/Button	onPress	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/ChatComponent	*		net/minecraft/client/gui/components/ChatComponent	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/ChatComponent	allMessages		net/minecraft/client/gui/components/ChatComponent	allMessages	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/components/ChatComponent	logChatMessage		net/minecraft/client/gui/components/ChatComponent	logChatMessage	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/Checkbox	*		net/minecraft/client/gui/components/Checkbox	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/Checkbox	<init>		net/minecraft/client/gui/components/Checkbox	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/Checkbox	selected		net/minecraft/client/gui/components/Checkbox	selected	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -290,6 +291,8 @@ net/minecraft/client/player/LocalPlayer	*		net/minecraft/client/player/LocalPlay
 net/minecraft/client/player/LocalPlayer	aiStep		net/minecraft/client/player/LocalPlayer	aiStep	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/player/LocalPlayer	xRotLast		net/minecraft/client/player/LocalPlayer	xRotLast	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/player/LocalPlayer	yRotLast		net/minecraft/client/player/LocalPlayer	yRotLast	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	*		net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	renderByItem		net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	renderByItem	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/FogRenderer$FogData	*		net/minecraft/client/renderer/FogRenderer$FogData	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/FogRenderer$MobEffectFogFunction	*		net/minecraft/client/renderer/FogRenderer$MobEffectFogFunction	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/GameRenderer	*		net/minecraft/client/renderer/GameRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -379,6 +382,7 @@ net/minecraft/client/renderer/RenderStateShard$TransparencyStateShard	*		net/min
 net/minecraft/client/renderer/RenderStateShard$WriteMaskStateShard	*		net/minecraft/client/renderer/RenderStateShard$WriteMaskStateShard	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/RenderType	*		net/minecraft/client/renderer/RenderType	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/RenderType	create		net/minecraft/client/renderer/RenderType	create	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/RenderType	draw		net/minecraft/client/renderer/RenderType	draw	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/RenderType	sortOnUpload		net/minecraft/client/renderer/RenderType	sortOnUpload	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/RenderType$CompositeRenderType	*		net/minecraft/client/renderer/RenderType$CompositeRenderType	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/RenderType$CompositeRenderType	state		net/minecraft/client/renderer/RenderType$CompositeRenderType	state	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -505,6 +509,11 @@ net/minecraft/core/component/PatchedDataComponentMap	copyOnWrite		net/minecraft/
 net/minecraft/core/component/PatchedDataComponentMap	prototype		net/minecraft/core/component/PatchedDataComponentMap	prototype	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/core/particles/SimpleParticleType	*		net/minecraft/core/particles/SimpleParticleType	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/core/particles/SimpleParticleType	<init>		net/minecraft/core/particles/SimpleParticleType	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/data/DataProvider	*		net/minecraft/data/DataProvider	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/data/DataProvider	saveStable		net/minecraft/data/DataProvider	saveStable	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/data/HashCache	*		net/minecraft/data/HashCache	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/data/HashCache	purgeStaleAndWrite		net/minecraft/data/HashCache	purgeStaleAndWrite	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/data/HashCache	rootDir		net/minecraft/data/HashCache	rootDir	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/data/advancements/packs/VanillaAdventureAdvancements	*		net/minecraft/data/advancements/packs/VanillaAdventureAdvancements	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/data/advancements/packs/VanillaAdventureAdvancements	addBiomes		net/minecraft/data/advancements/packs/VanillaAdventureAdvancements	addBiomes	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/data/loot/BlockLootSubProvider	*		net/minecraft/data/loot/BlockLootSubProvider	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -536,6 +545,7 @@ net/minecraft/network/Connection	*		net/minecraft/network/Connection	*	same?	unv
 net/minecraft/network/Connection	packetListener		net/minecraft/network/Connection	packetListener	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/network/chat/TextColor	*		net/minecraft/network/chat/TextColor	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/network/chat/TextColor	<init>		net/minecraft/network/chat/TextColor	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/network/chat/TextColor	NAMED_COLORS		net/minecraft/network/chat/TextColor	NAMED_COLORS	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/network/chat/TextColor	parseColor		net/minecraft/network/chat/TextColor	parseColor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/network/chat/TextColor	value		net/minecraft/network/chat/TextColor	value	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/realms/RealmsConnect	*		net/minecraft/realms/RealmsConnect	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -756,6 +766,7 @@ net/minecraft/world/inventory/AbstractContainerMenu	menuType		net/minecraft/worl
 net/minecraft/world/inventory/AbstractContainerMenu	remoteSlots		net/minecraft/world/inventory/AbstractContainerMenu	remoteSlots	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/AbstractContainerMenu	synchronizeSlotToRemote		net/minecraft/world/inventory/AbstractContainerMenu	synchronizeSlotToRemote	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/AbstractContainerMenu	triggerSlotListeners		net/minecraft/world/inventory/AbstractContainerMenu	triggerSlotListeners	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/inventory/AbstractContainerMenu	updateDataSlotListeners		net/minecraft/world/inventory/AbstractContainerMenu	updateDataSlotListeners	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/ItemCombinerMenu	*		net/minecraft/world/inventory/ItemCombinerMenu	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/ItemCombinerMenu	player		net/minecraft/world/inventory/ItemCombinerMenu	player	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/MenuType	*		net/minecraft/world/inventory/MenuType	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -823,6 +834,8 @@ net/minecraft/world/item/alchemy/PotionBrewing	addVanillaMixes		net/minecraft/wo
 net/minecraft/world/item/alchemy/PotionBrewing	containerMixes		net/minecraft/world/item/alchemy/PotionBrewing	containerMixes	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/item/alchemy/PotionBrewing	containers		net/minecraft/world/item/alchemy/PotionBrewing	containers	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/item/alchemy/PotionBrewing	potionMixes		net/minecraft/world/item/alchemy/PotionBrewing	potionMixes	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/item/alchemy/PotionBrewing$Mix	*		net/minecraft/world/item/alchemy/PotionBrewing$Mix	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/item/alchemy/PotionBrewing$Mix	<init>		net/minecraft/world/item/alchemy/PotionBrewing$Mix	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/item/context/UseOnContext	*		net/minecraft/world/item/context/UseOnContext	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/item/context/UseOnContext	getHitResult		net/minecraft/world/item/context/UseOnContext	getHitResult	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/item/context/UseOnContext	hitResult		net/minecraft/world/item/context/UseOnContext	hitResult	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -889,6 +902,8 @@ net/minecraft/world/level/biome/BiomeManager	noiseBiomeSource		net/minecraft/wor
 net/minecraft/world/level/biome/BiomeSource	*		net/minecraft/world/level/biome/BiomeSource	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/biome/BiomeSource	codec		net/minecraft/world/level/biome/BiomeSource	codec	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/biome/Climate$RTree	*		net/minecraft/world/level/biome/Climate$RTree	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/AnvilBlock	*		net/minecraft/world/level/block/AnvilBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/AnvilBlock	onLand		net/minecraft/world/level/block/AnvilBlock	onLand	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/BaseCoralFanBlock	*		net/minecraft/world/level/block/BaseCoralFanBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/BaseCoralFanBlock	<init>		net/minecraft/world/level/block/BaseCoralFanBlock	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/BaseCoralPlantBlock	*		net/minecraft/world/level/block/BaseCoralPlantBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1020,8 +1035,11 @@ net/minecraft/world/level/block/state/BlockBehaviour$Properties	hasCollision		ne
 net/minecraft/world/level/block/state/BlockBehaviour$Properties	jumpFactor		net/minecraft/world/level/block/state/BlockBehaviour$Properties	jumpFactor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/state/BlockBehaviour$Properties	lightEmission		net/minecraft/world/level/block/state/BlockBehaviour$Properties	lightEmission	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/state/BlockBehaviour$Properties	speedFactor		net/minecraft/world/level/block/state/BlockBehaviour$Properties	speedFactor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/state/StateDefinition	*		net/minecraft/world/level/block/state/StateDefinition	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/state/StateDefinition	owner		net/minecraft/world/level/block/state/StateDefinition	owner	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/state/StateHolder	*		net/minecraft/world/level/block/state/StateHolder	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/state/StateHolder	neighbours		net/minecraft/world/level/block/state/StateHolder	neighbours	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/state/StateHolder	owner		net/minecraft/world/level/block/state/StateHolder	owner	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/state/properties/BlockSetType	*		net/minecraft/world/level/block/state/properties/BlockSetType	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/state/properties/BlockSetType	register		net/minecraft/world/level/block/state/properties/BlockSetType	register	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/state/properties/IntegerProperty	*		net/minecraft/world/level/block/state/properties/IntegerProperty	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1174,6 +1192,10 @@ net/minecraft/world/level/storage/loot/LootPool	conditions		net/minecraft/world/
 net/minecraft/world/level/storage/loot/LootPool	entries		net/minecraft/world/level/storage/loot/LootPool	entries	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/storage/loot/LootPool	functions		net/minecraft/world/level/storage/loot/LootPool	functions	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/storage/loot/LootPool	rolls		net/minecraft/world/level/storage/loot/LootPool	rolls	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/storage/loot/LootPool$Builder	*		net/minecraft/world/level/storage/loot/LootPool$Builder	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/storage/loot/LootPool$Builder	conditions		net/minecraft/world/level/storage/loot/LootPool$Builder	conditions	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/storage/loot/LootPool$Builder	entries		net/minecraft/world/level/storage/loot/LootPool$Builder	entries	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/storage/loot/LootPool$Builder	functions		net/minecraft/world/level/storage/loot/LootPool$Builder	functions	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/storage/loot/LootTable	*		net/minecraft/world/level/storage/loot/LootTable	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/storage/loot/LootTable	functions		net/minecraft/world/level/storage/loot/LootTable	functions	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/storage/loot/LootTable	pools		net/minecraft/world/level/storage/loot/LootTable	pools	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
