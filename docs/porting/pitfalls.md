@@ -128,6 +128,8 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - Models with a loader Horizon cannot run (`fusion:model`, a mod's own loader) make the client log an ERROR per model and fail the verify: drop `loader`, `type` and `connections`.
     - One menu is declared per `Menu` class, abstract base included, all `slots: 1`: delete the unused ones (torchmaster, dimstorage) and size the real one from its Java (slots, data slots, player inventory).
     - A Mixin that adds an interface to a vanilla class (`Boat implements PlayerRideableJumping`) lists the interface's methods as "no Horizon answer yet" without naming the interface: look the interface up.
+    - Assets under a namespace other than the mod id (`assets/borderless/` for `borderlesswindow`) are moved to `outside/`: move the ones the mod uses back.
+    - A jar whose `neoforge.mods.toml` names no `minecraft` dependency gets "Minecraft unknown" in the verdict: read the version from the jar name.
 55. **Libraries.** The kit runs one mod. A ported library is a Cargo path dependency with default features off, so its own `#[horizon_mod]`
     entry point is not linked twice. A port that needs the library's assets carries copies of them. Record the library in `libraries.md`.
 56. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
