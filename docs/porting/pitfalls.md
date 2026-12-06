@@ -222,6 +222,9 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - `fill A replace A` reports "No blocks were filled": count blocks with a `fill ... replace` into another block, or `execute if block`.
     - A killed `client` run can leave its runner process alive: kill it before the next build, or the build cannot replace the binary.
 
+67. **Accessory libraries (Curios) in a dependent.** A dependent that ships `data/curios/...` (slot, entity or `curios:<slot>` tag files) needs `namespaces = ["curios"]` in `horizon-mod.toml`, or the mod is refused at boot ("a mod adds files in its own namespaces"). A menu type, an item and a place provider are named after the mod id, so a library linked into a dependent is told the namespace (`curios::hooks::register(r, "<id>")`), and the kit mod carries copies of the library's `data/<id>/horizon/menu|item` files. A `blockless` mod menu must place every declared slot in `menu_screen` (`None` is refused): put unused ones off screen. `player_open_mod_menu` from a command may not be backable in the same tick (`NoPlayerOrWindow`): back the slots from the next server tick.
+68. **Kit output quirks seen in the Curios port.** A native mod's `log::info!` lines appear twice in the `server` output (once per forwarding path): count with `latest.log`, not the output. A dead runner process can keep `build` from replacing the exe (os error 32). A client `@stage` may leave the player in water: give `water_breathing` before a survival scenario. `client` boot can take 100 s to 6 min when the machine is busy.
+
 ## Reporting honestly
 
 43. A feature is **done** only with evidence: unit test (logic), a server run (state), a screenshot (drawing). "Compiles" is 0% for drawing.

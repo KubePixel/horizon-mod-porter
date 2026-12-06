@@ -48,6 +48,8 @@ net/minecraft/SystemReport	<init>	()V	net/minecraft/SystemReport	<init>	same
 net/minecraft/Util	*		net/minecraft/Util	*	same	
 net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;)V	net/minecraft/Util	logAndPauseIfInIde	same	
 net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;Ljava/lang/Throwable;)V	net/minecraft/Util	logAndPauseIfInIde	same	
+net/minecraft/advancements/critereon/NbtPredicate	*		net/minecraft/advancements/critereon/NbtPredicate	*	same	
+net/minecraft/advancements/critereon/NbtPredicate	getEntityTagToCompare	(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/nbt/CompoundTag;	net/minecraft/advancements/critereon/NbtPredicate	getEntityTagToCompare	same	
 net/minecraft/client/Camera	*		net/minecraft/client/Camera	*	same	
 net/minecraft/client/Camera	getMaxZoom	(F)F	net/minecraft/client/Camera	getMaxZoom	same	
 net/minecraft/client/Camera	move	(FFF)V	net/minecraft/client/Camera	move	same	
@@ -225,9 +227,13 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackStart
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackTime	J	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackTime	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	I	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	same	
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	*		net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	*	same	
+net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	destroyItemSlot	Lnet/minecraft/world/inventory/Slot;	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	destroyItemSlot	same	
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	render	same	
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectTab	(Lnet/minecraft/world/item/CreativeModeTab;)V	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectTab	same	
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectedTab	Lnet/minecraft/world/item/CreativeModeTab;	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectedTab	same	
+net/minecraft/client/gui/screens/inventory/InventoryScreen	*		net/minecraft/client/gui/screens/inventory/InventoryScreen	*	same	
+net/minecraft/client/gui/screens/inventory/InventoryScreen	xMouse	F	net/minecraft/client/gui/screens/inventory/InventoryScreen	xMouse	same	
+net/minecraft/client/gui/screens/inventory/InventoryScreen	yMouse	F	net/minecraft/client/gui/screens/inventory/InventoryScreen	yMouse	same	
 net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen	*		net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen	*	same	
 net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen	init	()V	net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen	init	same	
 net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	*		net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	*	same	
@@ -650,8 +656,10 @@ net/minecraft/tags/TagLoader	tryBuildTag	(Lnet/minecraft/tags/TagEntry$Lookup;Lj
 net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	*		net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	*	same	
 net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	fixItemStack	(Lnet/minecraft/util/datafix/fixes/ItemStackComponentizationFix$ItemStackData;Lcom/mojang/serialization/Dynamic;)V	net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	fixItemStack	same	
 net/minecraft/util/datafix/schemas/V1460	*		net/minecraft/util/datafix/schemas/V1460	*	same	
+net/minecraft/util/datafix/schemas/V1460	lambda$registerTypes$30	(Lcom/mojang/datafixers/schemas/Schema;)Lcom/mojang/datafixers/types/templates/TypeTemplate;	net/minecraft/util/datafix/schemas/V1460	lambda$registerTypes$30	same	
 net/minecraft/util/datafix/schemas/V1460	registerBlockEntities	(Lcom/mojang/datafixers/schemas/Schema;)Ljava/util/Map;	net/minecraft/util/datafix/schemas/V1460	registerBlockEntities	same	
 net/minecraft/util/datafix/schemas/V1460	registerInventory	(Lcom/mojang/datafixers/schemas/Schema;Ljava/util/Map;Ljava/lang/String;)V	net/minecraft/util/datafix/schemas/V1460	registerInventory	same	
+net/minecraft/util/datafix/schemas/V1460	registerTypes	(Lcom/mojang/datafixers/schemas/Schema;Ljava/util/Map;Ljava/util/Map;)V	net/minecraft/util/datafix/schemas/V1460	registerTypes	same	
 net/minecraft/util/datafix/schemas/V3818_3	*		net/minecraft/util/datafix/schemas/V3818_3	*	same	
 net/minecraft/util/datafix/schemas/V3818_3	registerTypes	(Lcom/mojang/datafixers/schemas/Schema;Ljava/util/Map;Ljava/util/Map;)V	net/minecraft/util/datafix/schemas/V3818_3	registerTypes	same	
 net/minecraft/world/damagesource/CombatTracker	*		net/minecraft/world/damagesource/CombatTracker	*	same	
@@ -699,6 +707,7 @@ net/minecraft/world/entity/LightningBolt	getStrikePosition	()Lnet/minecraft/core
 net/minecraft/world/entity/LivingEntity			net/minecraft/world/entity/LivingEntity	hurt	missing	`hurt` absent in V's mappings
 net/minecraft/world/entity/LivingEntity	*		net/minecraft/world/entity/LivingEntity	*	same	
 net/minecraft/world/entity/LivingEntity	attackStrengthTicker	I	net/minecraft/world/entity/LivingEntity	attackStrengthTicker	same	
+net/minecraft/world/entity/LivingEntity	canFreeze	()Z	net/minecraft/world/entity/LivingEntity	canFreeze	same	
 net/minecraft/world/entity/LivingEntity	completeUsingItem	()V	net/minecraft/world/entity/LivingEntity	completeUsingItem	same	
 net/minecraft/world/entity/LivingEntity	equipmentHasChanged	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z	net/minecraft/world/entity/LivingEntity	equipmentHasChanged	same	
 net/minecraft/world/entity/LivingEntity	getAttributeValue	(Lnet/minecraft/core/Holder;)D	net/minecraft/world/entity/LivingEntity	getAttributeValue	same	
@@ -755,6 +764,8 @@ net/minecraft/world/entity/item/PrimedTnt	*		net/minecraft/world/entity/item/Pri
 net/minecraft/world/entity/item/PrimedTnt	owner	Lnet/minecraft/world/entity/LivingEntity;	net/minecraft/world/entity/item/PrimedTnt	owner	same	
 net/minecraft/world/entity/monster/Creeper	*		net/minecraft/world/entity/monster/Creeper	*	same	
 net/minecraft/world/entity/monster/Creeper	explodeCreeper	()V	net/minecraft/world/entity/monster/Creeper	explodeCreeper	same	
+net/minecraft/world/entity/monster/piglin/PiglinAi			net/minecraft/world/entity/monster/piglin/PiglinAi	isWearingGold	missing	`isWearingGold` absent in V's mappings
+net/minecraft/world/entity/monster/piglin/PiglinAi	*		net/minecraft/world/entity/monster/piglin/PiglinAi	*	same	
 net/minecraft/world/entity/npc/Villager	*		net/minecraft/world/entity/npc/Villager	*	same	
 net/minecraft/world/entity/npc/Villager	increaseMerchantCareer	()V	net/minecraft/world/entity/npc/Villager	increaseMerchantCareer	same	
 net/minecraft/world/entity/npc/Villager	increaseProfessionLevelOnUpdate	Z	net/minecraft/world/entity/npc/Villager	increaseProfessionLevelOnUpdate	same	
@@ -762,6 +773,9 @@ net/minecraft/world/entity/npc/VillagerTrades$TreasureMapForEmeralds	*		net/mine
 net/minecraft/world/entity/npc/WanderingTraderSpawner	*		net/minecraft/world/entity/npc/WanderingTraderSpawner	*	same	
 net/minecraft/world/entity/npc/WanderingTraderSpawner	random	Lnet/minecraft/util/RandomSource;	net/minecraft/world/entity/npc/WanderingTraderSpawner	random	same	
 net/minecraft/world/entity/player/Inventory	*		net/minecraft/world/entity/player/Inventory	*	same	
+net/minecraft/world/entity/player/Inventory	contains	(Ljava/util/function/Predicate;)Z	net/minecraft/world/entity/player/Inventory	contains	same	
+net/minecraft/world/entity/player/Inventory	contains	(Lnet/minecraft/tags/TagKey;)Z	net/minecraft/world/entity/player/Inventory	contains	same	
+net/minecraft/world/entity/player/Inventory	contains	(Lnet/minecraft/world/item/ItemStack;)Z	net/minecraft/world/entity/player/Inventory	contains	same	
 net/minecraft/world/entity/player/Inventory	player	Lnet/minecraft/world/entity/player/Player;	net/minecraft/world/entity/player/Inventory	player	same	
 net/minecraft/world/entity/player/Player	*		net/minecraft/world/entity/player/Player	*	same	
 net/minecraft/world/entity/player/Player	getEnchantedDamage	(Lnet/minecraft/world/entity/Entity;FLnet/minecraft/world/damagesource/DamageSource;)F	net/minecraft/world/entity/player/Player	getEnchantedDamage	same	
@@ -789,6 +803,8 @@ net/minecraft/world/inventory/AbstractContainerMenu	containerId	I	net/minecraft/
 net/minecraft/world/inventory/AbstractContainerMenu	containerListeners	Ljava/util/List;	net/minecraft/world/inventory/AbstractContainerMenu	containerListeners	same	
 net/minecraft/world/inventory/AbstractContainerMenu	doClick	(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V	net/minecraft/world/inventory/AbstractContainerMenu	doClick	same	
 net/minecraft/world/inventory/AbstractContainerMenu	lastSlots	Lnet/minecraft/core/NonNullList;	net/minecraft/world/inventory/AbstractContainerMenu	lastSlots	same	
+net/minecraft/world/inventory/AbstractContainerMenu	menuType	Lnet/minecraft/world/inventory/MenuType;	net/minecraft/world/inventory/AbstractContainerMenu	menuType	same	
+net/minecraft/world/inventory/AbstractContainerMenu	remoteSlots	Lnet/minecraft/core/NonNullList;	net/minecraft/world/inventory/AbstractContainerMenu	remoteSlots	same	
 net/minecraft/world/inventory/AbstractContainerMenu	synchronizeSlotToRemote	(ILnet/minecraft/world/item/ItemStack;Ljava/util/function/Supplier;)V	net/minecraft/world/inventory/AbstractContainerMenu	synchronizeSlotToRemote	same	
 net/minecraft/world/inventory/AbstractContainerMenu	triggerSlotListeners	(ILnet/minecraft/world/item/ItemStack;Ljava/util/function/Supplier;)V	net/minecraft/world/inventory/AbstractContainerMenu	triggerSlotListeners	same	
 net/minecraft/world/inventory/ItemCombinerMenu	*		net/minecraft/world/inventory/ItemCombinerMenu	*	same	
@@ -994,6 +1010,8 @@ net/minecraft/world/level/block/LiquidBlock	<init>	(Lnet/minecraft/world/level/m
 net/minecraft/world/level/block/LiquidBlock	fluid	Lnet/minecraft/world/level/material/FlowingFluid;	net/minecraft/world/level/block/LiquidBlock	fluid	same	
 net/minecraft/world/level/block/MangroveRootsBlock	*		net/minecraft/world/level/block/MangroveRootsBlock	*	same	
 net/minecraft/world/level/block/MangroveRootsBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/MangroveRootsBlock	<init>	same	
+net/minecraft/world/level/block/PowderSnowBlock	*		net/minecraft/world/level/block/PowderSnowBlock	*	same	
+net/minecraft/world/level/block/PowderSnowBlock	canEntityWalkOnPowderSnow	(Lnet/minecraft/world/entity/Entity;)Z	net/minecraft/world/level/block/PowderSnowBlock	canEntityWalkOnPowderSnow	same	
 net/minecraft/world/level/block/SaplingBlock	*		net/minecraft/world/level/block/SaplingBlock	*	same	
 net/minecraft/world/level/block/SaplingBlock	<init>	(Lnet/minecraft/world/level/block/grower/TreeGrower;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/SaplingBlock	<init>	same	
 net/minecraft/world/level/block/SaplingBlock	treeGrower	Lnet/minecraft/world/level/block/grower/TreeGrower;	net/minecraft/world/level/block/SaplingBlock	treeGrower	same	
@@ -1238,7 +1256,9 @@ net/minecraft/world/level/storage/loot/entries/NestedLootTable	*		net/minecraft/
 net/minecraft/world/level/storage/loot/entries/NestedLootTable	contents	Lcom/mojang/datafixers/util/Either;	net/minecraft/world/level/storage/loot/entries/NestedLootTable	contents	same	
 net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	*		net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	*	same	
 net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	enchantment	Lnet/minecraft/core/Holder;	net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	enchantment	same	
+net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	run	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/storage/loot/LootContext;)Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	run	same	
 net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	*		net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	*	same	
 net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	enchantment	Lnet/minecraft/core/Holder;	net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	enchantment	same	
+net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	run	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/storage/loot/LootContext;)Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	run	same	
 net/minecraft/world/phys/shapes/VoxelShape	*		net/minecraft/world/phys/shapes/VoxelShape	*	same	
 net/minecraft/world/phys/shapes/VoxelShape	shape	Lnet/minecraft/world/phys/shapes/DiscreteVoxelShape;	net/minecraft/world/phys/shapes/VoxelShape	shape	same	
