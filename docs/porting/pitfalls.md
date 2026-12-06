@@ -206,7 +206,8 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - `client.log` is not emptied between runs: a crash line from the previous run fails a passing one. Two games in one kit folder make `interact` open nothing.
     - `verify --no-client` skips the `.server` scenarios too, without saying so.
     - `data get block` says "not a block entity" for a mod block entity whose saved compound is empty: write a key at once if a scenario must inspect it.
-    - `horizon-ctl click-slot` on a mod screen panics the client (Horizon `inventory_slots.rs`, subtract overflow): click by GUI pixels until it is fixed.
+    - `horizon-ctl click-slot` on a mod screen panicked the client before Horizon 9fdd98f84c. Since then, in a mod menu SLOT is the menu's own index (its slots from 0, then 27 inventory and 9 hotbar slots) and an unknown SLOT is refused; on older revisions click by GUI pixels.
+    - A comparator's `facing` is the side it reads from (vanilla `DiodeBlock`): point it at the container. One placed by `setblock` beside an existing container computes nothing until a neighbour update: place the comparator first or update a neighbour.
     - A later `@gamerule` line can be hoisted above an earlier one: keep one value per rule per scenario.
     - `data merge` of `Items` does not fill a mod container: insert through the mod's own path (a hopper, a click, a test command).
     - A seed is planted by `interact` on the `up` face of the farmland only.
