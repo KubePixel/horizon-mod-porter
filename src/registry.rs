@@ -336,8 +336,42 @@ fn light_of(arg: &str) -> Option<Light> {
 /// The `Properties` chain in `text`, starting at its `Properties.of...`.
 pub fn parse_props(text: &str) -> Option<JProps> {
     let at = text.find("Properties.of")?;
-    let mut i = at + "Properties.".len();
-    let mut p = JProps::default();
+    Some(chain(text, at + "Properties.".len(), JProps::default()))
+}
+
+/// `glassProp().strength(1.0F)`: the helper's chain with the links that follow the call.
+fn with_helper(text: &str, helpers: &BTreeMap<String, JProps>) -> Option<JProps> {
+    helpers.iter().find_map(|(name, base)| {
+        let at = text.find(&format!("{name}()"))?;
+        let after = text[at + name.len() + 2..].trim_start();
+        Some(match after.strip_prefix('.') {
+            Some(rest) => chain(text, text.len() - rest.len(), base.clone()),
+            None => base.clone(),
+        })
+    })
+}
+
+/// Private static helpers that return a `Properties` chain (`private static Properties glassProp() { return ...; }`).
+fn helpers_of(src: &str) -> BTreeMap<String, JProps> {
+    let mut out = BTreeMap::new();
+    for (i, _) in src.match_indices("Properties ") {
+        let rest = &src[i + 11..];
+        let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        if name.is_empty() || !rest[name.len()..].trim_start().starts_with("()") {
+            continue;
+        }
+        let Some(body) = rest.find("return ").map(|r| &rest[r + 7..]) else { continue };
+        if rest[..rest.find("return ").unwrap()].contains(";") {
+            continue;
+        }
+        if let Some(p) = parse_props(statements(body)[0]) {
+            out.insert(name, p);
+        }
+    }
+    out
+}
+
+fn chain(text: &str, mut i: usize, mut p: JProps) -> JProps {
     let b = text.as_bytes();
     loop {
         let start = i;
@@ -382,7 +416,7 @@ pub fn parse_props(text: &str) -> Option<JProps> {
             i += 1;
         }
     }
-    Some(p)
+    p
 }
 
 fn first_new_class(text: &str) -> Option<String> {
@@ -634,6 +668,7 @@ pub fn scan(root: &Path) -> Registry {
 
 pub fn scan_sources(files: &[String]) -> Registry {
     let mut reg = Registry::default();
+    let mut helpers = BTreeMap::new();
     for f in files {
         let src = strip_comments(f);
         reg.literals.extend(literals(&src));
@@ -644,6 +679,10 @@ pub fn scan_sources(files: &[String]) -> Registry {
             }
         }
         parse_class_file(&src, &mut reg);
+        helpers.extend(helpers_of(&src));
+    }
+    for r in reg.regs.iter_mut().filter(|r| r.props.is_none() && !helpers.is_empty()) {
+        r.props = with_helper(&r.text, &helpers);
     }
     reg
 }
@@ -887,5 +926,18 @@ BLOCKS.register(\"pipe\", () -> new Pipe());",
         let s = r.states("Can");
         assert_eq!(s[0], ("facing".to_owned(), Some(Prop::Enum(["north", "south", "east", "west"].map(String::from).to_vec()))));
         assert_eq!(s[1].0, "waterlogged");
+    }
+
+    #[test]
+    fn a_private_static_helper_that_returns_properties_is_read_like_an_inline_chain() {
+        let r = reg("static Properties glassProp() { return Properties.ofFullCopy(Blocks.GLASS).noOcclusion(); }\n\
+             REG.registerGlass(\"clear\", () -> new Clear(glassProp()), false);\n\
+             REG.registerGlass(\"soft\", () -> new Soft(glassProp().strength(0.3F).lightLevel(s -> 4)), false);");
+        let a = r.block("clear").unwrap().props.clone().unwrap();
+        assert_eq!(a.copy.as_deref(), Some("glass"));
+        assert!(a.no_occlusion);
+        let b = r.block("soft").unwrap().props.clone().unwrap();
+        assert_eq!((b.copy.as_deref(), b.hardness, b.light.clone()), (Some("glass"), Some(0.3), Some(Light::Const(4))));
+        assert!(b.no_occlusion);
     }
 }
