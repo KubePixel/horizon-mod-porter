@@ -153,6 +153,10 @@ fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats, gui: &std::collecti
     let mut out = vec![];
     let assets = dir.join("assets");
     out.extend(assetfix::fix_root_layout(&assets, own, gui));
+    let n = assetfix::lang_aliases(dir, own);
+    if n > 0 {
+        out.push(format!("{n} lang keys `block.<modid>.<name>` / `item.<modid>.<name>` added from the jar's `<modid>.block.<name>` / `<modid>.item.<name>` keys"));
+    }
     let foreign = assetfix::drop_foreign_loaders(&assets, own);
     if !foreign.is_empty() {
         out.push(format!("{} models name a model loader Horizon cannot run (the client logs an ERROR per model); `loader`, `type` and `connections` dropped, so they draw as plain models: {}{}", foreign.len(), foreign.iter().take(20).cloned().collect::<Vec<_>>().join(", "), if foreign.len() > 20 { format!(" and {} more", foreign.len() - 20) } else { String::new() }));

@@ -253,6 +253,38 @@ pub fn drop_foreign_loaders(assets: &Path, own: &[String]) -> Vec<String> {
     out
 }
 
+/// Lang files with `<ns>.block.<name>` / `<ns>.item.<name>` keys (SuperMartijn642 core) for registered names also get
+/// `block.<ns>.<name>` / `item.<ns>.<name>`, the keys the game asks for. Returns the keys added.
+pub fn lang_aliases(dir: &Path, own: &[String]) -> usize {
+    let mut n = 0;
+    for ns in own {
+        let blocks: BTreeSet<String> = crate::blocks::decls(dir).into_iter().filter(|d| &d.0 == ns).map(|d| d.1).collect();
+        let items: BTreeSet<String> = json_files(&dir.join("assets").join(ns).join("items")).iter().map(|p| stem(p)).collect();
+        for p in json_files(&dir.join("assets").join(ns).join("lang")) {
+            let Some(Value::Object(mut m)) = read_json(&p) else { continue };
+            let mut add = vec![];
+            for (k, v) in &m {
+                let Some((kind, name)) = k.strip_prefix(&format!("{ns}.")).and_then(|r| r.split_once('.')) else { continue };
+                let known = match kind {
+                    "block" => blocks.contains(name),
+                    "item" => items.contains(name),
+                    _ => false,
+                };
+                let std_key = format!("{kind}.{ns}.{name}");
+                if known && !m.contains_key(&std_key) {
+                    add.push((std_key, v.clone()));
+                }
+            }
+            if !add.is_empty() {
+                n += add.len();
+                m.extend(add);
+                write(&p, &Value::Object(m));
+            }
+        }
+    }
+    n
+}
+
 fn has_file(dir: &Path) -> bool {
     fs::read_dir(dir).into_iter().flatten().flatten().any(|e| !e.path().is_dir() || has_file(&e.path()))
 }
@@ -570,5 +602,18 @@ mod tests {
         assert!(m.get("loader").is_none() && m.get("type").is_none() && m.get("connections").is_none());
         assert_eq!(m["parent"], "block/cube_all");
         assert!(read_json(&t.0.join("t/models/block/plain.json")).unwrap().get("loader").is_some());
+    }
+
+    #[test]
+    fn mod_id_first_lang_keys_also_get_the_standard_keys() {
+        let t = tmp();
+        put(&t.0, "data/t/horizon/block/can.json", "{}");
+        put(&t.0, "assets/t/items/gem.json", "{}");
+        put(&t.0, "assets/t/lang/en_us.json", r#"{"t.block.can":"Can","t.item.gem":"Gem","t.block.ghost":"G","t.gui.title":"x","item.t.gem":"Own"}"#);
+        assert_eq!(lang_aliases(&t.0, &["t".into()]), 1);
+        let l = read_json(&t.0.join("assets/t/lang/en_us.json")).unwrap();
+        assert_eq!(l["block.t.can"], "Can");
+        assert_eq!(l["item.t.gem"], "Own");
+        assert!(l.get("block.t.ghost").is_none() && l.get("gui.t.title").is_none());
     }
 }
