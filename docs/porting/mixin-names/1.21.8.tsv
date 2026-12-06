@@ -220,6 +220,8 @@ net/minecraft/server/MinecraftServer	storageSource	Lnet/minecraft/world/level/st
 net/minecraft/server/MinecraftServer	tickServer	(Ljava/util/function/BooleanSupplier;)V	net/minecraft/server/MinecraftServer	tickServer	same	
 net/minecraft/server/commands/LocateCommand	*		net/minecraft/server/commands/LocateCommand	*	same	
 net/minecraft/server/commands/LocateCommand	locateStructure	(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/commands/arguments/ResourceOrTagKeyArgument$Result;)I	net/minecraft/server/commands/LocateCommand	locateStructure	same	
+net/minecraft/server/level/ServerChunkCache	*		net/minecraft/server/level/ServerChunkCache	*	same	
+net/minecraft/server/level/ServerChunkCache	mainThread	Ljava/lang/Thread;	net/minecraft/server/level/ServerChunkCache	mainThread	same	
 net/minecraft/server/level/ServerLevel	*		net/minecraft/server/level/ServerLevel	*	same	
 net/minecraft/server/level/ServerLevel	<init>	(Lnet/minecraft/server/MinecraftServer;Ljava/util/concurrent/Executor;Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;Lnet/minecraft/world/level/storage/ServerLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/dimension/LevelStem;Lnet/minecraft/server/level/progress/ChunkProgressListener;ZJLjava/util/List;ZLnet/minecraft/world/RandomSequences;)V	net/minecraft/server/level/ServerLevel	<init>	same	
 net/minecraft/server/level/ServerPlayer	*		net/minecraft/server/level/ServerPlayer	*	same	

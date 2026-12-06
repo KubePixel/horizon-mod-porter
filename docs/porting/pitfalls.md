@@ -135,6 +135,13 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - A Mixin with an empty handler, or one that applies only when another mod is loaded (a Mixin plugin's condition), is listed as unmapped: read the handler before routing it.
     - The generated crate has no `log` dependency: add it before using `log::info!`.
     - `--translate` output could not be used for invtweaks, moreoverlays or Auroras: treat it as notes, not as code.
+    - An empty `assets/minecraft/` is left after the atlases are dropped; the kit's asset check then takes `minecraft` for the mod's own namespace and fails every vanilla parent model. Delete the empty folder.
+    - Models and textures at the root of the namespace (`models/x.json`, `textures/x.png`) and `items/` references of a mod with no atlas source were not rewritten (Trash Cans, Entangled): the items drew magenta. GUI textures in `textures/` rather than `textures/gui/` are not found by `sprite("<mod>:gui/..")`.
+    - SuperMartijn642 Core Lib mods carry lang keys as `<modid>.block.<name>`: add `block.<modid>.<name>` / `item.<modid>.<name>`.
+    - An enum's `state_properties` came out alphabetical with no `default_state` (Entangled would start `bound_invalid`): check the order and default against `registerDefaultState`.
+    - Menus registered through a library's container types (`BaseContainerType`) are not declared; abstract base containers of a library are.
+    - A library is generated as an ordinary mod crate: write the `standalone` default feature by hand (entry 55). Its verdict says "Nothing to port"; the real question, which of its calls the dependents make, is answered by grepping the dependents' imports.
+    - Mixins on NeoForge classes (capability internals) are listed as unmapped vanilla members; data component types declared only in Java are not listed (use `Hooks::component_types`); a block entity's saved data kept on its drop (`saveTileData`) is not listed (use `block_drops`).
 55. **Libraries.** The kit runs one mod. A ported library is a Cargo path dependency with default features off, so its own `#[horizon_mod]`
     entry point is not linked twice. A port that needs the library's assets carries copies of them. Record the library in `libraries.md`.
 56. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
@@ -191,6 +198,10 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - Long client replies are cut in the kit's output: assert on a short `data get` instead.
     - Adding a crate dependency makes the next build rebuild Horizon (about 150 s); run that build in the background, not under a 180 s tool limit.
     - A key or config scenario can pass without its setup ever running: assert a state only that path changes, or the pass proves nothing.
+    - `client.log` is not emptied between runs: a crash line from the previous run fails a passing one. Two games in one kit folder make `interact` open nothing.
+    - `verify --no-client` skips the `.server` scenarios too, without saying so.
+    - `data get block` says "not a block entity" for a mod block entity whose saved compound is empty: write a key at once if a scenario must inspect it.
+    - `horizon-ctl click-slot` on a mod screen panics the client (Horizon `inventory_slots.rs`, subtract overflow): click by GUI pixels until it is fixed.
 
 ## Reporting honestly
 

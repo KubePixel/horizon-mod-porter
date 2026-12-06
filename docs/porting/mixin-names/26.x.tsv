@@ -204,6 +204,8 @@ net/minecraft/server/MinecraftServer	storageSource		net/minecraft/server/Minecra
 net/minecraft/server/MinecraftServer	tickServer		net/minecraft/server/MinecraftServer	tickServer	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/commands/LocateCommand	*		net/minecraft/server/commands/LocateCommand	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/commands/LocateCommand	locateStructure		net/minecraft/server/commands/LocateCommand	locateStructure	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/server/level/ServerChunkCache	*		net/minecraft/server/level/ServerChunkCache	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/server/level/ServerChunkCache	mainThread		net/minecraft/server/level/ServerChunkCache	mainThread	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/level/ServerLevel	*		net/minecraft/server/level/ServerLevel	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/level/ServerLevel	<init>		net/minecraft/server/level/ServerLevel	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/level/ServerPlayer	*		net/minecraft/server/level/ServerPlayer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
