@@ -110,6 +110,10 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - Model overrides: not checked by the converter; look at items whose 1.21 model has `overrides`.
 53. **Access transformers.** Every line of `META-INF/accesstransformer*.cfg` is a row in PORTING.md's Mixins section, routed through the same table as the Mixins. Check by hand: a row is only as good as the table's entry; `no mapped hook` means look the member up.
 54. **Other declaration faults.**
+    - A block family drawn by a custom model loader becomes invisible `minecraft:air` declarations, with the loader's models and
+      per-item blockstates left behind. A `$` inner class can be declared as a menu.
+    - Recipes of types Horizon lacks (library wrappers such as `mcjtylib:copy_components`) are carried and silently dead: port or delete them.
+    - A dependency's carried assets (rftoolsbase's Patchouli pages) reach every dependent mod: delete them there too.
     - `shapes` come from model elements as one fixed box, not rotated by `facing` or changed by connections or `open`: a door's
       outline stood 90° off its model. Build per-state shapes from the Java's `VoxelShape` constants, or keep the template's shape.
     - Names built in `static {}` initialisers or nested switches are not read; the creative tab is alphabetical, not the Java's order.
@@ -140,6 +144,10 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - Truncate the log before an `@expect` that follows a run.
     - `@expect` sees only one sub-box of a large `fill` the kit split: keep boxes under 32,768 blocks.
 60. **Kit defaults.**
+    - The kit fails any client reply that contains "error", so a block state property named `error` breaks every client scenario.
+    - `server` and `client` run the last `build` and do not rebuild: run `build` after each change.
+    - A client `tp` above the stage drops the player: stand on a pillar for a view from above.
+    - The kit runs one mod: fill a dependency's machine with `data merge` instead of placing it.
     - A full hotbar from one client scenario makes the next fail: start each with `command clear`.
     - The server has `generate-structures=false`: set `@property generate-structures true` before `locate`.
     - `setblock` far from spawn needs `forceload add` first.
