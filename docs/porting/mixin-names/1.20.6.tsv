@@ -5,11 +5,32 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/world/item/crafting/CraftingInput	<init>	missing	class absent in V's mappings
 			net/minecraft/world/level/levelgen/feature/EndPlatformFeature	*	missing	class absent in V's mappings
 			net/minecraft/world/level/levelgen/feature/EndPlatformFeature	createEndPlatform	missing	class absent in V's mappings
+com/mojang/blaze3d/audio/Channel	*		com/mojang/blaze3d/audio/Channel	*	same	
+com/mojang/blaze3d/audio/Channel	pumpBuffers	(I)V	com/mojang/blaze3d/audio/Channel	pumpBuffers	same	
+com/mojang/blaze3d/platform/GlStateManager$BlendState	*		com/mojang/blaze3d/platform/GlStateManager$BlendState	*	same	
+com/mojang/blaze3d/platform/GlStateManager$BooleanState	*		com/mojang/blaze3d/platform/GlStateManager$BooleanState	*	same	
+com/mojang/blaze3d/platform/GlStateManager$BooleanState	enabled	Z	com/mojang/blaze3d/platform/GlStateManager$BooleanState	enabled	same	
+com/mojang/blaze3d/platform/GlStateManager$DepthState	*		com/mojang/blaze3d/platform/GlStateManager$DepthState	*	same	
 com/mojang/blaze3d/platform/NativeImage	*		com/mojang/blaze3d/platform/NativeImage	*	same	
 com/mojang/blaze3d/platform/NativeImage	pixels	J	com/mojang/blaze3d/platform/NativeImage	pixels	same	
 com/mojang/blaze3d/platform/Window	*		com/mojang/blaze3d/platform/Window	*	same	
 com/mojang/blaze3d/platform/Window	<init>	(Lcom/mojang/blaze3d/platform/WindowEventHandler;Lcom/mojang/blaze3d/platform/ScreenManager;Lcom/mojang/blaze3d/platform/DisplayData;Ljava/lang/String;Ljava/lang/String;)V	com/mojang/blaze3d/platform/Window	<init>	same	
 com/mojang/blaze3d/platform/Window	setMode	()V	com/mojang/blaze3d/platform/Window	setMode	same	
+com/mojang/blaze3d/systems/RenderSystem	*		com/mojang/blaze3d/systems/RenderSystem	*	same	
+com/mojang/blaze3d/systems/RenderSystem	shaderLightDirections		com/mojang/blaze3d/systems/RenderSystem	shaderLightDirections	same	
+com/mojang/blaze3d/vertex/BufferBuilder			com/mojang/blaze3d/vertex/BufferBuilder	addVertex	missing	`addVertex` absent in V's mappings
+com/mojang/blaze3d/vertex/BufferBuilder			com/mojang/blaze3d/vertex/BufferBuilder	elementsToFill	missing	`elementsToFill` absent in V's mappings
+com/mojang/blaze3d/vertex/BufferBuilder			com/mojang/blaze3d/vertex/BufferBuilder	offsetsByElement	missing	`offsetsByElement` absent in V's mappings
+com/mojang/blaze3d/vertex/BufferBuilder			com/mojang/blaze3d/vertex/BufferBuilder	vertexPointer	missing	`vertexPointer` absent in V's mappings
+com/mojang/blaze3d/vertex/BufferBuilder	*		com/mojang/blaze3d/vertex/BufferBuilder	*	same	
+com/mojang/blaze3d/vertex/BufferBuilder	building	Z	com/mojang/blaze3d/vertex/BufferBuilder	building	same	
+com/mojang/blaze3d/vertex/VertexBuffer	*		com/mojang/blaze3d/vertex/VertexBuffer	*	same	
+com/mojang/blaze3d/vertex/VertexBuffer	format	Lcom/mojang/blaze3d/vertex/VertexFormat;	com/mojang/blaze3d/vertex/VertexBuffer	format	same	
+com/mojang/blaze3d/vertex/VertexBuffer	indexCount	I	com/mojang/blaze3d/vertex/VertexBuffer	indexCount	same	
+com/mojang/blaze3d/vertex/VertexBuffer	indexType	Lcom/mojang/blaze3d/vertex/VertexFormat$IndexType;	com/mojang/blaze3d/vertex/VertexBuffer	indexType	same	
+com/mojang/blaze3d/vertex/VertexBuffer	mode	Lcom/mojang/blaze3d/vertex/VertexFormat$Mode;	com/mojang/blaze3d/vertex/VertexBuffer	mode	same	
+com/mojang/blaze3d/vertex/VertexBuffer	sequentialIndices	Lcom/mojang/blaze3d/systems/RenderSystem$AutoStorageIndexBuffer;	com/mojang/blaze3d/vertex/VertexBuffer	sequentialIndices	same	
+com/mojang/blaze3d/vertex/VertexBuffer	vertexBufferId	I	com/mojang/blaze3d/vertex/VertexBuffer	vertexBufferId	same	
 net/minecraft/Util	*		net/minecraft/Util	*	same	
 net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;)V	net/minecraft/Util	logAndPauseIfInIde	same	
 net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;Ljava/lang/Throwable;)V	net/minecraft/Util	logAndPauseIfInIde	same	
@@ -139,24 +160,50 @@ net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyBlock	(Lnet/minecraf
 net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyDelay	I	net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyDelay	same	
 net/minecraft/client/player/LocalPlayer	*		net/minecraft/client/player/LocalPlayer	*	same	
 net/minecraft/client/player/LocalPlayer	aiStep	()V	net/minecraft/client/player/LocalPlayer	aiStep	same	
+net/minecraft/client/renderer/FogRenderer$FogData	*		net/minecraft/client/renderer/FogRenderer$FogData	*	same	
+net/minecraft/client/renderer/FogRenderer$MobEffectFogFunction	*		net/minecraft/client/renderer/FogRenderer$MobEffectFogFunction	*	same	
 net/minecraft/client/renderer/GameRenderer	*		net/minecraft/client/renderer/GameRenderer	*	same	
+net/minecraft/client/renderer/GameRenderer	blurEffect	Lnet/minecraft/client/renderer/PostChain;	net/minecraft/client/renderer/GameRenderer	blurEffect	same	
+net/minecraft/client/renderer/GameRenderer	effectActive	Z	net/minecraft/client/renderer/GameRenderer	effectActive	same	
 net/minecraft/client/renderer/GameRenderer	getDepthFar	()F	net/minecraft/client/renderer/GameRenderer	getDepthFar	same	
 net/minecraft/client/renderer/GameRenderer	getNightVisionScale	(Lnet/minecraft/world/entity/LivingEntity;F)F	net/minecraft/client/renderer/GameRenderer	getNightVisionScale	same	
+net/minecraft/client/renderer/GameRenderer	getPositionTexColorShader	()Lnet/minecraft/client/renderer/ShaderInstance;	net/minecraft/client/renderer/GameRenderer	getPositionTexColorShader	same	
+net/minecraft/client/renderer/GameRenderer	getPositionTexShader	()Lnet/minecraft/client/renderer/ShaderInstance;	net/minecraft/client/renderer/GameRenderer	getPositionTexShader	same	
 net/minecraft/client/renderer/GameRenderer	loadEffect	(Lnet/minecraft/resources/ResourceLocation;)V	net/minecraft/client/renderer/GameRenderer	loadEffect	same	
 net/minecraft/client/renderer/GameRenderer	minecraft	Lnet/minecraft/client/Minecraft;	net/minecraft/client/renderer/GameRenderer	minecraft	same	
+net/minecraft/client/renderer/GameRenderer	pick	(F)V	net/minecraft/client/renderer/GameRenderer	pick	same	
+net/minecraft/client/renderer/GameRenderer	pick	(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;	net/minecraft/client/renderer/GameRenderer	pick	same	
+net/minecraft/client/renderer/GameRenderer	postEffect	Lnet/minecraft/client/renderer/PostChain;	net/minecraft/client/renderer/GameRenderer	postEffect	same	
 net/minecraft/client/renderer/GameRenderer	reloadShaders	(Lnet/minecraft/server/packs/resources/ResourceProvider;)V	net/minecraft/client/renderer/GameRenderer	reloadShaders	same	
 net/minecraft/client/renderer/GameRenderer	render	(FJZ)V	net/minecraft/client/renderer/GameRenderer	render	same	
 net/minecraft/client/renderer/GameRenderer	renderLevel	(FJ)V	net/minecraft/client/renderer/GameRenderer	renderLevel	same	
+net/minecraft/client/renderer/GameRenderer	resize	(II)V	net/minecraft/client/renderer/GameRenderer	resize	same	
+net/minecraft/client/renderer/GameRenderer	resourceManager	Lnet/minecraft/server/packs/resources/ResourceManager;	net/minecraft/client/renderer/GameRenderer	resourceManager	same	
 net/minecraft/client/renderer/ItemInHandRenderer	*		net/minecraft/client/renderer/ItemInHandRenderer	*	same	
+net/minecraft/client/renderer/ItemInHandRenderer	calculateMapTilt	(F)F	net/minecraft/client/renderer/ItemInHandRenderer	calculateMapTilt	same	
+net/minecraft/client/renderer/ItemInHandRenderer	mainHandItem	Lnet/minecraft/world/item/ItemStack;	net/minecraft/client/renderer/ItemInHandRenderer	mainHandItem	same	
+net/minecraft/client/renderer/ItemInHandRenderer	offHandItem	Lnet/minecraft/world/item/ItemStack;	net/minecraft/client/renderer/ItemInHandRenderer	offHandItem	same	
 net/minecraft/client/renderer/ItemInHandRenderer	renderArmWithItem	(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/ItemInHandRenderer	renderArmWithItem	same	
+net/minecraft/client/renderer/ItemInHandRenderer	renderMapHand	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/HumanoidArm;)V	net/minecraft/client/renderer/ItemInHandRenderer	renderMapHand	same	
 net/minecraft/client/renderer/ItemInHandRenderer	renderPlayerArm	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IFFLnet/minecraft/world/entity/HumanoidArm;)V	net/minecraft/client/renderer/ItemInHandRenderer	renderPlayerArm	same	
+net/minecraft/client/renderer/ItemInHandRenderer$HandRenderSelection	*		net/minecraft/client/renderer/ItemInHandRenderer$HandRenderSelection	*	same	
 net/minecraft/client/renderer/LevelRenderer	*		net/minecraft/client/renderer/LevelRenderer	*	same	
+net/minecraft/client/renderer/LevelRenderer	allChanged	()V	net/minecraft/client/renderer/LevelRenderer	allChanged	same	
+net/minecraft/client/renderer/LevelRenderer	capturedFrustum	Lnet/minecraft/client/renderer/culling/Frustum;	net/minecraft/client/renderer/LevelRenderer	capturedFrustum	same	
+net/minecraft/client/renderer/LevelRenderer	cullingFrustum	Lnet/minecraft/client/renderer/culling/Frustum;	net/minecraft/client/renderer/LevelRenderer	cullingFrustum	same	
+net/minecraft/client/renderer/LevelRenderer	darkBuffer	Lcom/mojang/blaze3d/vertex/VertexBuffer;	net/minecraft/client/renderer/LevelRenderer	darkBuffer	same	
+net/minecraft/client/renderer/LevelRenderer	doesMobEffectBlockSky	(Lnet/minecraft/client/Camera;)Z	net/minecraft/client/renderer/LevelRenderer	doesMobEffectBlockSky	same	
 net/minecraft/client/renderer/LevelRenderer	level	Lnet/minecraft/client/multiplayer/ClientLevel;	net/minecraft/client/renderer/LevelRenderer	level	same	
 net/minecraft/client/renderer/LevelRenderer	minecraft	Lnet/minecraft/client/Minecraft;	net/minecraft/client/renderer/LevelRenderer	minecraft	same	
 net/minecraft/client/renderer/LevelRenderer	renderBuffers	Lnet/minecraft/client/renderer/RenderBuffers;	net/minecraft/client/renderer/LevelRenderer	renderBuffers	same	
+net/minecraft/client/renderer/LevelRenderer	renderClouds	(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;FDDD)V	net/minecraft/client/renderer/LevelRenderer	renderClouds	same	
+net/minecraft/client/renderer/LevelRenderer	renderHitOutline	(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/world/entity/Entity;DDDLnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V	net/minecraft/client/renderer/LevelRenderer	renderHitOutline	same	
 net/minecraft/client/renderer/LevelRenderer	renderLevel	(FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;)V	net/minecraft/client/renderer/LevelRenderer	renderLevel	same	
 net/minecraft/client/renderer/LevelRenderer	renderShape	(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/world/phys/shapes/VoxelShape;DDDFFFF)V	net/minecraft/client/renderer/LevelRenderer	renderShape	same	
 net/minecraft/client/renderer/LevelRenderer	renderSky	(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V	net/minecraft/client/renderer/LevelRenderer	renderSky	same	
+net/minecraft/client/renderer/LevelRenderer	skyBuffer	Lcom/mojang/blaze3d/vertex/VertexBuffer;	net/minecraft/client/renderer/LevelRenderer	skyBuffer	same	
+net/minecraft/client/renderer/LevelRenderer	ticks	I	net/minecraft/client/renderer/LevelRenderer	ticks	same	
+net/minecraft/client/renderer/LevelRenderer	viewArea	Lnet/minecraft/client/renderer/ViewArea;	net/minecraft/client/renderer/LevelRenderer	viewArea	same	
 net/minecraft/client/renderer/LevelRenderer	visibleSections	Lit/unimi/dsi/fastutil/objects/ObjectArrayList;	net/minecraft/client/renderer/LevelRenderer	visibleSections	same	
 net/minecraft/client/renderer/MultiBufferSource$BufferSource			net/minecraft/client/renderer/MultiBufferSource$BufferSource	sharedBuffer	missing	`sharedBuffer` absent in V's mappings
 net/minecraft/client/renderer/MultiBufferSource$BufferSource	*		net/minecraft/client/renderer/MultiBufferSource$BufferSource	*	same	
@@ -164,9 +211,37 @@ net/minecraft/client/renderer/MultiBufferSource$BufferSource	fixedBuffers	Ljava/
 net/minecraft/client/renderer/PostChain	*		net/minecraft/client/renderer/PostChain	*	same	
 net/minecraft/client/renderer/PostChain	passes	Ljava/util/List;	net/minecraft/client/renderer/PostChain	passes	same	
 net/minecraft/client/renderer/RenderStateShard	*		net/minecraft/client/renderer/RenderStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard	BLOCK_SHEET	Lnet/minecraft/client/renderer/RenderStateShard$TextureStateShard;	net/minecraft/client/renderer/RenderStateShard	BLOCK_SHEET	same	
+net/minecraft/client/renderer/RenderStateShard	BLOCK_SHEET_MIPPED	Lnet/minecraft/client/renderer/RenderStateShard$TextureStateShard;	net/minecraft/client/renderer/RenderStateShard	BLOCK_SHEET_MIPPED	same	
+net/minecraft/client/renderer/RenderStateShard	COLOR_DEPTH_WRITE	Lnet/minecraft/client/renderer/RenderStateShard$WriteMaskStateShard;	net/minecraft/client/renderer/RenderStateShard	COLOR_DEPTH_WRITE	same	
+net/minecraft/client/renderer/RenderStateShard	CULL	Lnet/minecraft/client/renderer/RenderStateShard$CullStateShard;	net/minecraft/client/renderer/RenderStateShard	CULL	same	
+net/minecraft/client/renderer/RenderStateShard	ITEM_ENTITY_TARGET	Lnet/minecraft/client/renderer/RenderStateShard$OutputStateShard;	net/minecraft/client/renderer/RenderStateShard	ITEM_ENTITY_TARGET	same	
+net/minecraft/client/renderer/RenderStateShard	LIGHTMAP	Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;	net/minecraft/client/renderer/RenderStateShard	LIGHTMAP	same	
+net/minecraft/client/renderer/RenderStateShard	NO_CULL	Lnet/minecraft/client/renderer/RenderStateShard$CullStateShard;	net/minecraft/client/renderer/RenderStateShard	NO_CULL	same	
+net/minecraft/client/renderer/RenderStateShard	NO_DEPTH_TEST	Lnet/minecraft/client/renderer/RenderStateShard$DepthTestStateShard;	net/minecraft/client/renderer/RenderStateShard	NO_DEPTH_TEST	same	
+net/minecraft/client/renderer/RenderStateShard	NO_LIGHTMAP	Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;	net/minecraft/client/renderer/RenderStateShard	NO_LIGHTMAP	same	
+net/minecraft/client/renderer/RenderStateShard	NO_OVERLAY	Lnet/minecraft/client/renderer/RenderStateShard$OverlayStateShard;	net/minecraft/client/renderer/RenderStateShard	NO_OVERLAY	same	
+net/minecraft/client/renderer/RenderStateShard	NO_TRANSPARENCY	Lnet/minecraft/client/renderer/RenderStateShard$TransparencyStateShard;	net/minecraft/client/renderer/RenderStateShard	NO_TRANSPARENCY	same	
+net/minecraft/client/renderer/RenderStateShard	OUTLINE_TARGET	Lnet/minecraft/client/renderer/RenderStateShard$OutputStateShard;	net/minecraft/client/renderer/RenderStateShard	OUTLINE_TARGET	same	
+net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_END_GATEWAY_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_END_GATEWAY_SHADER	same	
+net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_ENERGY_SWIRL_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_ENERGY_SWIRL_SHADER	same	
+net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_LINES_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_LINES_SHADER	same	
+net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_SOLID_SHADER	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_SOLID_SHADER	same	
+net/minecraft/client/renderer/RenderStateShard	TRANSLUCENT_TRANSPARENCY	Lnet/minecraft/client/renderer/RenderStateShard$TransparencyStateShard;	net/minecraft/client/renderer/RenderStateShard	TRANSLUCENT_TRANSPARENCY	same	
+net/minecraft/client/renderer/RenderStateShard	VIEW_OFFSET_Z_LAYERING	Lnet/minecraft/client/renderer/RenderStateShard$LayeringStateShard;	net/minecraft/client/renderer/RenderStateShard	VIEW_OFFSET_Z_LAYERING	same	
 net/minecraft/client/renderer/RenderStateShard	name	Ljava/lang/String;	net/minecraft/client/renderer/RenderStateShard	name	same	
+net/minecraft/client/renderer/RenderStateShard	setupState	Ljava/lang/Runnable;	net/minecraft/client/renderer/RenderStateShard	setupState	same	
+net/minecraft/client/renderer/RenderStateShard$DepthTestStateShard	*		net/minecraft/client/renderer/RenderStateShard$DepthTestStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard$MultiTextureStateShard	*		net/minecraft/client/renderer/RenderStateShard$MultiTextureStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard$OverlayStateShard	*		net/minecraft/client/renderer/RenderStateShard$OverlayStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	*		net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	shader	Ljava/util/Optional;	net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	shader	same	
 net/minecraft/client/renderer/RenderStateShard$TextureStateShard	*		net/minecraft/client/renderer/RenderStateShard$TextureStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard$TextureStateShard	blur	Z	net/minecraft/client/renderer/RenderStateShard$TextureStateShard	blur	same	
+net/minecraft/client/renderer/RenderStateShard$TextureStateShard	mipmap	Z	net/minecraft/client/renderer/RenderStateShard$TextureStateShard	mipmap	same	
 net/minecraft/client/renderer/RenderStateShard$TextureStateShard	texture	Ljava/util/Optional;	net/minecraft/client/renderer/RenderStateShard$TextureStateShard	texture	same	
+net/minecraft/client/renderer/RenderStateShard$TransparencyStateShard	*		net/minecraft/client/renderer/RenderStateShard$TransparencyStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard$WriteMaskStateShard	*		net/minecraft/client/renderer/RenderStateShard$WriteMaskStateShard	*	same	
 net/minecraft/client/renderer/RenderType			net/minecraft/client/renderer/RenderType	sortOnUpload	missing	`sortOnUpload` absent in V's mappings
 net/minecraft/client/renderer/RenderType	*		net/minecraft/client/renderer/RenderType	*	same	
 net/minecraft/client/renderer/RenderType	create	(Ljava/lang/String;Lcom/mojang/blaze3d/vertex/VertexFormat;Lcom/mojang/blaze3d/vertex/VertexFormat$Mode;ILnet/minecraft/client/renderer/RenderType$CompositeState;)Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;	net/minecraft/client/renderer/RenderType	create	same	
@@ -176,22 +251,53 @@ net/minecraft/client/renderer/RenderType$CompositeRenderType	*		net/minecraft/cl
 net/minecraft/client/renderer/RenderType$CompositeRenderType	state	()Lnet/minecraft/client/renderer/RenderType$CompositeState;	net/minecraft/client/renderer/RenderType$CompositeRenderType	state	same	
 net/minecraft/client/renderer/RenderType$CompositeRenderType	state	Lnet/minecraft/client/renderer/RenderType$CompositeState;	net/minecraft/client/renderer/RenderType$CompositeRenderType	state	same	
 net/minecraft/client/renderer/RenderType$CompositeState	*		net/minecraft/client/renderer/RenderType$CompositeState	*	same	
+net/minecraft/client/renderer/RenderType$CompositeState	cullState	Lnet/minecraft/client/renderer/RenderStateShard$CullStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	cullState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	depthTestState	Lnet/minecraft/client/renderer/RenderStateShard$DepthTestStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	depthTestState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	layeringState	Lnet/minecraft/client/renderer/RenderStateShard$LayeringStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	layeringState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	lightmapState	Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	lightmapState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	lineState	Lnet/minecraft/client/renderer/RenderStateShard$LineStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	lineState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	outputState	Lnet/minecraft/client/renderer/RenderStateShard$OutputStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	outputState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	overlayState	Lnet/minecraft/client/renderer/RenderStateShard$OverlayStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	overlayState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	shaderState	Lnet/minecraft/client/renderer/RenderStateShard$ShaderStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	shaderState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	states	Lcom/google/common/collect/ImmutableList;	net/minecraft/client/renderer/RenderType$CompositeState	states	same	
 net/minecraft/client/renderer/RenderType$CompositeState	textureState	Lnet/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	textureState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	texturingState	Lnet/minecraft/client/renderer/RenderStateShard$TexturingStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	texturingState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	transparencyState	Lnet/minecraft/client/renderer/RenderStateShard$TransparencyStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	transparencyState	same	
+net/minecraft/client/renderer/RenderType$CompositeState	writeMaskState	Lnet/minecraft/client/renderer/RenderStateShard$WriteMaskStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	writeMaskState	same	
+net/minecraft/client/renderer/Sheets	*		net/minecraft/client/renderer/Sheets	*	same	
+net/minecraft/client/renderer/Sheets	createSignMaterial	(Lnet/minecraft/world/level/block/state/properties/WoodType;)Lnet/minecraft/client/resources/model/Material;	net/minecraft/client/renderer/Sheets	createSignMaterial	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	*		net/minecraft/client/renderer/block/BlockRenderDispatcher	*	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	blockModelShaper	Lnet/minecraft/client/renderer/block/BlockModelShaper;	net/minecraft/client/renderer/block/BlockRenderDispatcher	blockModelShaper	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	liquidBlockRenderer	Lnet/minecraft/client/renderer/block/LiquidBlockRenderer;	net/minecraft/client/renderer/block/BlockRenderDispatcher	liquidBlockRenderer	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	modelRenderer	Lnet/minecraft/client/renderer/block/ModelBlockRenderer;	net/minecraft/client/renderer/block/BlockRenderDispatcher	modelRenderer	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	random	Lnet/minecraft/util/RandomSource;	net/minecraft/client/renderer/block/BlockRenderDispatcher	random	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	renderBreakingTexture	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockAndTintGetter;Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;)V	net/minecraft/client/renderer/block/BlockRenderDispatcher	renderBreakingTexture	same	
 net/minecraft/client/renderer/block/LiquidBlockRenderer	*		net/minecraft/client/renderer/block/LiquidBlockRenderer	*	same	
 net/minecraft/client/renderer/block/LiquidBlockRenderer	isFaceOccludedByState	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/Direction;FLnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z	net/minecraft/client/renderer/block/LiquidBlockRenderer	isFaceOccludedByState	same	
 net/minecraft/client/renderer/block/ModelBlockRenderer	*		net/minecraft/client/renderer/block/ModelBlockRenderer	*	same	
 net/minecraft/client/renderer/block/ModelBlockRenderer	putQuadData	(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/client/renderer/block/model/BakedQuad;FFFFIIIII)V	net/minecraft/client/renderer/block/ModelBlockRenderer	putQuadData	same	
+net/minecraft/client/renderer/block/model/BakedQuad	*		net/minecraft/client/renderer/block/model/BakedQuad	*	same	
+net/minecraft/client/renderer/block/model/BakedQuad	tintIndex	I	net/minecraft/client/renderer/block/model/BakedQuad	tintIndex	same	
+net/minecraft/client/renderer/block/model/BlockModel	*		net/minecraft/client/renderer/block/model/BlockModel	*	same	
+net/minecraft/client/renderer/block/model/BlockModel	GSON	Lcom/google/gson/Gson;	net/minecraft/client/renderer/block/model/BlockModel	GSON	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*		net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register	(Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/client/renderer/blockentity/BlockEntityRendererProvider;)V	net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register	same	
 net/minecraft/client/renderer/blockentity/SignRenderer	*		net/minecraft/client/renderer/blockentity/SignRenderer	*	same	
 net/minecraft/client/renderer/blockentity/SignRenderer	renderSignText	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/SignText;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IIIZ)V	net/minecraft/client/renderer/blockentity/SignRenderer	renderSignText	same	
+net/minecraft/client/renderer/blockentity/SignRenderer	translateSignText	(Lcom/mojang/blaze3d/vertex/PoseStack;ZLnet/minecraft/world/phys/Vec3;)V	net/minecraft/client/renderer/blockentity/SignRenderer	translateSignText	same	
+net/minecraft/client/renderer/blockentity/SkullBlockRenderer	*		net/minecraft/client/renderer/blockentity/SkullBlockRenderer	*	same	
+net/minecraft/client/renderer/blockentity/SkullBlockRenderer	getRenderType	(Lnet/minecraft/world/level/block/SkullBlock$Type;Lnet/minecraft/world/item/component/ResolvableProfile;)Lnet/minecraft/client/renderer/RenderType;	net/minecraft/client/renderer/blockentity/SkullBlockRenderer	getRenderType	same	
 net/minecraft/client/renderer/debug/DebugRenderer	*		net/minecraft/client/renderer/debug/DebugRenderer	*	same	
 net/minecraft/client/renderer/debug/DebugRenderer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;DDD)V	net/minecraft/client/renderer/debug/DebugRenderer	render	same	
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	*		net/minecraft/client/renderer/entity/EntityRenderDispatcher	*	same	
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	render	(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/EntityRenderDispatcher	render	same	
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderFlame	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/Entity;Lorg/joml/Quaternionf;)V	net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderFlame	same	
+net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderShadow	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/Entity;FFLnet/minecraft/world/level/LevelReader;F)V	net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderShadow	same	
+net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderers	Ljava/util/Map;	net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderers	same	
 net/minecraft/client/renderer/entity/ItemRenderer	*		net/minecraft/client/renderer/entity/ItemRenderer	*	same	
+net/minecraft/client/renderer/entity/ItemRenderer	blockEntityRenderer	Lnet/minecraft/client/renderer/BlockEntityWithoutLevelRenderer;	net/minecraft/client/renderer/entity/ItemRenderer	blockEntityRenderer	same	
 net/minecraft/client/renderer/entity/ItemRenderer	render	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IILnet/minecraft/client/resources/model/BakedModel;)V	net/minecraft/client/renderer/entity/ItemRenderer	render	same	
+net/minecraft/client/renderer/entity/ItemRenderer	renderModelLists	(Lnet/minecraft/client/resources/model/BakedModel;Lnet/minecraft/world/item/ItemStack;IILcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;)V	net/minecraft/client/renderer/entity/ItemRenderer	renderModelLists	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	*		net/minecraft/client/renderer/entity/LivingEntityRenderer	*	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	Ljava/util/List;	net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	render	(Lnet/minecraft/world/entity/Entity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/LivingEntityRenderer	render	same	
@@ -200,18 +306,37 @@ net/minecraft/client/renderer/entity/layers/CapeLayer	*		net/minecraft/client/re
 net/minecraft/client/renderer/entity/layers/CapeLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V	net/minecraft/client/renderer/entity/layers/CapeLayer	render	same	
 net/minecraft/client/renderer/entity/layers/CapeLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V	net/minecraft/client/renderer/entity/layers/CapeLayer	render	same	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	*		net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	*	same	
+net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	same	
+net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	same	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderArmorPiece	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderArmorPiece	same	
+net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderTrim	(Lnet/minecraft/core/Holder;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/item/armortrim/ArmorTrim;Lnet/minecraft/client/model/HumanoidModel;Z)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderTrim	same	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	setPartVisibility	(Lnet/minecraft/client/model/HumanoidModel;Lnet/minecraft/world/entity/EquipmentSlot;)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	setPartVisibility	same	
 net/minecraft/client/renderer/entity/layers/ItemInHandLayer	*		net/minecraft/client/renderer/entity/layers/ItemInHandLayer	*	same	
 net/minecraft/client/renderer/entity/layers/ItemInHandLayer	renderArmWithItem	(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/layers/ItemInHandLayer	renderArmWithItem	same	
 net/minecraft/client/renderer/entity/player/PlayerRenderer	*		net/minecraft/client/renderer/entity/player/PlayerRenderer	*	same	
+net/minecraft/client/renderer/entity/player/PlayerRenderer	renderHand	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V	net/minecraft/client/renderer/entity/player/PlayerRenderer	renderHand	same	
 net/minecraft/client/renderer/entity/player/PlayerRenderer	setModelProperties	(Lnet/minecraft/client/player/AbstractClientPlayer;)V	net/minecraft/client/renderer/entity/player/PlayerRenderer	setModelProperties	same	
+net/minecraft/client/renderer/item/ItemProperties	*		net/minecraft/client/renderer/item/ItemProperties	*	same	
+net/minecraft/client/renderer/item/ItemProperties	register	(Lnet/minecraft/world/item/Item;Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/renderer/item/ClampedItemPropertyFunction;)V	net/minecraft/client/renderer/item/ItemProperties	register	same	
 net/minecraft/client/renderer/texture/SpriteContents	*		net/minecraft/client/renderer/texture/SpriteContents	*	same	
 net/minecraft/client/renderer/texture/SpriteContents	animatedTexture	Lnet/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture;	net/minecraft/client/renderer/texture/SpriteContents	animatedTexture	same	
 net/minecraft/client/renderer/texture/SpriteContents	originalImage	Lcom/mojang/blaze3d/platform/NativeImage;	net/minecraft/client/renderer/texture/SpriteContents	originalImage	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	*		net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	*	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	frameRowSize	I	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	frameRowSize	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	frames	Ljava/util/List;	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	frames	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	interpolateFrames	Z	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	interpolateFrames	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	uploadFrame	(III)V	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	uploadFrame	same	
+net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	*		net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	*	same	
+net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	index	I	net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	index	same	
+net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	time	I	net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	time	same	
+net/minecraft/client/renderer/texture/SpriteContents$Ticker	*		net/minecraft/client/renderer/texture/SpriteContents$Ticker	*	same	
+net/minecraft/client/renderer/texture/Stitcher$Holder	*		net/minecraft/client/renderer/texture/Stitcher$Holder	*	same	
 net/minecraft/client/renderer/texture/TextureAtlas	*		net/minecraft/client/renderer/texture/TextureAtlas	*	same	
 net/minecraft/client/renderer/texture/TextureAtlas	getHeight	()I	net/minecraft/client/renderer/texture/TextureAtlas	getHeight	same	
 net/minecraft/client/renderer/texture/TextureAtlas	getWidth	()I	net/minecraft/client/renderer/texture/TextureAtlas	getWidth	same	
+net/minecraft/client/renderer/texture/TextureAtlas	sprites	Ljava/util/List;	net/minecraft/client/renderer/texture/TextureAtlas	sprites	same	
+net/minecraft/client/renderer/texture/TextureAtlas	texturesByName	Ljava/util/Map;	net/minecraft/client/renderer/texture/TextureAtlas	texturesByName	same	
+net/minecraft/client/renderer/texture/TextureAtlas	upload	(Lnet/minecraft/client/renderer/texture/SpriteLoader$Preparations;)V	net/minecraft/client/renderer/texture/TextureAtlas	upload	same	
 net/minecraft/client/resources/language/ClientLanguage	*		net/minecraft/client/resources/language/ClientLanguage	*	same	
 net/minecraft/client/resources/language/ClientLanguage	storage	Ljava/util/Map;	net/minecraft/client/resources/language/ClientLanguage	storage	same	
 net/minecraft/client/resources/model/ModelBakery	*		net/minecraft/client/resources/model/ModelBakery	*	same	

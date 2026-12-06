@@ -1,4 +1,15 @@
 v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
+			com/mojang/blaze3d/platform/GlStateManager$BlendState	*	missing	class absent in V's mappings
+			com/mojang/blaze3d/platform/GlStateManager$BooleanState	*	missing	class absent in V's mappings
+			com/mojang/blaze3d/platform/GlStateManager$BooleanState	enabled	missing	class absent in V's mappings
+			com/mojang/blaze3d/platform/GlStateManager$DepthState	*	missing	class absent in V's mappings
+			com/mojang/blaze3d/vertex/VertexBuffer	*	missing	class absent in V's mappings
+			com/mojang/blaze3d/vertex/VertexBuffer	format	missing	class absent in V's mappings
+			com/mojang/blaze3d/vertex/VertexBuffer	indexCount	missing	class absent in V's mappings
+			com/mojang/blaze3d/vertex/VertexBuffer	indexType	missing	class absent in V's mappings
+			com/mojang/blaze3d/vertex/VertexBuffer	mode	missing	class absent in V's mappings
+			com/mojang/blaze3d/vertex/VertexBuffer	sequentialIndices	missing	class absent in V's mappings
+			com/mojang/blaze3d/vertex/VertexBuffer	vertexBufferId	missing	class absent in V's mappings
 			net/minecraft/client/model/AgeableListModel	*	missing	class absent in V's mappings
 			net/minecraft/client/model/AgeableListModel	babyBodyScale	missing	class absent in V's mappings
 			net/minecraft/client/model/AgeableListModel	babyHeadScale	missing	class absent in V's mappings
@@ -6,14 +17,34 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/model/AgeableListModel	babyZHeadOffset	missing	class absent in V's mappings
 			net/minecraft/client/model/AgeableListModel	bodyYOffset	missing	class absent in V's mappings
 			net/minecraft/client/model/AgeableListModel	scaleHead	missing	class absent in V's mappings
+			net/minecraft/client/renderer/FogRenderer$FogData	*	missing	class absent in V's mappings
+			net/minecraft/client/renderer/FogRenderer$MobEffectFogFunction	*	missing	class absent in V's mappings
+			net/minecraft/client/renderer/RenderStateShard$DepthTestStateShard	*	missing	class absent in V's mappings
+			net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	*	missing	class absent in V's mappings
+			net/minecraft/client/renderer/RenderStateShard$ShaderStateShard	shader	missing	class absent in V's mappings
+			net/minecraft/client/renderer/RenderStateShard$TransparencyStateShard	*	missing	class absent in V's mappings
+			net/minecraft/client/renderer/RenderStateShard$WriteMaskStateShard	*	missing	class absent in V's mappings
+			net/minecraft/client/renderer/item/ItemProperties	*	missing	class absent in V's mappings
+			net/minecraft/client/renderer/item/ItemProperties	register	missing	class absent in V's mappings
 			net/minecraft/world/item/crafting/Ingredient$Value	*	missing	class absent in V's mappings
 			net/minecraft/world/level/block/entity/BlockEntity$ComponentHelper	*	missing	class absent in V's mappings
 			net/minecraft/world/level/block/entity/BlockEntity$DataComponentInput	*	missing	class absent in V's mappings
+com/mojang/blaze3d/audio/Channel	*		com/mojang/blaze3d/audio/Channel	*	same	
+com/mojang/blaze3d/audio/Channel	pumpBuffers	(I)V	com/mojang/blaze3d/audio/Channel	pumpBuffers	same	
 com/mojang/blaze3d/platform/NativeImage	*		com/mojang/blaze3d/platform/NativeImage	*	same	
 com/mojang/blaze3d/platform/NativeImage	pixels	J	com/mojang/blaze3d/platform/NativeImage	pixels	same	
 com/mojang/blaze3d/platform/Window	*		com/mojang/blaze3d/platform/Window	*	same	
 com/mojang/blaze3d/platform/Window	<init>	(Lcom/mojang/blaze3d/platform/WindowEventHandler;Lcom/mojang/blaze3d/platform/ScreenManager;Lcom/mojang/blaze3d/platform/DisplayData;Ljava/lang/String;Ljava/lang/String;)V	com/mojang/blaze3d/platform/Window	<init>	same	
 com/mojang/blaze3d/platform/Window	setMode	()V	com/mojang/blaze3d/platform/Window	setMode	same	
+com/mojang/blaze3d/systems/RenderSystem	*		com/mojang/blaze3d/systems/RenderSystem	*	same	
+com/mojang/blaze3d/systems/RenderSystem	shaderLightDirections		com/mojang/blaze3d/systems/RenderSystem	shaderLightDirections	same	
+com/mojang/blaze3d/vertex/BufferBuilder	*		com/mojang/blaze3d/vertex/BufferBuilder	*	same	
+com/mojang/blaze3d/vertex/BufferBuilder	addVertex	(FFF)Lcom/mojang/blaze3d/vertex/VertexConsumer;	com/mojang/blaze3d/vertex/BufferBuilder	addVertex	same	
+com/mojang/blaze3d/vertex/BufferBuilder	addVertex	(FFFIFFIIFFF)V	com/mojang/blaze3d/vertex/BufferBuilder	addVertex	same	
+com/mojang/blaze3d/vertex/BufferBuilder	building	Z	com/mojang/blaze3d/vertex/BufferBuilder	building	same	
+com/mojang/blaze3d/vertex/BufferBuilder	elementsToFill	I	com/mojang/blaze3d/vertex/BufferBuilder	elementsToFill	same	
+com/mojang/blaze3d/vertex/BufferBuilder	offsetsByElement	[I	com/mojang/blaze3d/vertex/BufferBuilder	offsetsByElement	same	
+com/mojang/blaze3d/vertex/BufferBuilder	vertexPointer	J	com/mojang/blaze3d/vertex/BufferBuilder	vertexPointer	same	
 net/minecraft/Util	*		net/minecraft/Util	*	same	
 net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;)V	net/minecraft/Util	logAndPauseIfInIde	same	
 net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;Ljava/lang/Throwable;)V	net/minecraft/Util	logAndPauseIfInIde	same	
@@ -133,33 +164,80 @@ net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyBlock	(Lnet/minecraf
 net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyDelay	I	net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyDelay	same	
 net/minecraft/client/player/LocalPlayer	*		net/minecraft/client/player/LocalPlayer	*	same	
 net/minecraft/client/player/LocalPlayer	aiStep	()V	net/minecraft/client/player/LocalPlayer	aiStep	same	
+net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	blurEffect	missing	`blurEffect` absent in V's mappings
+net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	getPositionTexColorShader	missing	`getPositionTexColorShader` absent in V's mappings
+net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	getPositionTexShader	missing	`getPositionTexShader` absent in V's mappings
 net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	loadEffect	missing	`loadEffect` absent in V's mappings
+net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	postEffect	missing	`postEffect` absent in V's mappings
 net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	reloadShaders	missing	`reloadShaders` absent in V's mappings
+net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	resourceManager	missing	`resourceManager` absent in V's mappings
 net/minecraft/client/renderer/GameRenderer	*		net/minecraft/client/renderer/GameRenderer	*	same	
+net/minecraft/client/renderer/GameRenderer	effectActive	Z	net/minecraft/client/renderer/GameRenderer	effectActive	same	
 net/minecraft/client/renderer/GameRenderer	getDepthFar	()F	net/minecraft/client/renderer/GameRenderer	getDepthFar	same	
 net/minecraft/client/renderer/GameRenderer	getNightVisionScale	(Lnet/minecraft/world/entity/LivingEntity;F)F	net/minecraft/client/renderer/GameRenderer	getNightVisionScale	same	
 net/minecraft/client/renderer/GameRenderer	minecraft	Lnet/minecraft/client/Minecraft;	net/minecraft/client/renderer/GameRenderer	minecraft	same	
+net/minecraft/client/renderer/GameRenderer	pick	(F)V	net/minecraft/client/renderer/GameRenderer	pick	same	
+net/minecraft/client/renderer/GameRenderer	pick	(Lnet/minecraft/world/entity/Entity;DDF)Lnet/minecraft/world/phys/HitResult;	net/minecraft/client/renderer/GameRenderer	pick	same	
 net/minecraft/client/renderer/GameRenderer	render	(Lnet/minecraft/client/DeltaTracker;Z)V	net/minecraft/client/renderer/GameRenderer	render	same	
 net/minecraft/client/renderer/GameRenderer	renderLevel	(Lnet/minecraft/client/DeltaTracker;)V	net/minecraft/client/renderer/GameRenderer	renderLevel	same	
+net/minecraft/client/renderer/GameRenderer	resize	(II)V	net/minecraft/client/renderer/GameRenderer	resize	same	
 net/minecraft/client/renderer/ItemInHandRenderer	*		net/minecraft/client/renderer/ItemInHandRenderer	*	same	
+net/minecraft/client/renderer/ItemInHandRenderer	calculateMapTilt	(F)F	net/minecraft/client/renderer/ItemInHandRenderer	calculateMapTilt	same	
+net/minecraft/client/renderer/ItemInHandRenderer	mainHandItem	Lnet/minecraft/world/item/ItemStack;	net/minecraft/client/renderer/ItemInHandRenderer	mainHandItem	same	
+net/minecraft/client/renderer/ItemInHandRenderer	offHandItem	Lnet/minecraft/world/item/ItemStack;	net/minecraft/client/renderer/ItemInHandRenderer	offHandItem	same	
 net/minecraft/client/renderer/ItemInHandRenderer	renderArmWithItem	(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/ItemInHandRenderer	renderArmWithItem	same	
+net/minecraft/client/renderer/ItemInHandRenderer	renderMapHand	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/HumanoidArm;)V	net/minecraft/client/renderer/ItemInHandRenderer	renderMapHand	same	
 net/minecraft/client/renderer/ItemInHandRenderer	renderPlayerArm	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IFFLnet/minecraft/world/entity/HumanoidArm;)V	net/minecraft/client/renderer/ItemInHandRenderer	renderPlayerArm	same	
+net/minecraft/client/renderer/ItemInHandRenderer$HandRenderSelection	*		net/minecraft/client/renderer/ItemInHandRenderer$HandRenderSelection	*	same	
+net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	darkBuffer	missing	`darkBuffer` absent in V's mappings
+net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	renderClouds	missing	`renderClouds` absent in V's mappings
 net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	renderShape	missing	`renderShape` absent in V's mappings
 net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	renderSky	missing	`renderSky` absent in V's mappings
+net/minecraft/client/renderer/LevelRenderer			net/minecraft/client/renderer/LevelRenderer	skyBuffer	missing	`skyBuffer` absent in V's mappings
 net/minecraft/client/renderer/LevelRenderer	*		net/minecraft/client/renderer/LevelRenderer	*	same	
+net/minecraft/client/renderer/LevelRenderer	allChanged	()V	net/minecraft/client/renderer/LevelRenderer	allChanged	same	
+net/minecraft/client/renderer/LevelRenderer	capturedFrustum	Lnet/minecraft/client/renderer/culling/Frustum;	net/minecraft/client/renderer/LevelRenderer	capturedFrustum	same	
+net/minecraft/client/renderer/LevelRenderer	cullingFrustum	Lnet/minecraft/client/renderer/culling/Frustum;	net/minecraft/client/renderer/LevelRenderer	cullingFrustum	same	
+net/minecraft/client/renderer/LevelRenderer	doesMobEffectBlockSky	(Lnet/minecraft/client/Camera;)Z	net/minecraft/client/renderer/LevelRenderer	doesMobEffectBlockSky	same	
 net/minecraft/client/renderer/LevelRenderer	level	Lnet/minecraft/client/multiplayer/ClientLevel;	net/minecraft/client/renderer/LevelRenderer	level	same	
 net/minecraft/client/renderer/LevelRenderer	minecraft	Lnet/minecraft/client/Minecraft;	net/minecraft/client/renderer/LevelRenderer	minecraft	same	
 net/minecraft/client/renderer/LevelRenderer	renderBuffers	Lnet/minecraft/client/renderer/RenderBuffers;	net/minecraft/client/renderer/LevelRenderer	renderBuffers	same	
+net/minecraft/client/renderer/LevelRenderer	renderHitOutline	(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/world/entity/Entity;DDDLnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)V	net/minecraft/client/renderer/LevelRenderer	renderHitOutline	same	
 net/minecraft/client/renderer/LevelRenderer	renderLevel	(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;Lnet/minecraft/client/DeltaTracker;ZLnet/minecraft/client/Camera;Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;Lorg/joml/Vector4f;Z)V	net/minecraft/client/renderer/LevelRenderer	renderLevel	same	
+net/minecraft/client/renderer/LevelRenderer	ticks	I	net/minecraft/client/renderer/LevelRenderer	ticks	same	
+net/minecraft/client/renderer/LevelRenderer	viewArea	Lnet/minecraft/client/renderer/ViewArea;	net/minecraft/client/renderer/LevelRenderer	viewArea	same	
 net/minecraft/client/renderer/LevelRenderer	visibleSections	Lit/unimi/dsi/fastutil/objects/ObjectArrayList;	net/minecraft/client/renderer/LevelRenderer	visibleSections	same	
 net/minecraft/client/renderer/MultiBufferSource$BufferSource	*		net/minecraft/client/renderer/MultiBufferSource$BufferSource	*	same	
 net/minecraft/client/renderer/MultiBufferSource$BufferSource	fixedBuffers	Ljava/util/SequencedMap;	net/minecraft/client/renderer/MultiBufferSource$BufferSource	fixedBuffers	same	
 net/minecraft/client/renderer/MultiBufferSource$BufferSource	sharedBuffer	Lcom/mojang/blaze3d/vertex/ByteBufferBuilder;	net/minecraft/client/renderer/MultiBufferSource$BufferSource	sharedBuffer	same	
 net/minecraft/client/renderer/PostChain	*		net/minecraft/client/renderer/PostChain	*	same	
 net/minecraft/client/renderer/PostChain	passes	Ljava/util/List;	net/minecraft/client/renderer/PostChain	passes	same	
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	COLOR_DEPTH_WRITE	missing	`COLOR_DEPTH_WRITE` absent in V's mappings
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	CULL	missing	`CULL` absent in V's mappings
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	NO_CULL	missing	`NO_CULL` absent in V's mappings
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	NO_DEPTH_TEST	missing	`NO_DEPTH_TEST` absent in V's mappings
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	NO_TRANSPARENCY	missing	`NO_TRANSPARENCY` absent in V's mappings
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_END_GATEWAY_SHADER	missing	`RENDERTYPE_END_GATEWAY_SHADER` absent in V's mappings
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_ENERGY_SWIRL_SHADER	missing	`RENDERTYPE_ENERGY_SWIRL_SHADER` absent in V's mappings
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_LINES_SHADER	missing	`RENDERTYPE_LINES_SHADER` absent in V's mappings
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	RENDERTYPE_SOLID_SHADER	missing	`RENDERTYPE_SOLID_SHADER` absent in V's mappings
+net/minecraft/client/renderer/RenderStateShard			net/minecraft/client/renderer/RenderStateShard	TRANSLUCENT_TRANSPARENCY	missing	`TRANSLUCENT_TRANSPARENCY` absent in V's mappings
 net/minecraft/client/renderer/RenderStateShard	*		net/minecraft/client/renderer/RenderStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard	BLOCK_SHEET	Lnet/minecraft/client/renderer/RenderStateShard$TextureStateShard;	net/minecraft/client/renderer/RenderStateShard	BLOCK_SHEET	same	
+net/minecraft/client/renderer/RenderStateShard	BLOCK_SHEET_MIPPED	Lnet/minecraft/client/renderer/RenderStateShard$TextureStateShard;	net/minecraft/client/renderer/RenderStateShard	BLOCK_SHEET_MIPPED	same	
+net/minecraft/client/renderer/RenderStateShard	ITEM_ENTITY_TARGET	Lnet/minecraft/client/renderer/RenderStateShard$OutputStateShard;	net/minecraft/client/renderer/RenderStateShard	ITEM_ENTITY_TARGET	same	
+net/minecraft/client/renderer/RenderStateShard	LIGHTMAP	Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;	net/minecraft/client/renderer/RenderStateShard	LIGHTMAP	same	
+net/minecraft/client/renderer/RenderStateShard	NO_LIGHTMAP	Lnet/minecraft/client/renderer/RenderStateShard$LightmapStateShard;	net/minecraft/client/renderer/RenderStateShard	NO_LIGHTMAP	same	
+net/minecraft/client/renderer/RenderStateShard	NO_OVERLAY	Lnet/minecraft/client/renderer/RenderStateShard$OverlayStateShard;	net/minecraft/client/renderer/RenderStateShard	NO_OVERLAY	same	
+net/minecraft/client/renderer/RenderStateShard	OUTLINE_TARGET	Lnet/minecraft/client/renderer/RenderStateShard$OutputStateShard;	net/minecraft/client/renderer/RenderStateShard	OUTLINE_TARGET	same	
+net/minecraft/client/renderer/RenderStateShard	VIEW_OFFSET_Z_LAYERING	Lnet/minecraft/client/renderer/RenderStateShard$LayeringStateShard;	net/minecraft/client/renderer/RenderStateShard	VIEW_OFFSET_Z_LAYERING	same	
 net/minecraft/client/renderer/RenderStateShard	name	Ljava/lang/String;	net/minecraft/client/renderer/RenderStateShard	name	same	
+net/minecraft/client/renderer/RenderStateShard	setupState	Ljava/lang/Runnable;	net/minecraft/client/renderer/RenderStateShard	setupState	same	
+net/minecraft/client/renderer/RenderStateShard$MultiTextureStateShard	*		net/minecraft/client/renderer/RenderStateShard$MultiTextureStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard$OverlayStateShard	*		net/minecraft/client/renderer/RenderStateShard$OverlayStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard$TextureStateShard			net/minecraft/client/renderer/RenderStateShard$TextureStateShard	blur	missing	`blur` absent in V's mappings
 net/minecraft/client/renderer/RenderStateShard$TextureStateShard	*		net/minecraft/client/renderer/RenderStateShard$TextureStateShard	*	same	
+net/minecraft/client/renderer/RenderStateShard$TextureStateShard	mipmap	Z	net/minecraft/client/renderer/RenderStateShard$TextureStateShard	mipmap	same	
 net/minecraft/client/renderer/RenderStateShard$TextureStateShard	texture	Ljava/util/Optional;	net/minecraft/client/renderer/RenderStateShard$TextureStateShard	texture	same	
 net/minecraft/client/renderer/RenderType	*		net/minecraft/client/renderer/RenderType	*	same	
 net/minecraft/client/renderer/RenderType	create	(Ljava/lang/String;ILcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/client/renderer/RenderType$CompositeState;)Lnet/minecraft/client/renderer/RenderType$CompositeRenderType;	net/minecraft/client/renderer/RenderType	create	same	
@@ -169,22 +247,53 @@ net/minecraft/client/renderer/RenderType	sortOnUpload	Z	net/minecraft/client/ren
 net/minecraft/client/renderer/RenderType$CompositeRenderType			net/minecraft/client/renderer/RenderType$CompositeRenderType	state	missing	`state` absent in V's mappings
 net/minecraft/client/renderer/RenderType$CompositeRenderType	*		net/minecraft/client/renderer/RenderType$CompositeRenderType	*	same	
 net/minecraft/client/renderer/RenderType$CompositeRenderType	state	Lnet/minecraft/client/renderer/RenderType$CompositeState;	net/minecraft/client/renderer/RenderType$CompositeRenderType	state	same	
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	cullState	missing	`cullState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	depthTestState	missing	`depthTestState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	layeringState	missing	`layeringState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	lightmapState	missing	`lightmapState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	lineState	missing	`lineState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	outputState	missing	`outputState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	overlayState	missing	`overlayState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	shaderState	missing	`shaderState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	texturingState	missing	`texturingState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	transparencyState	missing	`transparencyState` absent in V's mappings
+net/minecraft/client/renderer/RenderType$CompositeState			net/minecraft/client/renderer/RenderType$CompositeState	writeMaskState	missing	`writeMaskState` absent in V's mappings
 net/minecraft/client/renderer/RenderType$CompositeState	*		net/minecraft/client/renderer/RenderType$CompositeState	*	same	
+net/minecraft/client/renderer/RenderType$CompositeState	states	Lcom/google/common/collect/ImmutableList;	net/minecraft/client/renderer/RenderType$CompositeState	states	same	
 net/minecraft/client/renderer/RenderType$CompositeState	textureState	Lnet/minecraft/client/renderer/RenderStateShard$EmptyTextureStateShard;	net/minecraft/client/renderer/RenderType$CompositeState	textureState	same	
+net/minecraft/client/renderer/Sheets	*		net/minecraft/client/renderer/Sheets	*	same	
+net/minecraft/client/renderer/Sheets	createSignMaterial	(Lnet/minecraft/world/level/block/state/properties/WoodType;)Lnet/minecraft/client/resources/model/Material;	net/minecraft/client/renderer/Sheets	createSignMaterial	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	*		net/minecraft/client/renderer/block/BlockRenderDispatcher	*	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	blockModelShaper	Lnet/minecraft/client/renderer/block/BlockModelShaper;	net/minecraft/client/renderer/block/BlockRenderDispatcher	blockModelShaper	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	liquidBlockRenderer	Lnet/minecraft/client/renderer/block/LiquidBlockRenderer;	net/minecraft/client/renderer/block/BlockRenderDispatcher	liquidBlockRenderer	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	modelRenderer	Lnet/minecraft/client/renderer/block/ModelBlockRenderer;	net/minecraft/client/renderer/block/BlockRenderDispatcher	modelRenderer	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	renderBreakingTexture	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockAndTintGetter;Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;)V	net/minecraft/client/renderer/block/BlockRenderDispatcher	renderBreakingTexture	same	
+net/minecraft/client/renderer/block/BlockRenderDispatcher	singleThreadRandom	Lnet/minecraft/util/RandomSource;	net/minecraft/client/renderer/block/BlockRenderDispatcher	random	renamed	
 net/minecraft/client/renderer/block/LiquidBlockRenderer	*		net/minecraft/client/renderer/block/LiquidBlockRenderer	*	same	
 net/minecraft/client/renderer/block/LiquidBlockRenderer	isFaceOccludedByState	(Lnet/minecraft/core/Direction;FLnet/minecraft/world/level/block/state/BlockState;)Z	net/minecraft/client/renderer/block/LiquidBlockRenderer	isFaceOccludedByState	same	
 net/minecraft/client/renderer/block/ModelBlockRenderer	*		net/minecraft/client/renderer/block/ModelBlockRenderer	*	same	
 net/minecraft/client/renderer/block/ModelBlockRenderer	putQuadData	(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/client/renderer/block/model/BakedQuad;Lnet/minecraft/client/renderer/block/ModelBlockRenderer$CommonRenderStorage;I)V	net/minecraft/client/renderer/block/ModelBlockRenderer	putQuadData	same	
+net/minecraft/client/renderer/block/model/BakedQuad			net/minecraft/client/renderer/block/model/BakedQuad	tintIndex	missing	`tintIndex` absent in V's mappings
+net/minecraft/client/renderer/block/model/BakedQuad	*		net/minecraft/client/renderer/block/model/BakedQuad	*	same	
+net/minecraft/client/renderer/block/model/BlockModel	*		net/minecraft/client/renderer/block/model/BlockModel	*	same	
+net/minecraft/client/renderer/block/model/BlockModel	GSON	Lcom/google/gson/Gson;	net/minecraft/client/renderer/block/model/BlockModel	GSON	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*		net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register	(Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/client/renderer/blockentity/BlockEntityRendererProvider;)V	net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register	same	
 net/minecraft/client/renderer/blockentity/SignRenderer			net/minecraft/client/renderer/blockentity/SignRenderer	renderSignText	missing	`renderSignText` absent in V's mappings
+net/minecraft/client/renderer/blockentity/SignRenderer			net/minecraft/client/renderer/blockentity/SignRenderer	translateSignText	missing	`translateSignText` absent in V's mappings
 net/minecraft/client/renderer/blockentity/SignRenderer	*		net/minecraft/client/renderer/blockentity/SignRenderer	*	same	
+net/minecraft/client/renderer/blockentity/SkullBlockRenderer	*		net/minecraft/client/renderer/blockentity/SkullBlockRenderer	*	same	
+net/minecraft/client/renderer/blockentity/SkullBlockRenderer	getSkullRenderType	(Lnet/minecraft/world/level/block/SkullBlock$Type;Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/renderer/RenderType;	net/minecraft/client/renderer/blockentity/SkullBlockRenderer	getRenderType	renamed	
 net/minecraft/client/renderer/debug/DebugRenderer	*		net/minecraft/client/renderer/debug/DebugRenderer	*	same	
 net/minecraft/client/renderer/debug/DebugRenderer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/culling/Frustum;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;DDD)V	net/minecraft/client/renderer/debug/DebugRenderer	render	same	
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	*		net/minecraft/client/renderer/entity/EntityRenderDispatcher	*	same	
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	render	(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/EntityRenderer;)V	net/minecraft/client/renderer/entity/EntityRenderDispatcher	render	same	
 net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderFlame	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lorg/joml/Quaternionf;)V	net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderFlame	same	
+net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderShadow	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FLnet/minecraft/world/level/LevelReader;F)V	net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderShadow	same	
+net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderers	Ljava/util/Map;	net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderers	same	
+net/minecraft/client/renderer/entity/ItemRenderer			net/minecraft/client/renderer/entity/ItemRenderer	blockEntityRenderer	missing	`blockEntityRenderer` absent in V's mappings
 net/minecraft/client/renderer/entity/ItemRenderer			net/minecraft/client/renderer/entity/ItemRenderer	render	missing	`render` absent in V's mappings
+net/minecraft/client/renderer/entity/ItemRenderer			net/minecraft/client/renderer/entity/ItemRenderer	renderModelLists	missing	`renderModelLists` absent in V's mappings
 net/minecraft/client/renderer/entity/ItemRenderer	*		net/minecraft/client/renderer/entity/ItemRenderer	*	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer			net/minecraft/client/renderer/entity/LivingEntityRenderer	render	missing	`render` absent in V's mappings
 net/minecraft/client/renderer/entity/LivingEntityRenderer	*		net/minecraft/client/renderer/entity/LivingEntityRenderer	*	same	
@@ -193,19 +302,36 @@ net/minecraft/client/renderer/entity/LivingEntityRenderer	render	(Lnet/minecraft
 net/minecraft/client/renderer/entity/layers/CapeLayer			net/minecraft/client/renderer/entity/layers/CapeLayer	render	missing	`render` absent in V's mappings
 net/minecraft/client/renderer/entity/layers/CapeLayer	*		net/minecraft/client/renderer/entity/layers/CapeLayer	*	same	
 net/minecraft/client/renderer/entity/layers/CapeLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/state/PlayerRenderState;FF)V	net/minecraft/client/renderer/entity/layers/CapeLayer	render	same	
+net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer			net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	missing	`render` absent in V's mappings
+net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer			net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderTrim	missing	`renderTrim` absent in V's mappings
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	*		net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	*	same	
+net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/state/HumanoidRenderState;FF)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	same	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderArmorPiece	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderArmorPiece	same	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	setPartVisibility	(Lnet/minecraft/client/model/HumanoidModel;Lnet/minecraft/world/entity/EquipmentSlot;)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	setPartVisibility	same	
 net/minecraft/client/renderer/entity/layers/ItemInHandLayer	*		net/minecraft/client/renderer/entity/layers/ItemInHandLayer	*	same	
 net/minecraft/client/renderer/entity/layers/ItemInHandLayer	renderArmWithItem	(Lnet/minecraft/client/renderer/entity/state/ArmedEntityRenderState;Lnet/minecraft/client/renderer/item/ItemStackRenderState;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/layers/ItemInHandLayer	renderArmWithItem	same	
 net/minecraft/client/renderer/entity/player/PlayerRenderer			net/minecraft/client/renderer/entity/player/PlayerRenderer	setModelProperties	missing	`setModelProperties` absent in V's mappings
 net/minecraft/client/renderer/entity/player/PlayerRenderer	*		net/minecraft/client/renderer/entity/player/PlayerRenderer	*	same	
+net/minecraft/client/renderer/entity/player/PlayerRenderer	renderHand	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/model/geom/ModelPart;Z)V	net/minecraft/client/renderer/entity/player/PlayerRenderer	renderHand	same	
 net/minecraft/client/renderer/texture/SpriteContents	*		net/minecraft/client/renderer/texture/SpriteContents	*	same	
 net/minecraft/client/renderer/texture/SpriteContents	animatedTexture	Lnet/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture;	net/minecraft/client/renderer/texture/SpriteContents	animatedTexture	same	
 net/minecraft/client/renderer/texture/SpriteContents	originalImage	Lcom/mojang/blaze3d/platform/NativeImage;	net/minecraft/client/renderer/texture/SpriteContents	originalImage	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	*		net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	*	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	frameRowSize	I	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	frameRowSize	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	frames	Ljava/util/List;	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	frames	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	interpolateFrames	Z	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	interpolateFrames	same	
+net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	uploadFrame	(IIILcom/mojang/blaze3d/textures/GpuTexture;)V	net/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture	uploadFrame	same	
+net/minecraft/client/renderer/texture/SpriteContents$FrameInfo			net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	index	missing	`index` absent in V's mappings
+net/minecraft/client/renderer/texture/SpriteContents$FrameInfo			net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	time	missing	`time` absent in V's mappings
+net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	*		net/minecraft/client/renderer/texture/SpriteContents$FrameInfo	*	same	
+net/minecraft/client/renderer/texture/SpriteContents$Ticker	*		net/minecraft/client/renderer/texture/SpriteContents$Ticker	*	same	
+net/minecraft/client/renderer/texture/Stitcher$Holder	*		net/minecraft/client/renderer/texture/Stitcher$Holder	*	same	
 net/minecraft/client/renderer/texture/TextureAtlas	*		net/minecraft/client/renderer/texture/TextureAtlas	*	same	
 net/minecraft/client/renderer/texture/TextureAtlas	getHeight	()I	net/minecraft/client/renderer/texture/TextureAtlas	getHeight	same	
 net/minecraft/client/renderer/texture/TextureAtlas	getWidth	()I	net/minecraft/client/renderer/texture/TextureAtlas	getWidth	same	
+net/minecraft/client/renderer/texture/TextureAtlas	sprites	Ljava/util/List;	net/minecraft/client/renderer/texture/TextureAtlas	sprites	same	
+net/minecraft/client/renderer/texture/TextureAtlas	texturesByName	Ljava/util/Map;	net/minecraft/client/renderer/texture/TextureAtlas	texturesByName	same	
+net/minecraft/client/renderer/texture/TextureAtlas	upload	(Lnet/minecraft/client/renderer/texture/SpriteLoader$Preparations;)V	net/minecraft/client/renderer/texture/TextureAtlas	upload	same	
 net/minecraft/client/resources/language/ClientLanguage	*		net/minecraft/client/resources/language/ClientLanguage	*	same	
 net/minecraft/client/resources/language/ClientLanguage	storage	Ljava/util/Map;	net/minecraft/client/resources/language/ClientLanguage	storage	same	
 net/minecraft/client/resources/model/ModelBakery			net/minecraft/client/resources/model/ModelBakery	getModel	missing	`getModel` absent in V's mappings
