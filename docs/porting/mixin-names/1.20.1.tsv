@@ -140,6 +140,7 @@ net/minecraft/client/gui/components/AbstractSelectionList$Entry	*		net/minecraft
 net/minecraft/client/gui/components/AbstractSliderButton	*		net/minecraft/client/gui/components/AbstractSliderButton	*	same	
 net/minecraft/client/gui/components/AbstractSliderButton	canChangeValue	Z	net/minecraft/client/gui/components/AbstractSliderButton	canChangeValue	same	
 net/minecraft/client/gui/components/AbstractSliderButton	value	D	net/minecraft/client/gui/components/AbstractSliderButton	value	same	
+net/minecraft/client/gui/components/AbstractWidget			net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	missing	`renderScrollingString` absent in V's mappings
 net/minecraft/client/gui/components/AbstractWidget	*		net/minecraft/client/gui/components/AbstractWidget	*	same	
 net/minecraft/client/gui/components/AbstractWidget	active	Z	net/minecraft/client/gui/components/AbstractWidget	active	same	
 net/minecraft/client/gui/components/AbstractWidget	alpha	F	net/minecraft/client/gui/components/AbstractWidget	alpha	same	
@@ -147,6 +148,8 @@ net/minecraft/client/gui/components/AbstractWidget	height	I	net/minecraft/client
 net/minecraft/client/gui/components/AbstractWidget	isHovered	()Z	net/minecraft/client/gui/components/AbstractWidget	isHovered	same	
 net/minecraft/client/gui/components/AbstractWidget	isHovered	Z	net/minecraft/client/gui/components/AbstractWidget	isHovered	same	
 net/minecraft/client/gui/components/AbstractWidget	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/AbstractWidget	render	same	
+net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;II)V	net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	same	
+net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIII)V	net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	same	
 net/minecraft/client/gui/components/AbstractWidget	tooltip	Lnet/minecraft/client/gui/components/Tooltip;	net/minecraft/client/gui/components/AbstractWidget	tooltip	same	
 net/minecraft/client/gui/components/AbstractWidget	x	I	net/minecraft/client/gui/components/AbstractWidget	x	same	
 net/minecraft/client/gui/components/AbstractWidget	y	I	net/minecraft/client/gui/components/AbstractWidget	y	same	
@@ -307,6 +310,7 @@ net/minecraft/client/multiplayer/ClientLevel	*		net/minecraft/client/multiplayer
 net/minecraft/client/multiplayer/ClientLevel	entityStorage	Lnet/minecraft/world/level/entity/TransientEntitySectionManager;	net/minecraft/client/multiplayer/ClientLevel	entityStorage	same	
 net/minecraft/client/multiplayer/ClientLevel	getEntities	()Lnet/minecraft/world/level/entity/LevelEntityGetter;	net/minecraft/client/multiplayer/ClientLevel	getEntities	same	
 net/minecraft/client/multiplayer/ClientPacketListener	*		net/minecraft/client/multiplayer/ClientPacketListener	*	same	
+net/minecraft/client/multiplayer/ClientPacketListener	<init>	(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/network/Connection;Lnet/minecraft/client/multiplayer/ServerData;Lcom/mojang/authlib/GameProfile;Lnet/minecraft/client/telemetry/WorldSessionTelemetryManager;)V	net/minecraft/client/multiplayer/ClientPacketListener	<init>	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	(Lnet/minecraft/network/protocol/game/ClientboundLoginPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	same	
 net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	Lnet/minecraft/world/item/crafting/RecipeManager;	net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	same	
 net/minecraft/client/multiplayer/ClientPacketListener	sendUnsignedCommand	(Ljava/lang/String;)Z	net/minecraft/client/multiplayer/ClientPacketListener	sendUnsignedCommand	same	
@@ -351,6 +355,8 @@ net/minecraft/client/renderer/GameRenderer	render	(FJZ)V	net/minecraft/client/re
 net/minecraft/client/renderer/GameRenderer	renderLevel	(FJLcom/mojang/blaze3d/vertex/PoseStack;)V	net/minecraft/client/renderer/GameRenderer	renderLevel	same	
 net/minecraft/client/renderer/GameRenderer	resize	(II)V	net/minecraft/client/renderer/GameRenderer	resize	same	
 net/minecraft/client/renderer/GameRenderer	resourceManager	Lnet/minecraft/server/packs/resources/ResourceManager;	net/minecraft/client/renderer/GameRenderer	resourceManager	same	
+net/minecraft/client/renderer/ItemBlockRenderTypes	*		net/minecraft/client/renderer/ItemBlockRenderTypes	*	same	
+net/minecraft/client/renderer/ItemBlockRenderTypes	TYPE_BY_BLOCK	Ljava/util/Map;	net/minecraft/client/renderer/ItemBlockRenderTypes	TYPE_BY_BLOCK	same	
 net/minecraft/client/renderer/ItemInHandRenderer	*		net/minecraft/client/renderer/ItemInHandRenderer	*	same	
 net/minecraft/client/renderer/ItemInHandRenderer	calculateMapTilt	(F)F	net/minecraft/client/renderer/ItemInHandRenderer	calculateMapTilt	same	
 net/minecraft/client/renderer/ItemInHandRenderer	mainHandItem	Lnet/minecraft/world/item/ItemStack;	net/minecraft/client/renderer/ItemInHandRenderer	mainHandItem	same	
@@ -601,6 +607,8 @@ net/minecraft/server/MinecraftServer	storageSource	Lnet/minecraft/world/level/st
 net/minecraft/server/MinecraftServer	tickServer	(Ljava/util/function/BooleanSupplier;)V	net/minecraft/server/MinecraftServer	tickServer	same	
 net/minecraft/server/MinecraftServer$ReloadableResources	*		net/minecraft/server/MinecraftServer$ReloadableResources	*	same	
 net/minecraft/server/PlayerAdvancements	*		net/minecraft/server/PlayerAdvancements	*	same	
+net/minecraft/server/PlayerAdvancements	award	(Lnet/minecraft/advancements/Advancement;Ljava/lang/String;)Z	net/minecraft/server/PlayerAdvancements	award	same	
+net/minecraft/server/PlayerAdvancements	getOrStartProgress	(Lnet/minecraft/advancements/Advancement;)Lnet/minecraft/advancements/AdvancementProgress;	net/minecraft/server/PlayerAdvancements	getOrStartProgress	same	
 net/minecraft/server/PlayerAdvancements	player	Lnet/minecraft/server/level/ServerPlayer;	net/minecraft/server/PlayerAdvancements	player	same	
 net/minecraft/server/ReloadableServerResources	*		net/minecraft/server/ReloadableServerResources	*	same	
 net/minecraft/server/ReloadableServerResources	<init>	(Lnet/minecraft/core/RegistryAccess$Frozen;Lnet/minecraft/world/flag/FeatureFlagSet;Lnet/minecraft/commands/Commands$CommandSelection;I)V	net/minecraft/server/ReloadableServerResources	<init>	same	
@@ -654,6 +662,9 @@ net/minecraft/server/packs/resources/FallbackResourceManager	fallbacks	Ljava/uti
 net/minecraft/server/packs/resources/FallbackResourceManager$PackEntry	*		net/minecraft/server/packs/resources/FallbackResourceManager$PackEntry	*	same	
 net/minecraft/server/packs/resources/ReloadableResourceManager	*		net/minecraft/server/packs/resources/ReloadableResourceManager	*	same	
 net/minecraft/server/packs/resources/ReloadableResourceManager	type	Lnet/minecraft/server/packs/PackType;	net/minecraft/server/packs/resources/ReloadableResourceManager	type	same	
+net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener	*		net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener	*	same	
+net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener	prepare	(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)Ljava/lang/Object;	net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener	prepare	same	
+net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener	prepare	(Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)Ljava/util/Map;	net/minecraft/server/packs/resources/SimpleJsonResourceReloadListener	prepare	same	
 net/minecraft/server/players/GameProfileCache	*		net/minecraft/server/players/GameProfileCache	*	same	
 net/minecraft/server/players/GameProfileCache	profilesByName	Ljava/util/Map;	net/minecraft/server/players/GameProfileCache	profilesByName	same	
 net/minecraft/server/players/PlayerList	*		net/minecraft/server/players/PlayerList	*	same	
@@ -680,6 +691,7 @@ net/minecraft/world/effect/MobEffectInstance	hiddenEffect	Lnet/minecraft/world/e
 net/minecraft/world/entity/Entity	*		net/minecraft/world/entity/Entity	*	same	
 net/minecraft/world/entity/Entity	boardingCooldown	I	net/minecraft/world/entity/Entity	boardingCooldown	same	
 net/minecraft/world/entity/Entity	collide	(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	collide	same	
+net/minecraft/world/entity/Entity	createHoverEvent	()Lnet/minecraft/network/chat/HoverEvent;	net/minecraft/world/entity/Entity	createHoverEvent	same	
 net/minecraft/world/entity/Entity	dimensions	Lnet/minecraft/world/entity/EntityDimensions;	net/minecraft/world/entity/Entity	dimensions	same	
 net/minecraft/world/entity/Entity	getBoundingBox	()Lnet/minecraft/world/phys/AABB;	net/minecraft/world/entity/Entity	getBoundingBox	same	
 net/minecraft/world/entity/Entity	getDeltaMovement	()Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	getDeltaMovement	same	
@@ -710,6 +722,7 @@ net/minecraft/world/entity/ExperienceOrb	*		net/minecraft/world/entity/Experienc
 net/minecraft/world/entity/ExperienceOrb	count	I	net/minecraft/world/entity/ExperienceOrb	count	same	
 net/minecraft/world/entity/LightningBolt	*		net/minecraft/world/entity/LightningBolt	*	same	
 net/minecraft/world/entity/LightningBolt	getStrikePosition	()Lnet/minecraft/core/BlockPos;	net/minecraft/world/entity/LightningBolt	getStrikePosition	same	
+net/minecraft/world/entity/LightningBolt	powerLightningRod	()V	net/minecraft/world/entity/LightningBolt	powerLightningRod	same	
 net/minecraft/world/entity/LivingEntity			net/minecraft/world/entity/LivingEntity	getKnockback	missing	`getKnockback` absent in V's mappings
 net/minecraft/world/entity/LivingEntity	*		net/minecraft/world/entity/LivingEntity	*	same	
 net/minecraft/world/entity/LivingEntity	attackStrengthTicker	I	net/minecraft/world/entity/LivingEntity	attackStrengthTicker	same	
@@ -725,6 +738,7 @@ net/minecraft/world/entity/LivingEntity	getItemInHand	(Lnet/minecraft/world/Inte
 net/minecraft/world/entity/LivingEntity	getUseItem	()Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/LivingEntity	getUseItem	same	
 net/minecraft/world/entity/LivingEntity	hurt	(Lnet/minecraft/world/damagesource/DamageSource;F)Z	net/minecraft/world/entity/LivingEntity	hurt	same	
 net/minecraft/world/entity/LivingEntity	jumping	Z	net/minecraft/world/entity/LivingEntity	jumping	same	
+net/minecraft/world/entity/LivingEntity	lastHurtByMobTimestamp	I	net/minecraft/world/entity/LivingEntity	lastHurtByMobTimestamp	same	
 net/minecraft/world/entity/LivingEntity	lastHurtByPlayer	Lnet/minecraft/world/entity/player/Player;	net/minecraft/world/entity/LivingEntity	lastHurtByPlayer	same	
 net/minecraft/world/entity/LivingEntity	lastHurtByPlayerTime	I	net/minecraft/world/entity/LivingEntity	lastHurtByPlayerTime	same	
 net/minecraft/world/entity/LivingEntity	onEffectAdded	(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)V	net/minecraft/world/entity/LivingEntity	onEffectAdded	same	
@@ -737,6 +751,9 @@ net/minecraft/world/entity/Mob	targetSelector	Lnet/minecraft/world/entity/ai/goa
 net/minecraft/world/entity/ai/attributes/AttributeInstance	*		net/minecraft/world/entity/ai/attributes/AttributeInstance	*	same	
 net/minecraft/world/entity/ai/attributes/AttributeInstance	getModifiers	()Ljava/util/Set;	net/minecraft/world/entity/ai/attributes/AttributeInstance	getModifiers	same	
 net/minecraft/world/entity/ai/attributes/AttributeInstance	getModifiers	(Lnet/minecraft/world/entity/ai/attributes/AttributeModifier$Operation;)Ljava/util/Set;	net/minecraft/world/entity/ai/attributes/AttributeInstance	getModifiers	same	
+net/minecraft/world/entity/ai/attributes/RangedAttribute	*		net/minecraft/world/entity/ai/attributes/RangedAttribute	*	same	
+net/minecraft/world/entity/ai/attributes/RangedAttribute	maxValue	D	net/minecraft/world/entity/ai/attributes/RangedAttribute	maxValue	same	
+net/minecraft/world/entity/ai/attributes/RangedAttribute	minValue	D	net/minecraft/world/entity/ai/attributes/RangedAttribute	minValue	same	
 net/minecraft/world/entity/ai/goal/EatBlockGoal	*		net/minecraft/world/entity/ai/goal/EatBlockGoal	*	same	
 net/minecraft/world/entity/ai/goal/EatBlockGoal	level	Lnet/minecraft/world/level/Level;	net/minecraft/world/entity/ai/goal/EatBlockGoal	level	same	
 net/minecraft/world/entity/ai/goal/EatBlockGoal	mob	Lnet/minecraft/world/entity/Mob;	net/minecraft/world/entity/ai/goal/EatBlockGoal	mob	same	
@@ -825,6 +842,10 @@ net/minecraft/world/item/AxeItem	*		net/minecraft/world/item/AxeItem	*	same
 net/minecraft/world/item/AxeItem	STRIPPABLES	Ljava/util/Map;	net/minecraft/world/item/AxeItem	STRIPPABLES	same	
 net/minecraft/world/item/BlockItem	*		net/minecraft/world/item/BlockItem	*	same	
 net/minecraft/world/item/BlockItem	place	(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;	net/minecraft/world/item/BlockItem	place	same	
+net/minecraft/world/item/CreativeModeTab	*		net/minecraft/world/item/CreativeModeTab	*	same	
+net/minecraft/world/item/CreativeModeTab	buildContents	(Lnet/minecraft/world/item/CreativeModeTab$ItemDisplayParameters;)V	net/minecraft/world/item/CreativeModeTab	buildContents	same	
+net/minecraft/world/item/CreativeModeTab	displayItems	Ljava/util/Collection;	net/minecraft/world/item/CreativeModeTab	displayItems	same	
+net/minecraft/world/item/CreativeModeTab	displayItemsSearchTab	Ljava/util/Set;	net/minecraft/world/item/CreativeModeTab	displayItemsSearchTab	same	
 net/minecraft/world/item/CreativeModeTab$Output	*		net/minecraft/world/item/CreativeModeTab$Output	*	same	
 net/minecraft/world/item/CreativeModeTab$TabVisibility	*		net/minecraft/world/item/CreativeModeTab$TabVisibility	*	same	
 net/minecraft/world/item/CreativeModeTabs	*		net/minecraft/world/item/CreativeModeTabs	*	same	
@@ -872,6 +893,7 @@ net/minecraft/world/item/SmithingTemplateItem	createNetheriteUpgradeIconList	()L
 net/minecraft/world/item/SmithingTemplateItem	upgradeDescription	Lnet/minecraft/network/chat/Component;	net/minecraft/world/item/SmithingTemplateItem	upgradeDescription	same	
 net/minecraft/world/item/SpawnEggItem	*		net/minecraft/world/item/SpawnEggItem	*	same	
 net/minecraft/world/item/SpawnEggItem	BY_ID	Ljava/util/Map;	net/minecraft/world/item/SpawnEggItem	BY_ID	same	
+net/minecraft/world/item/alchemy/PotionBrewing			net/minecraft/world/item/alchemy/PotionBrewing	addVanillaMixes	missing	`addVanillaMixes` absent in V's mappings
 net/minecraft/world/item/alchemy/PotionBrewing			net/minecraft/world/item/alchemy/PotionBrewing	containerMixes	missing	`containerMixes` absent in V's mappings
 net/minecraft/world/item/alchemy/PotionBrewing			net/minecraft/world/item/alchemy/PotionBrewing	containers	missing	`containers` absent in V's mappings
 net/minecraft/world/item/alchemy/PotionBrewing			net/minecraft/world/item/alchemy/PotionBrewing	potionMixes	missing	`potionMixes` absent in V's mappings
@@ -893,6 +915,7 @@ net/minecraft/world/item/crafting/RecipeManager	apply	(Ljava/lang/Object;Lnet/mi
 net/minecraft/world/item/crafting/RecipeManager	apply	(Ljava/util/Map;Lnet/minecraft/server/packs/resources/ResourceManager;Lnet/minecraft/util/profiling/ProfilerFiller;)V	net/minecraft/world/item/crafting/RecipeManager	apply	same	
 net/minecraft/world/item/crafting/RecipeManager	byName	Ljava/util/Map;	net/minecraft/world/item/crafting/RecipeManager	byName	same	
 net/minecraft/world/item/crafting/RecipeManager	byType	(Lnet/minecraft/world/item/crafting/RecipeType;)Ljava/util/Map;	net/minecraft/world/item/crafting/RecipeManager	byType	same	
+net/minecraft/world/item/crafting/RecipeManager	replaceRecipes	(Ljava/lang/Iterable;)V	net/minecraft/world/item/crafting/RecipeManager	replaceRecipes	same	
 net/minecraft/world/item/crafting/ShapedRecipe			net/minecraft/world/item/crafting/ShapedRecipe	pattern	missing	`pattern` absent in V's mappings
 net/minecraft/world/item/crafting/ShapedRecipe	*		net/minecraft/world/item/crafting/ShapedRecipe	*	same	
 net/minecraft/world/item/crafting/ShapedRecipe	result	Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/item/crafting/ShapedRecipe	result	same	
@@ -973,6 +996,7 @@ net/minecraft/world/level/block/CoralPlantBlock	<init>	(Lnet/minecraft/world/lev
 net/minecraft/world/level/block/CoralWallFanBlock	*		net/minecraft/world/level/block/CoralWallFanBlock	*	same	
 net/minecraft/world/level/block/CoralWallFanBlock	<init>	(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/CoralWallFanBlock	<init>	same	
 net/minecraft/world/level/block/CropBlock	*		net/minecraft/world/level/block/CropBlock	*	same	
+net/minecraft/world/level/block/CropBlock	getBaseSeedId	()Lnet/minecraft/world/level/ItemLike;	net/minecraft/world/level/block/CropBlock	getBaseSeedId	same	
 net/minecraft/world/level/block/CropBlock	mayPlaceOn	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/CropBlock	mayPlaceOn	same	
 net/minecraft/world/level/block/DeadBushBlock	*		net/minecraft/world/level/block/DeadBushBlock	*	same	
 net/minecraft/world/level/block/DeadBushBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/DeadBushBlock	<init>	same	
@@ -1046,6 +1070,8 @@ net/minecraft/world/level/block/entity/BlockEntityType	validBlocks	Ljava/util/Se
 net/minecraft/world/level/block/entity/BrushableBlockEntity	*		net/minecraft/world/level/block/entity/BrushableBlockEntity	*	same	
 net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTable	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTable	same	
 net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTableSeed	J	net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTableSeed	same	
+net/minecraft/world/level/block/entity/DecoratedPotPatterns	*		net/minecraft/world/level/block/entity/DecoratedPotPatterns	*	same	
+net/minecraft/world/level/block/entity/DecoratedPotPatterns	getResourceKey	(Lnet/minecraft/world/item/Item;)Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/block/entity/DecoratedPotPatterns	getPatternFromItem	renamed	
 net/minecraft/world/level/block/entity/SkullBlockEntity			net/minecraft/world/level/block/entity/SkullBlockEntity	fetchGameProfile	missing	`fetchGameProfile` absent in V's mappings
 net/minecraft/world/level/block/entity/SkullBlockEntity	*		net/minecraft/world/level/block/entity/SkullBlockEntity	*	same	
 net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity	*		net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity	*	same	
@@ -1212,6 +1238,8 @@ net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	pa
 net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	placeInWorld	(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings;Lnet/minecraft/util/RandomSource;I)Z	net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	placeInWorld	same	
 net/minecraft/world/level/material/FlowingFluid	*		net/minecraft/world/level/material/FlowingFluid	*	same	
 net/minecraft/world/level/material/FlowingFluid	canPassThrough	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)Z	net/minecraft/world/level/material/FlowingFluid	canPassThrough	same	
+net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*		net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*	same	
+net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getBlockPathTypeRaw	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/pathfinder/BlockPathTypes;	net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState	renamed	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	*		net/minecraft/world/level/saveddata/maps/MapItemSavedData	*	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerX	I	net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerX	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerZ	I	net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerZ	same	
@@ -1229,26 +1257,47 @@ net/minecraft/world/level/storage/PrimaryLevelData	parse	(Lcom/mojang/serializat
 net/minecraft/world/level/storage/PrimaryLevelData	setTagData	(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/nbt/CompoundTag;)V	net/minecraft/world/level/storage/PrimaryLevelData	setTagData	same	
 net/minecraft/world/level/storage/loot/LootContext	*		net/minecraft/world/level/storage/loot/LootContext	*	same	
 net/minecraft/world/level/storage/loot/LootContext	params	Lnet/minecraft/world/level/storage/loot/LootParams;	net/minecraft/world/level/storage/loot/LootContext	params	same	
+net/minecraft/world/level/storage/loot/LootDataType	*		net/minecraft/world/level/storage/loot/LootDataType	*	same	
+net/minecraft/world/level/storage/loot/LootDataType	deserialize	(Lnet/minecraft/resources/ResourceLocation;Lcom/google/gson/JsonElement;)Ljava/util/Optional;	net/minecraft/world/level/storage/loot/LootDataType	deserialize	same	
+net/minecraft/world/level/storage/loot/LootPool			net/minecraft/world/level/storage/loot/LootPool	<clinit>	missing	`<clinit>` absent in V's mappings
+net/minecraft/world/level/storage/loot/LootPool			net/minecraft/world/level/storage/loot/LootPool	CODEC	missing	`CODEC` absent in V's mappings
 net/minecraft/world/level/storage/loot/LootPool	*		net/minecraft/world/level/storage/loot/LootPool	*	same	
+net/minecraft/world/level/storage/loot/LootPool	bonusRolls	Lnet/minecraft/world/level/storage/loot/providers/number/NumberProvider;	net/minecraft/world/level/storage/loot/LootPool	bonusRolls	same	
+net/minecraft/world/level/storage/loot/LootPool	conditions	[Lnet/minecraft/world/level/storage/loot/predicates/LootItemCondition;	net/minecraft/world/level/storage/loot/LootPool	conditions	same	
 net/minecraft/world/level/storage/loot/LootPool	entries	[Lnet/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer;	net/minecraft/world/level/storage/loot/LootPool	entries	same	
+net/minecraft/world/level/storage/loot/LootPool	functions	[Lnet/minecraft/world/level/storage/loot/functions/LootItemFunction;	net/minecraft/world/level/storage/loot/LootPool	functions	same	
+net/minecraft/world/level/storage/loot/LootPool	rolls	Lnet/minecraft/world/level/storage/loot/providers/number/NumberProvider;	net/minecraft/world/level/storage/loot/LootPool	rolls	same	
 net/minecraft/world/level/storage/loot/LootTable	*		net/minecraft/world/level/storage/loot/LootTable	*	same	
+net/minecraft/world/level/storage/loot/LootTable	functions	[Lnet/minecraft/world/level/storage/loot/functions/LootItemFunction;	net/minecraft/world/level/storage/loot/LootTable	functions	same	
 net/minecraft/world/level/storage/loot/LootTable	pools	[Lnet/minecraft/world/level/storage/loot/LootPool;	net/minecraft/world/level/storage/loot/LootTable	pools	same	
 net/minecraft/world/level/storage/loot/LootTable	randomSequence	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/world/level/storage/loot/LootTable	randomSequence	same	
 net/minecraft/world/level/storage/loot/entries/CompositeEntryBase	*		net/minecraft/world/level/storage/loot/entries/CompositeEntryBase	*	same	
 net/minecraft/world/level/storage/loot/entries/CompositeEntryBase	children	[Lnet/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer;	net/minecraft/world/level/storage/loot/entries/CompositeEntryBase	children	same	
+net/minecraft/world/level/storage/loot/entries/DynamicLoot	*		net/minecraft/world/level/storage/loot/entries/DynamicLoot	*	same	
+net/minecraft/world/level/storage/loot/entries/DynamicLoot	name	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/world/level/storage/loot/entries/DynamicLoot	name	same	
 net/minecraft/world/level/storage/loot/entries/LootItem	*		net/minecraft/world/level/storage/loot/entries/LootItem	*	same	
+net/minecraft/world/level/storage/loot/entries/LootItem	<init>	(Lnet/minecraft/world/item/Item;II[Lnet/minecraft/world/level/storage/loot/predicates/LootItemCondition;[Lnet/minecraft/world/level/storage/loot/functions/LootItemFunction;)V	net/minecraft/world/level/storage/loot/entries/LootItem	<init>	same	
 net/minecraft/world/level/storage/loot/entries/LootItem	item	Lnet/minecraft/world/item/Item;	net/minecraft/world/level/storage/loot/entries/LootItem	item	same	
 net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer	*		net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer	*	same	
 net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer	conditions	[Lnet/minecraft/world/level/storage/loot/predicates/LootItemCondition;	net/minecraft/world/level/storage/loot/entries/LootPoolEntryContainer	conditions	same	
 net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	*		net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	*	same	
 net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	functions	[Lnet/minecraft/world/level/storage/loot/functions/LootItemFunction;	net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	functions	same	
+net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	quality	I	net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	quality	same	
+net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	weight	I	net/minecraft/world/level/storage/loot/entries/LootPoolSingletonContainer	weight	same	
 net/minecraft/world/level/storage/loot/entries/LootTableReference			net/minecraft/world/level/storage/loot/entries/NestedLootTable	contents	missing	`contents` absent in V's mappings
 net/minecraft/world/level/storage/loot/entries/LootTableReference	*		net/minecraft/world/level/storage/loot/entries/NestedLootTable	*	class_moved	
+net/minecraft/world/level/storage/loot/entries/TagEntry	*		net/minecraft/world/level/storage/loot/entries/TagEntry	*	same	
+net/minecraft/world/level/storage/loot/entries/TagEntry	expand	(Lnet/minecraft/world/level/storage/loot/LootContext;Ljava/util/function/Consumer;)Z	net/minecraft/world/level/storage/loot/entries/TagEntry	expand	same	
+net/minecraft/world/level/storage/loot/entries/TagEntry	expand	Z	net/minecraft/world/level/storage/loot/entries/TagEntry	expand	same	
+net/minecraft/world/level/storage/loot/entries/TagEntry	tag	Lnet/minecraft/tags/TagKey;	net/minecraft/world/level/storage/loot/entries/TagEntry	tag	same	
 net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	*		net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	*	same	
 net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	enchantment	Lnet/minecraft/world/item/enchantment/Enchantment;	net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	enchantment	same	
 net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	run	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/storage/loot/LootContext;)Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/level/storage/loot/functions/ApplyBonusCount	run	same	
 net/minecraft/world/level/storage/loot/functions/LootingEnchantFunction			net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	enchantment	missing	`enchantment` absent in V's mappings
 net/minecraft/world/level/storage/loot/functions/LootingEnchantFunction	*		net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	*	class_moved	
 net/minecraft/world/level/storage/loot/functions/LootingEnchantFunction	run	(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/storage/loot/LootContext;)Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/level/storage/loot/functions/EnchantedCountIncreaseFunction	run	class_moved	
+net/minecraft/world/level/storage/loot/predicates/LootItemKilledByPlayerCondition	*		net/minecraft/world/level/storage/loot/predicates/LootItemKilledByPlayerCondition	*	same	
+net/minecraft/world/level/storage/loot/predicates/LootItemKilledByPlayerCondition	test	(Ljava/lang/Object;)Z	net/minecraft/world/level/storage/loot/predicates/LootItemKilledByPlayerCondition	test	same	
+net/minecraft/world/level/storage/loot/predicates/LootItemKilledByPlayerCondition	test	(Lnet/minecraft/world/level/storage/loot/LootContext;)Z	net/minecraft/world/level/storage/loot/predicates/LootItemKilledByPlayerCondition	test	same	
 net/minecraft/world/phys/shapes/VoxelShape	*		net/minecraft/world/phys/shapes/VoxelShape	*	same	
 net/minecraft/world/phys/shapes/VoxelShape	shape	Lnet/minecraft/world/phys/shapes/DiscreteVoxelShape;	net/minecraft/world/phys/shapes/VoxelShape	shape	same	
