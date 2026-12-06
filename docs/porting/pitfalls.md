@@ -110,6 +110,9 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - Model overrides: not checked by the converter; look at items whose 1.21 model has `overrides`.
 53. **Access transformers.** Every line of `META-INF/accesstransformer*.cfg` is a row in PORTING.md's Mixins section, routed through the same table as the Mixins. Check by hand: a row is only as good as the table's entry; `no mapped hook` means look the member up.
 54. **Other declaration faults.**
+    - `shapes` come from model elements as one fixed box, not rotated by `facing` or changed by connections or `open`: a door's
+      outline stood 90° off its model. Build per-state shapes from the Java's `VoxelShape` constants, or keep the template's shape.
+    - Names built in `static {}` initialisers or nested switches are not read; the creative tab is alphabetical, not the Java's order.
     - An item the Java registers as an item (`machine_frame`) is declared as an item, and its blockstate is dropped.
     - A multipart `none|input|output` blockstate gives `state_properties`; classes that attach to a face keep `face` and `facing`.
     - `occludes`, `push_reaction` and `random_ticks` are moved inside `properties`.
@@ -123,6 +126,7 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
 ## Scenarios
 
 57. **Client timing.**
+    - `@look-block` and `interact` miss outside the 33x33 stage or beyond 5 blocks of the target.
     - `@wait` counts real seconds, and a busy client ticks slower, so aim and clicks lag: use `wait <ticks>`.
     - `interact --sneak` set sneak too late: use `key shift down`.
 58. **Quoting.**
@@ -151,7 +155,7 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
 63. **Stubbed hooks are not routes.** The converter un-stubs hooks by event name (PORTING.md's checklist now says so above the list); check that the hook can actually do what the Java does
     (none of Rebind Narrator's three stubs can change the narrator key). A feature with no route is a gap, not a port.
 64. **Off-hand clicks after a handled main-hand click.** The Horizon client sends an off-hand use after a main-hand use that a block Part
-    handled, so a toggle runs twice. Ignore the off hand in the Part until Horizon stops sending it.
+    handled, so a toggle runs twice (seen in mcwfurnitures, mcwholidays and six other Macaw's ports). Guard against a second use in the same tick until Horizon stops sending it.
 
 ## Reporting honestly
 
