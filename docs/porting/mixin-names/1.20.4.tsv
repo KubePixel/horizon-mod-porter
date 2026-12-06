@@ -1,4 +1,6 @@
 v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
+			net/minecraft/client/gui/components/WidgetTooltipHolder	*	missing	class absent in V's mappings
+			net/minecraft/client/gui/components/WidgetTooltipHolder	createTooltipPositioner	missing	class absent in V's mappings
 			net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	*	missing	class absent in V's mappings
 			net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	fixItemStack	missing	class absent in V's mappings
 			net/minecraft/world/entity/animal/armadillo/Armadillo	*	missing	class absent in V's mappings
@@ -46,36 +48,63 @@ net/minecraft/client/Camera	move	(DDD)V	net/minecraft/client/Camera	move	same
 net/minecraft/client/Camera	setRotation	(FF)V	net/minecraft/client/Camera	setRotation	same	
 net/minecraft/client/Camera	setup	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V	net/minecraft/client/Camera	setup	same	
 net/minecraft/client/KeyMapping	*		net/minecraft/client/KeyMapping	*	same	
+net/minecraft/client/KeyMapping	ALL	Ljava/util/Map;	net/minecraft/client/KeyMapping	ALL	same	
 net/minecraft/client/KeyMapping	key	Lcom/mojang/blaze3d/platform/InputConstants$Key;	net/minecraft/client/KeyMapping	key	same	
 net/minecraft/client/KeyboardHandler	*		net/minecraft/client/KeyboardHandler	*	same	
 net/minecraft/client/KeyboardHandler	keyPress	(JIIII)V	net/minecraft/client/KeyboardHandler	keyPress	same	
+net/minecraft/client/Minecraft			net/minecraft/client/Minecraft	disconnect	missing	`disconnect` absent in V's mappings
 net/minecraft/client/Minecraft	*		net/minecraft/client/Minecraft	*	same	
 net/minecraft/client/Minecraft	<init>	(Lnet/minecraft/client/main/GameConfig;)V	net/minecraft/client/Minecraft	<init>	same	
+net/minecraft/client/Minecraft	allowsTelemetry	()Z	net/minecraft/client/Minecraft	allowsTelemetry	same	
 net/minecraft/client/Minecraft	clearClientLevel	(Lnet/minecraft/client/gui/screens/Screen;)V	net/minecraft/client/Minecraft	clearClientLevel	same	
+net/minecraft/client/Minecraft	disconnect	()V	net/minecraft/client/Minecraft	disconnect	same	
+net/minecraft/client/Minecraft	disconnect	(Lnet/minecraft/client/gui/screens/Screen;)V	net/minecraft/client/Minecraft	disconnect	same	
 net/minecraft/client/Minecraft	fontManager	Lnet/minecraft/client/gui/font/FontManager;	net/minecraft/client/Minecraft	fontManager	same	
+net/minecraft/client/Minecraft	gameMode	Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;	net/minecraft/client/Minecraft	gameMode	same	
 net/minecraft/client/Minecraft	handleKeybinds	()V	net/minecraft/client/Minecraft	handleKeybinds	same	
 net/minecraft/client/Minecraft	hitResult	Lnet/minecraft/world/phys/HitResult;	net/minecraft/client/Minecraft	hitResult	same	
 net/minecraft/client/Minecraft	level	Lnet/minecraft/client/multiplayer/ClientLevel;	net/minecraft/client/Minecraft	level	same	
+net/minecraft/client/Minecraft	overlay	Lnet/minecraft/client/gui/screens/Overlay;	net/minecraft/client/Minecraft	overlay	same	
 net/minecraft/client/Minecraft	pickBlock	()V	net/minecraft/client/Minecraft	pickBlock	same	
 net/minecraft/client/Minecraft	player	Lnet/minecraft/client/player/LocalPlayer;	net/minecraft/client/Minecraft	player	same	
 net/minecraft/client/Minecraft	runTick	(Z)V	net/minecraft/client/Minecraft	runTick	same	
+net/minecraft/client/Minecraft	screen	Lnet/minecraft/client/gui/screens/Screen;	net/minecraft/client/Minecraft	screen	same	
 net/minecraft/client/Minecraft	setLevel	(Lnet/minecraft/client/multiplayer/ClientLevel;)V	net/minecraft/client/Minecraft	setLevel	same	
 net/minecraft/client/Minecraft	setScreen	(Lnet/minecraft/client/gui/screens/Screen;)V	net/minecraft/client/Minecraft	setScreen	same	
 net/minecraft/client/Minecraft	startAttack	()Z	net/minecraft/client/Minecraft	startAttack	same	
 net/minecraft/client/Minecraft	tick	()V	net/minecraft/client/Minecraft	tick	same	
+net/minecraft/client/Minecraft	updateLevelInEngines	(Lnet/minecraft/client/multiplayer/ClientLevel;)V	net/minecraft/client/Minecraft	updateLevelInEngines	same	
 net/minecraft/client/MouseHandler	*		net/minecraft/client/MouseHandler	*	same	
+net/minecraft/client/MouseHandler	accumulatedDX	D	net/minecraft/client/MouseHandler	accumulatedDX	same	
 net/minecraft/client/MouseHandler	activeButton	I	net/minecraft/client/MouseHandler	activeButton	same	
+net/minecraft/client/MouseHandler	onPress	(JIII)V	net/minecraft/client/MouseHandler	onPress	same	
 net/minecraft/client/MouseHandler	onScroll	(JDD)V	net/minecraft/client/MouseHandler	onScroll	same	
+net/minecraft/client/MouseHandler	xpos	()D	net/minecraft/client/MouseHandler	xpos	same	
+net/minecraft/client/MouseHandler	xpos	D	net/minecraft/client/MouseHandler	xpos	same	
+net/minecraft/client/MouseHandler	ypos	()D	net/minecraft/client/MouseHandler	ypos	same	
+net/minecraft/client/MouseHandler	ypos	D	net/minecraft/client/MouseHandler	ypos	same	
+net/minecraft/client/Options$FieldAccess	*		net/minecraft/client/Options$FieldAccess	*	same	
 net/minecraft/client/gui/Font	*		net/minecraft/client/gui/Font	*	same	
 net/minecraft/client/gui/Font	getFontSet	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/gui/font/FontSet;	net/minecraft/client/gui/Font	getFontSet	same	
 net/minecraft/client/gui/Gui	*		net/minecraft/client/gui/Gui	*	same	
+net/minecraft/client/gui/Gui	debugOverlay	Lnet/minecraft/client/gui/components/DebugScreenOverlay;	net/minecraft/client/gui/Gui	debugOverlay	same	
+net/minecraft/client/gui/Gui	displayHealth	I	net/minecraft/client/gui/Gui	displayHealth	same	
 net/minecraft/client/gui/Gui	minecraft	Lnet/minecraft/client/Minecraft;	net/minecraft/client/gui/Gui	minecraft	same	
+net/minecraft/client/gui/Gui	overlayMessageString	Lnet/minecraft/network/chat/Component;	net/minecraft/client/gui/Gui	overlayMessageString	same	
 net/minecraft/client/gui/Gui	overlayMessageTime	I	net/minecraft/client/gui/Gui	overlayMessageTime	same	
 net/minecraft/client/gui/Gui	renderSlot	(Lnet/minecraft/client/gui/GuiGraphics;IIFLnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;I)V	net/minecraft/client/gui/Gui	renderSlot	same	
 net/minecraft/client/gui/Gui	renderTextureOverlay	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/resources/ResourceLocation;F)V	net/minecraft/client/gui/Gui	renderTextureOverlay	same	
+net/minecraft/client/gui/Gui	subtitleOverlay	Lnet/minecraft/client/gui/components/SubtitleOverlay;	net/minecraft/client/gui/Gui	subtitleOverlay	same	
+net/minecraft/client/gui/Gui	toolHighlightTimer	I	net/minecraft/client/gui/Gui	toolHighlightTimer	same	
 net/minecraft/client/gui/GuiGraphics	*		net/minecraft/client/gui/GuiGraphics	*	same	
 net/minecraft/client/gui/GuiGraphics	<init>	(Lnet/minecraft/client/Minecraft;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;)V	net/minecraft/client/gui/GuiGraphics	<init>	same	
 net/minecraft/client/gui/GuiGraphics	<init>	(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;)V	net/minecraft/client/gui/GuiGraphics	<init>	same	
+net/minecraft/client/gui/GuiGraphics	blitSprite	(Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;IIIII)V	net/minecraft/client/gui/GuiGraphics	blitSprite	same	
+net/minecraft/client/gui/GuiGraphics	blitSprite	(Lnet/minecraft/client/renderer/texture/TextureAtlasSprite;IIIIIIIII)V	net/minecraft/client/gui/GuiGraphics	blitSprite	same	
+net/minecraft/client/gui/GuiGraphics	blitSprite	(Lnet/minecraft/resources/ResourceLocation;IIII)V	net/minecraft/client/gui/GuiGraphics	blitSprite	same	
+net/minecraft/client/gui/GuiGraphics	blitSprite	(Lnet/minecraft/resources/ResourceLocation;IIIII)V	net/minecraft/client/gui/GuiGraphics	blitSprite	same	
+net/minecraft/client/gui/GuiGraphics	blitSprite	(Lnet/minecraft/resources/ResourceLocation;IIIIIIII)V	net/minecraft/client/gui/GuiGraphics	blitSprite	same	
+net/minecraft/client/gui/GuiGraphics	blitSprite	(Lnet/minecraft/resources/ResourceLocation;IIIIIIIII)V	net/minecraft/client/gui/GuiGraphics	blitSprite	same	
 net/minecraft/client/gui/GuiGraphics	bufferSource	()Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;	net/minecraft/client/gui/GuiGraphics	bufferSource	same	
 net/minecraft/client/gui/GuiGraphics	bufferSource	Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;	net/minecraft/client/gui/GuiGraphics	bufferSource	same	
 net/minecraft/client/gui/GuiGraphics	flushIfUnmanaged	()V	net/minecraft/client/gui/GuiGraphics	flushIfUnmanaged	same	
@@ -86,42 +115,102 @@ net/minecraft/client/gui/GuiGraphics	pose	Lcom/mojang/blaze3d/vertex/PoseStack;	
 net/minecraft/client/gui/GuiGraphics	renderItemDecorations	(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V	net/minecraft/client/gui/GuiGraphics	renderItemDecorations	same	
 net/minecraft/client/gui/GuiGraphics	renderItemDecorations	(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V	net/minecraft/client/gui/GuiGraphics	renderItemDecorations	same	
 net/minecraft/client/gui/GuiGraphics	renderTooltipInternal	(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;)V	net/minecraft/client/gui/GuiGraphics	renderTooltipInternal	same	
+net/minecraft/client/gui/GuiGraphics$ScissorStack	*		net/minecraft/client/gui/GuiGraphics$ScissorStack	*	same	
+net/minecraft/client/gui/MapRenderer$MapInstance	*		net/minecraft/client/gui/MapRenderer$MapInstance	*	same	
+net/minecraft/client/gui/MapRenderer$MapInstance	data	Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;	net/minecraft/client/gui/MapRenderer$MapInstance	data	same	
+net/minecraft/client/gui/MapRenderer$MapInstance	texture	Lnet/minecraft/client/renderer/texture/DynamicTexture;	net/minecraft/client/gui/MapRenderer$MapInstance	texture	same	
+net/minecraft/client/gui/MapRenderer$MapInstance	updateTexture	()V	net/minecraft/client/gui/MapRenderer$MapInstance	updateTexture	same	
+net/minecraft/client/gui/components/AbstractSelectionList	*		net/minecraft/client/gui/components/AbstractSelectionList	*	same	
+net/minecraft/client/gui/components/AbstractSelectionList	getEntryAtPosition	(DD)Lnet/minecraft/client/gui/components/AbstractSelectionList$Entry;	net/minecraft/client/gui/components/AbstractSelectionList	getEntryAtPosition	same	
+net/minecraft/client/gui/components/AbstractSelectionList$Entry	*		net/minecraft/client/gui/components/AbstractSelectionList$Entry	*	same	
+net/minecraft/client/gui/components/AbstractSliderButton	*		net/minecraft/client/gui/components/AbstractSliderButton	*	same	
+net/minecraft/client/gui/components/AbstractSliderButton	canChangeValue	Z	net/minecraft/client/gui/components/AbstractSliderButton	canChangeValue	same	
+net/minecraft/client/gui/components/AbstractSliderButton	value	D	net/minecraft/client/gui/components/AbstractSliderButton	value	same	
 net/minecraft/client/gui/components/AbstractWidget	*		net/minecraft/client/gui/components/AbstractWidget	*	same	
+net/minecraft/client/gui/components/AbstractWidget	active	Z	net/minecraft/client/gui/components/AbstractWidget	active	same	
+net/minecraft/client/gui/components/AbstractWidget	alpha	F	net/minecraft/client/gui/components/AbstractWidget	alpha	same	
 net/minecraft/client/gui/components/AbstractWidget	height	I	net/minecraft/client/gui/components/AbstractWidget	height	same	
+net/minecraft/client/gui/components/AbstractWidget	isHovered	()Z	net/minecraft/client/gui/components/AbstractWidget	isHovered	same	
+net/minecraft/client/gui/components/AbstractWidget	isHovered	Z	net/minecraft/client/gui/components/AbstractWidget	isHovered	same	
 net/minecraft/client/gui/components/AbstractWidget	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/AbstractWidget	render	same	
 net/minecraft/client/gui/components/AbstractWidget	tooltip	Lnet/minecraft/client/gui/components/Tooltip;	net/minecraft/client/gui/components/AbstractWidget	tooltip	same	
 net/minecraft/client/gui/components/AbstractWidget	x	I	net/minecraft/client/gui/components/AbstractWidget	x	same	
 net/minecraft/client/gui/components/AbstractWidget	y	I	net/minecraft/client/gui/components/AbstractWidget	y	same	
+net/minecraft/client/gui/components/Button	*		net/minecraft/client/gui/components/Button	*	same	
+net/minecraft/client/gui/components/Button	onPress	()V	net/minecraft/client/gui/components/Button	onPress	same	
+net/minecraft/client/gui/components/Button	onPress	Lnet/minecraft/client/gui/components/Button$OnPress;	net/minecraft/client/gui/components/Button	onPress	same	
 net/minecraft/client/gui/components/ChatComponent	*		net/minecraft/client/gui/components/ChatComponent	*	same	
 net/minecraft/client/gui/components/ChatComponent	allMessages	Ljava/util/List;	net/minecraft/client/gui/components/ChatComponent	allMessages	same	
 net/minecraft/client/gui/components/Checkbox	*		net/minecraft/client/gui/components/Checkbox	*	same	
+net/minecraft/client/gui/components/Checkbox	<init>	(IILnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/Font;ZLnet/minecraft/client/gui/components/Checkbox$OnValueChange;)V	net/minecraft/client/gui/components/Checkbox	<init>	same	
 net/minecraft/client/gui/components/Checkbox	selected	()Z	net/minecraft/client/gui/components/Checkbox	selected	same	
 net/minecraft/client/gui/components/Checkbox	selected	Z	net/minecraft/client/gui/components/Checkbox	selected	same	
+net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList	*		net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList	*	same	
+net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList	<init>	(Lnet/minecraft/client/gui/components/CommandSuggestions;IIILjava/util/List;Z)V	net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList	<init>	same	
+net/minecraft/client/gui/components/DebugScreenOverlay	*		net/minecraft/client/gui/components/DebugScreenOverlay	*	same	
+net/minecraft/client/gui/components/DebugScreenOverlay	getSystemInformation	()Ljava/util/List;	net/minecraft/client/gui/components/DebugScreenOverlay	getSystemInformation	same	
 net/minecraft/client/gui/components/EditBox	*		net/minecraft/client/gui/components/EditBox	*	same	
+net/minecraft/client/gui/components/EditBox	SPRITES	Lnet/minecraft/client/gui/components/WidgetSprites;	net/minecraft/client/gui/components/EditBox	SPRITES	same	
+net/minecraft/client/gui/components/EditBox	bordered	Z	net/minecraft/client/gui/components/EditBox	bordered	same	
+net/minecraft/client/gui/components/EditBox	canLoseFocus	Z	net/minecraft/client/gui/components/EditBox	canLoseFocus	same	
+net/minecraft/client/gui/components/EditBox	focusedTime	J	net/minecraft/client/gui/components/EditBox	focusedTime	same	
+net/minecraft/client/gui/components/EditBox	formatter	Ljava/util/function/BiFunction;	net/minecraft/client/gui/components/EditBox	formatter	same	
 net/minecraft/client/gui/components/EditBox	highlightPos	I	net/minecraft/client/gui/components/EditBox	highlightPos	same	
+net/minecraft/client/gui/components/EditBox	hint	Lnet/minecraft/network/chat/Component;	net/minecraft/client/gui/components/EditBox	hint	same	
 net/minecraft/client/gui/components/EditBox	isEditable	()Z	net/minecraft/client/gui/components/EditBox	isEditable	same	
 net/minecraft/client/gui/components/EditBox	isEditable	Z	net/minecraft/client/gui/components/EditBox	isEditable	same	
 net/minecraft/client/gui/components/EditBox	maxLength	I	net/minecraft/client/gui/components/EditBox	maxLength	same	
 net/minecraft/client/gui/components/EditBox	renderHighlight	(Lnet/minecraft/client/gui/GuiGraphics;IIII)V	net/minecraft/client/gui/components/EditBox	renderHighlight	same	
+net/minecraft/client/gui/components/EditBox	suggestion	Ljava/lang/String;	net/minecraft/client/gui/components/EditBox	suggestion	same	
+net/minecraft/client/gui/components/EditBox	textColor	I	net/minecraft/client/gui/components/EditBox	textColor	same	
+net/minecraft/client/gui/components/EditBox	textColorUneditable	I	net/minecraft/client/gui/components/EditBox	textColorUneditable	same	
+net/minecraft/client/gui/components/MultilineTextField$StringView	*		net/minecraft/client/gui/components/MultilineTextField$StringView	*	same	
 net/minecraft/client/gui/components/Tooltip	*		net/minecraft/client/gui/components/Tooltip	*	same	
 net/minecraft/client/gui/components/Tooltip	<init>	(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V	net/minecraft/client/gui/components/Tooltip	<init>	same	
 net/minecraft/client/gui/components/Tooltip	cachedTooltip	Ljava/util/List;	net/minecraft/client/gui/components/Tooltip	cachedTooltip	same	
+net/minecraft/client/gui/components/Tooltip	message	Lnet/minecraft/network/chat/Component;	net/minecraft/client/gui/components/Tooltip	message	same	
+net/minecraft/client/gui/components/toasts/ToastComponent	*		net/minecraft/client/gui/components/toasts/ToastComponent	*	same	
+net/minecraft/client/gui/components/toasts/ToastComponent	addToast	(Lnet/minecraft/client/gui/components/toasts/Toast;)V	net/minecraft/client/gui/components/toasts/ToastComponent	addToast	same	
 net/minecraft/client/gui/font/FontManager	*		net/minecraft/client/gui/font/FontManager	*	same	
 net/minecraft/client/gui/font/FontManager	fontSets	Ljava/util/Map;	net/minecraft/client/gui/font/FontManager	fontSets	same	
+net/minecraft/client/gui/screens/ChatScreen	*		net/minecraft/client/gui/screens/ChatScreen	*	same	
+net/minecraft/client/gui/screens/ChatScreen	handleChatInput	(Ljava/lang/String;Z)Z	net/minecraft/client/gui/screens/ChatScreen	handleChatInput	same	
+net/minecraft/client/gui/screens/ConnectScreen	*		net/minecraft/client/gui/screens/ConnectScreen	*	same	
+net/minecraft/client/gui/screens/ConnectScreen	startConnecting	(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/resolver/ServerAddress;Lnet/minecraft/client/multiplayer/ServerData;Z)V	net/minecraft/client/gui/screens/ConnectScreen	startConnecting	same	
+net/minecraft/client/gui/screens/LoadingOverlay	*		net/minecraft/client/gui/screens/LoadingOverlay	*	same	
+net/minecraft/client/gui/screens/LoadingOverlay	reload	Lnet/minecraft/server/packs/resources/ReloadInstance;	net/minecraft/client/gui/screens/LoadingOverlay	reload	same	
+net/minecraft/client/gui/screens/MenuScreens	*		net/minecraft/client/gui/screens/MenuScreens	*	same	
+net/minecraft/client/gui/screens/MenuScreens	register	(Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;)V	net/minecraft/client/gui/screens/MenuScreens	register	same	
+net/minecraft/client/gui/screens/Screen			net/minecraft/client/gui/screens/Screen	INWORLD_MENU_BACKGROUND	missing	`INWORLD_MENU_BACKGROUND` absent in V's mappings
 net/minecraft/client/gui/screens/Screen	*		net/minecraft/client/gui/screens/Screen	*	same	
+net/minecraft/client/gui/screens/Screen	addRenderableOnly	(Lnet/minecraft/client/gui/components/Renderable;)Lnet/minecraft/client/gui/components/Renderable;	net/minecraft/client/gui/screens/Screen	addRenderableOnly	same	
 net/minecraft/client/gui/screens/Screen	addRenderableWidget	(Lnet/minecraft/client/gui/components/events/GuiEventListener;)Lnet/minecraft/client/gui/components/events/GuiEventListener;	net/minecraft/client/gui/screens/Screen	addRenderableWidget	same	
+net/minecraft/client/gui/screens/Screen	addWidget	(Lnet/minecraft/client/gui/components/events/GuiEventListener;)Lnet/minecraft/client/gui/components/events/GuiEventListener;	net/minecraft/client/gui/screens/Screen	addWidget	same	
 net/minecraft/client/gui/screens/Screen	children	()Ljava/util/List;	net/minecraft/client/gui/screens/Screen	children	same	
 net/minecraft/client/gui/screens/Screen	children	Ljava/util/List;	net/minecraft/client/gui/screens/Screen	children	same	
+net/minecraft/client/gui/screens/Screen	deferredTooltipRendering	Lnet/minecraft/client/gui/screens/Screen$DeferredTooltipRendering;	net/minecraft/client/gui/screens/Screen	deferredTooltipRendering	same	
 net/minecraft/client/gui/screens/Screen	font	Lnet/minecraft/client/gui/Font;	net/minecraft/client/gui/screens/Screen	font	same	
+net/minecraft/client/gui/screens/Screen	height	I	net/minecraft/client/gui/screens/Screen	height	same	
+net/minecraft/client/gui/screens/Screen	initialized	Z	net/minecraft/client/gui/screens/Screen	initialized	same	
 net/minecraft/client/gui/screens/Screen	narratables	Ljava/util/List;	net/minecraft/client/gui/screens/Screen	narratables	same	
 net/minecraft/client/gui/screens/Screen	renderables	Ljava/util/List;	net/minecraft/client/gui/screens/Screen	renderables	same	
+net/minecraft/client/gui/screens/Screen	width	I	net/minecraft/client/gui/screens/Screen	width	same	
+net/minecraft/client/gui/screens/Screen$DeferredTooltipRendering	*		net/minecraft/client/gui/screens/Screen$DeferredTooltipRendering	*	same	
 net/minecraft/client/gui/screens/TitleScreen	*		net/minecraft/client/gui/screens/TitleScreen	*	same	
 net/minecraft/client/gui/screens/TitleScreen	init	()V	net/minecraft/client/gui/screens/TitleScreen	init	same	
+net/minecraft/client/gui/screens/controls/KeyBindsList$Entry	*		net/minecraft/client/gui/screens/options/controls/KeyBindsList$Entry	*	class_moved	
+net/minecraft/client/gui/screens/controls/KeyBindsList$Entry	refreshEntry	()V	net/minecraft/client/gui/screens/options/controls/KeyBindsList$Entry	refreshEntry	class_moved	
+net/minecraft/client/gui/screens/controls/KeyBindsList$KeyEntry	*		net/minecraft/client/gui/screens/options/controls/KeyBindsList$KeyEntry	*	class_moved	
+net/minecraft/client/gui/screens/controls/KeyBindsList$KeyEntry	key	Lnet/minecraft/client/KeyMapping;	net/minecraft/client/gui/screens/options/controls/KeyBindsList$KeyEntry	key	class_moved	
+net/minecraft/client/gui/screens/controls/KeyBindsScreen	*		net/minecraft/client/gui/screens/options/controls/KeyBindsScreen	*	class_moved	
+net/minecraft/client/gui/screens/controls/KeyBindsScreen	keyBindsList	Lnet/minecraft/client/gui/screens/controls/KeyBindsList;	net/minecraft/client/gui/screens/options/controls/KeyBindsScreen	keyBindsList	class_moved	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	*		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	*	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	clickedSlot	Lnet/minecraft/world/inventory/Slot;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	clickedSlot	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	draggingItem	Lnet/minecraft/world/item/ItemStack;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	draggingItem	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	findSlot	(DD)Lnet/minecraft/world/inventory/Slot;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	findSlot	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	hoveredSlot	Lnet/minecraft/world/inventory/Slot;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	hoveredSlot	same	
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageHeight	I	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageHeight	same	
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageWidth	I	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageWidth	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isHovering	(IIIIDD)Z	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isHovering	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isHovering	(Lnet/minecraft/world/inventory/Slot;DD)Z	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isHovering	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isSplittingStack	Z	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isSplittingStack	same	
@@ -131,19 +220,43 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	recalculateQu
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	render	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderFloatingItem	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderFloatingItem	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderSlot	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/inventory/Slot;)V	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderSlot	same	
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackEnd	Lnet/minecraft/world/inventory/Slot;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackEnd	same	
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackItem	Lnet/minecraft/world/item/ItemStack;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackItem	same	
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackStartX	I	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackStartX	same	
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackStartY	I	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackStartY	same	
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackTime	J	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackTime	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	I	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	same	
+net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	*		net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	*	same	
+net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	render	same	
+net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectTab	(Lnet/minecraft/world/item/CreativeModeTab;)V	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectTab	same	
+net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectedTab	Lnet/minecraft/world/item/CreativeModeTab;	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectedTab	same	
+net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen	*		net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen	*	same	
+net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen	init	()V	net/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen	init	same	
+net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	*		net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	*	same	
+net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	screen	Lnet/minecraft/client/gui/screens/multiplayer/JoinMultiplayerScreen;	net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	screen	same	
+net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	serverData	Lnet/minecraft/client/multiplayer/ServerData;	net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	serverData	same	
+net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	*		net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	*	same	
+net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	tabButtons	Ljava/util/List;	net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	tabButtons	same	
+net/minecraft/client/gui/screens/worldselection/WorldSelectionList$WorldListEntry	*		net/minecraft/client/gui/screens/worldselection/WorldSelectionList$WorldListEntry	*	same	
+net/minecraft/client/gui/screens/worldselection/WorldSelectionList$WorldListEntry	minecraft	Lnet/minecraft/client/Minecraft;	net/minecraft/client/gui/screens/worldselection/WorldSelectionList$WorldListEntry	minecraft	same	
+net/minecraft/client/main/Main	*		net/minecraft/client/main/Main	*	same	
+net/minecraft/client/main/Main	main	([Ljava/lang/String;)V	net/minecraft/client/main/Main	main	same	
 net/minecraft/client/model/AgeableListModel	*		net/minecraft/client/model/AgeableListModel	*	same	
 net/minecraft/client/model/AgeableListModel	babyBodyScale	F	net/minecraft/client/model/AgeableListModel	babyBodyScale	same	
 net/minecraft/client/model/AgeableListModel	babyHeadScale	F	net/minecraft/client/model/AgeableListModel	babyHeadScale	same	
 net/minecraft/client/model/AgeableListModel	babyYHeadOffset	F	net/minecraft/client/model/AgeableListModel	babyYHeadOffset	same	
 net/minecraft/client/model/AgeableListModel	babyZHeadOffset	F	net/minecraft/client/model/AgeableListModel	babyZHeadOffset	same	
+net/minecraft/client/model/AgeableListModel	bodyParts	()Ljava/lang/Iterable;	net/minecraft/client/model/AgeableListModel	bodyParts	same	
 net/minecraft/client/model/AgeableListModel	bodyYOffset	F	net/minecraft/client/model/AgeableListModel	bodyYOffset	same	
+net/minecraft/client/model/AgeableListModel	headParts	()Ljava/lang/Iterable;	net/minecraft/client/model/AgeableListModel	headParts	same	
 net/minecraft/client/model/AgeableListModel	scaleHead	Z	net/minecraft/client/model/AgeableListModel	scaleHead	same	
 net/minecraft/client/model/HumanoidModel	*		net/minecraft/client/model/HumanoidModel	*	same	
 net/minecraft/client/model/HumanoidModel	body	Lnet/minecraft/client/model/geom/ModelPart;	net/minecraft/client/model/HumanoidModel	body	same	
 net/minecraft/client/model/HumanoidModel	head	Lnet/minecraft/client/model/geom/ModelPart;	net/minecraft/client/model/HumanoidModel	head	same	
 net/minecraft/client/model/HumanoidModel	leftArm	Lnet/minecraft/client/model/geom/ModelPart;	net/minecraft/client/model/HumanoidModel	leftArm	same	
+net/minecraft/client/model/HumanoidModel	leftLeg	Lnet/minecraft/client/model/geom/ModelPart;	net/minecraft/client/model/HumanoidModel	leftLeg	same	
 net/minecraft/client/model/HumanoidModel	rightArm	Lnet/minecraft/client/model/geom/ModelPart;	net/minecraft/client/model/HumanoidModel	rightArm	same	
+net/minecraft/client/model/HumanoidModel	rightLeg	Lnet/minecraft/client/model/geom/ModelPart;	net/minecraft/client/model/HumanoidModel	rightLeg	same	
 net/minecraft/client/model/HumanoidModel	setupAnim	(Lnet/minecraft/world/entity/Entity;FFFFF)V	net/minecraft/client/model/HumanoidModel	setupAnim	same	
 net/minecraft/client/model/HumanoidModel	setupAnim	(Lnet/minecraft/world/entity/Entity;FFFFF)V	net/minecraft/client/model/HumanoidModel	setupAnim*	same	
 net/minecraft/client/model/HumanoidModel	setupAnim	(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V	net/minecraft/client/model/HumanoidModel	setupAnim	same	
@@ -152,20 +265,55 @@ net/minecraft/client/model/PlayerModel	*		net/minecraft/client/model/PlayerModel
 net/minecraft/client/model/PlayerModel	cloak	Lnet/minecraft/client/model/geom/ModelPart;	net/minecraft/client/model/PlayerModel	cloak	same	
 net/minecraft/client/model/PlayerModel	setupAnim	(Lnet/minecraft/world/entity/Entity;FFFFF)V	net/minecraft/client/model/PlayerModel	setupAnim	same	
 net/minecraft/client/model/PlayerModel	setupAnim	(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V	net/minecraft/client/model/PlayerModel	setupAnim	same	
+net/minecraft/client/model/PlayerModel	slim	Z	net/minecraft/client/model/PlayerModel	slim	same	
 net/minecraft/client/model/geom/ModelPart	*		net/minecraft/client/model/geom/ModelPart	*	same	
 net/minecraft/client/model/geom/ModelPart	children	Ljava/util/Map;	net/minecraft/client/model/geom/ModelPart	children	same	
 net/minecraft/client/model/geom/ModelPart	cubes	Ljava/util/List;	net/minecraft/client/model/geom/ModelPart	cubes	same	
 net/minecraft/client/model/geom/ModelPart$Cube	*		net/minecraft/client/model/geom/ModelPart$Cube	*	same	
 net/minecraft/client/model/geom/ModelPart$Cube	polygons	[Lnet/minecraft/client/model/geom/ModelPart$Polygon;	net/minecraft/client/model/geom/ModelPart$Cube	polygons	same	
+net/minecraft/client/multiplayer/ClientAdvancements	*		net/minecraft/client/multiplayer/ClientAdvancements	*	same	
+net/minecraft/client/multiplayer/ClientAdvancements	progress	Ljava/util/Map;	net/minecraft/client/multiplayer/ClientAdvancements	progress	same	
+net/minecraft/client/multiplayer/ClientAdvancements	update	(Lnet/minecraft/network/protocol/game/ClientboundUpdateAdvancementsPacket;)V	net/minecraft/client/multiplayer/ClientAdvancements	update	same	
+net/minecraft/client/multiplayer/ClientChunkCache	*		net/minecraft/client/multiplayer/ClientChunkCache	*	same	
+net/minecraft/client/multiplayer/ClientChunkCache	drop	(Lnet/minecraft/world/level/ChunkPos;)V	net/minecraft/client/multiplayer/ClientChunkCache	drop	same	
+net/minecraft/client/multiplayer/ClientChunkCache	getChunk	(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;	net/minecraft/client/multiplayer/ClientChunkCache	getChunk	same	
+net/minecraft/client/multiplayer/ClientChunkCache	getChunk	(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;	net/minecraft/client/multiplayer/ClientChunkCache	getChunk	same	
+net/minecraft/client/multiplayer/ClientChunkCache	level	Lnet/minecraft/client/multiplayer/ClientLevel;	net/minecraft/client/multiplayer/ClientChunkCache	level	same	
+net/minecraft/client/multiplayer/ClientChunkCache	replaceWithPacketData	(IILnet/minecraft/network/FriendlyByteBuf;Lnet/minecraft/nbt/CompoundTag;Ljava/util/function/Consumer;)Lnet/minecraft/world/level/chunk/LevelChunk;	net/minecraft/client/multiplayer/ClientChunkCache	replaceWithPacketData	same	
+net/minecraft/client/multiplayer/ClientChunkCache	storage	Lnet/minecraft/client/multiplayer/ClientChunkCache$Storage;	net/minecraft/client/multiplayer/ClientChunkCache	storage	same	
+net/minecraft/client/multiplayer/ClientChunkCache$Storage	*		net/minecraft/client/multiplayer/ClientChunkCache$Storage	*	same	
+net/minecraft/client/multiplayer/ClientChunkCache$Storage	chunks	Ljava/util/concurrent/atomic/AtomicReferenceArray;	net/minecraft/client/multiplayer/ClientChunkCache$Storage	chunks	same	
+net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterX	I	net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterX	same	
+net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterZ	I	net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterZ	same	
 net/minecraft/client/multiplayer/ClientLevel	*		net/minecraft/client/multiplayer/ClientLevel	*	same	
+net/minecraft/client/multiplayer/ClientLevel	entityStorage	Lnet/minecraft/world/level/entity/TransientEntitySectionManager;	net/minecraft/client/multiplayer/ClientLevel	entityStorage	same	
 net/minecraft/client/multiplayer/ClientLevel	getEntities	()Lnet/minecraft/world/level/entity/LevelEntityGetter;	net/minecraft/client/multiplayer/ClientLevel	getEntities	same	
 net/minecraft/client/multiplayer/ClientPacketListener	*		net/minecraft/client/multiplayer/ClientPacketListener	*	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	(Lnet/minecraft/network/protocol/game/ClientboundLoginPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	same	
+net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	Lnet/minecraft/world/item/crafting/RecipeManager;	net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	same	
+net/minecraft/client/multiplayer/ClientPacketListener	sendUnsignedCommand	(Ljava/lang/String;)Z	net/minecraft/client/multiplayer/ClientPacketListener	sendUnsignedCommand	same	
 net/minecraft/client/multiplayer/MultiPlayerGameMode	*		net/minecraft/client/multiplayer/MultiPlayerGameMode	*	same	
+net/minecraft/client/multiplayer/MultiPlayerGameMode	continueDestroyBlock	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z	net/minecraft/client/multiplayer/MultiPlayerGameMode	continueDestroyBlock	same	
 net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyBlock	(Lnet/minecraft/core/BlockPos;)Z	net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyBlock	same	
 net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyDelay	I	net/minecraft/client/multiplayer/MultiPlayerGameMode	destroyDelay	same	
+net/minecraft/client/multiplayer/ServerStatusPinger$1	*		net/minecraft/client/multiplayer/ServerStatusPinger$1	*	same	
+net/minecraft/client/multiplayer/ServerStatusPinger$1	handleStatusResponse	(Lnet/minecraft/network/protocol/status/ClientboundStatusResponsePacket;)V	net/minecraft/client/multiplayer/ServerStatusPinger$1	handleStatusResponse	same	
+net/minecraft/client/particle/DripParticle$DripHangParticle	*		net/minecraft/client/particle/DripParticle$DripHangParticle	*	same	
+net/minecraft/client/particle/DripParticle$DripHangParticle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDLnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/particles/ParticleOptions;)V	net/minecraft/client/particle/DripParticle$DripHangParticle	<init>	same	
+net/minecraft/client/particle/DripParticle$DripLandParticle	*		net/minecraft/client/particle/DripParticle$DripLandParticle	*	same	
+net/minecraft/client/particle/DripParticle$DripLandParticle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDLnet/minecraft/world/level/material/Fluid;)V	net/minecraft/client/particle/DripParticle$DripLandParticle	<init>	same	
+net/minecraft/client/particle/DripParticle$FallAndLandParticle	*		net/minecraft/client/particle/DripParticle$FallAndLandParticle	*	same	
+net/minecraft/client/particle/DripParticle$FallAndLandParticle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDLnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/particles/ParticleOptions;)V	net/minecraft/client/particle/DripParticle$FallAndLandParticle	<init>	same	
+net/minecraft/client/particle/Particle	*		net/minecraft/client/particle/Particle	*	same	
+net/minecraft/client/particle/Particle	gravity	F	net/minecraft/client/particle/Particle	gravity	same	
+net/minecraft/client/particle/ParticleEngine	*		net/minecraft/client/particle/ParticleEngine	*	same	
+net/minecraft/client/particle/ParticleEngine	spriteSets	Ljava/util/Map;	net/minecraft/client/particle/ParticleEngine	spriteSets	same	
+net/minecraft/client/particle/ParticleEngine$MutableSpriteSet	*		net/minecraft/client/particle/ParticleEngine$MutableSpriteSet	*	same	
+net/minecraft/client/particle/ParticleEngine$SpriteParticleRegistration	*		net/minecraft/client/particle/ParticleEngine$SpriteParticleRegistration	*	same	
 net/minecraft/client/player/LocalPlayer	*		net/minecraft/client/player/LocalPlayer	*	same	
 net/minecraft/client/player/LocalPlayer	aiStep	()V	net/minecraft/client/player/LocalPlayer	aiStep	same	
+net/minecraft/client/player/LocalPlayer	xRotLast	F	net/minecraft/client/player/LocalPlayer	xRotLast	same	
+net/minecraft/client/player/LocalPlayer	yRotLast	F	net/minecraft/client/player/LocalPlayer	yRotLast	same	
 net/minecraft/client/renderer/FogRenderer$FogData	*		net/minecraft/client/renderer/FogRenderer$FogData	*	same	
 net/minecraft/client/renderer/FogRenderer$MobEffectFogFunction	*		net/minecraft/client/renderer/FogRenderer$MobEffectFogFunction	*	same	
 net/minecraft/client/renderer/GameRenderer			net/minecraft/client/renderer/GameRenderer	blurEffect	missing	`blurEffect` absent in V's mappings
@@ -344,12 +492,28 @@ net/minecraft/client/renderer/texture/TextureAtlas	sprites	Ljava/util/List;	net/
 net/minecraft/client/renderer/texture/TextureAtlas	texturesByName	Ljava/util/Map;	net/minecraft/client/renderer/texture/TextureAtlas	texturesByName	same	
 net/minecraft/client/renderer/texture/TextureAtlas	upload	(Lnet/minecraft/client/renderer/texture/SpriteLoader$Preparations;)V	net/minecraft/client/renderer/texture/TextureAtlas	upload	same	
 net/minecraft/client/resources/language/ClientLanguage	*		net/minecraft/client/resources/language/ClientLanguage	*	same	
+net/minecraft/client/resources/language/ClientLanguage	getOrDefault	(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;	net/minecraft/client/resources/language/ClientLanguage	getOrDefault	same	
+net/minecraft/client/resources/language/ClientLanguage	has	(Ljava/lang/String;)Z	net/minecraft/client/resources/language/ClientLanguage	has	same	
 net/minecraft/client/resources/language/ClientLanguage	storage	Ljava/util/Map;	net/minecraft/client/resources/language/ClientLanguage	storage	same	
+net/minecraft/client/resources/metadata/animation/AnimationMetadataSection	*		net/minecraft/client/resources/metadata/animation/AnimationMetadataSection	*	same	
+net/minecraft/client/resources/metadata/animation/AnimationMetadataSection	frameHeight	I	net/minecraft/client/resources/metadata/animation/AnimationMetadataSection	frameHeight	same	
+net/minecraft/client/resources/metadata/animation/AnimationMetadataSection	frameWidth	I	net/minecraft/client/resources/metadata/animation/AnimationMetadataSection	frameWidth	same	
+net/minecraft/client/resources/metadata/animation/AnimationMetadataSection	frames	Ljava/util/List;	net/minecraft/client/resources/metadata/animation/AnimationMetadataSection	frames	same	
 net/minecraft/client/resources/model/ModelBakery	*		net/minecraft/client/resources/model/ModelBakery	*	same	
+net/minecraft/client/resources/model/ModelBakery	bakeModels	(Ljava/util/function/BiFunction;)V	net/minecraft/client/resources/model/ModelBakery	bakeModels	same	
 net/minecraft/client/resources/model/ModelBakery	getModel	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/resources/model/UnbakedModel;	net/minecraft/client/resources/model/ModelBakery	getModel	same	
 net/minecraft/client/resources/model/ModelBakery$ModelBakerImpl	*		net/minecraft/client/resources/model/ModelBakery$ModelBakerImpl	*	same	
 net/minecraft/client/resources/model/ModelBakery$ModelBakerImpl	<init>	(Lnet/minecraft/client/resources/model/ModelBakery;Ljava/util/function/BiFunction;Lnet/minecraft/resources/ResourceLocation;)V	net/minecraft/client/resources/model/ModelBakery$ModelBakerImpl	<init>	same	
+net/minecraft/client/resources/model/ModelBakery$ModelBakerImpl	getModel	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/resources/model/UnbakedModel;	net/minecraft/client/resources/model/ModelBakery$ModelBakerImpl	getModel	same	
+net/minecraft/client/sounds/MusicManager	*		net/minecraft/client/sounds/MusicManager	*	same	
+net/minecraft/client/sounds/MusicManager	stopPlaying	()V	net/minecraft/client/sounds/MusicManager	stopPlaying	same	
+net/minecraft/client/sounds/MusicManager	stopPlaying	(Lnet/minecraft/sounds/Music;)V	net/minecraft/client/sounds/MusicManager	stopPlaying	same	
+net/minecraft/client/sounds/SoundEngine	*		net/minecraft/client/sounds/SoundEngine	*	same	
+net/minecraft/client/sounds/SoundEngine	executor	Lnet/minecraft/client/sounds/SoundEngineExecutor;	net/minecraft/client/sounds/SoundEngine	executor	same	
+net/minecraft/client/sounds/SoundEngine	instanceToChannel	Ljava/util/Map;	net/minecraft/client/sounds/SoundEngine	instanceToChannel	same	
+net/minecraft/client/sounds/SoundEngine	reload	()V	net/minecraft/client/sounds/SoundEngine	reload	same	
 net/minecraft/client/sounds/SoundManager	*		net/minecraft/client/sounds/SoundManager	*	same	
+net/minecraft/client/sounds/SoundManager	play	(Lnet/minecraft/client/resources/sounds/SoundInstance;)V	net/minecraft/client/sounds/SoundManager	play	same	
 net/minecraft/client/sounds/SoundManager	soundEngine	Lnet/minecraft/client/sounds/SoundEngine;	net/minecraft/client/sounds/SoundManager	soundEngine	same	
 net/minecraft/data/recipes/RecipeProvider	*		net/minecraft/data/recipes/RecipeProvider	*	same	
 net/minecraft/data/recipes/RecipeProvider	getName	()Ljava/lang/String;	net/minecraft/data/recipes/RecipeProvider	getName	same	
