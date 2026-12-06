@@ -232,6 +232,27 @@ pub fn fix_root_layout(assets: &Path, own: &[String], gui: &BTreeSet<String>) ->
     out
 }
 
+/// Models of own namespaces whose `loader` is a mod's own (not `minecraft:` or `neoforge:`) lose `loader`, `type` and
+/// `connections`: the client logs an ERROR per model it cannot load. Returns their ids.
+pub fn drop_foreign_loaders(assets: &Path, own: &[String]) -> Vec<String> {
+    let mut out = vec![];
+    for ns in own {
+        let mroot = assets.join(ns).join("models");
+        for p in json_files(&mroot) {
+            let Some(mut m) = read_json(&p) else { continue };
+            let foreign = m["loader"].as_str().is_some_and(|l| l.split_once(':').is_some_and(|(n, _)| n != "minecraft" && n != "neoforge"));
+            let Some(o) = m.as_object_mut().filter(|_| foreign) else { continue };
+            let loader = o.remove("loader").and_then(|l| l.as_str().map(str::to_owned)).unwrap_or_default();
+            o.remove("type");
+            o.remove("connections");
+            write(&p, &m);
+            let rel = p.strip_prefix(&mroot).unwrap().to_string_lossy().replace('\\', "/");
+            out.push(format!("{ns}:{} ({loader})", rel.trim_end_matches(".json")));
+        }
+    }
+    out
+}
+
 fn has_file(dir: &Path) -> bool {
     fs::read_dir(dir).into_iter().flatten().flatten().any(|e| !e.path().is_dir() || has_file(&e.path()))
 }
@@ -536,5 +557,18 @@ mod tests {
         assert!(t.0.join("t/textures/block/side.png").exists() && t.0.join("t/textures/item/binder.png").exists());
         assert!(!t.0.join("t/textures/blocks").exists());
         assert!(notes.iter().any(|n| n.contains("candidate GUI textures") && n.contains("other")));
+    }
+
+    #[test]
+    fn models_with_a_mods_own_loader_lose_the_loader_keys() {
+        let t = tmp();
+        put(&t.0, "t/models/block/glass.json", r#"{"loader":"fusion:model","type":"connecting","connections":{"x":1},"parent":"block/cube_all","textures":{"all":"t:block/g"}}"#);
+        put(&t.0, "t/models/block/plain.json", r#"{"loader":"neoforge:composite","parent":"block/cube"}"#);
+        let gone = drop_foreign_loaders(&t.0, &["t".into()]);
+        assert_eq!(gone, ["t:block/glass (fusion:model)"]);
+        let m = read_json(&t.0.join("t/models/block/glass.json")).unwrap();
+        assert!(m.get("loader").is_none() && m.get("type").is_none() && m.get("connections").is_none());
+        assert_eq!(m["parent"], "block/cube_all");
+        assert!(read_json(&t.0.join("t/models/block/plain.json")).unwrap().get("loader").is_some());
     }
 }
