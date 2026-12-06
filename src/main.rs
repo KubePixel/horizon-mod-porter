@@ -33,6 +33,9 @@ OPTIONS:
     --no-remap           do not remap Forge/NeoForge 1.17-1.20.4 (SRG) and Fabric/Quilt (intermediary) jars to
                          Mojang names; by default the jar is remapped first into <out>/.remapped/<mod id>.jar
                          (mappings and remapper jars are downloaded, hash-checked and cached; needs Java)
+    --library            generate the library crate shape (a `standalone` default feature gates the entry point) and the
+                         library verdict, whatever the input; a zip or pack finds its libraries by itself (a mod with no
+                         blocks or items that another mod of the input depends on)
     --fetch-source       download the mod's official source when its metadata (or Modrinth) names a GitHub
                          repository and the licence is open (MIT, Apache, GPL family, MPL, BSD...) into
                          <out>/<mod id>/source/ and port from it (preferred over --decompile); never without this flag
@@ -189,6 +192,7 @@ fn run() -> Result<(), String> {
             "--allow-licence" | "--allow-license" => opts.allow_licence = true,
             "--no-parchment" => opts.no_parchment = true,
             "--no-remap" => opts.no_remap = true,
+            "--library" => opts.library = true,
             f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
             _ if input.is_none() => input = Some(PathBuf::from(a)),
             _ => return Err(format!("unexpected argument {a} (see --help)")),

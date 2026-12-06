@@ -30,6 +30,10 @@ pub struct Options {
     pub allow_licence: bool,
     /// Do not apply Parchment names and javadoc to decompiled code.
     pub no_parchment: bool,
+    /// Mod ids (folder form) other mods of the same input depend on.
+    pub depended_on: std::collections::BTreeSet<String>,
+    /// Treat the mod as a library whatever the input (`--library`).
+    pub library: bool,
     /// Do not remap SRG / intermediary jars to Mojang names.
     pub no_remap: bool,
 }
@@ -446,7 +450,11 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         )
     });
 
+    let content = Content::read(&dir, &id);
+    // A pure library: code, no blocks or items, and another mod of the input needs it.
+    let library = opts.library || (opts.depended_on.contains(&id) && content.blocks.is_empty() && content.items.is_empty() && !refs.classes.is_empty());
     let plan = Plan {
+        library,
         recipe_types: findings.recipe_own.keys().cloned().collect(),
         config,
         extra_stubs,
@@ -467,7 +475,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         issues: meta.issues.clone(),
         original_id: info.mod_id.clone(),
         namespaces,
-        content: Content::read(&dir, &id),
+        content,
         neoforge: refs
             .neoforge
             .iter()

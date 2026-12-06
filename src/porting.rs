@@ -108,6 +108,11 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         check.verdict.label(),
         cell(&check.summary)
     );
+    if plan.library {
+        o += "
+**Library.** This mod has no blocks or items and other mods depend on it, so \"nothing to port\" is the wrong verdict: **port the surface its dependents use.** Grep the dependents' imports of its packages for the calls they make, port only those (record the row in `docs/porting/libraries.md`), and keep the rest listed as not ported. The crate is in library shape: `standalone` is a default feature gating the `#[horizon_mod]` entry point, so a dependent uses it with `default-features = false` and the entry point is not linked twice (pitfalls entry 55).
+";
+    }
     if let Some(notice) = &logic.decompile_notice {
         o += &format!("\n## Decompiled code\n\n{notice}\n");
     }

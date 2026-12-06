@@ -246,6 +246,9 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
         }
     }
     let layers = classify::layers(&depends);
+    let mut opts = opts.clone();
+    opts.depended_on = depends.values().flatten().cloned().collect();
+    let opts = &opts;
     let mut order: Vec<&String> = by_id.keys().collect();
     order.sort_by_key(|id| (layers.get(*id).copied().unwrap_or(0), (*id).clone()));
     let mut rows = Vec::new();
