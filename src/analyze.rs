@@ -53,6 +53,8 @@ pub struct Analysis {
     pub recipe_classes: BTreeSet<String>,
     /// Lines of `META-INF/accesstransformer*.cfg`.
     pub access_transformers: Vec<crate::extras::AtLine>,
+    /// Root `textures/<name>.png` paths named by classes that use the vanilla GUI (screens), as `<name>`.
+    pub gui_textures: BTreeSet<String>,
     /// Block classes by simple name.
     pub blocks: BTreeMap<String, BlockClass>,
 }
@@ -210,6 +212,9 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
             {
                 a.light_values.insert(v);
             }
+        }
+        if c.utf8.iter().any(|u| u.starts_with("net/minecraft/client/gui/")) {
+            a.gui_textures.extend(c.utf8.iter().filter_map(|u| u.strip_prefix("textures/")?.strip_suffix(".png").filter(|x| !x.contains('/')).map(str::to_owned)));
         }
         if c.utf8.contains("net/minecraft/world/item/CreativeModeTab") {
             a.creative_tab = true;

@@ -135,8 +135,8 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - A Mixin with an empty handler, or one that applies only when another mod is loaded (a Mixin plugin's condition), is listed as unmapped: read the handler before routing it.
     - The generated crate has no `log` dependency: add it before using `log::info!`.
     - `--translate` output could not be used for invtweaks, moreoverlays or Auroras: treat it as notes, not as code.
-    - An empty `assets/minecraft/` is left after the atlases are dropped; the kit's asset check then takes `minecraft` for the mod's own namespace and fails every vanilla parent model. Delete the empty folder.
-    - Models and textures at the root of the namespace (`models/x.json`, `textures/x.png`) and `items/` references of a mod with no atlas source were not rewritten (Trash Cans, Entangled): the items drew magenta. GUI textures in `textures/` rather than `textures/gui/` are not found by `sprite("<mod>:gui/..")`.
+    - Namespace folders left empty (`assets/minecraft/` after the atlases) are removed. Nothing by hand.
+    - Models and textures at the root of a namespace, and `textures/blocks|items/` of a mod with no atlas source (Trash Cans, Entangled), are moved to `block/` / `item/` (a model goes to `block/` when a blockstate reaches it or a model that does; a texture by the models that name it) and the references rewritten. Root textures no model names are moved to `textures/gui/` only when a class that uses the vanilla GUI names `textures/<name>.png`; otherwise PORTING.md lists them as candidate GUI textures (library screens, SuperMartijn642, are not seen): move the ones screens draw by hand.
     - SuperMartijn642 Core Lib mods carry lang keys as `<modid>.block.<name>`: add `block.<modid>.<name>` / `item.<modid>.<name>`.
     - An enum's `state_properties` came out alphabetical with no `default_state` (Entangled would start `bound_invalid`): check the order and default against `registerDefaultState`.
     - Menus registered through a library's container types (`BaseContainerType`) are not declared; abstract base containers of a library are.
