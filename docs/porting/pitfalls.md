@@ -163,7 +163,7 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
 63. **Stubbed hooks are not routes.** The converter un-stubs hooks by event name (PORTING.md's checklist now says so above the list); check that the hook can actually do what the Java does
     (none of Rebind Narrator's three stubs can change the narrator key). A feature with no route is a gap, not a port.
 64. **Off-hand clicks after a handled main-hand click.** The Horizon client sends an off-hand use after a main-hand use that a block Part
-    handled, so a toggle runs twice (seen in mcwfurnitures, mcwholidays and six other Macaw's ports). Guard against a second use in the same tick until Horizon stops sending it.
+    handled, so a toggle runs twice (seen in mcwfurnitures, mcwholidays and six other Macaw's ports). Fixed in Horizon 9c39122a76 (the server drops an off-hand packet behind a consumed main-hand one); on older Horizon revisions, guard against a second use in the same tick.
 
 ## Reporting honestly
 
