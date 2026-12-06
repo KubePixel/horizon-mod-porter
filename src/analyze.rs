@@ -26,6 +26,8 @@ pub struct Mixin {
     pub targets: Vec<String>,
     /// `(annotation, method, at)` per injection, e.g. `("Inject", "tickServer", "TAIL")`.
     pub injections: Vec<(String, String, String)>,
+    /// Per injection: the handler body is just `return` (the Mixin does nothing).
+    pub empty: Vec<bool>,
 }
 
 /// What a block class says about its block, matched to a declared block by name.
@@ -186,6 +188,7 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
             let mut targets = ann.strings("value");
             targets.extend(ann.strings("targets"));
             let mut injections = Vec::new();
+            let mut empty = Vec::new();
             for m in &c.methods {
                 for inj in &m.annotations {
                     if !inj.ty.starts_with("Lorg/spongepowered/asm/mixin/injection/")
@@ -205,6 +208,7 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
                     }
                     for method in methods {
                         injections.push((kind.to_owned(), method, at.clone()));
+                        empty.push(m.desc.ends_with(")V") && m.code.as_deref() == Some(&[0xb1][..]));
                     }
                 }
             }
@@ -212,6 +216,7 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
                 class: c.name.clone(),
                 targets,
                 injections,
+                empty,
             });
         }
         for m in &c.methods {

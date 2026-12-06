@@ -132,7 +132,7 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - A jar whose `neoforge.mods.toml` names no `minecraft` dependency gets "Minecraft unknown" in the verdict: read the version from the jar name.
     - A third-party library shaded into the jar (`FastNoiseLite` in Auroras) is decompiled and translated as mod logic: use a crate (`fastnoise-lite`) instead.
     - Config skeletons are named `<modid>-common.toml` even for a client spec: take the file name and kind from the `ModConfigSpec` registration.
-    - A Mixin with an empty handler, or one that applies only when another mod is loaded (a Mixin plugin's condition), is listed as unmapped: read the handler before routing it.
+    - A Mixin whose handler is just `return` is labelled "empty handler" (nothing to port; its Mixin-plugin condition may still gate it, which the converter does not read). Check by hand: handlers with a body that does nothing useful, and plugin conditions.
     - The generated crate has no `log` dependency: add it before using `log::info!`.
     - `--translate` output could not be used for invtweaks, moreoverlays or Auroras: treat it as notes, not as code.
     - Namespace folders left empty (`assets/minecraft/` after the atlases) are removed. Nothing by hand.
@@ -141,7 +141,7 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - An enum's `state_properties` come in the Java's order with `default_state` from `registerDefaultState`, including for blocks registered through a method reference (`registerBlock("block", EntangledBlock::new)`, which the converter did not follow before). Without Java (jar alone) the order is still alphabetical with no default: check it.
     - Menus registered through a library's container type (SuperMartijn642's `BaseContainerType`: a concrete class whose chain has a constructor taking it) are listed in PORTING.md as not declared; write their `menu/<name>.json` from the Java by hand. Other libraries' container types are not recognised.
     - A library is generated as an ordinary mod crate: write the `standalone` default feature by hand (entry 55). Its verdict says "Nothing to port"; the real question, which of its calls the dependents make, is answered by grepping the dependents' imports.
-    - Mixins on NeoForge classes (capability internals) are listed as unmapped vanilla members; data component types declared only in Java are not listed (use `Hooks::component_types`); a block entity's saved data kept on its drop (`saveTileData`) is not listed (use `block_drops`).
+    - Mixins on `net/neoforged/` classes (capability internals) with no table route are labelled "loader internal, not a vanilla member". Data component types declared only in Java are not listed (use `Hooks::component_types`); a block entity's saved data kept on its drop (`saveTileData`) is not listed (use `block_drops`).
 55. **Libraries.** The kit runs one mod. A ported library is a Cargo path dependency with default features off, so its own `#[horizon_mod]`
     entry point is not linked twice. A port that needs the library's assets carries copies of them. Record the library in `libraries.md`.
 56. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
