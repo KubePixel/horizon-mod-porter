@@ -39,6 +39,7 @@ Horizon, and you file a precise gap when there is no route. You write the routin
    --out docs/porting/mixin-names`, and copy `docs/porting/mixin-names/` back to the fork's `docs/mod-api/mixin-names/`. Names in the table stay the
    canonical 1.21.1 ones (translate the mod's names through `mixin-names/<its version>.tsv`). Never copy Mojang code or the mod's code into the table:
    names, a route and a one-line note only.
+   Rank `census2` marks rows documented from the census (members used by 2-3 ATM10 mods) before any port checked them; status `gap?` means the documenter was unsure, and the porter treats it as unmapped: confirm or fix such a row when your port meets it. A class-wide target (an AT on the class, an added interface) has member `*`.
 
 ## Common vanilla targets and their Horizon routes
 
