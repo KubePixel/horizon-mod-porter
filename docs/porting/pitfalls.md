@@ -122,6 +122,12 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - `occludes`, `push_reaction` and `random_ticks` are moved inside `properties`.
     - Assets and data of Patchouli books are not carried.
     - Check by hand: custom placement modifier types and `copy_components` with the original's component ids are carried unchanged: replace or drop them.
+    - Properties returned by a helper method (`glassProp()`), and classes extending `TransparentBlock` or `IronBarsBlock`, are not read: Glassential's 19 glass blocks came out as opaque stone. `ofFullCopy(Blocks.GLASS)` on a door or trapdoor class gave only the oak template. Give such blocks the glass template and properties by hand.
+    - `HorizontalDirectionalBlock`'s `facing` was declared with six values; it has the four horizontal ones.
+    - A baked model that adds quads per state in code (Elevator's arrow overlay) leaves a single-variant blockstate: rewrite it as multipart by hand.
+    - Models with a loader Horizon cannot run (`fusion:model`, a mod's own loader) make the client log an ERROR per model and fail the verify: drop `loader`, `type` and `connections`.
+    - One menu is declared per `Menu` class, abstract base included, all `slots: 1`: delete the unused ones (torchmaster, dimstorage) and size the real one from its Java (slots, data slots, player inventory).
+    - A Mixin that adds an interface to a vanilla class (`Boat implements PlayerRideableJumping`) lists the interface's methods as "no Horizon answer yet" without naming the interface: look the interface up.
 55. **Libraries.** The kit runs one mod. A ported library is a Cargo path dependency with default features off, so its own `#[horizon_mod]`
     entry point is not linked twice. A port that needs the library's assets carries copies of them. Record the library in `libraries.md`.
 56. **The verdict can be wrong about size.** "8 blocks" was 154; "1 worldgen type in code" was a class nothing references. Count from the
@@ -164,6 +170,15 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     (none of Rebind Narrator's three stubs can change the narrator key). A feature with no route is a gap, not a port.
 64. **Off-hand clicks after a handled main-hand click.** The Horizon client sends an off-hand use after a main-hand use that a block Part
     handled, so a toggle runs twice (seen in mcwfurnitures, mcwholidays and six other Macaw's ports). Fixed in Horizon 9c39122a76 (the server drops an off-hand packet behind a consumed main-hand one); on older Horizon revisions, guard against a second use in the same tick.
+65. **Block entity menus and ticks.**
+    - A custom menu opened by right-click on a `minecraft:stone` block needs a `use_item_on` hook that calls `PlayerRef::open_menu`; pitfall 2 covers only menu templates.
+    - `block_container` whose stacks live elsewhere (a shared channel) needs `block_container_keeps_contents`, or breaking the block drops them.
+    - `block_entity_tick` never runs unless the Part answers `block_entity_ticks` with `ticks = true`.
+66. **Scenario limits seen in ports.**
+    - Server-scenario bots cannot send mod payloads: drive a payload-only feature through a test command the port adds, and say so in REPORT.md.
+    - The kit's client `summon` refuses boats: use `command summon`.
+    - A boat (any vehicle the client steers) ignores server-side velocity and teleports while a player rides it: a server push only works on an empty boat.
+    - `@count` boxes for spawn proofs must stay inside the area the mod affects: caves below a torch's cube hold unaffected monsters.
 
 ## Reporting honestly
 

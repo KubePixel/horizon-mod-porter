@@ -69,6 +69,9 @@ net/minecraft/client/gui/components/AbstractWidget	x	I	net/minecraft/client/gui/
 net/minecraft/client/gui/components/AbstractWidget	y	I	net/minecraft/client/gui/components/AbstractWidget	y	same	
 net/minecraft/client/gui/components/ChatComponent	*		net/minecraft/client/gui/components/ChatComponent	*	same	
 net/minecraft/client/gui/components/ChatComponent	allMessages	Ljava/util/List;	net/minecraft/client/gui/components/ChatComponent	allMessages	same	
+net/minecraft/client/gui/components/Checkbox	*		net/minecraft/client/gui/components/Checkbox	*	same	
+net/minecraft/client/gui/components/Checkbox	selected	()Z	net/minecraft/client/gui/components/Checkbox	selected	same	
+net/minecraft/client/gui/components/Checkbox	selected	Z	net/minecraft/client/gui/components/Checkbox	selected	same	
 net/minecraft/client/gui/components/EditBox			net/minecraft/client/gui/components/EditBox	renderHighlight	missing	`renderHighlight` absent in V's mappings
 net/minecraft/client/gui/components/EditBox	*		net/minecraft/client/gui/components/EditBox	*	same	
 net/minecraft/client/gui/components/EditBox	highlightPos	I	net/minecraft/client/gui/components/EditBox	highlightPos	same	
@@ -153,6 +156,8 @@ net/minecraft/client/renderer/MultiBufferSource$BufferSource	fixedBuffers	Ljava/
 net/minecraft/client/renderer/MultiBufferSource$BufferSource	sharedBuffer	Lcom/mojang/blaze3d/vertex/ByteBufferBuilder;	net/minecraft/client/renderer/MultiBufferSource$BufferSource	sharedBuffer	same	
 net/minecraft/client/renderer/PostChain	*		net/minecraft/client/renderer/PostChain	*	same	
 net/minecraft/client/renderer/PostChain	passes	Ljava/util/List;	net/minecraft/client/renderer/PostChain	passes	same	
+net/minecraft/client/renderer/block/LiquidBlockRenderer	*		net/minecraft/client/renderer/block/LiquidBlockRenderer	*	same	
+net/minecraft/client/renderer/block/LiquidBlockRenderer	isFaceOccludedByState	(Lnet/minecraft/core/Direction;FLnet/minecraft/world/level/block/state/BlockState;)Z	net/minecraft/client/renderer/block/LiquidBlockRenderer	isFaceOccludedByState	same	
 net/minecraft/client/renderer/block/ModelBlockRenderer	*		net/minecraft/client/renderer/block/ModelBlockRenderer	*	same	
 net/minecraft/client/renderer/block/ModelBlockRenderer	putQuadData	(Lnet/minecraft/world/level/BlockAndTintGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lcom/mojang/blaze3d/vertex/VertexConsumer;Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lnet/minecraft/client/renderer/block/model/BakedQuad;Lnet/minecraft/client/renderer/block/ModelBlockRenderer$CommonRenderStorage;I)V	net/minecraft/client/renderer/block/ModelBlockRenderer	putQuadData	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*		net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*	same	
@@ -205,6 +210,7 @@ net/minecraft/data/worldgen/placement/OrePlacements	*		net/minecraft/data/worldg
 net/minecraft/data/worldgen/placement/OrePlacements	commonOrePlacement	(ILnet/minecraft/world/level/levelgen/placement/PlacementModifier;)Ljava/util/List;	net/minecraft/data/worldgen/placement/OrePlacements	commonOrePlacement	same	
 net/minecraft/server/MinecraftServer	*		net/minecraft/server/MinecraftServer	*	same	
 net/minecraft/server/MinecraftServer	storageSource	Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;	net/minecraft/server/MinecraftServer	storageSource	same	
+net/minecraft/server/MinecraftServer	tickServer	(Ljava/util/function/BooleanSupplier;)V	net/minecraft/server/MinecraftServer	tickServer	same	
 net/minecraft/server/commands/LocateCommand	*		net/minecraft/server/commands/LocateCommand	*	same	
 net/minecraft/server/commands/LocateCommand	locateStructure	(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/commands/arguments/ResourceOrTagKeyArgument$Result;)I	net/minecraft/server/commands/LocateCommand	locateStructure	same	
 net/minecraft/server/level/ServerLevel	*		net/minecraft/server/level/ServerLevel	*	same	
@@ -250,6 +256,9 @@ net/minecraft/world/entity/player/Player	tick	()V	net/minecraft/world/entity/pla
 net/minecraft/world/entity/projectile/arrow/AbstractArrow	*		net/minecraft/world/entity/projectile/AbstractArrow	*	class_moved	
 net/minecraft/world/entity/projectile/arrow/AbstractArrow	piercingIgnoreEntityIds	Lit/unimi/dsi/fastutil/ints/IntOpenHashSet;	net/minecraft/world/entity/projectile/AbstractArrow	piercingIgnoreEntityIds	class_moved	
 net/minecraft/world/entity/projectile/arrow/AbstractArrow	setPierceLevel	(B)V	net/minecraft/world/entity/projectile/AbstractArrow	setPierceLevel	class_moved	
+net/minecraft/world/entity/vehicle/boat/Boat			net/minecraft/world/entity/vehicle/Boat	onPlayerJump	missing	member absent in the canonical mappings
+net/minecraft/world/entity/vehicle/boat/Boat			net/minecraft/world/entity/vehicle/Boat	status	missing	`status` absent in V's mappings
+net/minecraft/world/entity/vehicle/boat/Boat	*		net/minecraft/world/entity/vehicle/Boat	*	class_moved	
 net/minecraft/world/inventory/AbstractContainerMenu	*		net/minecraft/world/inventory/AbstractContainerMenu	*	same	
 net/minecraft/world/inventory/AbstractContainerMenu	containerListeners	Ljava/util/List;	net/minecraft/world/inventory/AbstractContainerMenu	containerListeners	same	
 net/minecraft/world/inventory/Slot	*		net/minecraft/world/inventory/Slot	*	same	
@@ -280,6 +289,8 @@ net/minecraft/world/item/crafting/SmithingTrimRecipe	base	Lnet/minecraft/world/i
 net/minecraft/world/item/crafting/SmithingTrimRecipe	template	Lnet/minecraft/world/item/crafting/Ingredient;	net/minecraft/world/item/crafting/SmithingTrimRecipe	template	same	
 net/minecraft/world/level/BaseSpawner	*		net/minecraft/world/level/BaseSpawner	*	same	
 net/minecraft/world/level/BaseSpawner	nextSpawnData	Lnet/minecraft/world/level/SpawnData;	net/minecraft/world/level/BaseSpawner	nextSpawnData	same	
+net/minecraft/world/level/block/BaseEntityBlock	*		net/minecraft/world/level/block/BaseEntityBlock	*	same	
+net/minecraft/world/level/block/BaseEntityBlock	createTickerHelper	(Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/world/level/block/entity/BlockEntityTicker;)Lnet/minecraft/world/level/block/entity/BlockEntityTicker;	net/minecraft/world/level/block/BaseEntityBlock	createTickerHelper	same	
 net/minecraft/world/level/block/Blocks	*		net/minecraft/world/level/block/Blocks	*	same	
 net/minecraft/world/level/block/Blocks	never	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/Blocks	never	same	
 net/minecraft/world/level/block/Blocks	never	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/EntityType;)Ljava/lang/Boolean;	net/minecraft/world/level/block/Blocks	never	same	
