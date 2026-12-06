@@ -174,6 +174,8 @@ pub fn menus(dir: &Path, id: &str, a: &Analysis) -> Vec<String> {
             "`menu/{name}.json` from `{class}`: GUESS `slots` 1, `data_slots` 0. Set them from the menu's `addSlot` / `addDataSlots` calls and its `MenuType` registration."
         ));
     }
+    out.extend(a.menus_skipped.iter().map(|(c, why)| format!("menu class `{c}` not declared: {why}.")));
+    out.extend(a.library_menus.iter().map(|c| format!("`{c}` is a menu registered through a library container type (`BaseContainerType`): not declared; read its slots and data from the Java and write `menu/<name>.json` by hand.")));
     out
 }
 
@@ -568,14 +570,21 @@ pub fn behaviour(a: &Analysis, mc: &str) -> (Vec<String>, Vec<String>, BTreeMap<
         let simple = m.class.rsplit('/').next().unwrap_or(&m.class);
         let targets = m.targets.join(", ");
         let mut inj = vec![];
-        for (kind, method, at) in &m.injections {
+        let loader = !m.targets.is_empty() && m.targets.iter().all(|t| t.replace('.', "/").starts_with("net/neoforged/"));
+        for (i, (kind, method, at)) in m.injections.iter().enumerate() {
             let route = m
                 .targets
                 .iter()
                 .map(|t| mixin_route_in(mc, t, method, at))
                 .find(|r| *r != MixinRoute::Unmapped)
                 .unwrap_or(MixinRoute::Unmapped);
-            let text = route_text(&route, &mut stubs, &format!("Mixin `{simple}` ({targets}.{method} {at})"));
+            let text = if m.empty.get(i).copied().unwrap_or(false) {
+                "empty handler: the Mixin does nothing, so there is nothing to port (check whether a Mixin plugin condition gates it)".to_owned()
+            } else if loader && route == MixinRoute::Unmapped {
+                "loader internal, not a vanilla member: Horizon has no such class, so port what the NeoForge feature does (or leave it)".to_owned()
+            } else {
+                route_text(&route, &mut stubs, &format!("Mixin `{simple}` ({targets}.{method} {at})"))
+            };
             inj.push(format!("{kind} `{method}`{} -> {text}", if at.is_empty() { String::new() } else { format!(" at {at}") }));
         }
         mixins.push(format!("`{simple}` targets `{targets}`: {}", inj.join("; ")));
@@ -739,5 +748,25 @@ mod mixin_names_tests {
         assert_ne!(mixin_route_in("1.21.3", tl, "tryBuildTag", ""), MixinRoute::Unmapped);
         // the member is missing in 1.20.1's mappings: reported
         assert!(crate::mixin_names::missing_in("1.20.1").iter().any(|m| m.1 == "byType"));
+    }
+
+    #[test]
+    fn loader_internal_and_empty_mixins_are_labelled() {
+        let mut a = Analysis::default();
+        a.mixins.insert(crate::analyze::Mixin {
+            class: "p/CapMixin".into(),
+            targets: vec!["net/neoforged/neoforge/capabilities/CapabilityHooks".into()],
+            injections: vec![("Inject".into(), "initCapabilities".into(), "HEAD".into())],
+            empty: vec![false],
+        });
+        a.mixins.insert(crate::analyze::Mixin {
+            class: "p/NopMixin".into(),
+            targets: vec!["net/minecraft/world/level/block/Block".into()],
+            injections: vec![("Inject".into(), "zzzNoSuchMethod".into(), "HEAD".into())],
+            empty: vec![true],
+        });
+        let (_, mixins, _) = behaviour(&a, "1.21.1");
+        assert!(mixins.iter().any(|m| m.contains("CapMixin") && m.contains("loader internal, not a vanilla member") && !m.contains("no mapped hook")), "{mixins:?}");
+        assert!(mixins.iter().any(|m| m.contains("NopMixin") && m.contains("empty handler")), "{mixins:?}");
     }
 }

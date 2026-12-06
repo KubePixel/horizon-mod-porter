@@ -336,8 +336,42 @@ fn light_of(arg: &str) -> Option<Light> {
 /// The `Properties` chain in `text`, starting at its `Properties.of...`.
 pub fn parse_props(text: &str) -> Option<JProps> {
     let at = text.find("Properties.of")?;
-    let mut i = at + "Properties.".len();
-    let mut p = JProps::default();
+    Some(chain(text, at + "Properties.".len(), JProps::default()))
+}
+
+/// `glassProp().strength(1.0F)`: the helper's chain with the links that follow the call.
+fn with_helper(text: &str, helpers: &BTreeMap<String, JProps>) -> Option<JProps> {
+    helpers.iter().find_map(|(name, base)| {
+        let at = text.find(&format!("{name}()"))?;
+        let after = text[at + name.len() + 2..].trim_start();
+        Some(match after.strip_prefix('.') {
+            Some(rest) => chain(text, text.len() - rest.len(), base.clone()),
+            None => base.clone(),
+        })
+    })
+}
+
+/// Private static helpers that return a `Properties` chain (`private static Properties glassProp() { return ...; }`).
+fn helpers_of(src: &str) -> BTreeMap<String, JProps> {
+    let mut out = BTreeMap::new();
+    for (i, _) in src.match_indices("Properties ") {
+        let rest = &src[i + 11..];
+        let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        if name.is_empty() || !rest[name.len()..].trim_start().starts_with("()") {
+            continue;
+        }
+        let Some(body) = rest.find("return ").map(|r| &rest[r + 7..]) else { continue };
+        if rest[..rest.find("return ").unwrap()].contains(";") {
+            continue;
+        }
+        if let Some(p) = parse_props(statements(body)[0]) {
+            out.insert(name, p);
+        }
+    }
+    out
+}
+
+fn chain(text: &str, mut i: usize, mut p: JProps) -> JProps {
     let b = text.as_bytes();
     loop {
         let start = i;
@@ -382,7 +416,7 @@ pub fn parse_props(text: &str) -> Option<JProps> {
             i += 1;
         }
     }
-    Some(p)
+    p
 }
 
 fn first_new_class(text: &str) -> Option<String> {
@@ -398,6 +432,13 @@ fn first_new_class(text: &str) -> Option<String> {
     None
 }
 
+/// `EntangledBlock::new` as the class the supplier constructs.
+fn method_ref_class(text: &str) -> Option<String> {
+    let i = text.find("::new")?;
+    let name: String = text[..i].chars().rev().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<Vec<_>>().into_iter().rev().collect();
+    name.chars().next().filter(char::is_ascii_uppercase).map(|_| name)
+}
+
 fn stacks_to(text: &str) -> Option<i64> {
     let i = text.find(".stacksTo(")?;
     args(text, i + 9).first()?.parse().ok()
@@ -411,11 +452,18 @@ fn reg_of(stmt: &str) -> Option<Reg> {
     })?;
     let key = parse_key(args(stmt, call).first()?)?;
     let props = parse_props(stmt);
-    let item = props.is_none()
+    // The method says what it registers when it names one (`registerBlock`, `registerItem`); its arguments may name items either way.
+    let method = stmt[..call].rsplit('.').next().unwrap_or("");
+    let by_method = match (method.contains("Block") && !method.contains("Entity"), method.contains("Item")) {
+        (true, false) => Some(false),
+        (false, true) => Some(true),
+        _ => None,
+    };
+    let item = by_method.unwrap_or_else(|| props.is_none()
         && (stmt.contains("Item") || stmt.contains("ITEMS"))
         && !stmt.contains("DeferredBlock")
-        || stmt.contains("Item.Properties");
-    Some(Reg { key, class: first_new_class(stmt), props, stacks_to: stacks_to(stmt), item, text: stmt.trim().to_owned() })
+        || stmt.contains("Item.Properties"));
+    Some(Reg { key, class: first_new_class(stmt).or_else(|| method_ref_class(stmt)), props, stacks_to: stacks_to(stmt), item, text: stmt.trim().to_owned() })
 }
 
 // ---- classes
@@ -620,6 +668,7 @@ pub fn scan(root: &Path) -> Registry {
 
 pub fn scan_sources(files: &[String]) -> Registry {
     let mut reg = Registry::default();
+    let mut helpers = BTreeMap::new();
     for f in files {
         let src = strip_comments(f);
         reg.literals.extend(literals(&src));
@@ -630,6 +679,10 @@ pub fn scan_sources(files: &[String]) -> Registry {
             }
         }
         parse_class_file(&src, &mut reg);
+        helpers.extend(helpers_of(&src));
+    }
+    for r in reg.regs.iter_mut().filter(|r| r.props.is_none() && !helpers.is_empty()) {
+        r.props = with_helper(&r.text, &helpers);
     }
     reg
 }
@@ -684,6 +737,12 @@ impl Registry {
                 if !out.iter().any(|(n, _)| *n == s.0) {
                     out.push(s.clone());
                 }
+            }
+        }
+        // The inherited `FACING` of a `HorizontalDirectionalBlock` has the four horizontal values.
+        if self.chain(class).iter().any(|c| c == "HorizontalDirectionalBlock") {
+            for s in out.iter_mut().filter(|s| s.0 == "facing") {
+                s.1 = Some(Prop::Enum(["north", "south", "east", "west"].map(String::from).to_vec()));
             }
         }
         out
@@ -839,5 +898,46 @@ BLOCKS.register(\"pipe\", () -> new Pipe());",
         assert!(r.may_register_block("bio_gen"));
         let r = reg("BLOCKS.register(\"a\", () -> new Block(Properties.of()));");
         assert!(r.trusted(&["a".into()]) && !r.trusted(&["a".into(), "b".into()]) && !r.trusted(&[]));
+    }
+
+    #[test]
+    fn a_method_reference_names_the_class_and_an_enum_keeps_its_java_order() {
+        let r = reg("handler.registerBlock(\"box\", BoxBlock::new);\n\
+             class BoxBlock extends BaseBlock { static final EnumProperty<BoxBlock.Mode> MODE = EnumProperty.create(\"mode\", BoxBlock.Mode.class);\n\
+             BoxBlock() { this.registerDefaultState(this.defaultBlockState().setValue(MODE, BoxBlock.Mode.ZEBRA)); }\n\
+             void createBlockStateDefinition(Builder b) { b.add(new Property[]{MODE}); }\n\
+             enum Mode implements StringRepresentable { ZEBRA, APE, MOLE; } }");
+        assert_eq!(r.block("box").unwrap().class.as_deref(), Some("BoxBlock"));
+        assert_eq!(r.states("BoxBlock"), [("mode".to_owned(), Some(Prop::Enum(["zebra", "ape", "mole"].map(String::from).to_vec())))]);
+        assert_eq!(r.defaults("BoxBlock"), [("mode".to_owned(), "zebra".to_owned())]);
+    }
+
+    #[test]
+    fn horizontal_blocks_have_four_facings_and_every_block_of_a_class_is_a_block() {
+        let r = reg("handler.registerBlock(\"item_can\", () -> new Can(() -> item_can_tile, ItemCanContainer::new));\n\
+             handler.registerBlock(\"liquid_can\", () -> new Can(() -> liquid_can_tile, LiquidCanContainer::new));\n\
+             handler.registerItem(\"gem\", () -> new Gem(ItemProperties.create()));\n\
+             class Base extends HorizontalDirectionalBlock { void createBlockStateDefinition(Builder b) { b.add(new Property[]{FACING, BlockStateProperties.WATERLOGGED}); } }\n\
+             class Can extends Base { }");
+        for n in ["item_can", "liquid_can"] {
+            assert!(r.block(n).is_some(), "{n}");
+        }
+        assert!(r.block("gem").is_none() && r.item("gem").is_some());
+        let s = r.states("Can");
+        assert_eq!(s[0], ("facing".to_owned(), Some(Prop::Enum(["north", "south", "east", "west"].map(String::from).to_vec()))));
+        assert_eq!(s[1].0, "waterlogged");
+    }
+
+    #[test]
+    fn a_private_static_helper_that_returns_properties_is_read_like_an_inline_chain() {
+        let r = reg("static Properties glassProp() { return Properties.ofFullCopy(Blocks.GLASS).noOcclusion(); }\n\
+             REG.registerGlass(\"clear\", () -> new Clear(glassProp()), false);\n\
+             REG.registerGlass(\"soft\", () -> new Soft(glassProp().strength(0.3F).lightLevel(s -> 4)), false);");
+        let a = r.block("clear").unwrap().props.clone().unwrap();
+        assert_eq!(a.copy.as_deref(), Some("glass"));
+        assert!(a.no_occlusion);
+        let b = r.block("soft").unwrap().props.clone().unwrap();
+        assert_eq!((b.copy.as_deref(), b.hardness, b.light.clone()), (Some("glass"), Some(0.3), Some(Light::Const(4))));
+        assert!(b.no_occlusion);
     }
 }

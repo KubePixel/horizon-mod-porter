@@ -30,6 +30,10 @@ pub struct Options {
     pub allow_licence: bool,
     /// Do not apply Parchment names and javadoc to decompiled code.
     pub no_parchment: bool,
+    /// Mod ids (folder form) other mods of the same input depend on.
+    pub depended_on: std::collections::BTreeSet<String>,
+    /// Treat the mod as a library whatever the input (`--library`).
+    pub library: bool,
     /// Do not remap SRG / intermediary jars to Mojang names.
     pub no_remap: bool,
 }
@@ -149,9 +153,18 @@ fn complement_assets(jar: &Path, dir: &Path, own: &[String]) -> Vec<String> {
 }
 
 /// Asset and data tidying after the carry: texture folders, atlases, Forge markers, books, orphan models, 1.21 data.
-fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats) -> Vec<String> {
+fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats, gui: &std::collections::BTreeSet<String>) -> Vec<String> {
     let mut out = vec![];
     let assets = dir.join("assets");
+    out.extend(assetfix::fix_root_layout(&assets, own, gui));
+    let n = assetfix::lang_aliases(dir, own);
+    if n > 0 {
+        out.push(format!("{n} lang keys `block.<modid>.<name>` / `item.<modid>.<name>` added from the jar's `<modid>.block.<name>` / `<modid>.item.<name>` keys"));
+    }
+    let foreign = assetfix::drop_foreign_loaders(&assets, own);
+    if !foreign.is_empty() {
+        out.push(format!("{} models name a model loader Horizon cannot run (the client logs an ERROR per model); `loader`, `type` and `connections` dropped, so they draw as plain models: {}{}", foreign.len(), foreign.iter().take(20).cloned().collect::<Vec<_>>().join(", "), if foreign.len() > 20 { format!(" and {} more", foreign.len() - 20) } else { String::new() }));
+    }
     let n = assetfix::fix_texture_folders(&assets);
     if n > 0 {
         out.push(format!("{n} models: `blocks/` and `items/` texture references rewritten to `block/` and `item/`"));
@@ -167,6 +180,7 @@ fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats) -> Vec<String> {
     out.extend(left.into_iter().map(|f| format!("blockstate `{f}` is a Forge marker the converter cannot rewrite (per-variant textures or submodels): rewrite it by hand")));
     out.extend(assetfix::remove_unported(dir).into_iter().map(|p| format!("`{p}` not carried (a book of Patchouli, which is not ported)")));
     let gone = assetfix::remove_orphan_models(&assets, own);
+    assetfix::remove_empty_namespaces(&assets);
     if !gone.is_empty() {
         out.push(format!("{} models nothing reaches and with a missing texture or parent removed: {}", gone.len(), gone.join(", ")));
     }
@@ -394,7 +408,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     findings.block_notes.extend(blocks::refine(&dir, &analysis));
     blockfix::apply(&dir, reg.as_ref(), &mut findings.block_notes, &mut stats);
     blockfix::fix_items(&dir, reg.as_ref(), &mut findings.fixes);
-    findings.fixes.extend(tidy(&dir, &own_ns, &stats));
+    findings.fixes.extend(tidy(&dir, &own_ns, &stats, &analysis.gui_textures));
     findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis);
     findings.menus = extras::menus(&dir, &id, &analysis);
     let (own_types, foreign_types) = extras::recipe_types(&dir, &own_ns);
@@ -436,7 +450,11 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         )
     });
 
+    let content = Content::read(&dir, &id);
+    // A pure library: code, no blocks or items, and another mod of the input needs it.
+    let library = opts.library || (opts.depended_on.contains(&id) && content.blocks.is_empty() && content.items.is_empty() && !refs.classes.is_empty());
     let plan = Plan {
+        library,
         recipe_types: findings.recipe_own.keys().cloned().collect(),
         config,
         extra_stubs,
@@ -457,7 +475,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         issues: meta.issues.clone(),
         original_id: info.mod_id.clone(),
         namespaces,
-        content: Content::read(&dir, &id),
+        content,
         neoforge: refs
             .neoforge
             .iter()

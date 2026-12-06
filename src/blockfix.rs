@@ -24,6 +24,7 @@ const FAMILIES: &[Family] = &[
     ("DoorBlock", "minecraft:oak_door", &["facing", "half", "hinge", "open", "powered"]),
     ("TrapDoorBlock", "minecraft:oak_trapdoor", &["facing", "half", "open", "powered", "waterlogged"]),
     ("IronBarsBlock", "minecraft:glass_pane", H),
+    ("TransparentBlock", "minecraft:glass", &[]),
     ("RotatedPillarBlock", "minecraft:basalt", &["axis"]),
     ("LanternBlock", "minecraft:lantern", &["hanging", "waterlogged"]),
     ("ChainBlock", "minecraft:iron_chain", &["axis", "waterlogged"]),
@@ -786,5 +787,26 @@ mod tests {
         let (sp, _) = state_decls("sw", &[], &StateProps::new(), &[], reg.chain("Sw2").iter().any(|c| c == "FaceAttachedHorizontalDirectionalBlock"));
         assert_eq!(sp["face"], json!({"type": "enum", "values": ["floor", "wall", "ceiling"]}));
         assert_eq!(sp["facing"]["type"], "enum");
+    }
+
+    #[test]
+    fn glass_blocks_read_their_helper_properties_and_transparent_classes_get_the_glass_template() {
+        let reg = scan_sources(&[
+            "class Pane2 extends IronBarsBlock { }\n\
+             class Clear extends TransparentBlock { }\n\
+             class Ghost extends Clear { }\n\
+             class Wrapped extends BaseEntityBlock { }\n\
+             static Properties glassProp() { return Properties.ofFullCopy(Blocks.GLASS).isValidSpawn(Foo::never); }\n\
+             REG.registerGlass(\"ghost\", () -> new Ghost(Properties.of().strength(1F)), false);\n\
+             REG.registerGlass(\"wrapped\", () -> new Wrapped(glassProp()), false);\n\
+             REG.registerGlass(\"pane\", () -> new Pane2(glassProp()), false);".to_owned(),
+        ]);
+        let t = |n: &str| {
+            let jr = reg.block(n).unwrap();
+            template_for(jr, &reg, &reg.props_of(jr)).unwrap().0
+        };
+        assert_eq!(t("ghost"), "minecraft:glass");
+        assert_eq!(t("wrapped"), "minecraft:glass");
+        assert_eq!(t("pane"), "minecraft:glass_pane");
     }
 }

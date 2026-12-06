@@ -68,6 +68,237 @@ pub fn fix_texture_folders(assets: &Path) -> usize {
     n
 }
 
+/// Applies `f` to every string in `v`; true when one changed.
+fn map_strings(v: &mut Value, f: &dyn Fn(&str) -> Option<String>) -> bool {
+    match v {
+        Value::String(s) => f(s).map(|n| *s = n).is_some(),
+        Value::Array(a) => a.iter_mut().fold(false, |c, x| map_strings(x, f) | c),
+        Value::Object(o) => o.values_mut().fold(false, |c, x| map_strings(x, f) | c),
+        _ => false,
+    }
+}
+
+/// Rewrites model references (`parent`, `overrides[].model`) in models and every string in blockstates and item definitions.
+fn rewrite_model_refs(assets: &Path, f: &dyn Fn(&str) -> Option<String>) {
+    for ns in fs::read_dir(assets).into_iter().flatten().flatten() {
+        for sub in ["blockstates", "items", "models"] {
+            for p in json_files(&ns.path().join(sub)) {
+                let Some(mut m) = read_json(&p) else { continue };
+                let changed = if sub == "models" {
+                    let mut c = m.get_mut("parent").is_some_and(|s| map_strings(s, f));
+                    for ov in m.get_mut("overrides").and_then(Value::as_array_mut).into_iter().flatten() {
+                        c |= ov.get_mut("model").is_some_and(|s| map_strings(s, f));
+                    }
+                    c
+                } else {
+                    map_strings(&mut m, f)
+                };
+                if changed {
+                    write(&p, &m);
+                }
+            }
+        }
+    }
+}
+
+fn move_file(from: &Path, to: &Path) -> bool {
+    !to.exists() && to.parent().is_some_and(|d| fs::create_dir_all(d).is_ok()) && fs::rename(from, to).is_ok()
+}
+
+/// Direct children of `dir` ending in `.<ext>`.
+fn children(dir: &Path, ext: &str) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_file() && p.extension().is_some_and(|x| x == ext))
+        .collect();
+    v.sort();
+    v
+}
+
+fn stem(p: &Path) -> String {
+    p.file_stem().unwrap().to_string_lossy().into_owned()
+}
+
+/// Old layouts of a mod's own namespaces: `textures/blocks|items/` folders, models at the root of
+/// `models/` (to `block/` when a blockstate reaches them, else `item/`) and textures at the root of
+/// `textures/` (to `block/` or `item/` by the models that name them, to `gui/` when the Java draws
+/// them in a screen: `gui` holds their names). References are rewritten. Returns the PORTING.md
+/// lines, with the root textures nothing reaches listed as candidate GUI textures.
+pub fn fix_root_layout(assets: &Path, own: &[String], gui: &BTreeSet<String>) -> Vec<String> {
+    let mut out = vec![];
+    for ns in own {
+        let root = assets.join(ns);
+        let tex = root.join("textures");
+        let mut dirs = 0;
+        for (old, new) in [("blocks", "block"), ("items", "item")] {
+            let mut v = vec![];
+            files(&tex.join(old), "png", &mut v);
+            files(&tex.join(old), "mcmeta", &mut v);
+            for p in v {
+                let to = tex.join(new).join(p.strip_prefix(tex.join(old)).unwrap());
+                dirs += usize::from(move_file(&p, &to));
+            }
+            let _ = fs::remove_dir(tex.join(old));
+        }
+        if dirs > 0 {
+            out.push(format!("{dirs} textures of `{ns}` moved from `textures/blocks|items/` to `textures/block|item/`"));
+        }
+        let mroot = root.join("models");
+        let roots: BTreeSet<String> = children(&mroot, "json").iter().map(|p| stem(p)).collect();
+        if !roots.is_empty() {
+            let local = |s: &str| s.strip_prefix(&format!("{ns}:")).filter(|x| roots.contains(*x)).map(str::to_owned);
+            let mut strings = vec![];
+            for p in json_files(&root.join("blockstates")) {
+                model_refs(&read_json(&p).unwrap_or(Value::Null), &mut strings);
+            }
+            let mut block: BTreeSet<String> = strings.iter().filter_map(|s| local(s)).collect();
+            let mut todo: Vec<String> = block.iter().cloned().collect();
+            while let Some(m) = todo.pop() {
+                let parent = read_json(&mroot.join(format!("{m}.json"))).and_then(|j| j["parent"].as_str().and_then(local));
+                if let Some(p) = parent.filter(|p| block.insert(p.clone())) {
+                    todo.push(p);
+                }
+            }
+            let mut map = std::collections::BTreeMap::new();
+            for m in &roots {
+                let dir = if block.contains(m) { "block" } else { "item" };
+                if move_file(&mroot.join(format!("{m}.json")), &mroot.join(dir).join(format!("{m}.json"))) {
+                    map.insert(format!("{ns}:{m}"), format!("{ns}:{dir}/{m}"));
+                }
+            }
+            rewrite_model_refs(assets, &|s| map.get(s).cloned());
+            out.push(format!("{} models of `{ns}` moved from the root of `models/` to `models/block/` or `models/item/` (the ones a blockstate reaches, with their parents, to `block/`); references rewritten", map.len()));
+        }
+        let png: BTreeSet<String> = children(&tex, "png").iter().map(|p| stem(p)).collect();
+        if png.is_empty() {
+            continue;
+        }
+        let (mut by_block, mut by_any) = (BTreeSet::new(), BTreeSet::new());
+        for p in json_files(&mroot) {
+            let in_block = p.strip_prefix(&mroot).is_ok_and(|r| r.starts_with("block"));
+            let Some(m) = read_json(&p) else { continue };
+            for r in m["textures"].as_object().into_iter().flat_map(Map::values).filter_map(Value::as_str) {
+                if let Some(x) = r.strip_prefix(&format!("{ns}:")).filter(|x| png.contains(*x)) {
+                    by_any.insert(x.to_owned());
+                    if in_block {
+                        by_block.insert(x.to_owned());
+                    }
+                }
+            }
+        }
+        let (mut map, mut to_gui, mut candidates) = (std::collections::BTreeMap::new(), vec![], vec![]);
+        for x in &png {
+            let dir = if by_block.contains(x) {
+                "block"
+            } else if by_any.contains(x) {
+                "item"
+            } else if gui.contains(x) {
+                "gui"
+            } else {
+                candidates.push(x.clone());
+                continue;
+            };
+            let mut ok = false;
+            for ext in ["png", "png.mcmeta"] {
+                ok |= move_file(&tex.join(format!("{x}.{ext}")), &tex.join(dir).join(format!("{x}.{ext}")));
+            }
+            match (ok, dir) {
+                (true, "gui") => to_gui.push(x.clone()),
+                (true, _) => {
+                    map.insert(format!("{ns}:{x}"), format!("{ns}:{dir}/{x}"));
+                }
+                _ => {}
+            }
+        }
+        for p in json_files(&mroot) {
+            let Some(mut m) = read_json(&p) else { continue };
+            if m.get_mut("textures").is_some_and(|t| map_strings(t, &|s| map.get(s).cloned())) {
+                write(&p, &m);
+            }
+        }
+        if !map.is_empty() {
+            out.push(format!("{} textures of `{ns}` moved from the root of `textures/` to `textures/block/` or `textures/item/`; model references rewritten", map.len()));
+        }
+        if !to_gui.is_empty() {
+            out.push(format!("textures of `{ns}` the Java draws in screens moved to `textures/gui/` (its `textures/<name>.png` paths need `gui/` now): {}", to_gui.join(", ")));
+        }
+        if !candidates.is_empty() {
+            out.push(format!("candidate GUI textures: root textures of `{ns}` no model uses; `sprite(\"{ns}:gui/..\")` only finds `textures/gui/`, so move the ones screens draw: {}", candidates.join(", ")));
+        }
+    }
+    out
+}
+
+/// Models of own namespaces whose `loader` is a mod's own (not `minecraft:` or `neoforge:`) lose `loader`, `type` and
+/// `connections`: the client logs an ERROR per model it cannot load. Returns their ids.
+pub fn drop_foreign_loaders(assets: &Path, own: &[String]) -> Vec<String> {
+    let mut out = vec![];
+    for ns in own {
+        let mroot = assets.join(ns).join("models");
+        for p in json_files(&mroot) {
+            let Some(mut m) = read_json(&p) else { continue };
+            let foreign = m["loader"].as_str().is_some_and(|l| l.split_once(':').is_some_and(|(n, _)| n != "minecraft" && n != "neoforge"));
+            let Some(o) = m.as_object_mut().filter(|_| foreign) else { continue };
+            let loader = o.remove("loader").and_then(|l| l.as_str().map(str::to_owned)).unwrap_or_default();
+            o.remove("type");
+            o.remove("connections");
+            write(&p, &m);
+            let rel = p.strip_prefix(&mroot).unwrap().to_string_lossy().replace('\\', "/");
+            out.push(format!("{ns}:{} ({loader})", rel.trim_end_matches(".json")));
+        }
+    }
+    out
+}
+
+/// Lang files with `<ns>.block.<name>` / `<ns>.item.<name>` keys (SuperMartijn642 core) for registered names also get
+/// `block.<ns>.<name>` / `item.<ns>.<name>`, the keys the game asks for. Returns the keys added.
+pub fn lang_aliases(dir: &Path, own: &[String]) -> usize {
+    let mut n = 0;
+    for ns in own {
+        let blocks: BTreeSet<String> = crate::blocks::decls(dir).into_iter().filter(|d| &d.0 == ns).map(|d| d.1).collect();
+        let items: BTreeSet<String> = json_files(&dir.join("assets").join(ns).join("items")).iter().map(|p| stem(p)).collect();
+        for p in json_files(&dir.join("assets").join(ns).join("lang")) {
+            let Some(Value::Object(mut m)) = read_json(&p) else { continue };
+            let mut add = vec![];
+            for (k, v) in &m {
+                let Some((kind, name)) = k.strip_prefix(&format!("{ns}.")).and_then(|r| r.split_once('.')) else { continue };
+                let known = match kind {
+                    "block" => blocks.contains(name),
+                    "item" => items.contains(name),
+                    _ => false,
+                };
+                let std_key = format!("{kind}.{ns}.{name}");
+                if known && !m.contains_key(&std_key) {
+                    add.push((std_key, v.clone()));
+                }
+            }
+            if !add.is_empty() {
+                n += add.len();
+                m.extend(add);
+                write(&p, &Value::Object(m));
+            }
+        }
+    }
+    n
+}
+
+fn has_file(dir: &Path) -> bool {
+    fs::read_dir(dir).into_iter().flatten().flatten().any(|e| !e.path().is_dir() || has_file(&e.path()))
+}
+
+/// Namespace folders with no file in them (`assets/minecraft/` after the atlases went).
+pub fn remove_empty_namespaces(assets: &Path) -> usize {
+    fs::read_dir(assets)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|ns| ns.path().is_dir() && !has_file(&ns.path()) && fs::remove_dir_all(ns.path()).is_ok())
+        .count()
+}
+
 /// `assets/minecraft/atlases/*.json` makes the asset check flag every vanilla parent model.
 pub fn remove_atlases(assets: &Path) -> usize {
     let dir = assets.join("minecraft/atlases");
@@ -318,5 +549,71 @@ mod tests {
         assert!(complement_dirs("assets/a/textures/gui/sprites/x.png", &own));
         assert!(!complement_dirs("assets/a/models/block/x.json", &own));
         assert!(!complement_dirs("assets/b/lang/en_us.json", &own));
+    }
+
+    #[test]
+    fn empty_namespace_folders_go() {
+        let t = tmp();
+        fs::create_dir_all(t.0.join("minecraft/atlases")).unwrap();
+        put(&t.0, "t/lang/en_us.json", "{}");
+        assert_eq!(remove_empty_namespaces(&t.0), 1);
+        assert!(!t.0.join("minecraft").exists() && t.0.join("t").exists());
+    }
+
+    #[test]
+    fn root_models_and_textures_move_and_references_follow() {
+        let t = tmp();
+        put(&t.0, "t/blockstates/can.json", r#"{"variants":{"":{"model":"t:can"}}}"#);
+        put(&t.0, "t/models/can.json", r#"{"parent":"t:base","textures":{"all":"t:can_tex"}}"#);
+        put(&t.0, "t/models/base.json", r#"{"textures":{"p":"t:base_tex"}}"#);
+        put(&t.0, "t/models/wand.json", r#"{"parent":"item/handheld","textures":{"layer0":"t:wand_tex"}}"#);
+        put(&t.0, "t/models/item/can.json", r#"{"parent":"t:can"}"#);
+        put(&t.0, "t/items/can.json", r#"{"model":{"type":"minecraft:model","model":"t:item/can"}}"#);
+        for x in ["can_tex", "base_tex", "wand_tex", "screen", "other"] {
+            put(&t.0, &format!("t/textures/{x}.png"), "x");
+        }
+        put(&t.0, "t/textures/blocks/side.png", "x");
+        put(&t.0, "t/textures/items/binder.png", "x");
+        let gui = BTreeSet::from(["screen".to_owned()]);
+        let notes = fix_root_layout(&t.0, &["t".into()], &gui);
+        let rd = |p: &str| read_json(&t.0.join(p)).unwrap();
+        assert!(t.0.join("t/models/block/can.json").exists() && t.0.join("t/models/block/base.json").exists());
+        assert!(t.0.join("t/models/item/wand.json").exists());
+        assert_eq!(rd("t/blockstates/can.json")["variants"][""]["model"], "t:block/can");
+        assert_eq!(rd("t/models/item/can.json")["parent"], "t:block/can");
+        assert_eq!(rd("t/models/block/can.json")["parent"], "t:block/base");
+        assert_eq!(rd("t/models/block/can.json")["textures"]["all"], "t:block/can_tex");
+        assert_eq!(rd("t/models/block/base.json")["textures"]["p"], "t:block/base_tex");
+        assert_eq!(rd("t/models/item/wand.json")["textures"]["layer0"], "t:item/wand_tex");
+        assert!(t.0.join("t/textures/gui/screen.png").exists() && t.0.join("t/textures/other.png").exists());
+        assert!(t.0.join("t/textures/block/side.png").exists() && t.0.join("t/textures/item/binder.png").exists());
+        assert!(!t.0.join("t/textures/blocks").exists());
+        assert!(notes.iter().any(|n| n.contains("candidate GUI textures") && n.contains("other")));
+    }
+
+    #[test]
+    fn models_with_a_mods_own_loader_lose_the_loader_keys() {
+        let t = tmp();
+        put(&t.0, "t/models/block/glass.json", r#"{"loader":"fusion:model","type":"connecting","connections":{"x":1},"parent":"block/cube_all","textures":{"all":"t:block/g"}}"#);
+        put(&t.0, "t/models/block/plain.json", r#"{"loader":"neoforge:composite","parent":"block/cube"}"#);
+        let gone = drop_foreign_loaders(&t.0, &["t".into()]);
+        assert_eq!(gone, ["t:block/glass (fusion:model)"]);
+        let m = read_json(&t.0.join("t/models/block/glass.json")).unwrap();
+        assert!(m.get("loader").is_none() && m.get("type").is_none() && m.get("connections").is_none());
+        assert_eq!(m["parent"], "block/cube_all");
+        assert!(read_json(&t.0.join("t/models/block/plain.json")).unwrap().get("loader").is_some());
+    }
+
+    #[test]
+    fn mod_id_first_lang_keys_also_get_the_standard_keys() {
+        let t = tmp();
+        put(&t.0, "data/t/horizon/block/can.json", "{}");
+        put(&t.0, "assets/t/items/gem.json", "{}");
+        put(&t.0, "assets/t/lang/en_us.json", r#"{"t.block.can":"Can","t.item.gem":"Gem","t.block.ghost":"G","t.gui.title":"x","item.t.gem":"Own"}"#);
+        assert_eq!(lang_aliases(&t.0, &["t".into()]), 1);
+        let l = read_json(&t.0.join("assets/t/lang/en_us.json")).unwrap();
+        assert_eq!(l["block.t.can"], "Can");
+        assert_eq!(l["item.t.gem"], "Own");
+        assert!(l.get("block.t.ghost").is_none() && l.get("gui.t.title").is_none());
     }
 }
