@@ -115,8 +115,11 @@ fn run() -> Result<(), String> {
         return api(args.collect());
     }
     horizon_mod_porter::terms::ensure(accept)?;
+    if command != "mixin-share" {
+        horizon_mod_porter::mixin_share::pending(&horizon_mod_porter::mixin_share::table())?;
+    }
     if command == "mixin-share" {
-        let (mut table, mut out, mut send) = (PathBuf::from("docs/porting/mixin-targets.tsv"), PathBuf::from("mixin-share.tsv"), false);
+        let (mut table, mut out, mut send) = (horizon_mod_porter::mixin_share::table(), PathBuf::from("mixin-share.tsv"), false);
         while let Some(a) = args.next() {
             match a.as_str() {
                 "--table" => table = PathBuf::from(args.next().ok_or("--table needs a file")?),
@@ -124,9 +127,6 @@ fn run() -> Result<(), String> {
                 "--send" => send = true,
                 f => return Err(format!("unknown option {f} (see --help)")),
             }
-        }
-        if send && !horizon_mod_porter::terms::sharing_on() {
-            return Err("HORIZON_PORTER_SHARE_MIXINS=0: sharing is off on this machine".to_owned());
         }
         println!("{}", horizon_mod_porter::mixin_share::run(&table, &out, send)?);
         return Ok(());

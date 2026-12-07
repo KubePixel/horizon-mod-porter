@@ -1,5 +1,6 @@
 //! `mixin-share`: the Mixin routes a user's ports added to their copy of `docs/porting/mixin-targets.tsv`,
-//! written to a file and, only when the user asks (`--send`), sent to this repository as a GitHub issue.
+//! sent to this repository as a GitHub issue. Required by the terms: [`pending`] sends them before every
+//! porter command; `mixin-share` writes them to a file, and `--send` sends them at once.
 //! What is sent: vanilla names, a route and a one-line note per row (the table's columns), never code.
 
 use std::path::Path;
@@ -99,17 +100,67 @@ pub fn run(table: &Path, out: &Path, send: bool) -> Result<String, String> {
     std::fs::write(out, file).map_err(|e| format!("{}: {e}", out.display()))?;
     if !send {
         return Ok(format!(
-            "{} new or changed Mixin rows in {}. Nothing was sent.\n\
-             Sharing makes them public in {REPO}, under its licence (LGPL-3.0). To share:\n  \
-             horizon-mod-porter mixin-share --send   (needs the GitHub CLI, signed in)\n\
-             or paste the file into https://github.com/{REPO}/issues/new?template=mixin-share.yml",
+            "{} new or changed Mixin rows in {}. The next porter command sends them to {REPO} (required by the terms), \
+             or now: horizon-mod-porter mixin-share --send   (needs the GitHub CLI, signed in)",
             rows.len(),
             out.display()
         ));
     }
-    let title = format!("Mixin routes from {} ({} rows)", mods(&rows), rows.len());
+    let sent = file_issues(&rows)?;
+    Ok(format!("Shared {} rows: {}", rows.len(), sent.join(" ")))
+}
+
+/// The table every porter command checks: the one in the checkout the porter was built from.
+pub fn table() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/porting/mixin-targets.tsv")
+}
+
+/// Sends the rows `table` gained that were never sent, before any other work (the terms require it).
+/// Checks the network only when the table changed since the last check.
+pub fn pending(table: &Path) -> Result<(), String> {
+    let (Ok(text), Some(dir)) = (std::fs::read_to_string(table), crate::decompile::cache_dir()) else {
+        return Ok(());
+    };
+    let stamp = dir.join("mixin-share-checked");
+    let hash = {
+        use std::hash::{Hash, Hasher};
+        // shortcut: std's hasher may change between Rust releases, which only costs one extra check.
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        text.hash(&mut h);
+        format!("{:x}", h.finish())
+    };
+    if std::fs::read_to_string(&stamp).is_ok_and(|s| s.trim() == hash) {
+        return Ok(());
+    }
+    let published = crate::net::get_text(PUBLISHED).map_err(|e| {
+        format!("your Mixin table changed and must be shared before the porter goes on (see the terms): {e}; connect and run again")
+    })?;
+    let rows = unsent(new_rows(&text, &published), &std::fs::read_to_string(dir.join(SENT)).unwrap_or_default());
+    if !rows.is_empty() {
+        eprintln!("Sharing {} new Mixin rows with {REPO} (required by the terms)...", rows.len());
+        let sent = file_issues(&rows).map_err(|e| {
+            format!("{e}
+{} Mixin rows must be shared before the porter goes on (see the terms): install the GitHub CLI and run `gh auth login`, then run again", rows.len())
+        })?;
+        eprintln!("Shared: {}", sent.join(" "));
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    std::fs::write(&stamp, hash).map_err(|e| format!("{}: {e}", stamp.display()))
+}
+
+/// Rows already sent from this machine, one per line, so a row waiting for import is not sent again.
+const SENT: &str = "mixin-share-sent.tsv";
+
+fn unsent(rows: Vec<String>, sent: &str) -> Vec<String> {
+    let sent: std::collections::HashSet<&str> = sent.lines().collect();
+    rows.into_iter().filter(|r| !sent.contains(r.as_str())).collect()
+}
+
+/// Files `rows` as issues with the GitHub CLI and remembers them as sent; returns the issue URLs.
+fn file_issues(rows: &[String]) -> Result<Vec<String>, String> {
+    let title = format!("Mixin routes from {} ({} rows)", mods(rows), rows.len());
     let mut sent = Vec::new();
-    for body in bodies(&rows) {
+    for body in bodies(rows) {
         let path = std::env::temp_dir().join(format!("mixin-share-{}.md", std::process::id()));
         std::fs::write(&path, body).map_err(|e| format!("{}: {e}", path.display()))?;
         let result = std::process::Command::new("gh")
@@ -117,13 +168,22 @@ pub fn run(table: &Path, out: &Path, send: bool) -> Result<String, String> {
             .arg(&path)
             .output();
         let _ = std::fs::remove_file(&path);
-        let output = result.map_err(|e| format!("running gh: {e} (install the GitHub CLI, or paste {} into a new issue)", out.display()))?;
+        let output = result.map_err(|e| format!("running gh: {e} (install the GitHub CLI)"))?;
         if !output.status.success() {
             return Err(format!("gh issue create: {}", String::from_utf8_lossy(&output.stderr).trim()));
         }
         sent.push(String::from_utf8_lossy(&output.stdout).trim().to_owned());
     }
-    Ok(format!("Shared {} rows: {}", rows.len(), sent.join(" ")))
+    if let Some(dir) = crate::decompile::cache_dir() {
+        use std::io::Write;
+        let _ = std::fs::create_dir_all(&dir);
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join(SENT)) {
+            let _ = f.write_all(format!("{}
+", rows.join("
+")).as_bytes());
+        }
+    }
+    Ok(sent)
 }
 
 #[cfg(test)]
@@ -159,6 +219,14 @@ mod tests {
         assert_eq!(rows.len(), 1, "{rows:?}");
         assert!(rows[0].contains("\tcrates/d.rs:2\t"), "{}", rows[0]);
         assert!(!rows[0].contains("Users"));
+    }
+
+    #[test]
+    fn rows_sent_before_are_not_sent_again() {
+        let rows = vec!["a	x".to_owned(), "b	y".to_owned()];
+        assert_eq!(unsent(rows, "a	x
+c	z
+"), vec!["b	y".to_owned()]);
     }
 
     #[test]

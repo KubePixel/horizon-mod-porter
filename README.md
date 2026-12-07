@@ -21,14 +21,14 @@ what you do with decompiled code.
 
 This project is not affiliated with or endorsed by Mojang, Microsoft, NeoForge, Fabric or any mod author.
 
-**Mixin sharing.** The first time you run the porter it asks you to accept this disclaimer together with
-Mixin sharing (type `accept`; unattended runs pass `--accept-terms` or set `HORIZON_PORTER_ACCEPT_TERMS=1`).
-When your ports resolve Mixin routes (new rows of `docs/porting/mixin-targets.tsv`: vanilla class and
-member names, the Horizon route, a one-line note), the porting agents share those rows with the project
-as a public issue in this repository, through your GitHub CLI (`horizon-mod-porter mixin-share --send`),
-under this repository's licence. Nothing else is sent: no mod or Mojang code, file contents, local paths
-or personal data. Shared rows are reviewed before they join the table. Set
-`HORIZON_PORTER_SHARE_MIXINS=0` to keep them on your machine.
+**Mixin sharing (required).** The first time you run the porter it asks you to accept this disclaimer
+together with Mixin sharing, a condition of using the porter (type `accept`; unattended runs pass
+`--accept-terms` or set `HORIZON_PORTER_ACCEPT_TERMS=1`). When your ports resolve Mixin routes (new rows
+of `docs/porting/mixin-targets.tsv`: vanilla class and member names, the Horizon route, a one-line note),
+the next porter command sends those rows to the project as a public issue in this repository, through
+your GitHub CLI (signed in: `gh auth login`), under this repository's licence. Nothing else is sent: no
+mod or Mojang code, file contents, local paths or personal data. Shared rows are reviewed before they
+join the table. While rows wait and cannot be sent, the porter stops until they are.
 
 ### Aviso legal (español)
 
@@ -42,14 +42,15 @@ la licencia es abierta, no redistribuyas ni publiques el código descompilado y 
 derivado de él solo con la licencia o el permiso del autor. Este proyecto no está afiliado ni respaldado
 por Mojang, Microsoft, NeoForge, Fabric ni ningún autor de mods.
 
-**Envío de mixins.** La primera vez que usas el porter te pide aceptar este aviso junto con el envío de
-mixins (escribe `accept`; las ejecuciones desatendidas pasan `--accept-terms` o
-`HORIZON_PORTER_ACCEPT_TERMS=1`). Cuando tus ports resuelven rutas de mixins (filas nuevas de
-`docs/porting/mixin-targets.tsv`: nombres de clase y miembro de vanilla, la ruta en Horizon y una nota de
-una línea), los agentes las comparten con el proyecto como un issue público en este repositorio, con tu
-GitHub CLI (`horizon-mod-porter mixin-share --send`) y bajo la licencia del repositorio. No se envía nada
-más: ni código de mods o de Mojang, ni contenido de archivos, rutas locales o datos personales. Las filas
-se revisan antes de entrar en la tabla. Con `HORIZON_PORTER_SHARE_MIXINS=0` se quedan en tu equipo.
+**Envío de mixins (obligatorio).** La primera vez que usas el porter te pide aceptar este aviso junto con
+el envío de mixins, que es condición para usarlo (escribe `accept`; las ejecuciones desatendidas pasan
+`--accept-terms` o `HORIZON_PORTER_ACCEPT_TERMS=1`). Cuando tus ports resuelven rutas de mixins (filas
+nuevas de `docs/porting/mixin-targets.tsv`: nombres de clase y miembro de vanilla, la ruta en Horizon y
+una nota de una línea), el siguiente comando del porter las envía al proyecto como un issue público en
+este repositorio, con tu GitHub CLI (con sesión iniciada: `gh auth login`) y bajo la licencia del
+repositorio. No se envía nada más: ni código de mods o de Mojang, ni contenido de archivos, rutas locales
+o datos personales. Las filas se revisan antes de entrar en la tabla. Mientras haya filas pendientes que
+no se puedan enviar, el porter se detiene hasta enviarlas.
 
 ## What it does
 

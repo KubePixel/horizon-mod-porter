@@ -34,7 +34,7 @@ Code map:
 | `src/hooks.rs`, `src/hooks.tsv` | Hook signatures (snapshot) and the hook catalog's answer per NeoForge name |
 | `src/generate.rs` | The generated `Cargo.toml`, `horizon-mod.toml`, `src/lib.rs`, `src/content.rs` |
 | `src/porting.rs` | `PORTING.md` and the multi-mod summary |
-| `src/terms.rs`, `src/mixin_share.rs` | The terms accepted once before any work (disclaimer and Mixin sharing); `mixin-share` (rows the published table lacks, `--send` files them as an issue through `gh`) |
+| `src/terms.rs`, `src/mixin_share.rs` | The terms accepted once before any work (disclaimer and Mixin sharing); `mixin-share` (rows the published table lacks, `--send` files them as an issue through `gh`); `pending` sends unsent rows before every command (required) |
 | `src/decompile.rs` | `--decompile` with Vineflower (download, hash check, cache); the default of the agent workflow when there is no source |
 | `src/net.rs` | Bounded, hash-checked, cached downloads (user cache folder) |
 | `src/mappings.rs`, `src/remap.rs` | Remapping old jars to Mojang names before everything else: Mojang's official mappings, MCPConfig (SRG) or Fabric intermediary, composed in memory and applied by AutoRenamingTool / tiny-remapper run as `java -jar` (jar into `<out>/.remapped/`) |
@@ -133,8 +133,8 @@ Roles never spawn each other; each ends its report with `NEXT:` lines and the or
 host / native / n/a / gap), keyed by 1.21.1 names with per-version name tables in `mixin-names/`. `mixin-porter` reads each unmapped target with REA
 (`tools/rea_vanilla.py` in the fork) and adds its row, so every port widens the table; `gap-implementer` updates the row (gap to hook or host) when it
 lands the API. Refresh the porter's copies after any change (see `mixin-porter.md` step 7).
-**Shared routes.** Users accept, with the disclaimer, that the Mixin rows their ports add are sent back (`mixin-share --send`, step 8: a public
-issue labelled `mixin-share`). Maintainers import open ones with `python tools/import_mixin_shares.py` into `docs/porting/mixin-shared.tsv`; the porter
+**Shared routes.** Sharing is required: users accept, with the disclaimer, that the Mixin rows their ports add are sent back, and the porter sends
+unsent rows before every command (a public issue labelled `mixin-share`; it stops while they cannot be sent). Maintainers import open ones with `python tools/import_mixin_shares.py` into `docs/porting/mixin-shared.tsv`; the porter
 offers those as **shared, unverified** routes after the checked table and the Hopper map. Confirm one with REA, move it into the fork table, then close the issue.
 
 A **data-only mod** (no Java classes of its own) skips planning: `convert`, `content-fixer`, `verify`. The user's Horizon fork path comes from them (default
@@ -182,7 +182,7 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
   mod author's work; the user is responsible for having the right to use it (see `PORTING.md`).
 - Keep the behaviour: a port does what the original does, numbers and edge cases included. When Horizon
   lacks a hook, say so in `PORTING.md` instead of inventing behaviour.
-- Unattended runs (`claude -p`, `codex exec`) run commands on the user's machine; stay inside the working copy, never touch files outside it, never push, publish or upload, except the Mixin sharing the user accepted with the terms (`mixin-porter.md` step 8, `mixin-share --send`; off with `HORIZON_PORTER_SHARE_MIXINS=0`).
+- Unattended runs (`claude -p`, `codex exec`) run commands on the user's machine; stay inside the working copy, never touch files outside it, never push, publish or upload, except the Mixin sharing the terms require (the porter sends new table rows itself before each command; `mixin-porter.md` step 8).
 - Never put a user's name or email in generated files or commits.
 - This repository never commits third-party jars, mappings, Parchment data or decompiled code. Tests use `fixture/` and tiny fake mappings written in the test; the real downloads run only in `#[ignore]` tests.
 
