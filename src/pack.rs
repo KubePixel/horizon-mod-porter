@@ -102,6 +102,14 @@ fn unzip(hmod: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// "packaged N crates in Xs; slowest: a 40.0s, ..." (the five slowest).
+pub fn timing_summary(times: &[(&str, f64)], total: f64) -> String {
+    let mut v = times.to_vec();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let slow: Vec<String> = v.iter().take(5).map(|(id, s)| format!("{id} {s:.1}s")).collect();
+    format!("packaged {} crates in {total:.0}s; slowest: {}", times.len(), slow.join(", "))
+}
+
 /// Checks, packages every crate, builds the runner and lays out the pack folder. Returns the exe.
 pub fn build(crates: &[PathBuf], out: &Path, s: &Settings, profile: Profile, force: bool) -> Result<PathBuf, String> {
     let mods = ordered(crates.iter().map(|d| load(d)).collect::<Result<_, _>>()?);
@@ -114,11 +122,16 @@ pub fn build(crates: &[PathBuf], out: &Path, s: &Settings, profile: Profile, for
     let run = p.run();
     let natives = run.join("horizon-native-mods");
     let _ = fs::remove_dir_all(&natives);
+    let (packing, mut times) = (std::time::Instant::now(), Vec::new());
     for (i, m) in mods.iter().enumerate() {
         eprintln!("[{}/{}] packaging {}", i + 1, mods.len(), m.id);
+        let t = std::time::Instant::now();
         let hmod = kitcli::pack(&Project::open(&m.dir)?, None).map_err(|e| format!("{}: {e}", m.id))?;
         unzip(&hmod, &natives.join(&m.id))?;
+        eprintln!("[{}/{}] {} packaged in {:.1}s", i + 1, mods.len(), m.id, t.elapsed().as_secs_f64());
+        times.push((m.id.as_str(), t.elapsed().as_secs_f64()));
     }
+    eprintln!("{}", timing_summary(&times, packing.elapsed().as_secs_f64()));
     let horizon = s.horizon();
     let r = kit::kit_dir(out).join("runner");
     fs::create_dir_all(r.join("src")).map_err(|e| e.to_string())?;
@@ -148,6 +161,12 @@ mod tests {
 
     fn m(id: &str, library: bool, side: &'static str) -> Member {
         Member { dir: PathBuf::from("/nonexistent/x").join(id), id: id.into(), version: "1.0".into(), side, package: format!("mod-{id}"), library }
+    }
+
+    #[test]
+    fn timing_summary_lists_the_slowest_first() {
+        let s = timing_summary(&[("a", 1.0), ("b", 30.0), ("c", 5.0)], 36.0);
+        assert_eq!(s, "packaged 3 crates in 36s; slowest: b 30.0s, c 5.0s, a 1.0s");
     }
 
     #[test]

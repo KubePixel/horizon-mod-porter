@@ -14,12 +14,17 @@ pub struct Report {
     pub conflicts: Vec<String>,
     /// Things worth knowing (shared namespaces: the engine is being changed to merge them).
     pub info: Vec<String>,
+    /// Data that cannot work in this pack (a component or a tag entry no mod of the pack registers): never fails the check.
+    pub warnings: Vec<String>,
 }
 
 /// What one crate declares, read from its files.
 #[derive(Debug, Default)]
 struct Mod {
+    dir: PathBuf,
     id: String,
+    /// Data component ids the Rust registers (`component_types`).
+    components: BTreeSet<String>,
     namespaces: Vec<String>,
     /// `block ns:id`, `item ns:id`, `entity_type ns:id`.
     entries: BTreeSet<String>,
@@ -77,7 +82,7 @@ fn read(dir: &Path) -> Result<Mod, String> {
     let text = fs::read_to_string(dir.join("horizon-mod.toml")).map_err(|e| format!("{}: not a converted crate ({e})", dir.display()))?;
     let t: toml::Table = text.parse().map_err(|e| format!("{}/horizon-mod.toml: {e}", dir.display()))?;
     let id = t.get("id").and_then(|v| v.as_str()).ok_or(format!("{}: horizon-mod.toml has no id", dir.display()))?.to_owned();
-    let mut m = Mod { id, ..Mod::default() };
+    let mut m = Mod { id, dir: dir.to_owned(), ..Mod::default() };
     m.namespaces = t.get("namespaces").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
     for top in ["data", "assets"] {
         let mut v = vec![];
@@ -107,6 +112,14 @@ fn read(dir: &Path) -> Result<Mod, String> {
         for pat in ["register_recipe_type(", "register_raw_recipe_serializer(", "register_recipe_serializer("] {
             m.recipe_ids.extend(literals_after(&s, pat));
         }
+        if let Some(i) = s.find("fn component_types(") {
+            // Quoted ids; a bare name is a name in the mod's own namespace (`format!("{MODID}:{name}")` over a name list).
+            let body = &s[i..];
+            let body = &body[..body.find("\n    }").unwrap_or(body.len())];
+            for lit in body.split('"').skip(1).step_by(2).filter(|x| !x.is_empty() && !x.contains('{') && x.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-/:".contains(&b))) {
+                m.components.insert(if lit.contains(':') { lit.to_owned() } else { format!("{}:{lit}", m.id) });
+            }
+        }
         if let Some(i) = s.find("RECIPE_TYPES: &[&str] = &[") {
             let body = &s[i..];
             let body = &body[..body.find("];").unwrap_or(body.len())];
@@ -125,6 +138,62 @@ fn shared<'a>(items: impl Iterator<Item = (&'a str, &'a str)>) -> BTreeMap<&'a s
     }
     by.retain(|_, v| v.len() > 1);
     by
+}
+
+/// Component ids a data file uses: the keys of every `"components"` object that are not `minecraft:` ones.
+fn used_components(v: &serde_json::Value, out: &mut BTreeSet<String>) {
+    match v {
+        serde_json::Value::Object(o) => {
+            for (k, x) in o {
+                if k == "components" && let Some(c) = x.as_object() {
+                    out.extend(c.keys().map(|k| k.trim_start_matches('!')).filter(|k| k.contains(':') && !k.starts_with("minecraft:")).map(str::to_owned));
+                }
+                used_components(x, out);
+            }
+        }
+        serde_json::Value::Array(a) => a.iter().for_each(|x| used_components(x, out)),
+        _ => {}
+    }
+}
+
+/// Warnings: data components used by data but registered by no mod of the pack, and tag entries naming ids of a pack mod's namespace that nothing registers.
+fn data_warnings(mods: &[Mod], r: &mut Report) {
+    let registered: BTreeSet<&str> = mods.iter().flat_map(|m| m.components.iter().map(String::as_str)).collect();
+    let owned: BTreeSet<&str> = mods.iter().flat_map(|m| m.namespaces.iter().map(String::as_str).chain([m.id.as_str()])).collect();
+    let entries: BTreeSet<&str> = mods.iter().flat_map(|m| m.entries.iter().map(String::as_str)).collect();
+    for m in mods {
+        for f in m.files.iter().filter(|f| f.starts_with("data/") && f.ends_with(".json")) {
+            let Ok(text) = fs::read_to_string(m.dir.join(f)) else { continue };
+            let path = format!("{}/{f}", m.dir.display());
+            if text.contains("components")
+                && let Ok(v) = serde_json::from_str::<serde_json::Value>(&text)
+            {
+                let mut used = BTreeSet::new();
+                used_components(&v, &mut used);
+                for c in used.iter().filter(|c| !registered.contains(c.as_str())) {
+                    r.warnings.push(format!("{path}: uses data component `{c}` that no mod in the pack registers (recipes and data using it are rejected; register it in `component_types`)"));
+                }
+            }
+            let parts: Vec<&str> = f.split('/').collect();
+            if parts.len() > 4 && parts[2] == "tags" && ["block", "item", "entity_type"].contains(&parts[3]) && let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+                let kind = parts[3];
+                for e in v.get("values").and_then(|v| v.as_array()).into_iter().flatten() {
+                    let (id, required) = match e {
+                        serde_json::Value::String(s) => (s.as_str(), true),
+                        o => (o.get("id").and_then(|i| i.as_str()).unwrap_or(""), o.get("required").and_then(|b| b.as_bool()).unwrap_or(true)),
+                    };
+                    let Some((ns, _)) = id.split_once(':') else { continue };
+                    if id.starts_with('#') || !required || !owned.contains(ns) {
+                        continue;
+                    }
+                    let known = entries.contains(format!("{kind} {id}").as_str()) || (kind == "item" && entries.contains(format!("block {id}").as_str()));
+                    if !known {
+                        r.warnings.push(format!("{path}: tag entry `{id}` is registered by no mod in the pack (the tag fails to load; drop it or register the {kind})"));
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Runs every check over the crates' folders.
@@ -178,6 +247,7 @@ pub fn check(dirs: &[PathBuf]) -> Result<Report, String> {
             r.info.push(format!("namespace `{ns}` is claimed by {} (the engine is being changed to merge shared data namespaces)", who.join(", ")));
         }
     }
+    data_warnings(&mods, &mut r);
     Ok(r)
 }
 
@@ -188,7 +258,10 @@ pub fn print(r: &Report) {
     for c in &r.conflicts {
         println!("CONFLICT: {c}");
     }
-    println!("pack-check: {} conflicts, {} notes", r.conflicts.len(), r.info.len());
+    for w in &r.warnings {
+        println!("warning: {w}");
+    }
+    println!("pack-check: {} conflicts, {} notes, {} warnings", r.conflicts.len(), r.info.len(), r.warnings.len());
 }
 
 #[cfg(test)]
@@ -231,6 +304,26 @@ mod tests {
         assert!(!all.contains("tags"), "tags merge: {all}");
         assert_eq!(r.info.len(), 1);
         assert!(r.info[0].contains("namespace `a` is claimed by a, b"), "{:?}", r.info);
+    }
+
+    #[test]
+    fn warns_about_unregistered_components_and_tag_ids() {
+        let t = crate::convert::Scratch::new("pcheck3").unwrap();
+        let recipe = r#"{"key":{"O":{"type":"neoforge:components","components":{"a:bottle":{},"a:other":{},"minecraft:damage":1},"items":"a:i"}}}"#;
+        let a = krate(&t.0, "a", "", &[
+            ("src/lib.rs", "fn component_types(&self, c: &C, event: &mut E) {\n        for name in [\"bottle\", \"x:y\"] { event.types.push(format!(\"a:{name}\")); }\n    }\nfn z() {}"),
+            ("data/a/recipe/r.json", recipe),
+            ("data/a/horizon/item/i.json", "{}"),
+            ("data/c/tags/entity_type/t.json", r##"{"values":["a:ghost","a:real","minecraft:pig","other:x",{"id":"a:opt","required":false},"#a:tag"]}"##),
+            ("data/a/horizon/entity_type/real.json", "{}"),
+        ]);
+        let r = check(&[a]).unwrap();
+        let w = r.warnings.join("\n");
+        assert!(w.contains("data/a/recipe/r.json: uses data component `a:other`"), "{w}");
+        assert!(!w.contains("a:bottle") && !w.contains("minecraft:damage"), "{w}");
+        assert!(w.contains("data/c/tags/entity_type/t.json: tag entry `a:ghost`"), "{w}");
+        assert_eq!(r.warnings.len(), 2, "{w}");
+        assert!(r.conflicts.is_empty());
     }
 
     #[test]
