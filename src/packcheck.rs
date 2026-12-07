@@ -188,7 +188,7 @@ fn data_warnings(mods: &[Mod], r: &mut Report) {
                     }
                     let known = entries.contains(format!("{kind} {id}").as_str()) || (kind == "item" && entries.contains(format!("block {id}").as_str()));
                     if !known {
-                        r.warnings.push(format!("{path}: tag entry `{id}` is registered by no mod in the pack (the tag fails to load; drop it or register the {kind})"));
+                        r.warnings.push(format!("{path}: tag entry `{id}` is declared by no mod in the pack (a missing id can fail the tag load; drop it or register the {kind}; an id registered with a computed name is not seen)"));
                     }
                 }
             }
