@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -127,6 +127,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `block_tint_color` | client | For a client mod drawing a block's faces itself (a copycat drawing its material's, from `block_sprites`): |
 | `block_sprites` | client | Published asset/data read: |
 | `texture_sprites` | client | Published asset/data read: |
+| `sprite_animation` | client | Published asset/data read: |
 | `sprite_pixels` | client | Published asset/data read: |
 | `gui_sprite` | client | Published asset/data read: |
 | `player_skin` | client | For a client mod drawing a player's model itself (a 3D map, a portrait): |
@@ -175,6 +176,17 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `crosshair_target` | client | The ordinary block-or-entity pick (Minecraft.hitResult), using the game's targeting ray, reach and occlusion. |
 | `targeting` | client | Current targeting controls. |
 | `set_targeting` | client | Set the window's targeting controls for subsequent picks. |
+| `visible_sections` | client | The chunk sections the last drawn frame's camera sees (`LevelRenderer.visibleSections`): |
+| `action_bar_message` | client | The action bar line on screen (`Gui.overlayMessageString`, set by `show_action_bar` or a server's overlay message). |
+| `selected_item_name_ticks` | client | Ticks the selected item's name still shows above the hotbar (`Gui.toolHighlightTimer`): |
+| `creative_selected_tab` | client | The creative screen's selected tab (`CreativeModeInventoryScreen.selectedTab`) as the tab's id (`minecraft:inventory` for the survival inventory tab, `minecraft:search`, a mod tab's registered id). |
+| `creative_select_tab` | client | Selects creative tab `tab` of the open creative screen (`CreativeModeInventoryScreen.selectTab`), as a click on it does: |
+| `creative_destroy_slot_hovered` | client | Whether the pointer is over the creative screen's destroy item slot (`CreativeModeInventoryScreen.destroyItemSlot`, the bin at the survival inventory tab's lower right). |
+| `frustum_contains_box` | client | Whether the world-space box `min`..`max` (block coordinates, `min` below `max` on each axis) touches the camera's view frustum of the last drawn frame (`Frustum.isVisible(AABB)` on `LevelRenderer.cullingFrustum`, or `cap |
+| `set_screen_post_effect` | client | Has the world drawn through the post chain `effect` (`post_effect/<path>.json` of a resource pack, as the server's `ClientboundPostEffects` and a spectated creeper name theirs; `GameRenderer.postEffect` with `effectActiv |
+| `screen_post_effect` | client | The chain `set_screen_post_effect` set (`GameRenderer.postEffect`), None when none is set. |
+| `map_colors` | client | The colour bytes of map `id` as this client has them (`MapItemSavedData.colors`, what `MapRenderer.MapInstance.data` holds): |
+| `advancement_progress` | client | How far the local player is through advancement `id`, as the client knows it (`ClientAdvancements.progress`, from the server's `ClientboundUpdateAdvancements`; the player's own state in single player): |
 
 ## config
 
@@ -284,6 +296,8 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `widget_checkbox` |  | A tick box with its label, as the game's screens draw one (`Checkbox`): |
 | `widget_slider` |  | A slider as the game's screens draw one (`AbstractSliderButton`): |
 | `widget_text_field` |  | A text field as the game's screens draw one (`EditBox`): |
+| `set_widget_alpha` |  | `AbstractWidget.alpha` for the widgets that follow: |
+| `text_scrolling` |  | `AbstractWidget.renderScrollingString`: |
 | `input_glyph` |  | Draw a [`InputGlyph`] at the top-left of its layout box, using its stock artwork or key label. |
 | `push_translation` |  | Save the current GUI translation. |
 | `translate` |  | Add `by` in GUI pixels to the translation for subsequent draws. |
@@ -318,6 +332,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `text_width` |  | The width of `text` in font pixels, as `text` draws it, styles included (`Font.width`), to lay a line out before drawing it. |
 | `model_part` |  | Draws model part `part` and the parts under it under `draw`'s pose, as vanilla's `ModelPart.render` does: |
 | `fluid_box` |  | Draws `stack` as a still fluid filling `bounds` (`[x0, y0, z0, x1, y1, z1]` in blocks under `draw`'s pose), as a tank's contents: |
+| `fluid_box_sprite` |  | Draws a still fluid box of any fluid: |
 | `quad` |  | A quad of corners `corners` in solid `argb`. |
 | `sprite` |  | A quad of corners `corners` showing sprite `name` of the game's 2D atlas (`block/fire_1`, `misc/underwater`), with `uv` the texture coordinates of each corner in sprite units (0 to 1 is the sprite once; beyond that it re |
 | `draw_instance_group` |  | Draw a retained group once per view, with per-view culling and the batch route rules. |
@@ -421,6 +436,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `entity_set_fuse` |  | Sets the fuse of a primed TNT: |
 | `entity_set_hanging_direction` | server | Turns a painting, item frame or glow item frame in place to face `direction` (`HangingEntity.setDirection`, `ItemFrame.setDirection`): |
 | `entity_set_item_frame_rotation` | server | Turns the item in an item frame or glow item frame (`ItemFrame.setRotation`): |
+| `entity_set_boarding_cooldown` | server | Sets `Entity.boardingCooldown` (see `entity_boarding_cooldown`) of a mob, which ticks down by one each tick; a negative count is 0. |
 | `entity_set_no_gravity` | server | Sets the mob's no-gravity flag (`Entity.setNoGravity`). |
 | `entity_set_no_physics` | server | Sets the entity's no-physics flag (`Entity.noPhysics`), the value `entity_no_physics` reads: |
 | `entity_set_ticks_frozen` | server | Sets the entity's frozen ticks (`Entity.setTicksFrozen`). |
@@ -493,6 +509,8 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `dispense_default` | server | Drop one item as DefaultDispenseItemBehavior does. |
 | `scratch_stack` | server | Holds `stack` outside the world, in the open transaction `tx` (`ItemAccess.forStack`): |
 | `scratch_take` | server | Takes the stack out of scratch place `place`, in `tx`, ending the place: |
+| `crossbow_power_for_time` | server | `CrossbowItem.getPowerForTime(useTicks, stack, user)`, the pull curve a crossbow's animation reads: |
+| `stack_hurt_and_break` | server | `ItemStack.hurtAndBreak(amount, owner)` for a stack nobody is holding in a slot, such as a machine's tool: |
 | `scratch_slots` | server | Holds `stack` outside the world in a two-slot copy whose item may change, in the open transaction `tx`: |
 | `scratch_take_slots` | server | Takes both slots out of two-slot place `place`, in `tx`, ending the place: |
 | `dispense_with_remainder` | server | `DefaultDispenseItemBehavior.consumeWithRemainder`: |
@@ -524,6 +542,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `registry_entry` | both | Resolve a canonical entry in the current side's live registry. |
 | `registry_entries` | both | Entry identifiers in the current table, each once. |
 | `registry_entry_in_tag` | both | Membership in the current side's merged tags. |
+| `registry_entry_key_slot` | both | Resolve a live typed key's load-owned slot, never its protocol numeric id. |
 | `block_keys` | both | Every block key in the registry's registration order: |
 | `item_keys` | both | Every item key in the registry's registration order: |
 | `entity_type_keys` | both | Every built-in entity-type key in registry order (`BuiltInRegistries.ENTITY_TYPE` order): |
@@ -570,6 +589,8 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `level_set_world_border_warning` | server | The world border's warning (`setWarningBlocks`, `setWarningTime`), as `/worldborder warning distance` and `time`: |
 | `level_set_weather` | server | Sets the weather as `/weather` does (`ServerLevel.setWeatherParameters`): |
 | `level_set_weather_levels` | server | How strong the rain and thunder are now (`Level.setRainLevel`, `setThunderLevel`), each clamped to 0 to 1 and set without fading. |
+| `level_fire_state_with_age` | server | `FireBlock.getStateWithAge(level, pos, age)`: |
+| `level_can_be_grass` | server | `SpreadingSnowyDirtBlock.canBeGrass` for the block at `pos`: |
 | `level_block_random_tick` | server | Random-tick `pos` now, as `ServerLevel.tickChunk` does for a position it picked: |
 | `level_fluid_tick` | server | Run the flow step of the fluid at `pos` now (`FluidState.tick`, which `ServerLevel.tickFluid` calls for a due fluid tick): |
 | `level_lightning_target` | server | `ServerLevel.findLightningTargetAround`: |
@@ -577,6 +598,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `level_roll_loot` | server | One roll of the loot table `table` (`mymod:sifting/gravel`, the world's data packs merged), handed back instead of dropped: |
 | `level_set_break_progress` | server | Send `ServerLevel.destroyBlockProgress` in this level: |
 | `level_send_block_updated` | server | Tell the clients the block at `pos` changed (`Level.sendBlockUpdated`): |
+| `level_queue_block_entity_sync` | server | Queue the block entity at `pos` to be sent to the clients again, however many times a tick asks (Create's `SmartBlockEntity.sendData`, vanilla's `Level.sendBlockUpdated` for a block entity): |
 | `level_relight_chunks` | server | Queues the loaded chunks `chunks` (chunk coordinates) of the level in place, and the loaded chunks around them, to be lit again whole from their blocks, for a mod that wrote blocks by other means (`edit_blocks` queues th |
 | `chunk_resend` | server | Sends the loaded chunk whole again, with its light, block entities and biomes as they are at the end of the tick, to every player watching it (`chunk_watchers`), as a chunk `edit_blocks` changed is sent: |
 | `level_play_sound` | server | Plays sound event `sound` at `at` for the players in this level within range (16 blocks, times the volume above 1), as `ServerLevel.playSound(null, ...)` does, under `source`'s volume slider. |
@@ -602,11 +624,15 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `level_set_random` | server | Replace the random of the server level `level` names with `random`, a stream `native_level_random` gave and the mod drew from. |
 | `level_generate_tree` | server | Place the configured feature `feature` at `pos` with the level's random, as `/place feature` does: |
 | `level_bone_meal` | both | Apply bone meal to the block at `pos` as a dispenser does (`BoneMealItem.growCrop`, then `growWaterPlant`), with no player and no item: |
+| `level_grow_sapling_tree` | both | Grow the sapling at `pos` into its tree with no random roll, as `SaplingBlock.advanceTree` does: |
 | `level_set_biome` | both | Set the biome of the 4x4x4 cell holding `pos` to `biome` (`minecraft:plains`), as `/fillbiome` does for one cell. |
 | `level_fill_biome` | server | Set the biome of every 4x4x4 cell that holds a block of the half-open box `min <= pos < max` to `biome` (`minecraft:plains`), as `/fillbiome` does, and return how many cells changed. |
 | `level_assemble_structure` | server | Lift the blocks at `cells` out of the level into one moving structure, the way Create's contraptions take blocks along: |
 | `level_assemble_structure_with_pivot` | server | `level_assemble_structure` with the structure's pivot at the world point `pivot` instead of the selection's minimum corner: |
 | `level_set_structure_pivot` | server | Move the pivot of `structure`, which lives in this level (the level in place), to the world point `pivot` of where it stands now: |
+| `level_add_structure_cell` | server | Put `state` into `structure`'s local cell `local` with no world block behind it, as Create's piston puts its head into the cell of the base that stays in the world: |
+| `level_move_structure_detailed` | server | `level_move_structure` that also says what held it: |
+| `level_rotate_structure_detailed` | server | `level_rotate_structure` that also says what held it, as `level_move_structure_detailed` does for a move. |
 | `level_remove_structure_cell` | server | Take the block in `structure`'s local cell `local` out of it for good, with its block entity, and answer its block id (`minecraft:chest`): |
 | `level_set_structure_cell_data` | server | Replace the saved compound of the block entity `structure` carries in its local cell `local`; its `id` stays the cell's, whatever `data` names. |
 | `level_rotate_structure` | server | Turn `structure`, which lives in this level (the level in place), by `degrees` (at most 5) about `axis` through its pivot (its local origin unless assembled with a pivot or moved by `level_set_structure_pivot`), as far a |
@@ -621,8 +647,10 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | Method | Side | What |
 |---|---|---|
 | `living` | both | The entity as a living entity (vanilla's `LivingEntity`: |
+| `living_set_attack_strength_ticker` | server | Sets a player's `Player.attackStrengthTicker`, the ticks since its last swing that `player_attack_strength_scale` reads (0 is a fresh swing, a full charge is the weapon's attack delay: |
 | `living_apply_consume_effect` | server | Apply one loaded consumable effect without consuming the item. |
 | `living_add_effect` | server | `LivingEntity.addEffect(instance)`: |
+| `living_set_effect_duration` | server | `MobEffectInstance.duration` set on the active instance of `effect` (vanilla's package-private field, which Mekanism and Tombstone write): |
 | `living_remove_effect` | server | `LivingEntity.removeEffect(effect)` the way its running out goes (`LivingEntity.tickEffects` drops it): |
 | `living_remove_all_effects` | server | `LivingEntity.removeAllEffects()` the way their running out goes: |
 | `living_stop_gliding` | server | `LivingEntity.stopFallFlying`: |
@@ -688,6 +716,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 |---|---|---|
 | `merchant` | server | Narrows an entity to a villager or wandering trader, or None for another kind, a stale handle, or a client (a client mod narrows with `client_merchant`). |
 | `client_merchant` | client | For a client mod: narrows an entity the server shows this window (`ClientLevel.getEntity`) to a villager or wandering trader, the client's half of `merchant`. |
+| `merchant_level_up` | server | `Villager.increaseMerchantCareer`: |
 | `merchant_set_offer` | server | Replaces offer `index` (a player trading with it is sent the new offers). |
 | `merchant_add_offer` | server | Appends an offer, as `getOffers().add(offer)` does. |
 | `merchant_remove_offer` | server | Removes offer `index`, the ones after it moving up. |
@@ -757,6 +786,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | Method | Side | What |
 |---|---|---|
 | `enchantment_level_for` | server | and the caller's `mod_slot` named, so a mod can apply a per-wearer level. |
+| `enchantment_modify_value` | server | Runs the value effects of `effect_component` (`minecraft:damage`, `minecraft:knockback`, `minecraft:item_damage`...) of every enchantment on `stack` over `base`, as vanilla's `EnchantmentHelper.modifyDamage`, `modifyKnoc |
 
 ## mod_slots
 
@@ -816,6 +846,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `item_cooldown_group` | both | `ItemCooldowns.getCooldownGroup(stack)`: |
 | `player` | both | Resolve a real online player by UUID, never a fake. |
 | `fake_player` | server | Create or retrieve a connectionless player for the level currently in place. |
+| `player_set_camera` | server | `ServerPlayer.setCamera`: |
 | `server_max_players` | server | The most players who may be on at once (`PlayerList.getMaxPlayers`, `max-players`), as the server list shows it and logins are refused beyond. |
 | `server_permission` | server | The answer to permission node `node` of kind `kind` for the player of `uuid`, online or not (NeoForge's `PermissionAPI.getOfflinePermission`): |
 | `server_permission_in` | server | [`server_permission`](Self::server_permission) with the query's `contexts` (`PermissionAPI.getOfflinePermission`'s dynamic contexts): |
@@ -835,6 +866,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `cross_passage` |  | Moves the window's player through `passage` (arismoko/horizon#3775), one its server told it of, as Immersive Portals' client does: |
 | `last_passage_refusal` | client | The server's refusal of the window's last crossing ([`Self::cross_passage`]) and the passage it named, until the next crossing; None when it was not refused or no answer came yet. |
 | `set_local_player_velocity` | client | For a client mod: sets the local player's velocity, in blocks a tick, without sending any network packet (for predicted pushes such as conveyor belts and hover boots, typically called from `player_tick_pre`). |
+| `set_local_vehicle_velocity` | client | For a client mod: sets the velocity, in blocks a tick, of the vehicle the local player is steering (the boat or mount whose position this client owns), without sending any packet: |
 | `set_local_player_on_ground` | client | For a client mod: sets the local player's on-ground flag without sending any network packet (for predicted movement such as hover boots or conveyor lifts, typically called from `player_tick_pre`). |
 | `player_request_recipe_book_settings` | client | Request a new pair for the local player's negotiated book. |
 | `player_set_recipe_book_settings` | server | Set a registered custom book's authoritative pair and synchronize an accepted change. |
@@ -929,6 +961,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `projectile_set_owner` | server | `Projectile.setOwner`. |
 | `projectile_deflect` | server | `Projectile.deflect(deflection, by, newOwner, byAttack, power)`, with `power` per axis, through `Projectile::deflect` for the projectile list (the engine path gameplay uses). |
 | `projectile_set_pickup` | server | Sets `AbstractArrow.pickup`. |
+| `projectile_set_life` | server | Sets `AbstractArrow.life`, the ticks an arrow has been stuck (see `projectile_life`): |
 | `projectile_set_pierce_level` | server | `AbstractArrow.setPierceLevel`: |
 | `projectile_set_base_damage` | server | `AbstractArrow.setBaseDamage`. |
 | `projectile_set_critical` | server | `AbstractArrow.setCritArrow`; clients see the flag at once through the entity data. |
@@ -1022,6 +1055,7 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | `screen_hovered_item` | client | The id of the item in the slot under the pointer on the open container screen (`AbstractContainerScreen.getHoveredSlot().getItem()`), None over no slot or an empty one. |
 | `apply_screen_blur` | client | Requests vanilla's menu background blur for this frame, with a per-frame guard so blur is applied at most once per frame. |
 | `menu_blur_radius` | client | The user's configured menu background blur radius (`menuBackgroundBlurriness` in options.txt, usually 0.0 to 10.0; default 5.0). |
+| `menu_dragging_stack` | client | The stack a quick-craft drag is spreading over slots right now, as the open inventory screen draws it at the cursor (`AbstractContainerScreen.draggingItem` in the drag-split gesture): |
 | `mod_screen_open` | client | Opens a screen of mod `mod_id`'s own over the world: |
 | `mod_screen_set_pauses` | client | Makes mod `mod_id`'s own screen, while it is open, pause a single-player game as the pause menu does (`Screen.isPauseScreen`; `false` is the default, how it opens). |
 | `mod_screen_close` | client | Closes mod `mod_id`'s own screen, if it is open. |
@@ -1123,6 +1157,8 @@ Generated from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python too
 | Method | Side | What |
 |---|---|---|
 | `set_window_icon` | client | Puts `png` (an RGBA or palette PNG, read from the mod's own resources with `resource`) on the game window's title bar and, on Windows, the taskbar, as `Window.setIcon` does for a modpack's brand. |
+| `set_fullscreen` | client | Sets the window mode, as `Window.setMode` leaves it: |
+| `fullscreen_mode` | client | The window mode now (`Window.isFullscreen` and `isExclusiveFullscreen`): |
 
 ## world_edit
 

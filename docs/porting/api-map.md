@@ -1,10 +1,21 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `e6b88d5e72d28f56d34c11f5a9f59dc54cc0b88a` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
 ## 1. Common vanilla calls the ports needed
+
+**First lookup for ANY signature: `horizon-mod-porter api <query>`** (`api animate_tick`, `api BlockPart::use_on`, `api LevelRef`,
+`api Compound`, `api addHitEffects`). It reads the CURRENT Horizon checkout (`HORIZON_SRC` or `../horizon-src`) and prints the doc
+comment, `file:line` and the exact signature (the compiled `mod_api_generated.rs`, with the event structs, when it is newer than the
+sources). The tables below are generated from the pinned rev named at the top and can lag a newer checkout; `api` cannot.
+Without the tool: `grep -rn "fn <name>" <horizon-src>/crates/horizon-mod-vocab/src` finds a declaration, and
+`ls -t <horizon-src>/target/debug/build/horizon-mod-vocab/*/out/mod_api_generated.rs | head -1` is the exact trait the mod implements.
+
+Renames to know (26.x): game rules are snake case (`doMobSpawning` is `spawn_mobs`, `doDaylightCycle` is `advance_time`,
+`doWeatherCycle` is `advance_weather`); `Direction` has no `name()`; `Compound` keys are `JavaString`; a block declaration's `sounds`
+is the id of a block whose sound type is used (`"minecraft:oak_planks"`), not a sound-type name.
 
 Everything here was used by a real port (Torchmaster, a Create slice). Names are the `mod_api` names; the shape of the
 call is shown with a generic example. If a name does not compile, `grep -rn "fn <name>" <horizon-src>/crates/horizon-mod-vocab/src`
@@ -84,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-917 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+945 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -217,6 +228,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `GameShuttingDownEvent` | `game_shutting_down` | both | global | The game process is shutting down, after the client or dedicated server has stopped. |
 | `GatherEffectScreenTooltipsEvent` | `gather_effect_screen_tooltips` | client | global | `GatherEffectScreenTooltipsEvent`: |
 | `GatherSkippedAttributeTooltipsEvent` | `gather_skipped_attribute_tooltips` | client | global | `GatherSkippedAttributeTooltipsEvent`: |
+| `GeodeFeature` | `feature_placing` | server | global |  |
 | `getDropOff` | `fluid_rules` | server | fluid | How a mod's world fluid flows at `pos`, starting from what it declared (NeoForge's `BaseFlowingFluid` and `FluidType` getters: |
 | `GetEnchantmentLevelEvent` | `get_enchantment_level` | both | global | `GetEnchantmentLevelEvent`: |
 | `GetEnchantmentLevelEvent` | `get_enchantment_level_for` | both | global | `GetEnchantmentLevelForEvent`: |
@@ -319,6 +331,8 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `IClientBlockExtensions.getFogColor` | `block_fog_color` | client | block | NeoForge's `IClientBlockExtensions.getFogColor`: |
 | `IClientBlockExtensions.playBreakSound` | `play_break_sound` | client | block | Asked before the sound of a block breaking (level event 2001: |
 | `IClientBlockExtensions.playHitSound` | `play_hit_sound` | client | block | Asked before a mining hit sound, including the initial hit, every fourth breaking tick, and the level-event route. |
+| `IClientFluidTypeExtensions.modifyFogColor` | `fluid_fog_color` | client | fluid | NeoForge's `IClientFluidTypeExtensions.modifyFogColor`: |
+| `IClientFluidTypeExtensions.modifyFogRender` | `fluid_render_fog` | client | fluid | NeoForge's `IClientFluidTypeExtensions.modifyFogRender`: |
 | `IClientItemExtensions.applyForgeHandTransform` | `apply_hand_transform` | client | item | NeoForge's `IClientItemExtensions.applyForgeHandTransform`: |
 | `IClientItemExtensions.getArmorLayerTintColor` | `armor_layer_tint` | client | item | NeoForge's `IClientItemExtensions.getArmorLayerTintColor` and `getDefaultDyeColor`: |
 | `IClientItemExtensions.getArmorTexture` | `armor_layer_texture` | client | item | NeoForge's `IClientItemExtensions.getArmorTexture`: |
@@ -333,8 +347,11 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `IClientItemExtensions.shouldBobAsEntity` | `should_bob_as_entity` | client | item | NeoForge's `IClientItemExtensions.shouldBobAsEntity`. |
 | `IClientItemExtensions.shouldSpreadAsEntity` | `should_spread_as_entity` | client | item | NeoForge's `IClientItemExtensions.shouldSpreadAsEntity`. |
 | `IClientMobEffectExtensions.extractHudIcon` | `effect_hud_icon` | client | global | An active effect's icon is about to be drawn among the HUD's effect icons, over its background (`IClientMobEffectExtensions.extractHudIcon`): |
+| `IClientMobEffectExtensions.extractHudIcon` | `mob_effect_hud_icon` | client | mob_effect | `IClientMobEffectExtensions.extractHudIcon` for one effect: |
 | `IClientMobEffectExtensions.extractInventoryIcon` | `effect_inventory_icon` | client | global | An active effect's icon is about to be drawn in its panel beside an inventory (`IClientMobEffectExtensions.extractInventoryIcon`): |
+| `IClientMobEffectExtensions.extractInventoryIcon` | `mob_effect_inventory_icon` | client | mob_effect | `IClientMobEffectExtensions.extractInventoryIcon` for one effect: |
 | `IClientMobEffectExtensions.extractInventoryText` | `effect_inventory_text` | client | global | An active effect's name and duration are about to be written in its panel beside an inventory (`IClientMobEffectExtensions.extractInventoryText`): |
+| `IClientMobEffectExtensions.extractInventoryText` | `mob_effect_inventory_text` | client | mob_effect | `IClientMobEffectExtensions.extractInventoryText` for one effect: |
 | `ICustomIngredient` | `ingredient` | both | global | A recipe ingredient of a mod's own kind: |
 | `ICustomIngredient` | `ingredient_test` | both | global | A mod's own ingredient kind, matching a concrete stack at craft time: |
 | `IDispensibleContainerItemExtension.emptyContents` | `empty_contents` | server | item | `IDispensibleContainerItemExtension.emptyContents`: |
@@ -415,6 +432,8 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `InputEvent.MouseButton.Pre` | `mouse_button_pre` | client | global | Raw mouse button input on any screen, before dispatch; cancel skips dispatch and Post. |
 | `InputEvent.MouseScrollingEvent` | `mouse_scrolling` | client | global | Gameplay scrolling after accumulation, before hotbar/spectator handling. |
 | `IPlayerExtension.openMenu` | `menu_extra_data` | server | global | Block `block` at `pos` opens its mod menu type `menu` for server player `player`: |
+| `IRegistryExtension.addCallback` | `registry_baked` | both | global | A registry has baked: |
+| `IRegistryExtension.addCallback` | `registry_cleared` | both | global | A registry that had sealed is about to be sealed again, so its entries are dropped (`IRegistryExtension.addCallback(ClearCallback)`): |
 | `IRegistryExtension.addCallback` | `registry_entry_sealed` | both | global | A registry a mod declared (`declare_mod_registry`) has sealed, and this is one of its entries (`IRegistryExtension.addCallback`, which NeoForge calls for each entry as the registry bakes): |
 | `ItemAttributeModifierEvent` | `item_attribute_modifier` | both | global | `ItemAttributeModifierEvent`: |
 | `ItemEntityPickupEvent.Post` | `item_picked_up_post` | server | global | `player` picked up the whole stack of the ground item entity `item` (`ItemEntity.playerTouch`, right after `Inventory.add` took all of it), the entity `item_picked_up` named. |
@@ -470,6 +489,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `LoadingValidationCallback` | `validate_tickets` | server | global | `dimension`'s level has loaded the saved chunk tickets of `controller` (NeoForge's `LoadingValidationCallback.validateTickets`), before its first tick and after `level_load`, once for each open and each controller regist |
 | `LootTableLoadEvent` | `loot_table_load` | server | global | A native mod's hook point (docs/modding/src/how-to/native-mods.md), declared in `hooks/*.rs` with the game's: |
 | `MapDecorationType` | `map_decorations` | client | global | Icons a mod puts on map `map` each time it is drawn: |
+| `MixinPowderSnowBlock and MixinLivingEntity)` | `extra_worn_stacks` | both | global | Stacks `entity` wears outside the vanilla equipment slots (an accessory mod's rings, charms or masks). |
 | `MobDespawnEvent` | `mob_despawn` | server | global |  |
 | `MobEffectEvent.Added` | `mob_effect_added` | server | global | NeoForge's `MobEffectEvent.Added`, vanilla's `MobEffect.onEffectStarted`: |
 | `MobEffectEvent.Added` | `mob_effect_added_detail` | server | global | A mob or player was given the effect `effect` (a qualified name, vanilla's and a content mod's alike), after the change (`LivingEntity.addEffect`; Bukkit's `EntityPotionEffectEvent`). |
@@ -498,6 +518,16 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none` | `station_closing` | server | global | A workstation `PlayerRef::open_station` opened is closing for `player` (UUID): |
 | `none (a command's executor is part of the Brigadier node added in RegisterCommandsEvent; CommandEvent only watches executions)` | `run_mod_command` | server | global |  |
 | `none (a Java menu overrides AbstractContainerMenu.quickMoveStack; no event)` | `menu_quick_move` | server | block_entity | A player shift-clicked slot `slot` of the menu of the mod block entity at `pos` (`AbstractContainerMenu.quickMoveStack`, the method a Java menu overrides), on the server, before the game's own routing: |
+| `none (a Mixin accessor in NeoForge: SinglePoolElement.template)` | `jigsaw_pool_expanded` | server | global |  |
+| `none (a Mixin making the vehicle implement PlayerRideableJumping)` | `vehicle_can_jump` | both | global | `PlayerRideableJumping.canJump` for a vehicle the game does not jump natively (anything but a saddled horse, donkey, mule, camel or nautilus): |
+| `none (a Mixin making the vehicle implement PlayerRideableJumping)` | `vehicle_riding_jump` | server | global | `PlayerRideableJumping.handleStartJump` and `handleStopJump` for a vehicle a mod's `vehicle_can_jump` allowed: |
+| `none (a Mixin on the vehicle's onPlayerJump)` | `vehicle_jump_released` | client | global | The local player released the jump bar on `vehicle`, a vehicle a mod's `vehicle_can_jump` allowed, with `power` 1 to 100: |
+| `none (a Mixin target in NeoForge: ChunkGenerator.tryGenerateStructure)` | `structure_start_check` | server | global |  |
+| `none (a Mixin target in NeoForge: EndPlatformFeature.createEndPlatform)` | `end_platform_create` | server | global | The End's arrival platform is about to be built (`EndPlatformFeature.createEndPlatform`, called when something arrives in the End through a portal or a player's first arrival). |
+| `none (a Mixin target in NeoForge: Feature.place of LakeFeature` | `feature_placing` | server | global |  |
+| `none (a Mixin target in NeoForge: SpikeFeature.getSpikesForLevel)` | `end_spikes` | server | global | The obsidian pillars of the main End island are being decided (`SpikeFeature.getSpikesForLevel`, which the End spike feature, the dragon fight's crystals and the respawn ritual all ask, and which YUNG's Better End Island |
+| `none (a Mixin target in NeoForge: StructureTemplate.placeInWorld)` | `structure_template_placed` | server | global | `StructureTemplate.placeInWorld` has placed `template` (its id; empty for a template read from elsewhere) at `origin`, turned by `rotation` and `mirror`: |
+| `none (a Mixin target in NeoForge: StructureTemplate.placeInWorld)` | `structure_template_placing` | server | global | `StructureTemplate.placeInWorld` is about to place `template` (its id; empty for a template read from elsewhere) at `origin`, turned by `rotation` and `mirror`: |
 | `none (a NeoForge mod reads AbstractContainerScreen.leftPos and cannot move it)` | `screen_room` | client | global | Room for a mod's own panel right of the open container screen's window, in GUI pixels: |
 | `none (an armor stand is a LivingEntity there; Horizon's is not)` | `entity_damaged_detail` | server | global | An entity that `living_damage_post` never hears, today an armor stand, was hit by damage of `damage_type` (`minecraft:player_attack`, `minecraft:explosion`...) from the entity `causing` (its network id; the victim's own |
 | `none (BaseFlowingFluid.getTickDelay` | `fluid_rules` | server | fluid | How a mod's world fluid flows at `pos`, starting from what it declared (NeoForge's `BaseFlowingFluid` and `FluidType` getters: |
@@ -508,15 +538,21 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (Bukkit's PlayerHandshakeEvent; NeoForge has no handshake event)` | `player_handshake` | server | global |  |
 | `none (client mining prediction)` | `client_mining_predict` | client | global | Veto a predicted client dig after the interaction mapping and vanilla eligibility checks. |
 | `none (client mods use a mixin on ClientLevel)` | `sky_environment` | client | global | The time of day and the rain and thunder levels this client draws the world with, `partial` ticks past the last tick: |
+| `none (ClientAdvancements.update fires no event; AdvancementEvent is server side)` | `client_advancements_updated` | client | global | The client's advancements changed (`ClientAdvancements.update`, at RETURN): |
 | `none (ClientChatEvent is for chat messages; client commands are added by RegisterClientCommandsEvent)` | `command` | client | global | A command the local player typed or clicked in chat, without its slash, before the server and Horizon's commands see it: |
+| `none (ClientStatusPacketListener.handleStatusResponse fires no event)` | `server_status_received` | client | global | A server answered a Multiplayer list ping (`ServerStatusPinger`'s `handleStatusResponse`): |
 | `none (CommandEvent runs after parsing)` | `registered_player_command` | server | global | A player submitted a command whose root appears in the mod command tree and whose root permission the player meets. |
+| `none (ConnectScreen.startConnecting fires no event)` | `client_connecting` | client | global | Before this client connects to a server (`ConnectScreen.startConnecting`, at HEAD): |
 | `none (Container.setChanged has no bus event)` | `contents_changed` | server | block | A server-only, non-cancellable backing-block notice at Container.setChanged / BlockEntity.setChanged, after the write and before dirty/comparator updates. |
 | `none (Create contraptions)` | `structure_block_attack` | server | global | A player swung at (left-clicked) a block a moving structure carries: |
 | `none (Create contraptions: ContraptionInteractionPacket)` | `structure_block_use` | server | global | A player used (right-clicked) a block a moving structure carries: |
 | `none (Create contraptions: MovementBehaviour.tick)` | `block_entity_carried_tick` | server | block_entity |  |
+| `none (CreativeModeInventoryScreen.selectTab fires no event)` | `creative_tab_selected` | client | global | The creative screen switched tab (`CreativeModeInventoryScreen.selectTab`, at HEAD: |
+| `none (Curios' MixinPiglinAi` | `extra_worn_stacks` | both | global | Stacks `entity` wears outside the vanilla equipment slots (an accessory mod's rings, charms or masks). |
 | `none (Curios' SlotChangeEvent)` | `mod_slot_changed` | server | global | A mod's own equipment slot has changed: |
 | `none (Curios' SlotChangeEvent.Pre)` | `mod_slot_will_change` | server | global | A mod's own equipment slot is about to change: |
 | `none (CustomBlockModelDefinition.instantiate of a type RegisterBlockStateModels registers; NeoForge adds no event for it)` | `instantiate_block_state_definition` | client | global | A blockstate file whose `neoforge:definition_type` a mod registered (`register_block_state_models`) is read: |
+| `none (EntityRenderDispatcher.renderShadow fires no event)` | `entity_shadow` | client | global | `EntityRenderDispatcher.renderShadow` for a mob's blob shadow: |
 | `none (EntityTeleportEvent names no cause)` | `player_teleport_cause` | server | global | A server player was teleported from `from` to `to`, now in `dimension` (Bukkit's `PlayerTeleportEvent.getCause()`), after the move. |
 | `none (EntityTeleportEvent.TeleportCommand fires before the move and can cancel it; this hook is told after the move)` | `player_teleported` | server | global | A server player a command teleported (NeoForge's `EntityTeleportEvent`, for a player): |
 | `none (FluidUtil.getFirstStackContained over Capabilities.Fluid.ITEM` | `contained_fluid` | client | item |  |
@@ -530,6 +566,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (Horizon's replays; NeoForge has no replay playback)` | `replay_open_failed` | client | global | A `replay_open` the game accepted opened nothing: |
 | `none (Horizon's replays; NeoForge has no replay playback)` | `replay_opened` | client | global | A replay is open and its first frame is set up: |
 | `none (Horizon's video export)` | `export_ended` | client | global | A mod-started video export ended. |
+| `none (Horizon-only; Camera.setupPerspective's zFar has no NeoForge event)` | `compute_far_plane` | client | global | World far plane in blocks (`zFar` of `Camera.setupPerspective`, vanilla's `Camera.depthFar`), after the engine computed it from render and cloud distance and before the projection is built. |
 | `none (Horizon-only; ItemEntityPickupEvent.Post has no partial-pickup notice)` | `item_picked_up_partial` | server | global |  |
 | `none (Horizon-only; NeoForge has no counterpart)` | `block_render_visibility` | client | block | Hides a block state from the mesher: |
 | `none (Horizon-only; NeoForge has no counterpart)` | `celestial_sky` | client | global | Add textured triangles to the main view's camera-relative sky, before the celestial bodies. |
@@ -549,6 +586,10 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (JEI IRecipeTransferHandler` | `menu_transfer` | server | menu |  |
 | `none (LivingDeathEvent fires before the death)` | `living_death_post` | server | global | A mob or server player's death has finished (Fabric's `ServerLivingEntityEvents.AFTER_DEATH`, vanilla's `LivingEntity.die` at its `broadcastEntityEvent`): |
 | `none (LivingHealEvent has no cause)` | `living_heal_cause` | both | global | A living entity healed by `amount` after `living_heal` let the heal through, and `cause` says why: |
+| `none (MapRenderer.MapInstance.updateTexture fires no event)` | `map_texture_pixels` | client | global | Before a map's 128 by 128 texture is uploaded (`MapRenderer.MapInstance.updateTexture`, after the pixels are filled from the map's colours): |
+| `none (Mixins on Entity.setRemainingFireTicks)` | `entity_set_fire_ticks` | server | global | `Entity.setRemainingFireTicks` for a player, a guest or a mob: |
+| `none (Mixins on ServerLevel.levelEvent)` | `level_event_play` | server | global | `ServerLevel.levelEvent(source, id, pos, data)`: |
+| `none (MouseHandler.turnPlayer fires no event; CalculatePlayerTurnEvent only changes the options)` | `mouse_look_delta` | client | global | The raw mouse movement a grabbed player's view is about to turn by this frame (`MouseHandler.accumulatedDX` and `accumulatedDY`, in pixels, before sensitivity, the cinematic camera and inversion), once a frame, before `c |
 | `none (NeoForge 26.3 has no bucket-fill event)` | `fill_bucket` | server | global | A player fills (`stack` an empty bucket) or empties a bucket at `pos`: |
 | `none (NeoForge 26.3 has no glowing or team colour override)` | `entity_outline` | client | global | Whether an entity the client draws has the glowing outline, and in which colour (`Entity.isCurrentlyGlowing` and `getTeamColor`, what Fabric's and NeoForge's glowing and team colour overrides change). |
 | `none (NeoForge 26.3 has no such event)` | `player_commands_sent` | server | global | The command tree a server sends a player (NeoForge's and Paper's "commands sent to a player" stage): |
@@ -1023,6 +1064,8 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `TextureAtlasStitchedEvent` | `texture_atlas_stitched` | client | global | An atlas was stitched and published (`TextureAtlasStitchedEvent`): |
 | `ToastAddEvent` | `toast_add` | client | global | A client toast is about to enter its queue (`ToastAddEvent`). |
 | `TradeWithVillagerEvent` | `trade_with_villager` | server | global | A trade of a villager or a wandering trader was made (`MerchantResultSlot.onTake` once the offer is taken): |
+| `TreeFeature` | `feature_placing` | server | global |  |
+| `UnderwaterMagmaFeature)` | `feature_placing` | server | global |  |
 | `UseItemOnBlockEvent` | `use_item_on_block` | both | global | `UseItemOnBlockEvent`: |
 | `UseItemOnBlockEvent` | `use_on` | both | item | A player uses `stack` (right click) with `self.hand` on the block at `pos`, `face` the face clicked (`[0, 1, 0]` is the top), once the block itself let the click through (a chest still opens): |
 | `VanillaGameEvent` | `vanilla_game_event` | server | global | A vanilla game event is about to reach its listeners (NeoForge's `VanillaGameEvent`, vanilla's `Level.gameEvent`): |
@@ -1138,7 +1181,7 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 | `makesPiglinsNeutral(stack, entity)` | Covered | `ItemPart::makes_piglins_neutral` (`hooks/makes_piglins_neutral.rs`) |
 | `isCombineRepairable(stack)` | Covered | `ItemPart::is_combine_repairable` (`hooks/is_combine_repairable.rs`) |
 | `getXpRepairRatio(stack)` | Covered | `ItemPart::xp_repair_ratio` (`hooks/xp_repair_ratio.rs`) |
-| `onStopUsing(stack, entity, timeLeft)` | Covered | `ItemPart::on_stop_using` (`hooks/on_stop_using.rs`), `ItemPart::release_using` (`hooks/base.rs`) |
+| `onStopUsing(stack, entity, timeLeft)` | Covered | `ItemPart::on_stop_using` (`hooks/on_stop_using.rs`), `ItemPart::release_using` (`hooks/release_using.rs`) |
 | `onLeftClickEntity(stack, player, entity)` | Covered | `ItemPart::on_left_click_entity` (`hooks/item_attack.rs`) |
 | `getCraftingRemainder(instance)` | Covered | `ItemPart::crafting_remainder`, content `crafting_remainder` |
 | `getEntityLifespan(stack, level)` | Covered | `ItemPart::item_lifespan` (`hooks/item_lifespan.rs`), `item_expire` (`hooks/item_expire.rs`) |
@@ -1372,8 +1415,8 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 |---|---|---|
 | `getRenderOverlayTexture(Minecraft)` | Covered | fluid file `screen_overlay` (`FluidLook::screen_overlay`) |
 | `extractOverlay(Minecraft, LocalPlayer, PlayerRenderState, BlockPos, float)` | Covered | `extract_block_screen_effect` (`Water`), `block_screen_effect_draw` |
-| `modifyFogColor(Camera, float, ClientLevel, int, float, Vector4f)` | Covered | `compute_fog_color` (`hooks/compute_fog_color.rs`) |
-| `modifyFogRender(Camera, FogEnvironment, float, float, FogData)` | Covered | `render_fog` (`hooks/render_fog.rs`) |
+| `modifyFogColor(Camera, float, ClientLevel, int, float, Vector4f)` | Covered | `FluidPart::fluid_fog_color` (`hooks/fluid_fog_color.rs`), `compute_fog_color` (`hooks/compute_fog_color.rs`) |
+| `modifyFogRender(Camera, FogEnvironment, float, float, FogData)` | Covered | `FluidPart::fluid_render_fog` (`hooks/fluid_render_fog.rs`), `render_fog` (`hooks/render_fog.rs`) |
 
 ### `IClientItemExtensions`
 
@@ -1397,11 +1440,11 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 
 | Method | Verdict | Horizon |
 |---|---|---|
-| `isVisibleInInventory(MobEffectInstance)` | Covered | mob effect file `hidden_in_inventory` |
-| `isVisibleInGui(MobEffectInstance)` | Covered | mob effect file `hidden_in_hud` |
-| `extractInventoryIcon(MobEffectInstance, AbstractContainerScreen<?>, GuiGraphicsExtractor, int, int, int, int, int)` | Covered | `effect_inventory_icon` (`hooks/effect_inventory_icon.rs`) |
-| `extractInventoryText(MobEffectInstance, AbstractContainerScreen<?>, GuiGraphicsExtractor, int, int, int, int)` | Covered | `effect_inventory_text` (`hooks/effect_inventory_text.rs`) |
-| `extractHudIcon(MobEffectInstance, Hud, GuiGraphicsExtractor, int, int, int, int, int)` | Covered | `effect_hud_icon` (`hooks/effect_hud_icon.rs`) |
+| `isVisibleInInventory(MobEffectInstance)` | Covered | mob effect file `MobEffect::hidden_in_inventory` |
+| `isVisibleInGui(MobEffectInstance)` | Covered | mob effect file `MobEffect::hidden_in_hud` |
+| `extractInventoryIcon(MobEffectInstance, AbstractContainerScreen<?>, GuiGraphicsExtractor, int, int, int, int, int)` | Covered | `MobEffectPart::mob_effect_inventory_icon` (`hooks/mob_effect_inventory_icon.rs`), `effect_inventory_icon` (`hooks/effect_inventory_icon.rs`) |
+| `extractInventoryText(MobEffectInstance, AbstractContainerScreen<?>, GuiGraphicsExtractor, int, int, int, int)` | Covered | `MobEffectPart::mob_effect_inventory_text` (`hooks/mob_effect_inventory_text.rs`), `effect_inventory_text` (`hooks/effect_inventory_text.rs`) |
+| `extractHudIcon(MobEffectInstance, Hud, GuiGraphicsExtractor, int, int, int, int, int)` | Covered | `MobEffectPart::mob_effect_hud_icon` (`hooks/mob_effect_hud_icon.rs`), `effect_hud_icon` (`hooks/effect_hud_icon.rs`) |
 
 ### `IAbstractBoatExtension`
 
@@ -1496,7 +1539,7 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 |---|---|---|
 | `readArray(IntFunction<T[]>, StreamDecoder<? super FriendlyByteBuf, T>)` | Covered | `PayloadReader::list(limit, read)` |
 | `writeArray(T[], StreamEncoder<? super FriendlyByteBuf, T>)` | Covered | `PayloadWriter::list(items, limit, write)` |
-| `writeByte(byte)` | Covered | `PayloadWriter` integer writers |
+| `writeByte(byte)` | Covered | `PayloadWriter::u8`, `PayloadWriter::i8` |
 | `readMap(StreamDecoder<? super FriendlyByteBuf, K>, BiFunction<FriendlyByteBuf, K, V>)` | Covered | `PayloadReader::map(limit, key, value)` |
 | `writeMap(Map<K, V>, StreamEncoder<? super FriendlyByteBuf, K>, TriConsumer<FriendlyByteBuf, K, V>)` | Covered | `PayloadWriter::map(entries, limit, key, value)` |
 
@@ -1529,7 +1572,7 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 
 | Method | Verdict | Horizon |
 |---|---|---|
-| `component(Supplier<? extends DataComponentType<T>>, T)` | Covered | content item `components` patch (`crates/horizon-mod-package/src/content.rs`) |
+| `component(Supplier<? extends DataComponentType<T>>, T)` | Covered | content item `Item::components` patch (`crates/horizon-mod-package/src/content.rs`) |
 
 ### `IItemStackExtension`
 
@@ -1560,8 +1603,8 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 | `onDestroyed(ItemEntity, DamageSource)` | Covered | `ItemPart::item_destroyed` |
 | `isNotReplaceableByPickAction(Player, int)` | Covered | `ItemPart::is_not_replaceable_by_pick_action` |
 | `canGrindstoneRepair()` | Covered | `ItemPart::can_grindstone_repair` |
-| `getCapability(ItemCapability<T, C>, C)` | Covered | `place.capability(host, &ITEM_ITEMS)` (`concepts/capabilities/item-places-and-components.md`) |
-| `getCapability(ItemCapability<T, Void>)` | Covered | `place.capability(host, &ITEM_ITEMS)` |
+| `getCapability(ItemCapability<T, C>, C)` | Covered | `ItemPlace::capability(host, &ITEM_ITEMS)` (`concepts/capabilities/item-places-and-components.md`) |
+| `getCapability(ItemCapability<T, Void>)` | Covered | `ItemPlace::capability(host, &ITEM_ITEMS)` |
 | `getAttributeModifiers()` | Covered | `ItemPart::default_attribute_modifiers`, `item_attribute_modifier` |
 | `canFitInsideContainerItems()` | Covered | `ItemPart::can_fit_inside_container_items` |
 | `onGlideDamage(LivingEntity, EquipmentSlot)` | Covered | `ItemPart::glide_damage` |
@@ -1573,7 +1616,7 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 | `getMaxEntityRadius()` | n/a | — |
 | `increaseMaxEntityRadius(double)` | n/a | — |
 | `getModelDataManager()` | Covered | `Host::level_model_data` and `Host::request_model_data_update` (`host/client_render.rs`) |
-| `getSessionData()` | Covered | `AttachmentType` with no codec on `Holder::Level` |
+| `getSessionData()` | Covered | `AttachmentType` with no codec on `AttachmentHolder::Level` |
 | `getCapability(BlockCapability<T, C>, BlockPos, C)` | Covered | `LevelRef::capability(host, &KEY, pos, side)` |
 | `getCapability(BlockCapability<T, C>, BlockPos, BlockState, BlockEntity, C)` | Covered | `LevelRef::capability` |
 | `getCapability(BlockCapability<T, Void>, BlockPos)` | Covered | `LevelRef::capability` |
@@ -1603,7 +1646,7 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 
 | Method | Verdict | Horizon |
 |---|---|---|
-| `getSessionData()` | Covered | `AttachmentType` with no codec on `Holder::Level` |
+| `getSessionData()` | Covered | `AttachmentType` with no codec on `AttachmentHolder::Level` |
 
 ### `IMobEffectExtension`
 
@@ -1723,7 +1766,7 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 | `doesSync()` | n/a | — |
 | `getMaxId()` | Covered | `registry_entries(registry).len()`, `registry_protocol_id` |
 | `addCallback(RegistryCallback<T>)` | Covered | `registry_entry_sealed` (`hooks/registry_entry_sealed.rs`) |
-| `addCallback(Class<C>, C)` | Covered | `registry_entry_sealed` |
+| `addCallback(Class<C>, C)` | Covered | `registry_entry_sealed`, `registry_baked` (`hooks/registry_baked.rs`), `registry_cleared` (`hooks/registry_cleared.rs`) |
 | `addAlias(Identifier, Identifier)` | Covered | `Registrar::add_registry_alias(registry, old, new)` |
 | `resolve(Identifier)` | Covered | `Host::registry_entry` |
 | `resolve(ResourceKey<T>)` | Covered | `Host::registry_entry` |
@@ -1759,7 +1802,6 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 
 | Event | Status | Horizon |
 |---|---|---|
-| `RegisterClientExtensionsEvent` | 🟡 not quite | fluid files (sprite, tint), register_fluid_models, compute_fog_color, render_fog, get_arm_pose, play_hit_sound, play_break_sound, add_hit_effects, add_destroy_effects, should_bob_as_entity, should_spread_as_entity, armor_layer_tint, armor_l |
 | `AddAttributeTooltipsEvent` | ✅ hook | add_attribute_tooltips |
 | `AddClientReloadListenersEvent` | ✅ hook | add_client_reload_listeners |
 | `AddPackFindersEvent` | ✅ hook | data_pack_files, add_pack_finders |
@@ -2128,6 +2170,7 @@ Verdict: **Covered** (a Part method, hook or data field answers it), **Partial**
 | `RegisterBlockModelsEvent` | ✅ mod API | register_model_loaders (a model's loader, with bake_model_loader) and register_block_state_models (a blockstate's definition type) |
 | `RegisterCapabilitiesEvent` | ✅ mod API | Registrar::block_capability, Registrar::block_entity_capability |
 | `RegisterCauldronInteractionEvent.Dispatcher` | ✅ mod API | register_cauldron_interaction's CauldronInteractions::register (the block is the dispatcher) |
+| `RegisterClientExtensionsEvent` | ✅ mod API | Registrar::register_client_extensions (ClientExtensions: item, block, fluid and mob effect parts) |
 | `RegisterClientPayloadHandlersEvent` | ✅ mod API | payload_handlers (a payload's client handler) |
 | `RegisterConfigurationTasksEvent` | ✅ mod API | Registrar::register_configuration_task |
 | `RegisterGameRuleCategoryEvent` | ✅ mod API | Registrar::game_rule_category |
