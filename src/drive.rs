@@ -109,6 +109,11 @@ pub fn crate_tests(p: &Project, s: &Settings) -> Result<(), String> {
 pub fn build_runner(p: &Project, s: &Settings, profile: Profile) -> Result<PathBuf, String> {
     let horizon = s.horizon();
     kit::write_runner(&p.dir, &p.id, &p.version, &horizon)?;
+    cargo_build_runner(p, s, profile)
+}
+
+/// `cargo build` of the runner already written in `<p>/target/kit/runner` (also the pack's).
+pub fn cargo_build_runner(p: &Project, s: &Settings, profile: Profile) -> Result<PathBuf, String> {
     let target = &s.target_dir;
     let mut c = Command::new("cargo");
     c.arg("build")
