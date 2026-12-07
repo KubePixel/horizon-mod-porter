@@ -163,7 +163,12 @@ pub fn menus(dir: &Path, id: &str, a: &Analysis) -> Vec<String> {
     let mut out = vec![];
     for class in &a.menus {
         let simple = class.rsplit('/').next().unwrap_or(class);
-        let name = snake(simple.strip_suffix("Menu").unwrap_or(simple));
+        // PACKER-NAME: the packer accepts only [a-z0-9_.-] in file names; an inner class (`Outer$1Menu`) has a `$`.
+        // If the engine later allows `$`, drop this map.
+        let name: String = snake(simple.strip_suffix("Menu").unwrap_or(simple))
+            .chars()
+            .map(|c| if c.is_ascii_lowercase() || c.is_ascii_digit() || "_.-".contains(c) { c } else { '_' })
+            .collect();
         let file = dir.join(format!("data/{id}/horizon/menu/{name}.json"));
         if file.exists() {
             continue;
@@ -768,5 +773,17 @@ mod mixin_names_tests {
         let (_, mixins, _) = behaviour(&a, "1.21.1");
         assert!(mixins.iter().any(|m| m.contains("CapMixin") && m.contains("loader internal, not a vanilla member") && !m.contains("no mapped hook")), "{mixins:?}");
         assert!(mixins.iter().any(|m| m.contains("NopMixin") && m.contains("empty handler")), "{mixins:?}");
+    }
+}
+
+#[cfg(test)]
+mod menu_name_tests {
+    #[test]
+    fn an_inner_class_menu_gets_a_packer_safe_file_name() {
+        let t = crate::convert::Scratch::new("menu").unwrap();
+        let mut a = crate::analyze::Analysis::default();
+        a.menus.insert("a/b/BlockEntityAutoCrafter$1Menu".into());
+        super::menus(&t.0, "tm", &a);
+        assert!(t.0.join("data/tm/horizon/menu/block_entity_auto_crafter_1.json").is_file());
     }
 }

@@ -243,7 +243,11 @@ fn first_crate(out: &std::path::Path) -> Option<PathBuf> {
 /// Top-level folders of a crate that belong to the porting kit, never to the package.
 const KIT_DIRS: &[&str] = &["decompiled", "target", "verify", "scenarios", ".git", ".horizon", ".cargo", "java-source", "source", "remapped"];
 
+/// Top-level folders a package never holds either: tests, demo crates and examples (the packer refuses their `.rs`/`.toml`).
+const NON_PACKAGE_DIRS: &[&str] = &["tests", "demo", "examples"];
+
 /// Copies the crate to `to` without the kit folders (`decompiled/`, `target/`, `verify/`, `scenarios/`...),
+/// top-level `tests/`, `demo/`, `examples/`, any nested `target/` outside `assets/` and `data/` (a demo crate's build folder made packing take minutes),
 /// `src/ported/` and `src/ported.orig-*/`, so packing never sees or includes them.
 pub fn stage_for_package(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
     fn walk(root: &std::path::Path, dir: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
@@ -252,7 +256,10 @@ pub fn stage_for_package(from: &std::path::Path, to: &std::path::Path) -> Result
             let rel = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
             let top = !rel.contains('/');
             if path.is_dir() {
-                if (top && KIT_DIRS.contains(&name.as_str())) || rel == "src/ported" || rel.starts_with("src/ported.orig-") {
+                let content = rel.starts_with("assets/") || rel.starts_with("data/");
+                if (top && (KIT_DIRS.contains(&name.as_str()) || NON_PACKAGE_DIRS.contains(&name.as_str())))
+                    || (name == "target" && !content)
+                    || rel == "src/ported" || rel.starts_with("src/ported.orig-") {
                     continue;
                 }
                 walk(root, &path, to)?;
@@ -356,15 +363,15 @@ mod kit_tests {
     fn staging_leaves_out_the_kit_folders() {
         let t = crate::convert::Scratch::new("stage").unwrap();
         let (from, to) = (t.0.join("tm"), t.0.join("stage"));
-        for f in ["src/lib.rs", "src/ported/a.rs", "src/ported.orig-1/a.rs", "decompiled/META-INF/x.toml", "target/kit/y.rs", "verify/screenshots/a.png", "scenarios/u0.server", "data/tm/horizon/block/a.json", "assets/tm/verify/keep.json", "horizon-mod.toml"] {
+        for f in ["src/lib.rs", "src/ported/a.rs", "src/ported.orig-1/a.rs", "decompiled/META-INF/x.toml", "target/kit/y.rs", "verify/screenshots/a.png", "scenarios/u0.server", "data/tm/horizon/block/a.json", "assets/tm/verify/keep.json", "horizon-mod.toml", "tests/consumer.rs", "demo/.cargo/config.toml", "demo/target/debug/x.o", "examples/a.rs", "sub/target/y", "data/tm/target/keep.json"] {
             fs::create_dir_all(from.join(f).parent().unwrap()).unwrap();
             fs::write(from.join(f), "x").unwrap();
         }
         stage_for_package(&from, &to).unwrap();
-        for kept in ["src/lib.rs", "data/tm/horizon/block/a.json", "assets/tm/verify/keep.json", "horizon-mod.toml"] {
+        for kept in ["src/lib.rs", "data/tm/horizon/block/a.json", "assets/tm/verify/keep.json", "horizon-mod.toml", "data/tm/target/keep.json"] {
             assert!(to.join(kept).is_file(), "{kept} missing");
         }
-        for gone in ["src/ported", "src/ported.orig-1", "decompiled", "target", "verify", "scenarios"] {
+        for gone in ["src/ported", "src/ported.orig-1", "decompiled", "target", "verify", "scenarios", "tests", "demo", "examples", "sub/target"] {
             assert!(!to.join(gone).exists(), "{gone} was copied");
         }
     }
