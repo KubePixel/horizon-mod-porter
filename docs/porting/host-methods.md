@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -81,8 +81,8 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `click_mapping` | client | Adds one click to the vanilla gameplay mapping `key` (`KeyMapping.click`), as a press of its key does: |
 | `millis` | client | Milliseconds on the game's own clock (`Util.getMillis`), counting from the game's start: |
 | `modifiers` | client | The current window modifier keys in the same GLFW encoding as input hooks. |
-| `clipboard_text` | client | The clipboard's text (`KeyboardHandler.getClipboard`), empty when it holds none, while the game handles a key, mouse or typed-text event: |
-| `set_clipboard_text` | client | Puts `text` on the clipboard (`KeyboardHandler.setClipboard`) on the same terms as `native_clipboard_text` reads it. |
+| `clipboard_text` | client | The clipboard's text (`KeyboardHandler.getClipboard`), empty when it holds none, while a native mod handles a key, mouse or typed-text event. |
+| `set_clipboard_text` | client | Puts `text` on the clipboard (`KeyboardHandler.setClipboard`) on the same terms as [`Self::clipboard_text`]. |
 
 ## client_narrator
 
@@ -223,6 +223,7 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `game_rule` | server | Read the server-wide rule from the first server hook onward. |
 | `game_rule_default` | server | The default value of rule `id` in the server-wide store (`GameRule.getDefault`), the value the rule has before `/gamerule` or a mod changes it. |
 | `reload_resources` | server | The retained server reload listeners of the last successful reload. |
+| `translate` | server | The language template the server has for a translation key (`Language.getOrDefault`'s lookup), with its `%s` and `%1$s` placeholders left in: |
 | `translate` | client | The selected language's text for a translation key (`Component.translatable`'s lookup), `None` when no language layer defines it. |
 | `setting_bool` | client | The calling mod's toggle `key` (`Registrar::register_setting`): |
 | `setting_choice` | client | The index of the option the player picked for the calling mod's choice `key`, else its default. |
@@ -473,6 +474,12 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `level_place_fluid` | server | `BucketItem.emptyContents` of a bucket of `fluid` for a mod's fluid container (NeoForge's `FluidUtil.tryPlaceFluid`), with no hit result: |
 | `level_play_fluid_effects` | server | The bucket's sound and game event for `fluid` at the centre of `pos` in the level in place, as `FluidUtil.triggerSoundAndGameEvent` plays them (`pickup`: |
 
+## hud_layers
+
+| Method | Side | What |
+|---|---|---|
+| `hud_layer_bounds` | client | Where HUD layer `layer` drew in the last frame, for a widget that keeps clear of it: |
+
 ## item_entities
 
 | Method | Side | What |
@@ -505,6 +512,9 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `item_compost_chance` | both | Item `item`'s chance to raise a composter's level (its `compostable` component's layers provider resolved), None where it is not compostable. |
 | `enchantments_compatible` | both | Whether enchantments `a` and `b` may share an item (`Enchantment.areCompatible`), by the world's enchantment definitions. |
 | `entity_type_in_tag` | both | `EntityType.is(TagKey)`: |
+| `flower_pot_potted_block` | both | `FlowerPotBlock.POTTED_BY_CONTENT`: |
+| `spawn_egg_for` | both | `SpawnEggItem.byId`: the spawn egg item of entity type `entity`: |
+| `bucket_entity_type` | both | `MobBucketItem.type`: |
 | `item_from_snbt` | both | The stack an SNBT item compound stands for, read as `ItemStack.CODEC` reads a saved item: |
 | `dispense_default` | server | Drop one item as DefaultDispenseItemBehavior does. |
 | `scratch_stack` | server | Holds `stack` outside the world, in the open transaction `tx` (`ItemAccess.forStack`): |
@@ -601,6 +611,7 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `level_queue_block_entity_sync` | server | Queue the block entity at `pos` to be sent to the clients again, however many times a tick asks (Create's `SmartBlockEntity.sendData`, vanilla's `Level.sendBlockUpdated` for a block entity): |
 | `level_relight_chunks` | server | Queues the loaded chunks `chunks` (chunk coordinates) of the level in place, and the loaded chunks around them, to be lit again whole from their blocks, for a mod that wrote blocks by other means (`edit_blocks` queues th |
 | `chunk_resend` | server | Sends the loaded chunk whole again, with its light, block entities and biomes as they are at the end of the tick, to every player watching it (`chunk_watchers`), as a chunk `edit_blocks` changed is sent: |
+| `level_regenerate_chunks` | server | Generate the terrain of each loaded chunk of `chunks` again from the level's own generator and seed, as a fresh world would (noise, surface, carvers, structures, then the features, which may spill into the eight chunks a |
 | `level_play_sound` | server | Plays sound event `sound` at `at` for the players in this level within range (16 blocks, times the volume above 1), as `ServerLevel.playSound(null, ...)` does, under `source`'s volume slider. |
 | `level_play_sound_except` | server | `level_play_sound` leaving out the player `except` (`Level.playSound(except, ...)`), by UUID. |
 | `level_arm_village_siege` | server | Arms the level's village siege the way `VillageSiege` does when a night is chosen for one (`siegeState = SIEGE_TONIGHT`, `hasSetupSiege = false`): |
@@ -623,6 +634,8 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `level_neighbor_changed` | server | Tell the block at `pos` that `source`'s block beside it changed (`Level.neighborChanged`), as a diode tells the block in front of it before updating that block's neighbours. |
 | `level_set_random` | server | Replace the random of the server level `level` names with `random`, a stream `native_level_random` gave and the mod drew from. |
 | `level_generate_tree` | server | Place the configured feature `feature` at `pos` with the level's random, as `/place feature` does: |
+| `level_generate_structure` | server | Place the registry structure `structure` (`minecraft:village_plains`, `minecraft:shipwreck`) with its start in the chunk of `pos`, as `/place structure` does (`Structure.generate` for that chunk, then `StructureStart.pla |
+| `level_use_item_on_block` | server | Use `item` on the block at `pos` from `face` as a survival player standing beside that face would, with no player of the caller's: |
 | `level_bone_meal` | both | Apply bone meal to the block at `pos` as a dispenser does (`BoneMealItem.growCrop`, then `growWaterPlant`), with no player and no item: |
 | `level_grow_sapling_tree` | both | Grow the sapling at `pos` into its tree with no random roll, as `SaplingBlock.advanceTree` does: |
 | `level_set_biome` | both | Set the biome of the 4x4x4 cell holding `pos` to `biome` (`minecraft:plains`), as `/fillbiome` does for one cell. |
@@ -633,6 +646,9 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `level_add_structure_cell` | server | Put `state` into `structure`'s local cell `local` with no world block behind it, as Create's piston puts its head into the cell of the base that stays in the world: |
 | `level_move_structure_detailed` | server | `level_move_structure` that also says what held it: |
 | `level_rotate_structure_detailed` | server | `level_rotate_structure` that also says what held it, as `level_move_structure_detailed` does for a move. |
+| `level_move_structure_oriented` | server | Turn `structure` to the absolute orientation `yaw`, `pitch`, `roll` (degrees) and move it by `delta`: |
+| `level_mount_structure_seat` | server | Seat `player` on `structure` at the cell-local point `local` (the seated player's feet; a cell's centre is its offset plus 0.5). |
+| `level_dismount_structure_seat` | server | Take `player` off the seat `level_mount_structure_seat` gave them, where it is. |
 | `level_remove_structure_cell` | server | Take the block in `structure`'s local cell `local` out of it for good, with its block entity, and answer its block id (`minecraft:chest`): |
 | `level_set_structure_cell_data` | server | Replace the saved compound of the block entity `structure` carries in its local cell `local`; its `id` stays the cell's, whatever `data` names. |
 | `level_rotate_structure` | server | Turn `structure`, which lives in this level (the level in place), by `degrees` (at most 5) about `axis` through its pivot (its local origin unless assembled with a pivot or moved by `level_set_structure_pivot`), as far a |
@@ -859,6 +875,7 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `profile_by_uuid` | server | The profile of the player with this UUID, as the server knows it, never asked of Mojang: |
 | `offline_player_data` | server | The whole saved player file of the player with this UUID (`players/data/<uuid>.dat`), as the vanilla player compound `PlayerDataStorage` loads, so a mod can copy or restore a player who is not online. |
 | `set_offline_player_data` | server | Writes `data` as the saved player file of the player with this UUID, replacing it whole, as `write_dat` writes a save. |
+| `create_offline_player_data` | server | Writes a fresh saved player file for a UUID that never joined (`players/data/<uuid>.dat`): |
 | `profile_by_name` | server | The profile of the player with this name, any case, as `profile_by_uuid` knows it: |
 | `push_player` | client | For a client mod: a push added to the local player's velocity, in blocks a tick, as an explosion's knockback is (the window's player moves itself, as vanilla's client does). |
 | `select_hotbar_slot` | client | For a client mod: chooses the local player's hotbar slot, `slot` (0 to 8), as `Inventory.setSelectedSlot` does for a number key. |
@@ -1007,6 +1024,13 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `recording_start` | client | Starts recording the world session's packets, as `/studio record start` does: |
 | `recording_stop` | client | Stops the recording, whoever started it, and answers at once with its id, as `replay_open` takes it (empty for a recording started by `/studio record start` under a name no id can hold). |
 
+## recordings
+
+| Method | Side | What |
+|---|---|---|
+| `recordings` | client | The recordings saved in the game folder's `recordings/`, newest first (by their `date`, then by id): |
+| `open_recordings_folder` | client | Opens the recordings folder in the desktop's file manager, creating it first, as the recordings browser's button does. |
+
 ## replay
 
 | Method | Side | What |
@@ -1059,6 +1083,8 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `mod_screen_open` | client | Opens a screen of mod `mod_id`'s own over the world: |
 | `mod_screen_set_pauses` | client | Makes mod `mod_id`'s own screen, while it is open, pause a single-player game as the pause menu does (`Screen.isPauseScreen`; `false` is the default, how it opens). |
 | `mod_screen_close` | client | Closes mod `mod_id`'s own screen, if it is open. |
+| `mod_screen_grab_pointer` | client | Grabs (`grab`) or frees the pointer over mod `mod_id`'s own screen, as the world grabs it: |
+| `mod_screen_mouse_motion` | client | The motion the grabbed pointer made over mod `mod_id`'s own screen since that screen opened, summed: |
 | `close_screen` | client | Closes the open screen as its Escape key does: |
 | `request_client_quit` |  | Queues the primary window's normal Quit Game action after the current hook dispatch. |
 | `preview_loading_overlay` |  | Shows the branded loading overlay over the current screen for `desired_ms` milliseconds starting with its first frame. |
@@ -1095,11 +1121,14 @@ Generated from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python too
 | `client_waypoints` | client | The locator bar's tracked waypoints: |
 | `client_titles` | client | The title, subtitle and action bar on screen now. |
 | `client_boss_bars` | client | The boss bars the window shows, in the order the server added them: |
+| `client_fishing_hook` | client | The local player's fishing hook: |
 | `client_frame_stats` | client | Existing local frame counters; None outside a logged-in client world. |
 | `refresh_commands` | server | A mod changed the commands it registers (`register_commands`): |
 | `feedback` | server | A command's success feedback, routed to its originating source using vanilla's silence, send-command-feedback and block/cart track-output rules. |
 | `run_command` | server | Runs `line` (no slash) as the server's console does: |
 | `run_command_with_output` | server | `run_command` with its feedback kept: |
+| `detach_reply` | server | Keeps the source of the mod command whose `run_mod_command` listener is running, so the mod can answer it after the command has returned (`reply_later`): |
+| `reply_later` | server | Answers the source `handle` kept with `line`, as `feedback` would have inside the command, by what the source is: |
 | `command_info` | server | The command `label` names (Paper's `Server.getCommandMap().getCommand(label)`), a leading slash dropped: |
 | `command_names` | server | The root names of every command the server answers, mods' and vanilla's (aliases included), sorted, each once. |
 | `list_levels` | server | Loaded server levels, in vanilla dimension order. |

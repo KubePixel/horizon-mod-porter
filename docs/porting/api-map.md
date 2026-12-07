@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `176c3f2033ee002acfe601c76241d339ad1b9a0e` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-945 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+953 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -171,6 +171,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `ClientStoppingEvent` | `client_stopping` | client | global | The client is closing: |
 | `ClientTickEvent.Post` | `client_tick_post` | client | global | Once every client tick, paused or not and on the title screen too, after the window's tick ran (NeoForge's `ClientTickEvent.Post`): |
 | `ClientTickEvent.Pre` | `client_tick_pre` | client | global | Once every client tick, paused or not and on the title screen too, before the window's tick runs (NeoForge's `ClientTickEvent.Pre`): |
+| `CommandEvent` | `command_block_command` | server | global | A command block or a command block minecart is about to run its command (Bukkit's `ServerCommandEvent` for a block's sender, NeoForge's `CommandEvent`), without the leading slash, before the command is read. |
 | `CommandEvent` | `player_command` | server | global | A command a player typed (NeoForge's `CommandEvent`, before `Commands.performCommand` runs it), without its slash: |
 | `ComputeFovModifierEvent` | `compute_fov_modifier` | client | global | Player FOV scale, once per client tick with a player, after vanilla effects and before zoom and easing. |
 | `ConfigureMainRenderTargetEvent` | `configure_main_render_target` | client | global |  |
@@ -253,6 +254,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `IBlockEntityExtension.onDataPacket` | `block_entity_receive_tag` | client | block_entity | A synchronized `tag` arrived for this client's copy of the mod block entity at `pos` (`IBlockEntityExtension.onDataPacket` for an update packet, `handleUpdateTag` for a chunk's), before the engine merges it: |
 | `IBlockEntityExtension.onLoad` | `block_entity_on_load` | both | block_entity |  |
 | `IBlockEntityRendererExtension.getRenderBoundingBox` | `block_entity_render_bounding_box` | client | block_entity | Where the mod block entity at `pos` draws, for culling (NeoForge's `getRenderBoundingBox`): |
+| `IBlockExtension (BlockBehaviour.getShape and getCollisionShape with a level)` | `block_shape` | both | block | The outline and collision of the mod block `state` at `pos`, computed from its state and its neighbours (`BlockBehaviour.getShape` and `getCollisionShape` with a level and a position): |
 | `IBlockExtension.addLandingEffects` | `add_landing_effects` | server | block | NeoForge's `IBlockExtension.addLandingEffects`: |
 | `IBlockExtension.addRunningEffects` | `add_running_effects` | client | block | NeoForge's `IBlockExtension.addRunningEffects`: |
 | `IBlockExtension.canBeConnectedTo` | `can_be_connected_to` | server | block |  |
@@ -386,6 +388,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `IItemExtension.canWalkOnPowderedSnow` | `can_walk_on_powdered_snow` | both | item | NeoForge's `IItemExtension.canWalkOnPowderedSnow`: |
 | `IItemExtension.createEntity` | `create_item_entity` | server | item | A dropped `stack` is about to become an item entity at `position` (`IItemExtension.hasCustomEntity` and `createEntity`, asked where the drop spawns its item entity: |
 | `IItemExtension.damageItem` | `damage_item` | server | item | `IItemExtension.damageItem`: |
+| `IItemExtension.damageItem` | `item_durability_cancel` | server | global | `stack` is about to take `amount` points of wear (`ItemStack.hurtAndBreak`), after Unbreaking has had its say: |
 | `IItemExtension.doesSneakBypassUse` | `does_sneak_bypass_use` | both | item | NeoForge's `IItemExtension.doesSneakBypassUse`: |
 | `IItemExtension.getCraftingRemainder(ItemStack)` | `crafting_remainder` | server | item |  |
 | `IItemExtension.getCreatorModId` | `creator_mod_id` | both | item | `IItemExtension.getCreatorModId`: |
@@ -475,6 +478,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `LivingEntityUseItemEvent.Tick` | `on_use_tick` | both | item | `Item.onUseTick` of `stack`, used by `entity` with `remaining` ticks left, always above 0: |
 | `LivingEquipmentChangeEvent` | `living_equipment_change` | server | global | A mob's, an armor stand's or a player's equipment slot took a different stack (NeoForge's `LivingEquipmentChangeEvent`, posted in `LivingEntity.collectEquipmentChanges`): |
 | `LivingEvent.LivingJumpEvent` | `living_jump` | both | global | A living entity jumped (`LivingEvent.LivingJumpEvent`). |
+| `LivingEvent.LivingJumpEvent` | `living_jump_velocity` | both | global | A living entity jumped (`LivingEvent.LivingJumpEvent`), with the jump's post-write velocity (`[f64; 3]`). |
 | `LivingEvent.LivingVisibilityEvent` | `living_visibility` | server | global | How visible `entity` is to `looking` (NeoForge's `LivingVisibilityEvent`, last in `LivingEntity.getVisibilityPercent`): |
 | `LivingExperienceDropEvent` | `living_experience_drop` | server | global | A dying mob or player `entity` of `kind` is about to drop `original` points of experience; the vanilla conditions have been checked. |
 | `LivingFallEvent` | `fall_on` | server | block | An entity landed on a block state this part is attached to (`Block.fallOn`), after falling `event.distance` blocks. |
@@ -596,6 +600,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge adds ColorResolvers with RegisterColorHandlersEvent.ColorResolvers; it does not retint a biome's own colours)` | `biome_colors` | client | global | Change the colours of `biome` (`minecraft:plains`) on this client: |
 | `none (NeoForge has no camera type event)` | `camera_type_cycle` | client | global | `key.togglePerspective` (F5) is cycling the window's camera type (`Minecraft.handleKeybinds` calling `Options.setCameraType(getCameraType().cycle())`): |
 | `none (NeoForge has no cause)` | `player_game_mode_cause` | server | global | A server player's game mode changed from `from` to `to` (Bukkit's `PlayerGameModeChangeEvent.getCause()`), heard after `player_game_mode_changed` has let it through and the new mode is applied. |
+| `none (NeoForge has no connection event)` | `connection_accepted` | server | global |  |
 | `none (NeoForge has no counterpart in the game; recipe viewers define their own API)` | `screen_exclusion_areas` | client | global | The hook `native_screen_exclusion` asks: |
 | `none (NeoForge has no counterpart; IBlockExtension.getRelocability is unrelated)` | `piston_carries_block_entity` | both | block | Whether a piston carries your block `state` at `pos` with its block entity: |
 | `none (NeoForge has no direct equivalent; Bukkit's InventoryPickupItemEvent)` | `hopper_pickup_item` | server | global | A hopper at `pos` is about to pick up `count` of `item`. |
@@ -605,6 +610,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no generic tab completion event)` | `tab_complete` | server | global | A guest asked to complete `command`; owned API `Suggestion` records may be added to or filtered from `suggestions`. |
 | `none (NeoForge has no hopper event)` | `prepare_hopper_transfer` | server | global | A hopper at `pos` began an item transfer attempt. |
 | `none (NeoForge has no log event; mods add a Log4j appender)` | `console_line` | server | global |  |
+| `none (NeoForge has no login start event)` | `player_login_start` | server | global |  |
 | `none (NeoForge has no menu blur event)` | `menu_background` | client | global | The normal menu blur request, before finite/range validation. |
 | `none (NeoForge has no player move event; PlayerTickEvent covers the tick)` | `player_move` | server | global |  |
 | `none (NeoForge has no raw play-packet receive event)` | `client_packet` | client | global |  |
@@ -766,6 +772,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no viewed levels)` | `viewed_level_sound` | client | global | A sound of a level the server opened for viewing (arismoko/horizon#3716) reached this client, and the client asks where in the player's own level to play it. |
 | `none (NeoForge mods override Block.getCollisionShape in a mixin)` | `vanilla_block_shapes` | both | global | Entity-context shapes for vanilla blocks, declared in code: |
 | `none (NeoForge sends a chat line to every player; it has no per-receiver event)` | `chat_recipient` | server | global | A public chat line from `sender` (`sender_name`) is about to reach the placed player `recipient`: |
+| `none (NeoForge's CalculatePlayerTurnEvent carries no deltas)` | `player_turn` | client | global | The local player's view is about to turn by (`xo`, `yo`) in `Entity.turn` units (0.15 degrees each), from the mouse, a pad, the arrow keys, touch drag or an agent's `turn`. |
 | `none (NeoForge's CommandEvent covers the command` | `console_command` | server | global | A line the dedicated console or an RCON client is about to run (Bukkit's `ServerCommandEvent` and `RemoteServerCommandEvent`), without its slash, before the command is read. |
 | `none (NeoForge's ItemFishedEvent fires after the loot roll` | `player_fish` | server | global | A server player's fishing rod, with `state`: |
 | `none (NeoForge's LivingUseTotemEvent can cancel the save; this hook only listens. Bukkit's EntityResurrectEvent)` | `player_totem` | server | global | A totem of undying saved the server player `player` (`name`): |
@@ -857,6 +864,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla ServerGamePacketListenerImpl.handleSetCreativeModeSlot; NeoForge adds no event or extension for it)` | `creative_slot` | server | global | A creative-mode player sets a slot of their inventory from the creative screen (`ServerGamePacketListenerImpl.handleSetCreativeModeSlot`): |
 | `none (vanilla SkyRenderer.buildStars)` | `build_stars` | client | global | The engine's deterministic `SkyRenderer.buildStars` positions, as a non-indexed triangle list, before they are uploaded to the GPU. |
 | `none (vanilla SkyRenderer.renderStars)` | `render_stars` | client | global | Before the renderer submits a nonempty stock or `core/stars` draw for the main world view. |
+| `none (vanilla Slot.mayPickup; NeoForge adds no event or extension for it)` | `menu_slot_pickup` | both | menu | Whether a slot of a registered vanilla or mod menu gives up the stack it holds (vanilla's `Slot.mayPickup`, which a mod overrides). |
 | `none (vanilla Slot.mayPlace and mayPickup; NeoForge adds no event or extension for it)` | `menu_slot_rules` | both | menu | Slot placement and stack limits for registered vanilla and mod menus; mounts use `horizon:mount_inventory`, while player inventory and the creative picker have no registered type. |
 | `none (vanilla SpriteSource.run of a type RegisterSpriteSourcesEvent registers; NeoForge adds no event for it)` | `sprite_source` | client | global | An entry of an atlas definition whose `type` a mod registered (`register_sprite_sources`, vanilla's `SpriteSource.run`), asked at the entry's place in the definition's `sources`, each time the atlas is loaded or reloaded |
 | `none (vanilla TamableAnimal.die owner message; separate from living death)` | `living_death_message` | server | global | `living_death_message` is asked for the death message a tamed mob sends its owner (`TamableAnimal.die`), once the message is built and only when it would be sent (owner online, `show_death_messages` on). |
