@@ -297,6 +297,8 @@ pub enum MixinRoute {
     /// No table row, but Horizon code whose doc comment names the member (`docs/porting/mixin-candidates.tsv`):
     /// a route to confirm with REA, not a checked one.
     Candidate(String),
+    /// Only a route another user shared (`docs/porting/mixin-shared.tsv`): unverified, to confirm before use.
+    Shared(String),
     /// Nothing in any table.
     Unmapped,
 }
@@ -344,6 +346,9 @@ pub fn mixin_route_in(mc: &str, target: &str, method: &str, at: &str) -> MixinRo
     if !hooks.is_empty() {
         return MixinRoute::Hooks(hooks);
     }
+    if let Some(shared) = shared_rows().get(&format!("{class}#{method}")) {
+        return MixinRoute::Shared(shared.clone());
+    }
     // The candidates are 26.x names: try the 1.21.1 name, then its alias.
     let key = (class, method);
     let alias = alias_table().get(&key).copied();
@@ -351,6 +356,31 @@ pub fn mixin_route_in(mc: &str, target: &str, method: &str, at: &str) -> MixinRo
         Some(places) => MixinRoute::Candidate(places.clone()),
         None => MixinRoute::Unmapped,
     }
+}
+
+/// `docs/porting/mixin-shared.tsv` keyed by `Class#member`: each route as text, with the issue it came from.
+fn shared_rows() -> &'static std::collections::HashMap<String, String> {
+    static T: std::sync::OnceLock<std::collections::HashMap<String, String>> = std::sync::OnceLock::new();
+    T.get_or_init(|| parse_shared(include_str!("../docs/porting/mixin-shared.tsv")))
+}
+
+fn parse_shared(text: &str) -> std::collections::HashMap<String, String> {
+    let mut m = std::collections::HashMap::new();
+    for l in text.lines() {
+        if l.starts_with('#') || l.starts_with("issue\t") {
+            continue;
+        }
+        let f: Vec<&str> = l.split('\t').collect();
+        if f.len() < 7 {
+            continue;
+        }
+        let get = |i: usize| f.get(i).copied().unwrap_or("").trim();
+        let class = get(2).rsplit('/').next().unwrap_or(get(2));
+        let route = [get(6), get(7)].iter().filter(|v| !v.is_empty()).copied().collect::<Vec<_>>().join(" ");
+        let note = if get(10).is_empty() { String::new() } else { format!(": {}", get(10)) };
+        m.entry(format!("{class}#{}", get(3))).or_insert_with(|| format!("{route}{note} (shared in issue {})", get(0)));
+    }
+    m
 }
 
 /// `docs/porting/mixin-candidates.tsv` (a copy of the fork's generated index) keyed by `Class#member`.
@@ -492,6 +522,7 @@ fn route_text(route: &MixinRoute, stubs: &mut BTreeMap<String, Vec<String>>, fro
         MixinRoute::Candidate(places) => {
             format!("candidate, confirm with REA (`tools/rea_vanilla.py`): Horizon code that ports it: {places}")
         }
+        MixinRoute::Shared(route) => format!("shared by another port, unverified, confirm with REA (`tools/rea_vanilla.py`): {route}"),
         MixinRoute::Unmapped => "no mapped hook: needs a native mixin or a lookup".to_owned(),
     }
 }
@@ -693,6 +724,16 @@ mod mixin_table_tests {
         );
         assert_eq!(mixin_route("net/minecraft/world/entity/Entity", "tick", "HEAD"), MixinRoute::Hooks(vec!["entity_tick_pre"]));
         assert_eq!(mixin_route("a/b/NoSuch", "nothing", ""), MixinRoute::Unmapped);
+    }
+
+    #[test]
+    fn a_shared_row_is_an_unverified_route_with_its_issue() {
+        let rows = parse_shared(
+            "issue\trank\tclass\tmember\tmods_using\tkinds\tstatus\thorizon\tselector\tevidence\tnotes\n\
+             7\tport:m\tnet/minecraft/world/A\tdoIt\t1\tinject\thook\tserver_tick\t\t\tper tick\n",
+        );
+        assert_eq!(rows.get("A#doIt").map(String::as_str), Some("hook server_tick: per tick (shared in issue 7)"));
+        assert_eq!(rows.len(), 1);
     }
 
     #[test]

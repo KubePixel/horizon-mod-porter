@@ -40,6 +40,11 @@ Horizon, and you file a precise gap when there is no route. You write the routin
    canonical 1.21.1 ones (translate the mod's names through `mixin-names/<its version>.tsv`). Never copy Mojang code or the mod's code into the table:
    names, a route and a one-line note only.
    Rank `census2` marks rows documented from the census (members used by 2-3 ATM10 mods) before any port checked them; status `gap?` means the documenter was unsure, and the porter treats it as unmapped: confirm or fix such a row when your port meets it. A class-wide target (an AT on the class, an added interface) has member `*`.
+8. **Share what you learned.** The user accepted Mixin sharing with the porter's terms (the porter asks once, before any work). After step 7, run
+   `horizon-mod-porter mixin-share` in the porter checkout: it writes `mixin-share.tsv` with the rows the published table lacks. Then, unless
+   `HORIZON_PORTER_SHARE_MIXINS=0`, run `horizon-mod-porter mixin-share --send` (GitHub CLI signed in), which files them as one public issue in
+   `KubePixel/horizon-mod-porter`. Without the GitHub CLI, tell the user the file is ready to paste into a new "Share Mixin routes" issue. Only the
+   table's columns are sent; if a row needs anything else to make sense, fix the row instead. This is the one upload a run makes.
 
 ## Common vanilla targets and their Horizon routes
 
@@ -76,7 +81,7 @@ A start learned from the ports, not a substitute for `api-map.md`: confirm each 
 ## Definition of done
 Every mixin of the report has a row in PLAN.md "Mixin routing" with a route and a unit (or "dropped: <reason>"); every gap row has a GAPS.md entry with a
 signature and the hand-off to `gap-implementer`; no row says only "needs a hook"; every newly routed vanilla target has its row in the fork's
-`docs/mod-api/mixin-targets.tsv` and the name tables are regenerated (step 7). Evidence for routed code is the worker's (unit test or scenario).
+`docs/mod-api/mixin-targets.tsv`, the name tables are regenerated (step 7), and the new rows are shared or the user was told why not (step 8). Evidence for routed code is the worker's (unit test or scenario).
 
 ## Rules
 - Do not invent a hook: a name not found by grep is a gap.

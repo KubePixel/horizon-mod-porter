@@ -103,7 +103,9 @@ fn main() {
 }
 
 fn run() -> Result<(), String> {
-    let mut args = std::env::args().skip(1);
+    let all: Vec<String> = std::env::args().skip(1).collect();
+    let accept = all.iter().any(|a| a == "--accept-terms");
+    let mut args = all.into_iter().filter(|a| a != "--accept-terms");
     let command = args.next().unwrap_or_default();
     if matches!(command.as_str(), "" | "-h" | "--help" | "help") {
         print!("{HELP}{}\n{DISCLAIMER}\n", horizon_mod_porter::kitcli::HELP);
@@ -111,6 +113,23 @@ fn run() -> Result<(), String> {
     }
     if command == "api" {
         return api(args.collect());
+    }
+    horizon_mod_porter::terms::ensure(accept)?;
+    if command == "mixin-share" {
+        let (mut table, mut out, mut send) = (PathBuf::from("docs/porting/mixin-targets.tsv"), PathBuf::from("mixin-share.tsv"), false);
+        while let Some(a) = args.next() {
+            match a.as_str() {
+                "--table" => table = PathBuf::from(args.next().ok_or("--table needs a file")?),
+                "--out" => out = PathBuf::from(args.next().ok_or("--out needs a file")?),
+                "--send" => send = true,
+                f => return Err(format!("unknown option {f} (see --help)")),
+            }
+        }
+        if send && !horizon_mod_porter::terms::sharing_on() {
+            return Err("HORIZON_PORTER_SHARE_MIXINS=0: sharing is off on this machine".to_owned());
+        }
+        println!("{}", horizon_mod_porter::mixin_share::run(&table, &out, send)?);
+        return Ok(());
     }
     if command == "mixin-names" {
         let (mut canonical, mut versions, mut out) = ("1.21.1".to_owned(), vec![], None);

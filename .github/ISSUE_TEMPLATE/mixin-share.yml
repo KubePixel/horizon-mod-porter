@@ -1,0 +1,28 @@
+name: Share Mixin routes
+description: Mixin routes your ports resolved (what `horizon-mod-porter mixin-share` writes), for the shared table.
+title: "Mixin routes from <mod ids>"
+labels: [mixin-share]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Paste the file `horizon-mod-porter mixin-share` wrote (or let `mixin-share --send` file this issue for you).
+        Rows are reviewed with REA before they join `docs/mod-api/mixin-targets.tsv`; until then the porter offers them as unverified.
+  - type: textarea
+    id: rows
+    attributes:
+      label: Rows
+      description: The TSV, header included, inside a ```tsv block.
+      value: |
+        ```tsv
+        rank	class	member	mods_using	kinds	status	horizon	selector	evidence	notes
+        ```
+    validations:
+      required: true
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Terms
+      options:
+        - label: These rows hold only vanilla names, routes and one-line notes, no Mojang or mod code, local paths or personal data, and I share them under this repository's licence (LGPL-3.0).
+          required: true
