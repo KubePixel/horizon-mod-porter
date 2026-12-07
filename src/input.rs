@@ -253,10 +253,12 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
     order.sort_by_key(|id| (layers.get(*id).copied().unwrap_or(0), (*id).clone()));
     let mut rows = Vec::new();
     for id in order {
+        let mut mod_opts = opts.clone();
+        mod_opts.dep_sources.extend(depends[id].iter().filter(|d| **d != *id).filter_map(|d| by_id.get(d)).cloned());
         match convert::convert(
             &by_id[id],
             source_of(source.as_deref(), id).as_deref(),
-            opts,
+            &mod_opts,
         ) {
             Ok(mut row) => {
                 row.layer = layers.get(id).copied().unwrap_or(0);

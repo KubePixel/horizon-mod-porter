@@ -36,6 +36,9 @@ pub struct Options {
     pub library: bool,
     /// Do not remap SRG / intermediary jars to Mojang names.
     pub no_remap: bool,
+    /// Jars (or crate folders) of dependencies whose files the mod must not carry a second time
+    /// (`--dep`; for a zip or pack, the jars of the mod's dependencies in it).
+    pub dep_sources: Vec<PathBuf>,
 }
 
 /// A fresh scratch folder, removed when dropped.
@@ -253,6 +256,10 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             copied += decompile::copy_tree(&carried.join(part), &dir.join(part))?;
         }
     }
+    // Dependency files carried along: dropped when a dependency ships the same bytes.
+    let mut dep_srcs = opts.dep_sources.clone();
+    dep_srcs.extend(crate::depdup::library_dirs(include_str!("../docs/porting/libraries.md")));
+    let dedup = crate::depdup::apply(&dir, &[id.clone(), info.mod_id.clone()], &dep_srcs);
     let mut outside = Vec::new();
     let outside_dir = work.0.join("outside");
     if outside_dir.is_dir() {
@@ -295,6 +302,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         })
         .unwrap_or_default();
 
+    let namespaces: Vec<String> = namespaces.into_iter().filter(|n| !dedup.emptied.contains(n)).collect();
+    findings.fixes.extend(crate::depdup::notes(&dedup));
     let mut own_ns = namespaces.clone();
     own_ns.push(id.clone());
     own_ns.push(info.mod_id.clone());
@@ -411,7 +420,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     findings.fixes.extend(tidy(&dir, &own_ns, &stats, &analysis.gui_textures));
     findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis);
     findings.menus = extras::menus(&dir, &id, &analysis);
-    let (own_types, foreign_types) = extras::recipe_types(&dir, &own_ns);
+    // An addon does not own its parent's recipe types: it keeps those recipes as data, the parent registers the types.
+    let type_owners = extras::recipe_type_owners(&own_ns, &info.depends, &id);
+    let (own_types, foreign_types) = extras::recipe_types(&dir, &type_owners);
     findings.recipe_own = own_types;
     findings.recipe_foreign = foreign_types;
     findings.recipe_classes = analysis.recipe_classes.iter().cloned().collect();

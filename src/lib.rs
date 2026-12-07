@@ -8,6 +8,7 @@ pub mod blockfix;
 pub mod blocks;
 pub mod assetfix;
 pub mod datafix;
+pub mod depdup;
 pub mod registry;
 pub mod classfile;
 pub mod extras;

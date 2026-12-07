@@ -30,6 +30,8 @@ OPTIONS:
     --vineflower <jar>   use this Vineflower jar instead of downloading one
     --no-parchment       do not apply Parchment parameter names and javadoc to decompiled Mojang-named code
                          (the nearest Parchment release for the jar's Minecraft version is downloaded, CC0)
+    --dep <jar|crate>    (repeatable) a dependency whose byte-identical files (`assets/<dep>/...`) the mod does not carry again
+                         (in a zip or pack, the jars of the mod's dependencies are used without this)
     --no-remap           do not remap Forge/NeoForge 1.17-1.20.4 (SRG) and Fabric/Quilt (intermediary) jars to
                          Mojang names; by default the jar is remapped first into <out>/.remapped/<mod id>.jar
                          (mappings and remapper jars are downloaded, hash-checked and cached; needs Java)
@@ -193,6 +195,7 @@ fn run() -> Result<(), String> {
             "--no-parchment" => opts.no_parchment = true,
             "--no-remap" => opts.no_remap = true,
             "--library" => opts.library = true,
+            "--dep" => opts.dep_sources.push(value("--dep")?),
             f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
             _ if input.is_none() => input = Some(PathBuf::from(a)),
             _ => return Err(format!("unexpected argument {a} (see --help)")),
