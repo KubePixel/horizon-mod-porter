@@ -98,6 +98,13 @@ pub fn recipe_types(dir: &Path, own: &[String]) -> (BTreeMap<String, usize>, BTr
     (mine, foreign)
 }
 
+/// The namespaces whose recipe types a mod registers itself: its own, not those of the mods it requires
+/// (an addon's `create:*` recipes stay data; the parent registers the types).
+pub fn recipe_type_owners(own_ns: &[String], depends: &[String], id: &str) -> Vec<String> {
+    let deps: Vec<String> = depends.iter().map(|d| d.replace('-', "_")).filter(|d| d != id).collect();
+    own_ns.iter().filter(|n| !deps.contains(n)).cloned().collect()
+}
+
 fn snake(s: &str) -> String {
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
@@ -163,7 +170,7 @@ pub fn menus(dir: &Path, id: &str, a: &Analysis) -> Vec<String> {
     let mut out = vec![];
     for class in &a.menus {
         let simple = class.rsplit('/').next().unwrap_or(class);
-        // PACKER-NAME: the packer accepts only [a-z0-9_.-] in file names; an inner class (`Outer$1Menu`) has a `$`.
+        // PACKER-NAME: the packer accepts only [a-z0-9_.-] in file names; a named inner class (`Outer$InnerMenu`; anonymous and local ones are not declared, see analyze.rs) has a `$`.
         // If the engine later allows `$`, drop this map.
         let name: String = snake(simple.strip_suffix("Menu").unwrap_or(simple))
             .chars()
@@ -777,13 +784,31 @@ mod mixin_names_tests {
 }
 
 #[cfg(test)]
+mod addon_tests {
+    #[test]
+    fn an_addon_does_not_register_its_parents_recipe_types() {
+        let t = crate::convert::Scratch::new("addon").unwrap();
+        for (p, ty) in [("data/create/recipe/a.json", "create:milling"), ("data/addon/recipe/b.json", "addon:channeling")] {
+            let f = t.0.join(p);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, format!("{{\"type\":\"{ty}\"}}")).unwrap();
+        }
+        let own = ["addon".to_string(), "create".to_string()];
+        let owners = super::recipe_type_owners(&own, &["create".into(), "minecraft".into()], "addon");
+        let (mine, foreign) = super::recipe_types(&t.0, &owners);
+        assert_eq!(mine.keys().collect::<Vec<_>>(), ["addon:channeling"]);
+        assert_eq!(foreign.keys().collect::<Vec<_>>(), ["create:milling"]);
+    }
+}
+
+#[cfg(test)]
 mod menu_name_tests {
     #[test]
     fn an_inner_class_menu_gets_a_packer_safe_file_name() {
         let t = crate::convert::Scratch::new("menu").unwrap();
         let mut a = crate::analyze::Analysis::default();
-        a.menus.insert("a/b/BlockEntityAutoCrafter$1Menu".into());
+        a.menus.insert("a/b/BlockEntityAutoCrafter$InnerMenu".into());
         super::menus(&t.0, "tm", &a);
-        assert!(t.0.join("data/tm/horizon/menu/block_entity_auto_crafter_1.json").is_file());
+        assert!(t.0.join("data/tm/horizon/menu/block_entity_auto_crafter__inner.json").is_file());
     }
 }

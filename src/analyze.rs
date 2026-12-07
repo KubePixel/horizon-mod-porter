@@ -255,7 +255,10 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
     let menu_types: Vec<&classfile::ClassFile> = own.values().filter(|c| c.utf8.iter().any(|u| u.contains("world/inventory/MenuType"))).collect();
     for m in std::mem::take(&mut a.menus) {
         let abstract_ = own.get(&m).is_some_and(|c| c.access & 0x0400 != 0);
-        if abstract_ {
+        // `Outer$1` (anonymous) and `Outer$1Menu` (local): a segment after `$` starting with a digit.
+        if m.split('$').skip(1).any(|seg| seg.starts_with(|c: char| c.is_ascii_digit())) {
+            a.menus_skipped.insert(m, "an anonymous or local class, not a menu");
+        } else if abstract_ {
             a.menus_skipped.insert(m, "abstract");
         } else if !menu_types.iter().any(|c| c.name != m && c.utf8.contains(&m)) {
             a.menus_skipped.insert(m, "never registered as a `MenuType`");
@@ -297,7 +300,7 @@ mod tests {
         };
         let registrar = ClassFile {
             name: "p/Menus".into(),
-            utf8: ["net/minecraft/world/inventory/MenuType", "p/GoodMenu"].map(String::from).into(),
+            utf8: ["net/minecraft/world/inventory/MenuType", "p/GoodMenu", "p/Te$1"].map(String::from).into(),
             ..Default::default()
         };
         let lib_child = ClassFile {
@@ -312,13 +315,14 @@ mod tests {
             methods: vec![Method { name: "<init>".into(), desc: "(Lcom/x/gui/BaseContainerType;)V".into(), ..Default::default() }],
             ..Default::default()
         };
-        let own: BTreeMap<_, _> = [menu("p/GoodMenu", 1), menu("p/BaseMenu", 0x0401), menu("p/LostMenu", 1), registrar, lib_child, lib_base]
+        let own: BTreeMap<_, _> = [menu("p/GoodMenu", 1), menu("p/BaseMenu", 0x0401), menu("p/LostMenu", 1), menu("p/Te$1", 1), registrar, lib_child, lib_base]
             .into_iter()
             .map(|c| (c.name.clone(), c))
             .collect();
         let a = analyze(&own);
         assert_eq!(a.menus.iter().collect::<Vec<_>>(), ["p/GoodMenu"]);
         assert_eq!(a.menus_skipped["p/BaseMenu"], "abstract");
+        assert!(a.menus_skipped["p/Te$1"].contains("anonymous"));
         assert!(a.menus_skipped["p/LostMenu"].contains("never registered"));
         assert_eq!(a.library_menus.iter().collect::<Vec<_>>(), ["p/ItemContainer"]);
     }
