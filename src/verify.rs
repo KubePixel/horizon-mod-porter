@@ -35,6 +35,8 @@ pub struct Options {
     pub no_client: bool,
     pub skip_tests: bool,
     pub ignore: Vec<String>,
+    /// Boot timeout in seconds (None: scaled by the content file count).
+    pub boot_timeout: Option<u64>,
 }
 
 fn check(name: &str, ok: bool, evidence: impl Into<String>, t: Instant) -> Check {
@@ -106,7 +108,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
     }
 
     let t = Instant::now();
-    let problems = scenario::static_problems(&p.dir, &content);
+    let (problems, from_dep) = scenario::static_problems(&p.dir, &content, &ns);
     checks.push(check(
         "assets: lang keys, models, textures",
         problems.is_empty(),
@@ -118,6 +120,16 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
         t,
     ));
 
+    for (dep, lines) in &from_dep {
+        checks.push(Check {
+            name: format!("assets: missing from an unported dependency: {dep}"),
+            status: Status::Skipped,
+            evidence: format!("not this mod's own assets: port or install `{dep}` (or build the pack with it) to resolve them
+{}", some(lines, 10)),
+            secs: 0.0,
+        });
+    }
+
     if let Err(e) = s.need_resources() {
         checks.push(Check { name: "game runs".into(), status: Status::Fail, evidence: e, secs: 0.0 });
         return Ok(checks);
@@ -128,7 +140,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
     fs::create_dir_all(p.test().join("scenarios")).map_err(|e| e.to_string())?;
     fs::write(p.test().join("scenarios/smoke-server.txt"), &sc.server).map_err(|e| e.to_string())?;
     fs::write(p.test().join("scenarios/smoke-client.txt"), &sc.client).map_err(|e| e.to_string())?;
-    match drive::run_server(p, s, &script::parse(&sc.server)?, Duration::from_secs(300)) {
+    match drive::run_server(p, s, &script::parse(&sc.server)?, drive::boot_timeout(&p.dir, o.boot_timeout)) {
         Err(e) => checks.push(check("server boots with the mod", false, e, t)),
         Ok(run) => {
             checks.push(check("server boots with the mod", true, format!("`Done` after {:.1}s", run.boot.unwrap_or_default().as_secs_f64()), t));
@@ -239,7 +251,7 @@ fn user_scenarios(p: &Project, s: &Settings, ns: &[String], o: &Options) -> Vec<
             }
         };
         let (ok, evidence) = if f.extension().is_some_and(|x| x == "server") {
-            match drive::run_server(p, s, &steps, Duration::from_secs(300)) {
+            match drive::run_server(p, s, &steps, drive::boot_timeout(&p.dir, o.boot_timeout)) {
                 Err(e) => (false, e),
                 Ok(run) => {
                     let mut bad = run.failures.clone();

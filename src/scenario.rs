@@ -115,7 +115,10 @@ fn json_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
 }
 
 /// Problems found in the crate's assets: missing lang keys, models and textures it references.
-pub fn static_problems(dir: &Path, c: &Content) -> Vec<String> {
+/// A missing model or texture of a namespace that is not in `own` (a base mod this one adds to,
+/// e.g. `bibliocraft:block/template/*`) goes to the second map, keyed by that namespace.
+pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>, std::collections::BTreeMap<String, Vec<String>>) {
+    let mut missing_dep: std::collections::BTreeMap<String, Vec<String>> = Default::default();
     let assets = dir.join("assets");
     let namespaces: BTreeSet<String> = fs::read_dir(&assets)
         .into_iter()
@@ -170,11 +173,12 @@ pub fn static_problems(dir: &Path, c: &Content) -> Vec<String> {
                 format!("assets/{ns}/models/{path}.json")
             };
             if !dir.join(&want).exists() {
-                problems.push(format!("{rel}: references {r}, but {want} does not exist"));
+                let line = format!("{rel}: references {r}, but {want} does not exist");
+                if own.iter().any(|o| o == ns) { problems.push(line) } else { missing_dep.entry(ns.to_owned()).or_default().push(line) }
             }
         }
     }
-    problems
+    (problems, missing_dep)
 }
 
 #[cfg(test)]
@@ -222,11 +226,30 @@ mod tests {
         w("assets/m/blockstates/a.json", r#"{"variants":{"":{"model":"m:block/a"}}}"#);
         w("assets/m/models/block/a.json", r##"{"parent":"minecraft:block/cube_all","textures":{"all":"m:block/a","p":"#all"}}"##);
         let c = Content { blocks: vec!["m:a".into(), "m:b".into()], ..Content::default() };
-        let p = static_problems(&t.0, &c);
+        let own = ["m".to_string()];
+        let (p, _) = static_problems(&t.0, &c, &own);
         assert!(p.iter().any(|x| x.contains("block.m.b")), "{p:?}");
         assert!(p.iter().any(|x| x.contains("textures/block/a.png")), "{p:?}");
         w("assets/m/textures/block/a.png", "x");
-        let p = static_problems(&t.0, &c);
+        let (p, dep) = static_problems(&t.0, &c, &own);
         assert_eq!(p.len(), 1, "{p:?}");
+        assert!(dep.is_empty());
+    }
+
+    #[test]
+    fn models_of_an_unported_base_mod_are_reported_apart() {
+        let t = crate::convert::Scratch::new("scn-dep").unwrap();
+        let w = |p: &str, text: &str| {
+            let f = t.0.join(p);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(f, text).unwrap();
+        };
+        w("assets/m/lang/en_us.json", r#"{"block.m.a":"A"}"#);
+        w("assets/bibliocraft/models/block/shelf_oak.json", r#"{"parent":"bibliocraft:block/template/shelf"}"#);
+        w("assets/m/models/block/a.json", r#"{"parent":"bibliocraft:block/template/shelf"}"#);
+        let c = Content { blocks: vec!["m:a".into()], ..Content::default() };
+        let (own, dep) = static_problems(&t.0, &c, &["m".to_string()]);
+        assert!(own.is_empty(), "{own:?}");
+        assert_eq!(dep["bibliocraft"].len(), 2, "{dep:?}");
     }
 }
