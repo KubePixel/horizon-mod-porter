@@ -86,13 +86,12 @@ fn run_logged(mut cmd: Command, log: &Path, timeout: Duration) -> Result<(), Str
 pub fn patch_args(h: &Horizon) -> Vec<String> {
     match h {
         Horizon::Git => vec![],
-        Horizon::Path(src) => vec![
-            "--config".into(),
-            format!(
-                "patch.\"{REPO}\".horizon-mod-api.path=\"{}/crates/horizon-mod-api\"",
-                kit::toml_path(src)
-            ),
-        ],
+        Horizon::Path(src) => [REPO, kit::OLD_REPO]
+            .into_iter()
+            .flat_map(|repo| {
+                ["--config".to_owned(), format!("patch.\"{repo}\".horizon-mod-api.path=\"{}/crates/horizon-mod-api\"", kit::toml_path(src))]
+            })
+            .collect(),
     }
 }
 

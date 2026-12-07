@@ -7,6 +7,8 @@ use std::{
 };
 
 const REPO: &str = "https://github.com/KubePixel/kuberizon";
+/// The fork's URL before the rename: crates converted earlier still depend on it, so local builds patch both.
+pub const OLD_REPO: &str = "https://github.com/KubePixel/horizon";
 
 /// Where the runner finds Horizon's crates.
 #[derive(Debug, Clone, PartialEq)]
@@ -74,9 +76,10 @@ pub fn runner_cargo_toml_with(what: &str, name: &str, horizon: &Horizon, mod_dep
         }
         Horizon::Path(src) => {
             let s = toml_path(src);
-            out += &format!(
-                "[patch.\"{REPO}\"]\nhorizon-mod-api = {{ path = \"{s}/crates/horizon-mod-api\" }}\n\n[patch.crates-io]\n"
-            );
+            for repo in [REPO, OLD_REPO] {
+                out += &format!("[patch.\"{repo}\"]\nhorizon-mod-api = {{ path = \"{s}/crates/horizon-mod-api\" }}\n\n");
+            }
+            out += "[patch.crates-io]\n";
             for c in ["wgpu-hal", "naga", "libmimalloc-sys"] {
                 out += &format!("{c} = {{ path = \"{s}/third_party/{c}\" }}\n");
             }
@@ -320,7 +323,7 @@ mod tests {
         toml::from_str::<toml::Table>(&g).unwrap();
         let p = runner_cargo_toml("tm", &Horizon::Path(PathBuf::from("/nonexistent/horizon-src")));
         assert!(p.contains("path = \"/nonexistent/horizon-src/crates/horizon-client\""));
-        assert!(p.contains("[patch.\"https://github.com/KubePixel/kuberizon\"]"));
+        assert!(p.contains("[patch.\"https://github.com/KubePixel/kuberizon\"]") && p.contains("[patch.\"https://github.com/KubePixel/horizon\"]"));
         assert!(p.contains("horizon-bots = { path = \"/nonexistent/horizon-src/crates/horizon-bots\" }") && !g.contains("horizon-bots"));
         toml::from_str::<toml::Table>(&p).unwrap();
         assert!(runner_main_rs("tm", "1.0").contains("modcrate::Mod::default()"));
