@@ -117,6 +117,11 @@ pub fn apply(dir: &Path, own: &[String], sources: &[PathBuf]) -> Outcome {
     out
 }
 
+/// The namespaces of `ns` that still have files in the crate.
+pub fn live_namespaces(dir: &Path, ns: Vec<String>) -> Vec<String> {
+    ns.into_iter().filter(|n| dir.join("assets").join(n).exists() || dir.join("data").join(n).exists()).collect()
+}
+
 /// PORTING.md lines for an outcome.
 pub fn notes(o: &Outcome) -> Vec<String> {
     let mut v = vec![];
@@ -172,6 +177,18 @@ mod tests {
         fs::remove_file(me.join("data/base/tags/item/new.json")).unwrap();
         let o = apply(&me, &["addon".into()], &[]);
         assert!(o.dropped.is_empty());
+    }
+
+    #[test]
+    fn a_not_carried_file_does_not_keep_a_dependency_namespace_alive() {
+        let t = Scratch::new("dd-patch").unwrap();
+        let me = t.0.join("m");
+        w(&me, "assets/base/patchouli_books/b/en_us/c.json", "{}");
+        w(&me, "assets/m/x.json", "{}");
+        crate::assetfix::remove_unported(&me);
+        let o = apply(&me, &["m".into()], &[]);
+        assert!(o.kept.is_empty(), "{:?}", o.kept);
+        assert_eq!(live_namespaces(&me, vec!["base".into(), "m".into()]), vec!["m".to_owned()]);
     }
 
     #[test]

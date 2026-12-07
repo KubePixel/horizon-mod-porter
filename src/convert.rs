@@ -259,6 +259,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     // Dependency files carried along: dropped when a dependency ships the same bytes.
     let mut dep_srcs = opts.dep_sources.clone();
     dep_srcs.extend(crate::depdup::library_dirs(include_str!("../docs/porting/libraries.md")));
+    // Not-carried files (Patchouli books) go first, so they neither get listed nor keep a namespace alive.
+    let unported: Vec<String> = assetfix::remove_unported(&dir).into_iter().map(|p| format!("`{p}` not carried (a book of Patchouli, which is not ported)")).collect();
     let dedup = crate::depdup::apply(&dir, &[id.clone(), info.mod_id.clone()], &dep_srcs);
     let mut outside = Vec::new();
     let outside_dir = work.0.join("outside");
@@ -302,7 +304,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         })
         .unwrap_or_default();
 
-    let namespaces: Vec<String> = namespaces.into_iter().filter(|n| !dedup.emptied.contains(n)).collect();
+    let namespaces = crate::depdup::live_namespaces(&dir, namespaces);
+    findings.fixes.extend(unported);
     findings.fixes.extend(crate::depdup::notes(&dedup));
     let mut own_ns = namespaces.clone();
     own_ns.push(id.clone());
