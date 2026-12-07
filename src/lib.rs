@@ -26,6 +26,8 @@ pub mod mixin_census;
 pub mod mixin_names;
 pub mod net;
 pub mod official;
+pub mod pack;
+pub mod packcheck;
 pub mod parchment;
 pub mod remap;
 pub mod porting;

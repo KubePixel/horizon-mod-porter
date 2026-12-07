@@ -18,6 +18,12 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     horizon-mod-porter server <crate> [script] [--bots N]   packaged dedicated server in <crate>/target/kit/test/server, console script
                                                               (--bots N = a first `@bots N`; server.log is written live)
     horizon-mod-porter client <crate> [script] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
+    horizon-mod-porter build-pack <crate>... [--out DIR] [--release|--fast] [--force]   several crates in ONE runner and server/client (default DIR: pack/);
+                                                              runs pack-check first, packages each crate, unpacks it to <DIR>/target/kit/run/horizon-native-mods/<id>/
+    horizon-mod-porter pack-check <crate>...                  conflicts before building: same recipe type/serializer, block/item/entity id, data file, packer-refused names;
+                                                              shared namespaces as information (no game needed; exit 1 on conflicts)
+    horizon-mod-porter server-pack <DIR> [script] [--bots N]  `server` over a built pack (log in <DIR>/target/kit/test/server.log)
+    horizon-mod-porter client-pack <DIR> [script] [--shots dir]   `client` over a built pack
     horizon-mod-porter package <crate> [--pin COMMIT]         the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated;
                                                               decompiled/, src/ported/, target/, verify/, scenarios/ are never packed
     horizon-mod-porter verify <crate> [--release|--fast] [--no-client] [--skip-tests] [--ignore TEXT]   writes <crate>/VERIFY.md
@@ -71,6 +77,12 @@ struct Args {
     pin: Option<String>,
     /// `server --bots N`: the same as a first `@bots N` step.
     bots: Option<u32>,
+    /// `build-pack --out DIR`.
+    out: Option<PathBuf>,
+    /// `build-pack --force`: build despite conflicts.
+    force: bool,
+    /// Further positional arguments (the crates of `build-pack` / `pack-check`).
+    rest: Vec<PathBuf>,
 }
 
 /// The profile `verify` builds: the same default as `build` (debug); `--release` is opt-in.
@@ -96,13 +108,15 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
             "--bots" => a.bots = Some(val("--bots")?.parse::<u32>().ok().filter(|n| (1..=64).contains(n)).ok_or("--bots needs a count 1..64")?),
             "--target-dir" => a.over.target_dir = Some(val("--target-dir")?.into()),
             "--ignore" => a.verify.ignore.push(val("--ignore")?),
+            "--out" => a.out = Some(val("--out")?.into()),
+            "--force" => a.force = true,
             "--pin" => a.pin = Some(val("--pin")?),
             "--no-client" => a.verify.no_client = true,
             "--skip-tests" => a.verify.skip_tests = true,
             f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
             _ if a.dir.is_none() => a.dir = Some(x.into()),
             _ if a.script.is_none() => a.script = Some(x.into()),
-            _ => return Err(format!("unexpected argument {x}")),
+            _ => a.rest.push(x.into()),
         }
     }
     Ok(a)
@@ -131,12 +145,22 @@ fn steps(a: &Args, crate_dir: &std::path::Path, default: &str) -> Result<Vec<scr
 /// Runs a kit command; Ok(exit code).
 pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
     let mut a = parse(args)?;
+    if matches!(command, "build-pack" | "pack-check") {
+        return run_pack(command, a, Instant::now());
+    }
+    if let Some(x) = a.rest.first() {
+        return Err(format!("unexpected argument {}", x.display()));
+    }
+    // `server-pack` / `client-pack`: the same drivers over a pack folder (the synthetic project `pack`).
+    let in_pack = command.ends_with("-pack");
+    let command = command.strip_suffix("-pack").unwrap_or(command);
     let dir = match a.dir.take() {
         Some(d) => d,
         None if command == "warm" => first_crate(std::path::Path::new("out")).ok_or("which crate? give any folder `convert` wrote (out/<mod id>); none found under out/")?,
         None => return Err("which crate? give the folder `convert` wrote (out/<mod id>)".into()),
     };
-    let p = Project::open(&dir)?;
+    let p = if in_pack { crate::pack::project(&dir) } else { Project::open(&dir)? };
+    let ids = if in_pack { crate::pack::ids(&p) } else { vec![p.id.clone()] };
     let s = Settings::resolve(&dir, &a.over);
     let started = Instant::now();
     match command {
@@ -163,7 +187,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
                 eprintln!("FAIL: {f}");
                 bad += 1;
             }
-            for f in logscan::scan(&run.log, std::slice::from_ref(&p.id), &[]) {
+            for f in logscan::scan(&run.log, &ids, &[]) {
                 eprintln!("FAIL [{}]: {}", f.kind.word(), f.line);
                 bad += 1;
             }
@@ -193,7 +217,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
                     bad += 1;
                 }
             }
-            for f in logscan::scan(&run.log, std::slice::from_ref(&p.id), &[]) {
+            for f in logscan::scan(&run.log, &ids, &[]) {
                 eprintln!("FAIL [{}]: {}", f.kind.word(), f.line);
                 bad += 1;
             }
@@ -231,6 +255,25 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
         }
         _ => Err(format!("unknown command {command}")),
     }
+}
+
+/// `build-pack` and `pack-check`: several crates at once.
+fn run_pack(command: &str, a: Args, started: Instant) -> Result<i32, String> {
+    let crates: Vec<PathBuf> = a.dir.into_iter().chain(a.script).chain(a.rest).collect();
+    if crates.is_empty() {
+        return Err(format!("which crates? ({command} <crate>... : folders `convert` wrote)"));
+    }
+    if command == "pack-check" {
+        let r = crate::packcheck::check(&crates)?;
+        crate::packcheck::print(&r);
+        return Ok(i32::from(!r.conflicts.is_empty()));
+    }
+    let out = a.out.unwrap_or_else(|| "pack".into());
+    let s = Settings::resolve(&out, &a.over);
+    let exe = crate::pack::build(&crates, &out, &s, a.profile.unwrap_or(Profile::Debug), a.force)?;
+    println!("built {} mods in {:.0}s: {}", crates.len(), started.elapsed().as_secs_f64(), exe.display());
+    println!("run with `horizon-mod-porter server-pack {}` / `client-pack`, or {} (Servidor.bat, Jugar.bat)", out.display(), crate::pack::project(&out).run().display());
+    Ok(0)
 }
 
 /// The first converted crate (a folder with `horizon-mod.toml`) under `out`, for `warm` without an argument.
