@@ -271,6 +271,29 @@ pub fn split_setup(steps: &[Step]) -> (Setup, Vec<Step>) {
     (setup, rest)
 }
 
+/// Adds `Property(key, value)` first unless the scenario already sets `key` (`server-pack` soaks must not run paused).
+pub fn default_property(steps: &mut Vec<Step>, key: &str, value: &str) {
+    if !steps.iter().any(|s| matches!(s, Step::Property(k, _) if k == key)) {
+        steps.insert(0, Step::Property(key.into(), value.into()));
+    }
+}
+
+/// horizon-ctl splits a script line like a shell and eats quotes, so the quotes and backslashes of an SNBT or JSON
+/// argument (inside `{}` or `[]`) are escaped; quotes outside them keep their shell meaning (`say "a b"`).
+fn protect_snbt(c: &str) -> String {
+    let (mut depth, mut out) = (0u32, String::new());
+    for ch in c.chars() {
+        match ch {
+            '{' | '[' => depth += 1,
+            '}' | ']' => depth = depth.saturating_sub(1),
+            '"' | '\'' | '\\' | '#' if depth > 0 => out.push('\\'),
+            _ => {}
+        }
+        out.push(ch);
+    }
+    out
+}
+
 /// The GUI scale Minecraft picks on its own: the largest whole number that leaves 320 x 240 GUI pixels.
 pub fn auto_gui_scale(width: u32, height: u32) -> u32 {
     (width / 320).min(height / 240).max(1)
@@ -327,7 +350,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
                     "wait" if c.split_whitespace().nth(1).and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| n >= 12) => fresh_give = false,
                     _ => {}
                 }
-                out += &format!("{c}\n")
+                out += &format!("{}\n", protect_snbt(c))
             }
             Step::Click(x, y) => out += &format!("click-at {x} {y}\n"),
             Step::ClickUi(x, y) => out += &format!("click-at {} {}\n", gui_pixel(x, scale), gui_pixel(y, scale)),
@@ -357,6 +380,26 @@ pub fn ctl_script(steps: &[Step], shots: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snbt_quotes_survive_horizon_ctl_and_shell_quotes_do_not_change() {
+        assert_eq!(protect_snbt(r#"data merge block 1 2 3 {id:"x",a:'y'}"#), r#"data merge block 1 2 3 {id:\"x\",a:\'y\'}"#);
+        assert_eq!(protect_snbt(r#"say "a b""#), r#"say "a b""#);
+        let out = ctl_script(&parse(r#"data merge {Items:[{id:"minecraft:stone"}]}"#).unwrap(), Path::new("s")).unwrap();
+        assert_eq!(out, "data merge {Items:[{id:\\\"minecraft:stone\\\"}]}\n");
+    }
+
+    #[test]
+    fn default_property_is_added_unless_set() {
+        let mut v = parse("say hi
+").unwrap();
+        default_property(&mut v, "pause-when-empty-seconds", "-1");
+        assert_eq!(v[0], Step::Property("pause-when-empty-seconds".into(), "-1".into()));
+        let mut w = parse("@property pause-when-empty-seconds 60
+").unwrap();
+        default_property(&mut w, "pause-when-empty-seconds", "-1");
+        assert_eq!(w, vec![Step::Property("pause-when-empty-seconds".into(), "60".into())]);
+    }
 
     #[test]
     fn parses_steps_and_skips_comments() {

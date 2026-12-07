@@ -34,6 +34,8 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     --horizon-ctl <exe>  horizon-ctl (or HORIZON_CTL; default: <horizon-src>/target/{fast,release,debug})
     --horizon-bots <exe> horizon-bots (or HORIZON_BOTS; default: the `porter-bots` binary `build` leaves in the shared target
                          folder when a Horizon checkout is used, else <horizon-src>/target/*/horizon-bots, else the PATH)
+    --ignore TEXT        (server, client, verify and the -pack runs) a log line containing TEXT is not reported; repeatable
+    --ignore-file FILE   one such TEXT per line, `#` comments
     --boot-timeout SECS  server boot timeout of `server` and `verify` (or HORIZON_PORTER_BOOT_TIMEOUT; default 300 s plus 1 s per 50 content files)
     --target-dir <dir>   the ONE cargo target folder of every mod's runner (or HORIZON_PORTER_TARGET, or `target_dir`
                          in horizon-porter.toml; default <out>/.target beside the crates), so Horizon compiles once.
@@ -110,6 +112,11 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
             "--target-dir" => a.over.target_dir = Some(val("--target-dir")?.into()),
             "--boot-timeout" => a.verify.boot_timeout = Some(val("--boot-timeout")?.parse::<u64>().ok().filter(|n| *n > 0).ok_or("--boot-timeout needs seconds")?),
             "--ignore" => a.verify.ignore.push(val("--ignore")?),
+            "--ignore-file" => {
+                let f = val("--ignore-file")?;
+                let t = fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?;
+                a.verify.ignore.extend(t.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(str::to_owned));
+            }
             "--out" => a.out = Some(val("--out")?.into()),
             "--force" => a.force = true,
             "--pin" => a.pin = Some(val("--pin")?),
@@ -179,7 +186,11 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             Ok(0)
         }
         "server" => {
-            let run = drive::run_server(&p, &s, &steps(&a, &p.dir, "")?, drive::boot_timeout(&p.dir, a.verify.boot_timeout))?;
+            let mut st = steps(&a, &p.dir, "")?;
+            if in_pack {
+                script::default_property(&mut st, "pause-when-empty-seconds", "-1");
+            }
+            let run = drive::run_server(&p, &s, &st, drive::boot_timeout(&p.dir, a.verify.boot_timeout))?;
             for r in &run.results {
                 println!(">>> {}", r.cmd);
                 r.lines.iter().for_each(|l| println!("{l}"));
@@ -189,10 +200,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
                 eprintln!("FAIL: {f}");
                 bad += 1;
             }
-            for f in logscan::scan(&run.log, &ids, &[]) {
-                eprintln!("FAIL [{}]: {}", f.kind.word(), f.line);
-                bad += 1;
-            }
+            bad += report_findings(logscan::scan_for(&run.log, &ids, &a.verify.ignore, in_pack));
             if !run.clean_exit || !run.crash_reports.is_empty() {
                 eprintln!("FAIL: the server did not stop cleanly (crash reports: {:?})", run.crash_reports);
                 bad += 1;
@@ -219,10 +227,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
                     bad += 1;
                 }
             }
-            for f in logscan::scan(&run.log, &ids, &[]) {
-                eprintln!("FAIL [{}]: {}", f.kind.word(), f.line);
-                bad += 1;
-            }
+            bad += report_findings(logscan::scan_for(&run.log, &ids, &a.verify.ignore, in_pack));
             println!("client: boot {:.1}s, total {:.1}s, log {}", run.boot.as_secs_f64(), run.total.as_secs_f64(), p.test().join("client.log").display());
             Ok(i32::from(bad > 0))
         }
@@ -257,6 +262,20 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
         }
         _ => Err(format!("unknown command {command}")),
     }
+}
+
+/// Prints findings (`FAIL` for real problems, `WARN` for known data warnings of a pack run); returns the number of failures.
+fn report_findings(findings: Vec<logscan::Finding>) -> i32 {
+    let mut bad = 0;
+    for f in findings {
+        if f.kind == logscan::Kind::Warning {
+            eprintln!("WARN [data]: {}", f.line);
+        } else {
+            eprintln!("FAIL [{}]: {}", f.kind.word(), f.line);
+            bad += 1;
+        }
+    }
+    bad
 }
 
 /// `build-pack` and `pack-check`: several crates at once.

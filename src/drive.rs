@@ -329,7 +329,18 @@ struct Live {
 /// (a cold boot hashes every file: ~27k files took longer than 300 s).
 pub fn boot_timeout(dir: &Path, chosen: Option<u64>) -> Duration {
     let chosen = chosen.or_else(|| std::env::var("HORIZON_PORTER_BOOT_TIMEOUT").ok()?.trim().parse().ok());
-    Duration::from_secs(chosen.unwrap_or_else(|| 300 + count_files(&dir.join("assets")) / 50 + count_files(&dir.join("data")) / 50))
+    Duration::from_secs(chosen.unwrap_or_else(|| 300 + content_files(dir) / 50))
+}
+
+/// Content files of a crate (`assets/`, `data/`), or of every mod of a pack folder (no `horizon-mod.toml`; its
+/// unpacked mods are `target/kit/run/horizon-native-mods/<id>/`).
+fn content_files(dir: &Path) -> u64 {
+    let own = count_files(&dir.join("assets")) + count_files(&dir.join("data"));
+    if dir.join("horizon-mod.toml").is_file() {
+        return own;
+    }
+    let mods = dir.join("target/kit/run/horizon-native-mods");
+    own + fs::read_dir(mods).map_or(0, |r| r.flatten().map(|e| count_files(&e.path().join("assets")) + count_files(&e.path().join("data"))).sum())
 }
 
 fn count_files(d: &Path) -> u64 {
@@ -731,6 +742,19 @@ mod boot_timeout_tests {
         }
         assert_eq!(boot_timeout(&t.0, None), Duration::from_secs(302));
         assert_eq!(boot_timeout(&t.0, Some(900)), Duration::from_secs(900));
+    }
+
+    #[test]
+    fn a_pack_folder_counts_every_mods_files() {
+        let t = crate::convert::Scratch::new("bootpack").unwrap();
+        for m in ["a", "b"] {
+            let d = t.0.join(format!("target/kit/run/horizon-native-mods/{m}/data/{m}"));
+            fs::create_dir_all(&d).unwrap();
+            for i in 0..500 {
+                fs::write(d.join(format!("{i}.json")), "{}").unwrap();
+            }
+        }
+        assert_eq!(boot_timeout(&t.0, None), Duration::from_secs(320));
     }
 }
 

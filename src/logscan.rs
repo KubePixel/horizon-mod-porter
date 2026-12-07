@@ -5,6 +5,8 @@ pub enum Kind {
     Crash,
     Error,
     Content,
+    /// A known data warning of a pack run (missing tag, unresolved ingredient...): reported, never fails the verdict.
+    Warning,
 }
 
 impl Kind {
@@ -13,6 +15,7 @@ impl Kind {
             Kind::Crash => "crash",
             Kind::Error => "error",
             Kind::Content => "content",
+            Kind::Warning => "warning",
         }
     }
 }
@@ -51,6 +54,36 @@ pub fn is_default_ignored(line: &str) -> bool {
     DEFAULT_IGNORE.iter().any(|i| l.contains(i))
 }
 
+/// Content lines that are data problems of a mod pack (a mod not ported, a tag nobody fills), not a refused mod.
+const DATA_WARNING: &[&str] = &[
+    "invalid ingredient",
+    "unresolved tag",
+    "couldn't load tag",
+    "unresolved required",
+    "missing block model",
+    "using the missing",
+    "missing model",
+    "models incomplete",
+    "missing texture",
+    "missing translation",
+    "unknown block",
+    "unknown item",
+];
+
+/// [`scan`]; for a pack run the known data warnings become [`Kind::Warning`], so only panics, refused or disabled mods and errors fail.
+pub fn scan_for(lines: &[String], ids: &[String], ignore: &[String], pack: bool) -> Vec<Finding> {
+    let mut v = scan(lines, ids, ignore);
+    if pack {
+        for f in &mut v {
+            let l = f.line.to_ascii_lowercase();
+            if f.kind == Kind::Content && DATA_WARNING.iter().any(|p| l.contains(p)) {
+                f.kind = Kind::Warning;
+            }
+        }
+    }
+    v
+}
+
 /// Findings in `lines`; `ids` are the mod's namespaces, `ignore` substrings that excuse a line.
 pub fn scan(lines: &[String], ids: &[String], ignore: &[String]) -> Vec<Finding> {
     let mut out = Vec::new();
@@ -66,7 +99,9 @@ pub fn scan(lines: &[String], ids: &[String], ignore: &[String]) -> Vec<Finding>
             Some(Kind::Error)
         } else if CONTENT.iter().any(|p| l.contains(p)) || (NOISY.iter().any(|p| l.contains(p)) && names_mod) {
             Some(Kind::Content)
-        } else if ids.iter().any(|i| l.starts_with(&format!("horizon: {}:", i.to_ascii_lowercase()))) {
+        } else if (l.starts_with("horizon:") && (l.contains("disabled") || l.contains("content not loaded")))
+            || ids.iter().any(|i| l.starts_with(&format!("horizon: {}:", i.to_ascii_lowercase())))
+        {
             // "Horizon: <mod>: <what is wrong>" is how the mod loader reports a refused mod.
             Some(Kind::Error)
         } else {
@@ -118,6 +153,24 @@ mod tests {
     fn reject_skips_the_default_ignored_line() {
         assert!(is_default_ignored("[x/ERROR]: No key layers in MapLike[{}]"));
         assert!(!is_default_ignored("[x/ERROR]: other"));
+    }
+
+    #[test]
+    fn pack_runs_demote_known_data_warnings_only() {
+        let l: Vec<String> = [
+            "recipes: invalid ingredient (unresolved tag or malformed input): \"#c:ingots/bronze\"",
+            "Couldn't load tag c:tea as it is missing following references: create:tea",
+            "thread 'main' panicked at x.rs:1",
+            "Horizon: mod tm content not loaded: data/tm/x.json: bad",
+            "Horizon: tm: disabled",
+        ]
+        .iter()
+        .map(|x| x.to_string())
+        .collect();
+        let ids = vec!["tm".to_owned(), "c".to_owned(), "create".to_owned()];
+        let kinds = |pack| scan_for(&l, &ids, &[], pack).iter().map(|f| f.kind).collect::<Vec<_>>();
+        assert_eq!(kinds(false), [Kind::Content, Kind::Content, Kind::Crash, Kind::Error, Kind::Error]);
+        assert_eq!(kinds(true), [Kind::Warning, Kind::Warning, Kind::Crash, Kind::Error, Kind::Error]);
     }
 
     #[test]

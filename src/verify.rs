@@ -62,6 +62,18 @@ fn some(v: &[String], n: usize) -> String {
 
 /// A console or horizon-ctl answer that says the command did not work.
 pub fn looks_failed(line: &str) -> bool {
+    // A JSON reply says itself: `ok:false` fails; `ok:true` fails only through its `chat` lines (a command error is
+    // answered as chat). `options-get` echoes keys such as `key.keyboard.unknown`, which are no failure.
+    if let Ok(serde_json::Value::Object(o)) = serde_json::from_str::<serde_json::Value>(line.trim()) {
+        if let Some(ok) = o.get("ok").and_then(|v| v.as_bool()) {
+            let chat = o.get("chat").map(|c| c.to_string()).unwrap_or_default();
+            return !ok || (!chat.is_empty() && keyword_failed(&chat));
+        }
+    }
+    keyword_failed(line)
+}
+
+fn keyword_failed(line: &str) -> bool {
     let l = line.to_ascii_lowercase();
     ["unknown", "could not", "couldn't", "can't", "cannot", "invalid", "incorrect", "expected", "failed", "error", "no such", "not found", "\"ok\":false", "\"ok\": false"]
         .iter()
@@ -331,6 +343,9 @@ mod tests {
         assert!(looks_failed("Unknown block type 'tm:x'"));
         assert!(looks_failed("{\"ok\":false}"));
         assert!(!looks_failed("Changed the block at -11, -60, -11"));
+        // options-get echoes `key.keyboard.unknown`; a chat error behind ok:true is still a failure
+        assert!(!looks_failed(r#"{"ok":true,"options":{"key_x":{"value":"key.keyboard.unknown"}}}"#));
+        assert!(looks_failed(r#"{"chat":["Expected literal ,"],"ok":true}"#));
         let h = hotbar(1280, 720);
         assert!(h.y >= 630 && h.x == 320);
         assert_eq!(world_view(1280, 720).h, 630);
