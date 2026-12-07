@@ -8,7 +8,7 @@ use crate::{
 use std::{
     fs,
     path::PathBuf,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 pub const HELP: &str = "
@@ -34,6 +34,7 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     --horizon-ctl <exe>  horizon-ctl (or HORIZON_CTL; default: <horizon-src>/target/{fast,release,debug})
     --horizon-bots <exe> horizon-bots (or HORIZON_BOTS; default: the `porter-bots` binary `build` leaves in the shared target
                          folder when a Horizon checkout is used, else <horizon-src>/target/*/horizon-bots, else the PATH)
+    --boot-timeout SECS  server boot timeout of `server` and `verify` (or HORIZON_PORTER_BOOT_TIMEOUT; default 300 s plus 1 s per 50 content files)
     --target-dir <dir>   the ONE cargo target folder of every mod's runner (or HORIZON_PORTER_TARGET, or `target_dir`
                          in horizon-porter.toml; default <out>/.target beside the crates), so Horizon compiles once.
                          The first build is ~6-15 min, later ones 20-45 s. Do not edit the crate while it builds
@@ -107,6 +108,7 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
             "--horizon-bots" => a.over.horizon_bots = Some(val("--horizon-bots")?.into()),
             "--bots" => a.bots = Some(val("--bots")?.parse::<u32>().ok().filter(|n| (1..=64).contains(n)).ok_or("--bots needs a count 1..64")?),
             "--target-dir" => a.over.target_dir = Some(val("--target-dir")?.into()),
+            "--boot-timeout" => a.verify.boot_timeout = Some(val("--boot-timeout")?.parse::<u64>().ok().filter(|n| *n > 0).ok_or("--boot-timeout needs seconds")?),
             "--ignore" => a.verify.ignore.push(val("--ignore")?),
             "--out" => a.out = Some(val("--out")?.into()),
             "--force" => a.force = true,
@@ -177,7 +179,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             Ok(0)
         }
         "server" => {
-            let run = drive::run_server(&p, &s, &steps(&a, &p.dir, "")?, Duration::from_secs(300))?;
+            let run = drive::run_server(&p, &s, &steps(&a, &p.dir, "")?, drive::boot_timeout(&p.dir, a.verify.boot_timeout))?;
             for r in &run.results {
                 println!(">>> {}", r.cmd);
                 r.lines.iter().for_each(|l| println!("{l}"));

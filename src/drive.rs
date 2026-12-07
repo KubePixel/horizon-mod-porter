@@ -325,6 +325,17 @@ struct Live {
     mod_lines: Arc<AtomicBool>,
 }
 
+/// Boot timeout: `--boot-timeout` / `HORIZON_PORTER_BOOT_TIMEOUT` (seconds), else 300 s plus 1 s per 50 content files
+/// (a cold boot hashes every file: ~27k files took longer than 300 s).
+pub fn boot_timeout(dir: &Path, chosen: Option<u64>) -> Duration {
+    let chosen = chosen.or_else(|| std::env::var("HORIZON_PORTER_BOOT_TIMEOUT").ok()?.trim().parse().ok());
+    Duration::from_secs(chosen.unwrap_or_else(|| 300 + count_files(&dir.join("assets")) / 50 + count_files(&dir.join("data")) / 50))
+}
+
+fn count_files(d: &Path) -> u64 {
+    fs::read_dir(d).map_or(0, |r| r.flatten().map(|e| if e.path().is_dir() { count_files(&e.path()) } else { 1 }).sum())
+}
+
 fn start_server(p: &Project, resources: &Path, dir: &Path, home: &Path, boot_timeout: Duration, log: &mut Vec<String>) -> Result<(Live, Duration), String> {
     let start = Instant::now();
     // The previous run's log file would be read as this run's.
@@ -373,7 +384,7 @@ fn start_server(p: &Project, resources: &Path, dir: &Path, home: &Path, boot_tim
             break "the server crashed during start and did not exit".to_owned();
         }
         if Instant::now() > deadline {
-            break format!("the server did not print `Done (` within {boot_timeout:?}");
+            break format!("the server did not print `Done (` within {boot_timeout:?}: BOOT TIMEOUT is the cause, not a mod fault (raise it with --boot-timeout SECS or HORIZON_PORTER_BOOT_TIMEOUT)");
         }
     };
     let _ = live.child.kill();
@@ -705,6 +716,22 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     }
     let _ = fs::write(p.test().join("client.log"), run.log.join("\n"));
     Ok(run)
+}
+
+#[cfg(test)]
+mod boot_timeout_tests {
+    use super::*;
+    #[test]
+    fn boot_timeout_scales_with_files_and_can_be_chosen() {
+        let t = crate::convert::Scratch::new("boot").unwrap();
+        assert_eq!(boot_timeout(&t.0, None), Duration::from_secs(300));
+        fs::create_dir_all(t.0.join("assets/a")).unwrap();
+        for i in 0..100 {
+            fs::write(t.0.join(format!("assets/a/{i}.json")), "{}").unwrap();
+        }
+        assert_eq!(boot_timeout(&t.0, None), Duration::from_secs(302));
+        assert_eq!(boot_timeout(&t.0, Some(900)), Duration::from_secs(900));
+    }
 }
 
 #[cfg(test)]

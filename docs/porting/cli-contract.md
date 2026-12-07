@@ -167,3 +167,5 @@ The crate's own `cargo test` (run by `verify`) uses that folder too. All mods sh
 | Multi-mod `convert` writes the dependency order and flags data-only mods in `out/PORTING.md` | `pack-orchestrator`, `triage` |
 | `verify` writes a one-line machine verdict (`verify: PASS\|PASS WITH GAPS\|FAIL`) and the percent per scenario into `VERIFY.md` | `pack-orchestrator` |
 | `build --dependency <libid>=<path>` or a `[dependencies]` entry generated from `horizon-mod.toml` for ported libraries | `library-porter` |
+
+**Boot timeout and dependency options.** `server` and `verify` wait for `Done (` 300 s plus 1 s per 50 files in `assets/` and `data/`; `--boot-timeout SECS` or `HORIZON_PORTER_BOOT_TIMEOUT` overrides, and a timeout failure says so. `convert --dep <jar|crate>` (repeatable) names dependencies whose byte-identical files are not carried again; `verify` reports models of a foreign namespace as "assets: missing from an unported dependency: <ns>" (skipped, not failed).
