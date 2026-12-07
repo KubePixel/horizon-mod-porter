@@ -365,7 +365,7 @@ fn cargo_check(dir: &Path) {
         api.display()
     );
     let patch = format!(
-        "patch.\"https://github.com/KubePixel/horizon\".horizon-mod-api.path={:?}",
+        "patch.\"https://github.com/KubePixel/kuberizon\".horizon-mod-api.path={:?}",
         api.to_string_lossy().replace('\\', "/")
     );
     let target = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gen-check");

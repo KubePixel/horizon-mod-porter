@@ -6,7 +6,7 @@ through `CLAUDE.md`, and the `/port-mod` skill follows the "Port a mod" section 
 ## What this repository is
 
 A Rust CLI that turns a NeoForge or Fabric mod (`.jar`, a jar renamed to `.zip`, a zip of jars, or a
-modpack) into Horizon native Rust mod crates. [Horizon](https://github.com/KubePixel/horizon) is
+modpack) into Horizon native Rust mod crates. [Horizon](https://github.com/KubePixel/kuberizon) is
 Minecraft 26.3 rewritten in Rust; Java jars cannot run in it, so a mod is ported to a native Rust mod
 against the `horizon-mod-api` crate.
 
@@ -156,7 +156,7 @@ Drawing is 0% without a screenshot; a unit is `done` only with tests plus its sc
 - One game client per machine at a time (ports, graphics memory); servers on distinct ports.
 
 Building against a local Horizon checkout: when a `horizon-src` sits beside the project, `convert` writes an uncommitted `.cargo/config.toml` into the crate (a `[patch]` of `horizon-mod-api` to that checkout, git-ignored, never packed) so `cargo check`/`cargo test` use the same Horizon the kit runs; `cargo test` through the kit uses the shared target folder (no second cold build). `convert` also writes `<out>/.gitignore` (`/.target/`, per-crate `target/`, `decompiled/`, `src/ported/`, `.cargo/`). Otherwise the commented `path` line in the crate's `Cargo.toml`, or
-`cargo check --config 'patch."https://github.com/KubePixel/horizon".horizon-mod-api.path="../horizon-src/crates/horizon-mod-api"'`.
+`cargo check --config 'patch."https://github.com/KubePixel/kuberizon".horizon-mod-api.path="../horizon-src/crates/horizon-mod-api"'`.
 
 ### Headless, one command
 
@@ -184,15 +184,15 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
 
 ## Horizon's API docs
 
-- The modding book: <https://github.com/KubePixel/horizon/tree/main/docs/modding/src>
+- The modding book: <https://github.com/KubePixel/kuberizon/tree/main/docs/modding/src>
   (start with `start/first-mod.md`, `start/writing-hooks.md`, `concepts/parts.md`,
   `concepts/registry-keys.md`).
 - Hook declarations (one file per hook, with its NeoForge and Fabric counterparts):
-  <https://github.com/KubePixel/horizon/tree/main/crates/horizon-mod-vocab/src/hooks>
-- NeoForge coverage: <https://github.com/KubePixel/horizon/blob/main/docs/neoforge-events-coverage.md>,
-  <https://github.com/KubePixel/horizon/blob/main/docs/neoforge-parity.md>,
-  <https://github.com/KubePixel/horizon/blob/main/docs/design/mod-api/neoforge-extensions.md>.
-- Porting packs: <https://github.com/KubePixel/horizon/blob/main/docs/modpacks.md>.
+  <https://github.com/KubePixel/kuberizon/tree/main/crates/horizon-mod-vocab/src/hooks>
+- NeoForge coverage: <https://github.com/KubePixel/kuberizon/blob/main/docs/neoforge-events-coverage.md>,
+  <https://github.com/KubePixel/kuberizon/blob/main/docs/neoforge-parity.md>,
+  <https://github.com/KubePixel/kuberizon/blob/main/docs/design/mod-api/neoforge-extensions.md>.
+- Porting packs: <https://github.com/KubePixel/kuberizon/blob/main/docs/modpacks.md>.
 
 ### Look up a NeoForge method's Horizon equivalent
 
@@ -201,7 +201,7 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
    and doc comment from the CURRENT Horizon checkout and is the authoritative reference (the generated `api-map.md`/`host-methods.md` are pinned to the rev at their top). Without
    it, search the hook declarations for it:
    `grep -rn "neoforge = \".*ServerTickEvent" crates/horizon-mod-vocab/src/hooks` in a Horizon checkout
-   (or GitHub code search in `KubePixel/horizon`). The `fn` after the match is the hook; its doc comment
+   (or GitHub code search in `KubePixel/kuberizon`). The `fn` after the match is the hook; its doc comment
    says when it fires, which side, and how to cancel or answer.
 3. Extension methods (`IBlockExtension.getLightEmission`) are usually Part methods (`BlockPart`,
    `ItemPart`, `EntityPart`); capabilities are mod API constants (`mod_api::ITEMS`).
@@ -210,17 +210,17 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
 ## Develop this tool
 
 - Rust toolchain stable; Java (JDK 21+) for the fixture tests (`javac`; tests skip without it).
-- The Horizon crates are git dependencies on `KubePixel/horizon` at the commit in
+- The Horizon crates are git dependencies on `KubePixel/kuberizon` at the commit in
   `src/horizon_rev.txt`. Against a local checkout, add an uncommitted `.cargo/config.toml`:
 
   ```toml
-  [patch."https://github.com/KubePixel/horizon"]
+  [patch."https://github.com/KubePixel/kuberizon"]
   horizon-port-pack = { path = "../horizon-src/crates/horizon-port-pack" }
   horizon-mod-package = { path = "../horizon-src/crates/horizon-mod-package" }
   ```
 - `cargo test` runs the unit and fixture tests. `cargo test -- --ignored` also `cargo check`s generated
   crates against `HORIZON_SRC` (default `../horizon-src`) and downloads Vineflower.
-- Moving to a newer Horizon: update the `rev` in `Cargo.toml` and `src/horizon_rev.txt` (it must be a commit on `KubePixel/horizon`), build any crate
+- Moving to a newer Horizon: update the `rev` in `Cargo.toml` and `src/horizon_rev.txt` (it must be a commit on `KubePixel/kuberizon`), build any crate
   that depends on `horizon-mod-api` from that checkout, then
   `cargo run --example snapshot_hooks -- <checkout> <target>/debug/build/horizon-mod-vocab/*/out/mod_api_generated.rs` (the newest one)
   and run `cargo test -- --ignored every_hook_stub_cargo_checks`. `python tools/gen_api_map.py <checkout>` pins the same rev at the top of the docs; a test checks they agree. Remapping, Parchment and `--fetch-source` need the network

@@ -467,7 +467,7 @@ mod kit_tests {
 mod sdk_dependency_tests {
     #[test]
     fn the_packed_manifest_uses_the_sdk_path() {
-        let c = "[dependencies]\n# horizon-mod-api = { path = \"../x\" }\nhorizon-mod-api = { git = \"https://github.com/KubePixel/horizon\", rev = \"abc\" }\nserde = \"1\"\n";
+        let c = "[dependencies]\n# horizon-mod-api = { path = \"../x\" }\nhorizon-mod-api = { git = \"https://github.com/KubePixel/kuberizon\", rev = \"abc\" }\nserde = \"1\"\n";
         let out = super::sdk_api_dependency(c);
         assert!(out.contains(r#"horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }"#));
         assert!(!out.contains("git = "));

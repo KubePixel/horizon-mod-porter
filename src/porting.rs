@@ -17,9 +17,9 @@ pub struct Logic {
 }
 
 const COVERAGE: &str =
-    "https://github.com/KubePixel/horizon/blob/main/docs/neoforge-events-coverage.md";
-const PARITY: &str = "https://github.com/KubePixel/horizon/blob/main/docs/neoforge-parity.md";
-const BOOK: &str = "https://github.com/KubePixel/horizon/tree/main/docs/modding/src";
+    "https://github.com/KubePixel/kuberizon/blob/main/docs/neoforge-events-coverage.md";
+const PARITY: &str = "https://github.com/KubePixel/kuberizon/blob/main/docs/neoforge-parity.md";
+const BOOK: &str = "https://github.com/KubePixel/kuberizon/tree/main/docs/modding/src";
 
 fn cell(s: &str) -> String {
     s.replace('|', "\\|").replace(['\n', '\r'], " ")

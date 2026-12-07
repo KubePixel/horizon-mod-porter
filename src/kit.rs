@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const REPO: &str = "https://github.com/KubePixel/horizon";
+const REPO: &str = "https://github.com/KubePixel/kuberizon";
 
 /// Where the runner finds Horizon's crates.
 #[derive(Debug, Clone, PartialEq)]
@@ -320,7 +320,7 @@ mod tests {
         toml::from_str::<toml::Table>(&g).unwrap();
         let p = runner_cargo_toml("tm", &Horizon::Path(PathBuf::from("/nonexistent/horizon-src")));
         assert!(p.contains("path = \"/nonexistent/horizon-src/crates/horizon-client\""));
-        assert!(p.contains("[patch.\"https://github.com/KubePixel/horizon\"]"));
+        assert!(p.contains("[patch.\"https://github.com/KubePixel/kuberizon\"]"));
         assert!(p.contains("horizon-bots = { path = \"/nonexistent/horizon-src/crates/horizon-bots\" }") && !g.contains("horizon-bots"));
         toml::from_str::<toml::Table>(&p).unwrap();
         assert!(runner_main_rs("tm", "1.0").contains("modcrate::Mod::default()"));

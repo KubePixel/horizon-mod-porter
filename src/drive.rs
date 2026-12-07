@@ -18,7 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const REPO: &str = "https://github.com/KubePixel/horizon";
+const REPO: &str = "https://github.com/KubePixel/kuberizon";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Profile {

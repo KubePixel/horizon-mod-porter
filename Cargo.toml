@@ -11,12 +11,12 @@ publish = false
 # Both from the Horizon fork at the commit `src/horizon_rev.txt` names: the hook catalog and the
 # stub signatures (`src/hooks.tsv`) come from the same commit. For local development against a
 # checkout, override them in an uncommitted `.cargo/config.toml`:
-#   [patch."https://github.com/KubePixel/horizon"]
+#   [patch."https://github.com/KubePixel/kuberizon"]
 #   horizon-port-pack = { path = "../horizon-src/crates/horizon-port-pack" }
 #   horizon-mod-package = { path = "../horizon-src/crates/horizon-mod-package" }
-horizon-port-pack = { git = "https://github.com/KubePixel/horizon", rev = "176c3f2033ee002acfe601c76241d339ad1b9a0e" }
+horizon-port-pack = { git = "https://github.com/KubePixel/kuberizon", rev = "176c3f2033ee002acfe601c76241d339ad1b9a0e" }
 # path = "../horizon-src/crates/horizon-port-pack"
-horizon-mod-package = { git = "https://github.com/KubePixel/horizon", rev = "176c3f2033ee002acfe601c76241d339ad1b9a0e", default-features = false }
+horizon-mod-package = { git = "https://github.com/KubePixel/kuberizon", rev = "176c3f2033ee002acfe601c76241d339ad1b9a0e", default-features = false }
 # path = "../horizon-src/crates/horizon-mod-package"
 serde_json = "1"
 sha1 = "0.10"

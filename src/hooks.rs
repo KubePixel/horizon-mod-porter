@@ -29,7 +29,7 @@ pub struct Hook {
 impl Hook {
     pub fn doc_url(&self) -> String {
         format!(
-            "https://github.com/KubePixel/horizon/blob/{}/crates/horizon-mod-vocab/src/hooks/{}",
+            "https://github.com/KubePixel/kuberizon/blob/{}/crates/horizon-mod-vocab/src/hooks/{}",
             rev(),
             self.file
         )

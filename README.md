@@ -1,6 +1,6 @@
 # horizon-mod-porter
 
-Convert a NeoForge (or Fabric) Minecraft mod into a [Horizon](https://github.com/KubePixel/horizon)
+Convert a NeoForge (or Fabric) Minecraft mod into a [Horizon](https://github.com/KubePixel/kuberizon)
 native Rust mod crate, with all of its content, and let Claude Code or Codex port its logic.
 
 Horizon is Minecraft 26.3 rewritten in Rust. Java mods cannot run in it: a mod is ported to a native
@@ -39,7 +39,7 @@ por Mojang, Microsoft, NeoForge, Fabric ni ningún autor de mods.
 
 | File | What |
 |---|---|
-| `Cargo.toml` | Depends on `horizon-mod-api` from KubePixel/horizon, pinned to the commit the stubs match |
+| `Cargo.toml` | Depends on `horizon-mod-api` from KubePixel/kuberizon, pinned to the commit the stubs match |
 | `horizon-mod.toml` | The Horizon manifest: id, name, version, authors, licence, description from the jar's metadata; `ported_from`; the `[native]` pin |
 | `assets/`, `data/` | The mod's content, carried and upgraded to 26.3 formats by horizon-port-pack: blocks, items, models, textures, recipes, loot tables, tags, lang, worldgen |
 | `src/content.rs` | A registration (registry key) for every block and item, plus the ids of its blockstates, item definitions, loot tables, recipes, tags and translation keys |
@@ -130,7 +130,7 @@ horizon-mod-porter translate out/mymod [--check]                       # transla
 
 Then build the crate: `cargo check`, and `horizon-launcher native-build out/mymod --instance <instance>
 --trust-native-code` to play it in Horizon (see the
-[native mod guide](https://github.com/KubePixel/horizon/blob/main/docs/modding/src/start/first-mod.md)).
+[native mod guide](https://github.com/KubePixel/kuberizon/blob/main/docs/modding/src/start/first-mod.md)).
 
 ## Port a mod with an AI agent
 
