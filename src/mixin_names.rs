@@ -213,7 +213,10 @@ pub fn table_targets(tsv: &str) -> Vec<Target> {
     for l in tsv.lines().filter(|l| !l.starts_with('#') && !l.starts_with("rank\t")) {
         let f: Vec<&str> = l.split('\t').collect();
         if f.len() > 2 {
-            out.insert((f[1].to_owned(), f[2].to_owned()));
+            // A whole-class row (empty member) is the class's `*` row.
+            if !f[2].is_empty() {
+                out.insert((f[1].to_owned(), f[2].to_owned()));
+            }
             out.insert((f[1].to_owned(), "*".to_owned()));
         }
     }

@@ -558,7 +558,7 @@ pub fn access_transformer_rows(lines: &[AtLine], mc: &str, stubs: &mut BTreeMap<
             let class = l.class.replace('.', "/");
             let method = l.member.split('(').next().unwrap_or("");
             let target = if method.is_empty() { l.class.clone() } else { format!("{}.{method}", l.class) };
-            let route = if method.is_empty() { MixinRoute::Unmapped } else { mixin_route_in(mc, &class, &l.member, "") };
+            let route = mixin_route_in(mc, &class, &l.member, ""); // whole-class ATs key on `Class#`
             let text = route_text(&route, stubs, &format!("access transformer `{} {target}`", l.modifier));
             format!("access transformer `{} {target}` -> {text}", l.modifier)
         })
@@ -690,6 +690,9 @@ not an at line
         let rows = access_transformer_rows(&at, "1.21.1", &mut stubs);
         assert!(rows[0].starts_with("access transformer `public net.minecraft.server.MinecraftServer.tickServer` -> "), "{rows:?}");
         assert!(rows[1].contains("`public-f net.minecraft.world.level.block.Block.foo`") && rows[1].ends_with("no mapped hook: needs a native mixin or a lookup"), "{rows:?}");
+        // A whole-class AT finds the table's `Class` row with an empty member.
+        let whole = access_transformer_rows(&parse_access_transformer("public net.minecraft.client.model.geom.ModelPart\n"), "1.21.1", &mut stubs);
+        assert!(whole[0].contains("-> not needed in Horizon: "), "{whole:?}");
     }
 
     #[test]
