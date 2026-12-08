@@ -14,9 +14,9 @@ publish = false
 #   [patch."https://github.com/KubePixel/kuberizon"]
 #   horizon-port-pack = { path = "../horizon-src/crates/horizon-port-pack" }
 #   horizon-mod-package = { path = "../horizon-src/crates/horizon-mod-package" }
-horizon-port-pack = { git = "https://github.com/KubePixel/kuberizon", rev = "f702ca68b6ee14de0ef669b0cdb7449781d78e6c" }
+horizon-port-pack = { git = "https://github.com/KubePixel/kuberizon", rev = "cb36c24deb33d59963fa4745f166c7ec8dadde01" }
 # path = "../horizon-src/crates/horizon-port-pack"
-horizon-mod-package = { git = "https://github.com/KubePixel/kuberizon", rev = "f702ca68b6ee14de0ef669b0cdb7449781d78e6c", default-features = false }
+horizon-mod-package = { git = "https://github.com/KubePixel/kuberizon", rev = "cb36c24deb33d59963fa4745f166c7ec8dadde01", default-features = false }
 # path = "../horizon-src/crates/horizon-mod-package"
 serde_json = "1"
 sha1 = "0.10"
