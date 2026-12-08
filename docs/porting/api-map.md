@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `f702ca68b6ee14de0ef669b0cdb7449781d78e6c` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-953 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+979 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -194,8 +194,10 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `EntityEvent.EntityConstructing` | `entity_constructing` | both | global | A new entity is being made (NeoForge's `EntityEvent.EntityConstructing`, vanilla's `Entity.<init>`): |
 | `EntityEvent.Size` | `entity_size` | both | global | An entity's size was recalculated (NeoForge's `EntityEvent.Size`, vanilla's `Entity.refreshDimensions`): |
 | `EntityInvulnerabilityCheckEvent` | `entity_invulnerability_check` | both | global | Decide whether an entity is invulnerable to this specific damage source (`Entity.isInvulnerableTo`). |
+| `EntityJoinLevelEvent` | `client_entity_join` | client | global | Entity `entity` (its ID) of type `kind` (`minecraft:pig`) joined this client's level `dimension` from the server's `AddEntity` packet (`ClientLevel.addEntity`; NeoForge's `EntityJoinLevelEvent` on the client, Fabric's `C |
 | `EntityJoinLevelEvent` | `entity_join_level` | server | global | An entity joins the server level `dimension` (NeoForge's `EntityJoinLevelEvent`): |
 | `EntityJoinLevelEvent` | `mob_spawned` | server | global | A new mob of `kind` joined `dimension` at `pos`: |
+| `EntityLeaveLevelEvent` | `client_entity_leave` | client | global | Entity `entity` (its ID) of type `kind` is leaving this client's level `dimension` (NeoForge's `EntityLeaveLevelEvent` on the client, Fabric's `ClientEntityEvents.ENTITY_UNLOAD`), still readable, just before it is freed. |
 | `EntityLeaveLevelEvent` | `entity_leave_level` | server | global | An entity leaves the server level `dimension` (NeoForge's `EntityLeaveLevelEvent`): |
 | `EntityMobGriefingEvent` | `entity_mob_griefing` | server | global | May `entity` change the world? (NeoForge's `EntityMobGriefingEvent`, `EventHooks.canEntityGrief`.) `can_grief` starts as the `mob_griefing` game rule; set it either way. |
 | `EntityMountEvent` | `entity_mount` | server | global | An entity mounts or dismounts a vehicle (NeoForge's `EntityMountEvent`, posted from `Entity.startRiding` and `removeVehicle`): |
@@ -510,6 +512,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `ModContainer.registerConfig` | `register_configs` | both | global | The config files native mods keep (NeoForge's `registerConfig`): |
 | `ModelEvent.BakingCompleted` | `model_baking_completed` | client | global |  |
 | `ModelEvent.ModifyBakingResult (block and standalone bake-time subset)` | `modify_baking_result` | client | global | Inspect or edit the candidate block and standalone geometry after baking and before publication, once per client resource load that reaches this stage. |
+| `ModelEvent.ModifyBakingResult (item model bake-time subset)` | `modify_baked_item_model` | client | global | Inspect an item model's freshly baked quads and add quads to it, such as an emissive overlay drawn at full light. |
 | `ModelEvent.RegisterLoaders` | `register_model_loaders` | client | global |  |
 | `ModelEvent.RegisterStandalone` | `standalone_models` | client | global | Models no blockstate names, registered once on the client before resources load. |
 | `ModelProperty (the typed key of ModelData.Builder.with)` | `register_model_properties` | client | global | The typed properties a mod's block entities put in their model data (NeoForge's `ModelProperty`, see `docs/design/mod-api/model-data.md`): |
@@ -593,6 +596,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (MapRenderer.MapInstance.updateTexture fires no event)` | `map_texture_pixels` | client | global | Before a map's 128 by 128 texture is uploaded (`MapRenderer.MapInstance.updateTexture`, after the pixels are filled from the map's colours): |
 | `none (Mixins on Entity.setRemainingFireTicks)` | `entity_set_fire_ticks` | server | global | `Entity.setRemainingFireTicks` for a player, a guest or a mob: |
 | `none (Mixins on ServerLevel.levelEvent)` | `level_event_play` | server | global | `ServerLevel.levelEvent(source, id, pos, data)`: |
+| `none (MobEffectEvent.Remove is asked before; NeoForge has no after-removal event)` | `mob_effect_removed` | server | global | The resolved `EffectKey` `effect` (amplifier `amplifier`) left the living entity `entity` (a [`LivingRef`], the player's own included) by a removal: |
 | `none (MouseHandler.turnPlayer fires no event; CalculatePlayerTurnEvent only changes the options)` | `mouse_look_delta` | client | global | The raw mouse movement a grabbed player's view is about to turn by this frame (`MouseHandler.accumulatedDX` and `accumulatedDY`, in pixels, before sensitivity, the cinematic camera and inversion), once a frame, before `c |
 | `none (NeoForge 26.3 has no bucket-fill event)` | `fill_bucket` | server | global | A player fills (`stack` an empty bucket) or empties a bucket at `pos`: |
 | `none (NeoForge 26.3 has no glowing or team colour override)` | `entity_outline` | client | global | Whether an entity the client draws has the glowing outline, and in which colour (`Entity.isCurrentlyGlowing` and `getTeamColor`, what Fabric's and NeoForge's glowing and team colour overrides change). |
@@ -600,6 +604,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge adds ColorResolvers with RegisterColorHandlersEvent.ColorResolvers; it does not retint a biome's own colours)` | `biome_colors` | client | global | Change the colours of `biome` (`minecraft:plains`) on this client: |
 | `none (NeoForge has no camera type event)` | `camera_type_cycle` | client | global | `key.togglePerspective` (F5) is cycling the window's camera type (`Minecraft.handleKeybinds` calling `Options.setCameraType(getCameraType().cycle())`): |
 | `none (NeoForge has no cause)` | `player_game_mode_cause` | server | global | A server player's game mode changed from `from` to `to` (Bukkit's `PlayerGameModeChangeEvent.getCause()`), heard after `player_game_mode_changed` has let it through and the new mode is applied. |
+| `none (NeoForge has no client after-break event)` | `client_player_broke_block` | client | global | The window's own player broke the block `state` at `pos` in the client's level (Fabric's `ClientPlayerBlockBreakEvents.AFTER`, vanilla `MultiPlayerGameMode.destroyBlock` once its `setBlock` took): |
 | `none (NeoForge has no connection event)` | `connection_accepted` | server | global |  |
 | `none (NeoForge has no counterpart in the game; recipe viewers define their own API)` | `screen_exclusion_areas` | client | global | The hook `native_screen_exclusion` asks: |
 | `none (NeoForge has no counterpart; IBlockExtension.getRelocability is unrelated)` | `piston_carries_block_entity` | both | block | Whether a piston carries your block `state` at `pos` with its block entity: |
@@ -621,6 +626,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no sign-editing event)` | `sign_changed` | server | global | A player finished editing a sign: |
 | `none (NeoForge has no sprint event)` | `player_sprint` | server | global | A server player's sprint started or stopped: |
 | `none (NeoForge has no structure growth event)` | `structure_grow` | server | global | A tree, mushroom or fungus grew from `source` (a sapling's random tick, a fungus, or a feature placed through the level): |
+| `none (NeoForge has no such event)` | `allow_bed` | server | global | Whether the block `state` at `pos` is a bed for the player `entity` (a [`LivingRef`]) lying or about to lie there (Fabric's `EntitySleepEvents.ALLOW_BED`, vanilla `LivingEntity.checkBedExists` and `startSleeping`'s bed c |
 | `none (NeoForge has no such event)` | `anvil_damaged` | server | global | An anvil at `pos` took damage, changing its block from `from` to `to`. |
 | `none (NeoForge has no such event)` | `beacon_state_change` | server | global | A beacon at `pos` activated or deactivated after its beam was checked. |
 | `none (NeoForge has no such event)` | `block_break_progress_update` | server | global | A server guest's block-breaking animation changed to `progress` at `pos` (0 through 9). |
@@ -649,7 +655,10 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no such event)` | `entities_unload` | server | global | Entities in `chunk` left the active server world and were queued for saving. |
 | `none (NeoForge has no such event)` | `entity_break_door` | server | global | A mob broke the door at `pos`. |
 | `none (NeoForge has no such event)` | `entity_breed` | server | global | Two mobs completed a breeding action. |
+| `none (NeoForge has no such event)` | `entity_can_glide` | server | global | Whether the player `entity` (a [`LivingRef`]) may glide with what it wears or holds now (Fabric's `EntityElytraEvents.ALLOW`, vanilla `LivingEntity.canGlide`): |
 | `none (NeoForge has no such event)` | `entity_change_block` | server | global | A mob changed a block at `pos`, after the new state was applied. |
+| `none (NeoForge has no such event)` | `entity_changed_dimension` | server | global | `entity`, which is not a player, has arrived in another level (Fabric's `ServerEntityLevelChangeEvents.AFTER_ENTITY_CHANGE_LEVEL`): |
+| `none (NeoForge has no such event)` | `entity_custom_glide` | server | global | Whether the player `entity` (a [`LivingRef`]) may glide without a glider worn or held (Fabric's `EntityElytraEvents.CUSTOM`): |
 | `none (NeoForge has no such event)` | `entity_enter_block` | server | global | A bee entered the hive at `pos` and was stored there. |
 | `none (NeoForge has no such event)` | `entity_enter_love_mode` | server | global | A mob entered love mode after player interaction. |
 | `none (NeoForge has no such event)` | `entity_enter_love_mode_pre` | server | global | An eligible adult `animal` is about to enter love mode in `level` after feeding. |
@@ -668,10 +677,12 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no such event)` | `furnace_smelt` | server | global | A furnace finished smelting `item` into `result` at `pos`. |
 | `none (NeoForge has no such event)` | `furnace_start_smelt` | server | global | A furnace at `pos` began cooking `item` (its cooking timer advanced from zero). |
 | `none (NeoForge has no such event)` | `heart_blink` | client | global | The local player's vanilla heart blink for this HUD frame. |
+| `none (NeoForge has no such event)` | `hotbar_scrolled` | client | global | The mouse wheel or a controller bumper moved the local player's selected hotbar slot from `old_slot` to `new_slot` (0 to 8; Fabric's `ClientHotbarScrollEvents.AFTER`), after `mouse_scrolling` let it through. |
 | `none (NeoForge has no such event)` | `inventory_block_start` | server | global | A server player is about to open an inventory supplied by a block at `pos`. |
 | `none (NeoForge has no such event)` | `item_spawn` | server | global | A dropped item entity was successfully added to the server level. |
 | `none (NeoForge has no such event)` | `leaves_decay` | server | global | A non-persistent leaf block at distance 7 is about to decay at `pos`. |
 | `none (NeoForge has no such event)` | `lightning_strike` | server | global | A server lightning bolt is about to be created. |
+| `none (NeoForge has no such event)` | `modify_dimension_attributes` | server | global | The environment attributes a mod sets on the dimension type `dimension_type` (`minecraft:overworld`, `minecraft:the_nether`, `minecraft:the_end`, a data pack's or another mod's type) while a world opens, before its playe |
 | `none (NeoForge has no such event)` | `moisture_change` | server | global | Farmland at `pos` is about to change moisture from `from` to `to`. |
 | `none (NeoForge has no such event)` | `player_attack_cooldown_reset` | server | global | A server player reset their attack strength by swinging (`handlePunch`). |
 | `none (NeoForge has no such event)` | `player_bucket_entity` | server | global | A server player caught a mob in a bucket, after it was removed and the filled bucket was given. |
@@ -713,6 +724,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no such event)` | `raid_state_change` | server | global | A server raid at `pos` changed to `state` (`triggered`, `victory`, `loss` or `stopped`). |
 | `none (NeoForge has no such event)` | `render_worn_equipment` | client | global | What a living entity wears and holds, as it is drawn this frame: |
 | `none (NeoForge has no such event)` | `sculk_bloom` | server | global | A sculk catalyst at `pos` has begun blooming after taking experience. |
+| `none (NeoForge has no such event)` | `sleeping_direction` | server | global | The way the player `entity` (a [`LivingRef`]) lies in the bed at `pos` (Fabric's `EntitySleepEvents.MODIFY_SLEEPING_DIRECTION`, vanilla `LivingEntity.getBedOrientation`). |
 | `none (NeoForge has no such event)` | `spawn_change` | server | global | The world's spawn point changed to `pos` and `angle`. |
 | `none (NeoForge has no such event)` | `sponge_absorb` | server | global | A sponge at `pos` absorbed water and became wet. |
 | `none (NeoForge has no such event)` | `target_hit` | server | global | A projectile hit the target block at `pos`, which now has `strength` output power. |
@@ -724,6 +736,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no such event)` | `world_border_bounds_changed` | server | global | The server world's border bounds changed, either immediately or when its timed size change was requested. |
 | `none (NeoForge has no such event)` | `world_border_center_changed` | server | global | The server world's border center changed. |
 | `none (NeoForge has no such event)` | `world_saved` | server | global | The server completed a world save cycle. |
+| `none (NeoForge has no such event)` | `world_saving` | server | global | The server is about to save the whole world (Fabric's `ServerLifecycleEvents.BEFORE_SAVE`): |
 | `none (NeoForge has no such event; a Bukkit plugin reads the flying packet through a packet library)` | `player_move_packet` | server | global |  |
 | `none (NeoForge has no such event; a Bukkit plugin reads the pong packet through a packet library)` | `player_pong` | server | global |  |
 | `none (NeoForge has no such event; Bukkit's BellRingEvent)` | `bell_ring` | server | global | On an authoritative server, a bell at `pos` is about to ring. |
@@ -731,7 +744,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no such event; Bukkit's BlockDamageAbortEvent)` | `block_damage_abort` | server | global | A server player stopped digging `pos` before the block broke, after the server cleared the dig and sent the block back to the client. |
 | `none (NeoForge has no such event; Bukkit's BlockDispenseLoot)` | `vault_loot` | server | global | A vault at `pos` is about to eject a loot item. |
 | `none (NeoForge has no such event; Bukkit's BlockIgniteEvent)` | `block_ignite` | server | global | On an authoritative server, fire is about to be placed at `pos` by flint and steel, a fire charge, lava, lightning or fire spread. |
-| `none (NeoForge has no such event; Bukkit's BroadcastMessageEvent)` | `broadcast_message` | server | global | A server broadcast line is about to be logged and sent. |
+| `none (NeoForge has no such event; Bukkit's BroadcastMessageEvent)` | `broadcast_message` | server | global | A system line for every player (`PlayerList.broadcastSystemMessage`) is about to be logged and sent: |
 | `none (NeoForge has no such event; Bukkit's CauldronLevelChangeEvent)` | `cauldron_level_changed` | server | global | On an authoritative server, a cauldron at `pos` is about to change fill level from `from_level` to `to_level` for `reason`. |
 | `none (NeoForge has no such event; Bukkit's EntityChangeBlockEvent is cancellable)` | `entity_change_block_pre` | server | global | A mob or a player is about to change the block at `pos`: |
 | `none (NeoForge has no such event; Bukkit's EntityDropItemEvent)` | `entity_drop_item` | server | global | A mob is about to drop `count` of `item` at `pos` (Bukkit's `EntityDropItemEvent`). |
@@ -763,6 +776,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no such event; Bukkit's VehicleDestroyEvent)` | `vehicle_destroy` | server | global | A boat or minecart is about to be destroyed at `pos`. |
 | `none (NeoForge has no such event; Bukkit's WhitelistToggleEvent)` | `whitelist_state_update` | server | global | The dedicated server's whitelist changed to `enabled`. |
 | `none (NeoForge has no such event; Bukkit's WorldBorderBoundsChangeFinish)` | `world_border_bounds_change_finish` | server | global | A timed world-border size change finished on the server, after its final size was applied. |
+| `none (NeoForge has no such event; ChunkTicketLevelUpdatedEvent carries the level)` | `chunk_full_status_changed` | server | global | `chunk`'s `FullChunkStatus` went from `old` to `new` (Fabric's `ServerChunkEvents.FULL_CHUNK_STATUS_CHANGE`): |
 | `none (NeoForge has no such event; Immersive Portals' Portal.canTeleportEntity)` | `player_passage_cross` | server | global |  |
 | `none (NeoForge has no such event; Paper's PlayerItemCooldownEvent)` | `player_item_cooldown` | server | global | An item cooldown is about to start for a server player. |
 | `none (NeoForge has no such event; Paper's PlayerPickItemEvent)` | `player_pick_item` | server | global | A server player picked an item from a block or entity, before it enters the hotbar. |
@@ -777,6 +791,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge's ItemFishedEvent fires after the loot roll` | `player_fish` | server | global | A server player's fishing rod, with `state`: |
 | `none (NeoForge's LivingUseTotemEvent can cancel the save; this hook only listens. Bukkit's EntityResurrectEvent)` | `player_totem` | server | global | A totem of undying saved the server player `player` (`name`): |
 | `none (NeoForge's PlayerLoggedOutEvent is fired after the player is removed from the list; the hook listens at Bukkit's PlayerQuitEvent point)` | `player_leaving` | server | global |  |
+| `none (NeoForge's render state modifiers are for entities only)` | `extract_block_entity_render_state` | client | global | A mod stores its own data on a block entity's render state (Fabric's `FabricRenderState.setData` on `BlockEntityRenderState`): |
 | `none (not NeoForge's PlayerContainerEvent.Open: this hook can cancel the opening)` | `container_opened` | server | global | A player opens one of the game's own menus (`ServerPlayer.openMenu`; the job of NeoForge's `PlayerContainerEvent.Open`, which comes after the menu is open and cannot stop it): |
 | `none (Polymorph replaces RecipeManager.getRecipeFor with a mixin)` | `crafting_recipe_choice` | both | global | The ingredients in a crafting grid match more than one crafting recipe: |
 | `none (post-merge notice; IBlockEntityExtension.onDataPacket and handleUpdateTag are related loading paths` | `block_entity_data_received` | client | block_entity | The synchronized `tag` has been merged into this client's block entity. |
@@ -1088,18 +1103,29 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `which each mod implements for its menus)` | `menu_transfer` | server | menu |  |
 | `WindowResizeEvent` | `window_resize` | client | global | After a window resize or applying a changed GUI scale, fullscreen, or Unicode font setting. |
 | `XpOrbTargetingEvent` | `xp_orb_targeting` | server | global | An experience orb looks for a player to follow (NeoForge's `XpOrbTargetingEvent`, `ExperienceOrb.followNearbyPlayer`), on a server. |
+| (Horizon only) | `advancement_load` | server | global | The advancement `id` (`minecraft:story/mine_stone`) as it loads, its JSON after the data packs' and the load conditions, before it is parsed (Fabric's `AdvancementEvents.MODIFY`). |
+| (Horizon only) | `bed_occupation` | server | global | The bed whose head is at `pos` in `dimension` is about to be marked `occupied` or freed: |
 | (Horizon only) | `block_entity_scene_tick` | client | block_entity | Tick a screen scene's copy, never a level's block entity. |
+| (Horizon only) | `block_particle_sprite` | client | block | The sprite the block `state` at `pos` breaks into (Fabric's `FabricBlockStateModel.particleMaterial(level, pos, state)` and `BlockStateModelSet.getParticleMaterial`): |
+| (Horizon only) | `break_block_canceled` | server | global | A player's break of the block `state` at `pos` was canceled by a `break_block` listener (Fabric's `PlayerBlockBreakEvents.CANCELED`): |
 | (Horizon only) | `camera_submersion` | client | global | Camera submersion fog type (`Camera.getFluidInCamera`), checked before fog and camera fluid effects are set up. |
 | (Horizon only) | `chat_history_capacity` | client | global | Extend the three local chat histories: |
+| (Horizon only) | `client_connection_phase` | client | global | This client's connection to a server reached `phase` (`ClientConnectionPhase`): |
+| (Horizon only) | `client_message_canceled` | client | global | A mod cancelled a message (`kind`): |
+| (Horizon only) | `client_title_received` | client | global | The server set this client's title, or its subtitle when `subtitle` is set (`ClientPacketListener.setTitleText` / `setSubtitleText`; Fabric's `ClientReceiveMessageEvents` title and subtitle events). |
+| (Horizon only) | `client_titles_cleared` | client | global | The server cleared this client's title and subtitle (`ClientPacketListener.handleTitlesClear`; Fabric's `ClientReceiveMessageEvents.CLEAR_TITLES`), after they are gone. |
 | (Horizon only) | `container_click_sent` | client | global | The client's `ContainerClick`, after local prediction and immediately before it is queued for the server. |
 | (Horizon only) | `container_loot_filled` | server | global |  |
 | (Horizon only) | `controller_look` | client | global | Replaces gameplay right-stick shaping for this frame, before the stock radial dead zone, curve and scope slowdown. |
 | (Horizon only) | `controller_move` | client | global | Replaces gameplay left-stick shaping for this on-foot local player tick, before the stock radial dead zone. |
+| (Horizon only) | `enchantment_load` | both | global | The enchantment `id` (`minecraft:sharpness`) as its registry loads: |
 | (Horizon only) | `entity_place` | server | global | `BlockEvent.EntityPlaceEvent` (and `EntityMultiPlaceEvent`, which extends it): |
 | (Horizon only) | `fire_odds` | server | block | On an authoritative server, how fire treats the block `state` at `pos` (`FireBlock.setFlammable(block, igniteOdds, burnOdds)`), asked from its side `face`, the one that faces the fire or the air fire may take: |
 | (Horizon only) | `levels_reset` | server | global | The Overworld, the Nether and the End were regenerated by a mod's `RuntimeLevels::reset_vanilla`, after their terrain was removed, with the new seed already in effect; they open from it the next time somebody enters them. |
 | (Horizon only) | `loading_overlay_style` | client | global | Edit `style` before the branded loading overlay paints. |
+| (Horizon only) | `player_connection_ended` | server | global | A client that sent its login left before play: |
 | (Horizon only) | `recipe_book_render` | client | global | The open stock recipe book has drawn its panel, page and recipe alternatives. |
+| (Horizon only) | `register_block_model_emitters` | client | global | Native quads made while a block meshes (Fabric's `FabricBlockStateModelPart.emitQuads` with a `QuadEmitter`): |
 | (Horizon only) | `render_first_person_body` | client | global | Decide whether the local player has a world-view body in plain first person. |
 | (Horizon only) | `render_frame` | client | global | Before preparing an in-world frame, after `render_frame_pre`. |
 | (Horizon only) | `server_list_row_decorations` | client | global | Draw over one visible saved server row, after the list draws its entries and before its tooltips. |

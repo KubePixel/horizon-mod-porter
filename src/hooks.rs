@@ -59,7 +59,7 @@ pub fn get(name: &str) -> Option<Hook> {
 }
 
 /// The hooks whose Fabric counterparts belong to the Fabric API class `class` (`ServerTickEvents`).
-pub fn fabric(class: &str) -> Vec<Hook> {
+pub fn fabric_hooks(class: &str) -> Vec<Hook> {
     all()
         .filter(|h| {
             h.fabric
@@ -67,6 +67,88 @@ pub fn fabric(class: &str) -> Vec<Hook> {
                 .any(|f| f.split('.').next() == Some(class))
         })
         .collect()
+}
+
+/// The fork's Fabric maps (copies, refreshed like the Mixin table) and our table of the other API classes.
+const FABRIC_MAPS: [&str; 3] = [
+    include_str!("../docs/porting/fabric-map.tsv"),
+    include_str!("../docs/porting/fabric-injected-map.tsv"),
+    include_str!("../docs/porting/fabric-classes.tsv"),
+];
+
+/// `(name, status, route)` rows of the Fabric maps.
+fn fabric_rows() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
+    FABRIC_MAPS.iter().flat_map(|t| t.lines().skip(1)).filter(|l| !l.starts_with('#')).filter_map(|l| {
+        let mut f = l.split('\t');
+        Some((f.next()?, f.next()?, f.next().unwrap_or("")))
+    })
+}
+
+/// A 1.21.x name and its Fabric API 26.3 spelling (`World` became `Level`).
+fn names_26(name: &str) -> Vec<String> {
+    let new = name.replace("World", "Level").replace("WORLD", "LEVEL");
+    if new == name { vec![new] } else { vec![name.to_owned(), new] }
+}
+
+/// `EndWorldTick` -> `END_WORLD_TICK`: a callback interface's event field.
+fn upper_snake(camel: &str) -> String {
+    let mut out = String::new();
+    for (i, c) in camel.chars().enumerate() {
+        if c.is_uppercase() && i > 0 {
+            out.push('_');
+        }
+        out.push(c.to_ascii_uppercase());
+    }
+    out
+}
+
+/// The Fabric map rows for a scanned API name: `Class.Callback` picks its event field, `Class` all its rows.
+fn fabric_map_rows(name: &str) -> Vec<(&'static str, &'static str, &'static str)> {
+    let (outer, inner) = name.split_once('.').map_or((name, None), |(o, i)| (o, Some(i)));
+    for o in names_26(outer) {
+        let rows: Vec<_> = fabric_rows().filter(|(n, _, _)| *n == o || n.split('.').next() == Some(o.as_str())).collect();
+        if rows.is_empty() {
+            continue;
+        }
+        if let Some(i) = inner {
+            let fields = names_26(&upper_snake(i));
+            let hit: Vec<_> = rows.iter().filter(|(n, _, _)| fields.iter().any(|f| n.ends_with(&format!(".{f}")))).copied().collect();
+            if !hit.is_empty() {
+                return hit;
+            }
+        }
+        return rows;
+    }
+    vec![]
+}
+
+/// How Horizon answers a referenced Fabric API name: its hooks (to stub), and the other routes as text
+/// (`host:`, `data:`, an API method, `n/a`), empty when there are none.
+pub fn fabric(name: &str) -> (Vec<Hook>, String) {
+    let rows = fabric_map_rows(name);
+    let mut hooks = fabric_hooks(name.split('.').next().unwrap_or(name));
+    let mut other: Vec<String> = vec![];
+    for (_, status, route) in &rows {
+        if *status == "n/a" {
+            other.push("n/a in Horizon".into());
+            continue;
+        }
+        for part in route.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
+            match part.strip_prefix("hook:").and_then(|h| get(h.split('(').next().unwrap_or(h).trim())) {
+                Some(h) => hooks.push(h),
+                None => other.push(part.to_owned()),
+            }
+        }
+    }
+    if !rows.is_empty() && rows.iter().any(|r| r.1 != "n/a") {
+        // The map is precise per event: the class-wide attribute guess only fills in when it names nothing.
+        hooks.retain(|h| rows.iter().any(|(_, _, route)| route.contains(&format!("hook:{}", h.name))));
+    }
+    hooks.sort_by_key(|h| h.name);
+    hooks.dedup();
+    other.sort();
+    other.dedup();
+    (hooks, other.join(", "))
 }
 
 /// The hooks whose declaration names `name` (`IBlockExtension.getLightEmission`) as a NeoForge
@@ -155,7 +237,19 @@ mod tests {
             "mod API"
         );
         assert_eq!(answer(&c, "NoSuchEvent").coverage, "missing");
-        assert!(!fabric("ServerTickEvents").is_empty());
+        assert!(!fabric("ServerTickEvents").0.is_empty());
+    }
+
+    #[test]
+    fn fabric_names_resolve_through_the_fork_maps() {
+        // A 1.21.x callback type: its field, `World` spelled `Level` as Fabric API 26.3 does.
+        let (hooks, other) = fabric("ClientTickEvents.EndWorldTick");
+        assert_eq!(hooks.iter().map(|h| h.name).collect::<Vec<_>>(), ["level_tick_post"]);
+        assert!(other.is_empty(), "{other}");
+        // A route that is not a hook comes back as text.
+        assert_eq!(fabric("ServerConfigurationConnectionEvents.Configure"), (vec![], "Registrar::register_configuration_task".to_owned()));
+        assert_eq!(fabric("ClientboundConfigurationChannelEvents.Register").1, "n/a in Horizon");
+        assert_eq!(fabric("NoSuchEvents"), (vec![], String::new()));
     }
 }
 

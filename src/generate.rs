@@ -27,8 +27,8 @@ pub struct Plan {
     pub content: Content,
     /// Each referenced NeoForge name and how the catalog answers it.
     pub neoforge: BTreeMap<String, Answer>,
-    /// Each referenced Fabric API class and the hooks that list it as a counterpart.
-    pub fabric: BTreeMap<String, Vec<Hook>>,
+    /// Each referenced Fabric API name, its hooks and its other routes as text (`hooks::fabric`).
+    pub fabric: BTreeMap<String, (Vec<Hook>, String)>,
     /// The mod's own recipe types, registered raw in `register` (their files are carried).
     pub recipe_types: Vec<String>,
     /// A config skeleton, when the jar registers a config spec.
@@ -426,7 +426,7 @@ pub fn stubs(plan: &Plan) -> BTreeMap<&'static str, (Hook, Vec<String>)> {
             }
         }
     }
-    for (class, hooks) in &plan.fabric {
+    for (class, (hooks, _)) in &plan.fabric {
         for hook in hooks {
             out.entry(hook.name)
                 .or_insert((*hook, vec![]))

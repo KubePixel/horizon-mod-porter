@@ -231,7 +231,14 @@ fn stubs_of(text: &str, tiny: bool) -> Stubs {
 fn stub_jar(classes: Stubs, scan: &Scan, to: &Path) -> Result<(), String> {
     use std::io::Write;
     let mut w = zip::ZipWriter::new(fs::File::create(to).map_err(|e| e.to_string())?);
-    for (name, members) in classes.into_iter().filter(|(n, _)| !scan.own.contains(n)) {
+    // A class or member the mapping names twice would be a duplicate the remappers refuse.
+    let mut merged: std::collections::BTreeMap<String, Vec<(String, Option<String>)>> = Default::default();
+    for (name, members) in classes {
+        merged.entry(name).or_default().extend(members);
+    }
+    for (name, mut members) in merged.into_iter().filter(|(n, _)| !scan.own.contains(n)) {
+        members.sort();
+        members.dedup();
         w.start_file(format!("{name}.class"), zip::write::SimpleFileOptions::default()).map_err(|e| e.to_string())?;
         w.write_all(&stub_class(&name, &members)).map_err(|e| e.to_string())?;
     }
@@ -295,7 +302,7 @@ pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remappe
                 &format!("https://maven.fabricmc.net/net/fabricmc/tiny-remapper/{TINY_VERSION}/tiny-remapper-{TINY_VERSION}-fat.jar"),
                 TINY_SHA256,
             )?;
-            java(&["-jar".as_ref(), tr.as_os_str(), a, b, map.as_os_str(), "intermediary".as_ref(), "named".as_ref(), stubs.as_os_str(), "--ignoreConflicts".as_ref()])?;
+            java(&["-jar".as_ref(), tr.as_os_str(), a, b, map.as_os_str(), "intermediary".as_ref(), "named".as_ref(), stubs.as_os_str(), "--ignoreConflicts".as_ref(), "--mixin".as_ref()])?;
             format!("intermediary to Mojang names with tiny-remapper {TINY_VERSION} (LGPL-3.0), Fabric intermediary {mc}, Mojang official mappings for {mc}")
         }
     };

@@ -39,6 +39,49 @@ pub struct Options {
     /// Jars (or crate folders) of dependencies whose files the mod must not carry a second time
     /// (`--dep`; for a zip or pack, the jars of the mod's dependencies in it).
     pub dep_sources: Vec<PathBuf>,
+    /// The Minecraft version most mods of a zip or pack declare: a mod whose declared range admits it
+    /// is read (remapped, decompiled) for it instead of its range's lower bound.
+    pub pack_minecraft: Option<String>,
+}
+
+/// Whether a declared Minecraft range (`>=1.21.9 <1.22`, `~1.21`, `1.21.x`, `[1.21.11,1.22)`, `*`) admits `v`.
+pub fn admits(declared: &str, v: &str) -> bool {
+    let key = |s: &str| s.split('.').map(|p| p.trim_matches(|c: char| !c.is_ascii_digit()).parse::<u32>().unwrap_or(0)).collect::<Vec<_>>();
+    let d = declared.trim();
+    if d.is_empty() || d == "*" {
+        return true;
+    }
+    if let (Some(open), Some(close)) = (d.chars().next().filter(|c| matches!(c, '[' | '(')), d.chars().last().filter(|c| matches!(c, ']' | ')'))) {
+        let inner = &d[1..d.len() - 1];
+        let (lo, hi) = inner.split_once(',').unwrap_or((inner, inner));
+        let (lo, hi) = (lo.trim(), hi.trim());
+        let above = lo.is_empty() || if open == '[' { key(v) >= key(lo) } else { key(v) > key(lo) };
+        let below = hi.is_empty() || if close == ']' { key(v) <= key(hi) } else { key(v) < key(hi) };
+        return above && below;
+    }
+    d.split([' ', ',']).map(|t| t.trim_end_matches('-')).filter(|t| !t.is_empty()).all(|t| {
+        if let Some(x) = t.strip_prefix(">=") {
+            key(v) >= key(x)
+        } else if let Some(x) = t.strip_prefix("<=") {
+            key(v) <= key(x)
+        } else if let Some(x) = t.strip_prefix('>') {
+            key(v) > key(x)
+        } else if let Some(x) = t.strip_prefix('<') {
+            key(v) < key(x)
+        } else if let Some(x) = t.strip_prefix('~').or_else(|| t.strip_prefix('^')) {
+            {
+            // `~1.21.11` and `~1.21` keep 1.21: the first two parts are fixed.
+            let fixed = x.split('.').take(2).collect::<Vec<_>>().join(".");
+            key(v) >= key(x) && (v == fixed || v.starts_with(&format!("{fixed}.")))
+        }
+        } else {
+            let x = t.trim_start_matches('=');
+            match x.strip_suffix(".x") {
+                Some(p) => v == p || v.starts_with(&format!("{p}.")),
+                None => v == x,
+            }
+        }
+    })
 }
 
 /// A fresh scratch folder, removed when dropped.
@@ -206,7 +249,13 @@ fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats, gui: &std::collecti
 }
 
 pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<Row, String> {
-    let info = jar::read(jar_in)?;
+    let mut info = jar::read(jar_in)?;
+    if let Some(v) = &opts.pack_minecraft
+        && info.minecraft != *v
+        && admits(&meta::read(jar_in).minecraft, v)
+    {
+        info.minecraft = v.clone();
+    }
     let id = mod_id(jar_in)?;
     let mut notes: Vec<String> = Vec::new();
     // Old jars name Minecraft by SRG / intermediary names: remap to Mojang names first, so the
@@ -498,6 +547,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         fabric: refs
             .fabric
             .iter()
+            // `Class` alone adds nothing when one of its callbacks (`Class.Callback`) is referenced too.
+            .filter(|c| !refs.fabric.iter().any(|o| o.starts_with(&format!("{c}."))))
             .map(|c| (c.clone(), hooks::fabric(c)))
             .collect(),
     };
@@ -540,7 +591,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         .values()
         .filter(|a| !matches!(a.coverage, "missing" | "no hook"))
         .count()
-        + plan.fabric.values().filter(|h| !h.is_empty()).count();
+        + plan.fabric.values().filter(|(h, other)| !h.is_empty() || !other.is_empty()).count();
     Ok(Row {
         id,
         version: plan.version.clone(),
@@ -550,4 +601,19 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         covered,
         layer: 0,
     })
+}
+
+#[cfg(test)]
+mod admits_tests {
+    use super::admits;
+
+    #[test]
+    fn declared_ranges_admit_the_pack_version() {
+        for d in ["", "*", ">=1.21.6", "~1.21", "~1.21.11", "1.21.x", ">=1.21.9 <1.22", "[1.21.11,1.22)", "[1.21.11,26.3]", ">=1.21.11- <1.21.12-", "=1.21.11"] {
+            assert!(admits(d, "1.21.11"), "{d}");
+        }
+        for d in ["1.21.10", "=1.21.9", "<1.21.11", "[1.20,1.21)", "~1.20", "1.20.x"] {
+            assert!(!admits(d, "1.21.11"), "{d}");
+        }
+    }
 }

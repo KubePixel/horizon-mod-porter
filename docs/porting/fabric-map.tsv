@@ -1,0 +1,222 @@
+event	status	route	note
+# Fabric API 0.169.0+26.3 events -> Horizon routes. Read by tools/fabric_parity.py (docs/fabric-parity.md); `hook:<name>` routes get a fabric label with --label.
+# advancement-api-v1
+AdvancementEvents.REPLACE	covered	hook:advancement_load	replace the JSON; data packs also override by id
+AdvancementEvents.MODIFY	covered	hook:advancement_load	its JSON before it is parsed
+AdvancementEvents.ALL_LOADED	covered	hook:tags_updated	cause ServerDataLoad: the advancements are built
+# block-api-v1
+FluidFlowEvents.ALLOW	covered	hook:block_spread, hook:fluid_place_block	block_spread vetoes flow, fluid_place_block the stone/obsidian a flow makes
+# command-api-v2
+CommandRegistrationCallback.EVENT	covered	hook:register_commands	the environment (dedicated/integrated) is on the host
+ClientCommandRegistrationCallback.EVENT	covered	hook:register_client_commands
+# creative-tab-api-v1
+CreativeModeTabEvents.MODIFY_OUTPUT_ALL	covered	hook:build_creative_mode_tab_contents
+# dimensions-v1
+DimensionEvents.MODIFY_ATTRIBUTES	covered	hook:modify_dimension_attributes	at each world open, for the types its levels use; a level opened later by RuntimeLevels keeps its type's own
+# entity-events-v1
+EntityElytraEvents.ALLOW	covered	hook:entity_can_glide	players, at the start and every tick of a glide; mobs are not asked
+EntityElytraEvents.CUSTOM	covered	hook:entity_custom_glide	players on the server; a remote client does not predict the glide
+EntitySleepEvents.ALLOW_SLEEPING	covered	hook:can_player_sleep
+EntitySleepEvents.START_SLEEPING	covered	hook:player_bed_enter
+EntitySleepEvents.STOP_SLEEPING	covered	hook:player_bed_leave
+EntitySleepEvents.ALLOW_BED	covered	hook:allow_bed	players: lying down, every sleep tick and standing up; villagers keep the bed check
+EntitySleepEvents.ALLOW_NEARBY_MONSTERS	covered	hook:can_player_sleep	the problem (monsters nearby) is in the event and can be cleared
+EntitySleepEvents.ALLOW_RESETTING_TIME	covered	hook:can_continue_sleeping, hook:sleep_finished_time
+EntitySleepEvents.MODIFY_SLEEPING_DIRECTION	covered	hook:sleeping_direction	the player in place: the foot when trying to sleep, the model and camera; not other clients' view
+EntitySleepEvents.ALLOW_SETTING_SPAWN	covered	hook:player_set_spawn
+EntitySleepEvents.SET_BED_OCCUPATION_STATE	covered	hook:bed_occupation	cancel when the mod marked its own bed; the sleeper is named (a player's bed frees in the next level tick)
+EntitySleepEvents.MODIFY_WAKE_UP_POSITION	covered	hook:respawn_position
+ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY	covered	hook:living_death_post	the killer is the damage source's entity
+ServerEntityLevelChangeEvents.AFTER_ENTITY_CHANGE_LEVEL	covered	hook:entity_changed_dimension
+ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL	covered	hook:player_changed_dimension
+ServerLivingEntityEvents.ALLOW_DAMAGE	covered	hook:living_incoming_damage
+ServerLivingEntityEvents.AFTER_DAMAGE	covered	hook:living_damage_post
+ServerLivingEntityEvents.ALLOW_DEATH	covered	hook:living_death	cancelling keeps the entity alive
+ServerLivingEntityEvents.AFTER_DEATH	covered	hook:living_death_post
+ServerLivingEntityEvents.MOB_CONVERSION	covered	hook:living_conversion_post
+ServerPlayerEvents.COPY_FROM	covered	hook:player_clone
+ServerPlayerEvents.AFTER_RESPAWN	covered	hook:player_respawned
+ServerPlayerEvents.JOIN	covered	hook:player_logged_in
+ServerPlayerEvents.LEAVE	covered	hook:player_leaving, hook:player_logged_out
+ServerPlayerEvents.ALLOW_DEATH	covered	hook:living_death
+ServerMobEffectEvents.ALLOW_ADD	covered	hook:mob_effect_applicable
+ServerMobEffectEvents.BEFORE_ADD	covered	hook:mob_effect_added_detail
+ServerMobEffectEvents.AFTER_ADD	covered	hook:mob_effect_added
+ServerMobEffectEvents.ALLOW_EARLY_REMOVE	covered	hook:mob_effect_remove
+ServerMobEffectEvents.BEFORE_REMOVE	covered	hook:mob_effect_remove
+ServerMobEffectEvents.AFTER_REMOVE	covered	hook:mob_effect_expired, hook:mob_effect_removed	expiry by mob_effect_expired, any other removal after it happened by mob_effect_removed
+# events-interaction-v0
+AttackBlockCallback.EVENT	covered	hook:left_click_block
+AttackEntityCallback.EVENT	covered	hook:attack_entity
+BlockEvents.USE_ITEM_ON	covered	hook:use_item_on_block
+BlockEvents.USE_WITHOUT_ITEM	covered	hook:right_click_block
+ItemEvents.USE_ON	covered	hook:on_item_use_first
+ItemEvents.USE	covered	hook:right_click_item
+PlayerBlockBreakEvents.BEFORE	covered	hook:break_block
+PlayerBlockBreakEvents.AFTER	covered	hook:player_destroyed_block
+PlayerBlockBreakEvents.CANCELED	covered	hook:break_block_canceled	told to every mod
+PlayerPickItemEvents.BLOCK	covered	hook:clone_item_stack, hook:player_pick_item
+PlayerPickItemEvents.ENTITY	covered	hook:player_pick_item
+UseBlockCallback.EVENT	covered	hook:right_click_block
+UseEntityCallback.EVENT	covered	hook:entity_interact, hook:entity_interact_specific
+UseItemCallback.EVENT	covered	hook:right_click_item
+ClientHotbarScrollEvents.ALLOW	covered	hook:mouse_scrolling
+ClientHotbarScrollEvents.BEFORE	covered	hook:mouse_scrolling
+ClientHotbarScrollEvents.AFTER	covered	hook:hotbar_scrolled	
+ClientPlayerBlockBreakEvents.AFTER	covered	hook:client_player_broke_block	the predicted break on a server, the finished break in single player
+ClientPreAttackCallback.EVENT	covered	hook:interaction_key_mapping_triggered
+# item-api-v1
+BlockTransformerEvents.MODIFY	covered	hook:block_tool_modification
+DefaultItemComponentEvents.MODIFY	covered	hook:modify_default_components
+EnchantmentEvents.ALLOW_ENCHANTING	covered	hook:supports_enchantment
+EnchantmentEvents.MODIFY	covered	hook:enchantment_load	the JSON before it is parsed, once per enchantment in id order
+EnchantmentEvents.MODIFY_WITH_LOOKUP	covered	hook:enchantment_load	as MODIFY; tags and ids are named in the JSON
+ItemClickBehaviorCallback.EVENT	covered	hook:item_stacked_on_other
+ItemTooltipCallback.EVENT	covered	hook:item_tooltip
+# lifecycle-events-v1
+CommonLifecycleEvents.TAGS_LOADED	covered	hook:tags_updated
+ServerBlockEntityEvents.BLOCK_ENTITY_LOAD	covered	hook:block_entity_on_load
+ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD	covered	hook:on_chunk_unloaded
+ServerChunkEvents.CHUNK_LOAD	covered	hook:chunk_load
+ServerChunkEvents.CHUNK_GENERATE	covered	hook:chunk_load	the event says whether the chunk is new
+ServerChunkEvents.CHUNK_UNLOAD	covered	hook:chunk_unload
+ServerChunkEvents.FULL_CHUNK_STATUS_CHANGE	covered	hook:chunk_full_status_changed	from the ticket level, as chunk_ticket_level_updated; no LevelChunk is given, a ChunkRef is
+ServerEntityEvents.ENTITY_LOAD	covered	hook:entity_join_level
+ServerEntityEvents.ALLOW_LOAD	covered	hook:entity_join_level	cancelling keeps the entity out
+ServerEntityEvents.ENTITY_UNLOAD	covered	hook:entity_leave_level
+ServerEntityEvents.EQUIPMENT_CHANGE	covered	hook:living_equipment_change
+ServerLevelEvents.LOAD	covered	hook:level_load
+ServerLevelEvents.UNLOAD	covered	hook:level_unload
+ServerLifecycleEvents.SERVER_STARTING	covered	hook:server_starting
+ServerLifecycleEvents.SERVER_STARTED	covered	hook:server_started
+ServerLifecycleEvents.SERVER_STOPPING	covered	hook:server_stopping
+ServerLifecycleEvents.SERVER_STOPPED	covered	hook:server_stopped
+ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS	covered	hook:datapack_sync
+ServerLifecycleEvents.START_DATA_PACK_RELOAD	covered	hook:add_server_reload_listeners
+ServerLifecycleEvents.END_DATA_PACK_RELOAD	covered	hook:tags_updated	ServerDataLoad phase; a failed reload keeps the old data and fires nothing
+ServerLifecycleEvents.BEFORE_SAVE	covered	hook:world_saving	before any level is written; level_save follows per level
+ServerLifecycleEvents.AFTER_SAVE	covered	hook:world_saved	after every level and the world metadata
+ServerTickEvents.START_SERVER_TICK	covered	hook:server_tick
+ServerTickEvents.END_SERVER_TICK	covered	hook:server_tick
+ServerTickEvents.START_LEVEL_TICK	covered	hook:level_tick_pre
+ServerTickEvents.END_LEVEL_TICK	covered	hook:level_tick_post
+ClientBlockEntityEvents.BLOCK_ENTITY_LOAD	covered	hook:block_entity_on_load	both sides
+ClientBlockEntityEvents.BLOCK_ENTITY_UNLOAD	covered	hook:on_chunk_unloaded	both sides
+ClientChunkEvents.CHUNK_LOAD	covered	hook:client_chunk_load
+ClientChunkEvents.CHUNK_UNLOAD	covered	hook:client_chunk_unload
+ClientEntityEvents.ENTITY_LOAD	covered	hook:client_entity_join	
+ClientEntityEvents.ENTITY_UNLOAD	covered	hook:client_entity_leave	
+ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE	covered	hook:client_level_load
+ClientLifecycleEvents.CLIENT_STARTED	covered	hook:client_started
+ClientLifecycleEvents.CLIENT_STOPPING	covered	hook:game_shutting_down
+ClientTickEvents.START_CLIENT_TICK	covered	hook:client_tick_pre
+ClientTickEvents.END_CLIENT_TICK	covered	hook:client_tick_post
+ClientTickEvents.START_LEVEL_TICK	covered	hook:level_tick_pre	both sides
+ClientTickEvents.END_LEVEL_TICK	covered	hook:level_tick_post	both sides
+# loot-api-v3
+LootTableEvents.REPLACE	covered	hook:loot_table_load
+LootTableEvents.MODIFY	covered	hook:loot_table_load
+LootTableEvents.ALL_LOADED	covered	hook:tags_updated	cause ServerDataLoad: the loot tables are built and read through the helpers
+LootTableEvents.MODIFY_DROPS	covered	hook:loot_drops, hook:block_drops, hook:living_drops
+# message-api-v1
+ServerMessageDecoratorEvent.EVENT	covered	hook:server_chat	the message can be replaced
+ServerMessageEvents.ALLOW_CHAT_MESSAGE	covered	hook:server_chat
+ServerMessageEvents.ALLOW_GAME_MESSAGE	covered	hook:broadcast_message	broadcastSystemMessage lines (joins, leaves, deaths, advancements, /random roll, mod broadcasts); cancel vetoes
+ServerMessageEvents.ALLOW_COMMAND_MESSAGE	covered	hook:player_command
+ServerMessageEvents.CHAT_MESSAGE	covered	hook:server_chat
+ServerMessageEvents.GAME_MESSAGE	covered	hook:broadcast_message	same lines; the hook runs just before the send, with the final text
+ServerMessageEvents.COMMAND_MESSAGE	covered	hook:player_command
+ClientReceiveMessageEvents.ALLOW_CHAT	covered	hook:client_chat_received
+ClientReceiveMessageEvents.ALLOW_GAME	covered	hook:client_chat_received
+ClientReceiveMessageEvents.MODIFY_GAME	covered	hook:client_chat_received
+ClientReceiveMessageEvents.CHAT	covered	hook:client_chat_received
+ClientReceiveMessageEvents.GAME	covered	hook:client_chat_received
+ClientReceiveMessageEvents.CHAT_CANCELED	covered	hook:client_message_canceled	told to every mod, the cancelling one included
+ClientReceiveMessageEvents.GAME_CANCELED	covered	hook:client_message_canceled	told to every mod, the cancelling one included
+ClientReceiveMessageEvents.ALLOW_TITLE	covered	hook:client_title_received
+ClientReceiveMessageEvents.MODIFY_TITLE	covered	hook:client_title_received
+ClientReceiveMessageEvents.TITLE	covered	hook:client_title_received
+ClientReceiveMessageEvents.TITLE_CANCELED	covered	hook:client_message_canceled	told to every mod, the cancelling one included
+ClientReceiveMessageEvents.ALLOW_SUBTITLE	covered	hook:client_title_received
+ClientReceiveMessageEvents.MODIFY_SUBTITLE	covered	hook:client_title_received
+ClientReceiveMessageEvents.SUBTITLE	covered	hook:client_title_received
+ClientReceiveMessageEvents.SUBTITLE_CANCELED	covered	hook:client_message_canceled	told to every mod, the cancelling one included
+ClientReceiveMessageEvents.CLEAR_TITLES	covered	hook:client_titles_cleared
+ClientSendMessageEvents.ALLOW_CHAT	covered	hook:client_chat
+ClientSendMessageEvents.ALLOW_COMMAND	covered	hook:command
+ClientSendMessageEvents.MODIFY_CHAT	covered	hook:client_chat
+ClientSendMessageEvents.MODIFY_COMMAND	covered	hook:command
+ClientSendMessageEvents.CHAT	covered	hook:client_chat
+ClientSendMessageEvents.COMMAND	covered	hook:command
+ClientSendMessageEvents.CHAT_CANCELED	covered	hook:client_message_canceled	told to every mod, the cancelling one included
+ClientSendMessageEvents.COMMAND_CANCELED	covered	hook:client_message_canceled	told to every mod, the cancelling one included
+# networking-api-v1
+ClientboundConfigurationChannelEvents.REGISTER	n/a	Registrar::add_payload	Horizon negotiates payload channels itself; a mod declares its payloads, the game refuses a peer missing a required one
+ClientboundConfigurationChannelEvents.UNREGISTER	n/a	Registrar::add_payload	as REGISTER
+ClientboundPlayChannelEvents.REGISTER	n/a	Registrar::add_payload	as REGISTER
+ClientboundPlayChannelEvents.UNREGISTER	n/a	Registrar::add_payload	as REGISTER
+EntityTrackingEvents.START_TRACKING	covered	hook:player_start_tracking
+EntityTrackingEvents.STOP_TRACKING	covered	hook:player_stop_tracking
+ServerConfigurationConnectionEvents.BEFORE_CONFIGURE	covered	Registrar::register_configuration_task	tasks run in the configuration phase
+ServerConfigurationConnectionEvents.CONFIGURE	covered	Registrar::register_configuration_task
+ServerConfigurationConnectionEvents.DISCONNECT	covered	hook:player_connection_ended	configuration true
+ServerLoginConnectionEvents.INIT	covered	hook:player_login_start
+ServerLoginConnectionEvents.QUERY_START	covered	Registrar::register_configuration_task	the sample's mods (controlify, toms-storage) use the login query as a handshake; a configuration task asks client_has, sends, waits for the answer and may disconnect, before the client plays
+ServerLoginConnectionEvents.DISCONNECT	covered	hook:player_connection_ended	configuration false
+ServerPlayConnectionEvents.INIT	covered	hook:player_logged_in
+ServerPlayConnectionEvents.JOIN	covered	hook:player_logged_in
+ServerPlayConnectionEvents.DISCONNECT	covered	hook:player_logged_out
+ClientConfigurationConnectionEvents.INIT	covered	hook:client_connection_phase	ConfigurationStart
+ClientConfigurationConnectionEvents.START	covered	hook:client_connection_phase	ConfigurationStart
+ClientConfigurationConnectionEvents.COMPLETE	covered	hook:client_connection_phase	ConfigurationComplete
+ClientConfigurationConnectionEvents.DISCONNECT	covered	hook:client_connection_phase	ConfigurationDisconnect
+ClientConfigurationConnectionEvents.READY	covered	hook:client_connection_phase	ConfigurationComplete
+ClientLoginConnectionEvents.INIT	covered	hook:client_connection_phase	LoginStart
+ClientLoginConnectionEvents.QUERY_START	covered	hook:client_connection_phase, Registrar::register_configuration_task	LoginStart; the client answers the server's handshake through its configuration payload handlers
+ClientLoginConnectionEvents.DISCONNECT	covered	hook:client_connection_phase	LoginDisconnect
+ClientPlayConnectionEvents.INIT	covered	hook:client_player_logging_in
+ClientPlayConnectionEvents.JOIN	covered	hook:client_player_logging_in
+ClientPlayConnectionEvents.DISCONNECT	covered	hook:client_player_logging_out
+ServerboundConfigurationChannelEvents.REGISTER	n/a	Registrar::add_payload	as ClientboundConfigurationChannelEvents.REGISTER
+ServerboundConfigurationChannelEvents.UNREGISTER	n/a	Registrar::add_payload
+ServerboundPlayChannelEvents.REGISTER	n/a	Registrar::add_payload
+ServerboundPlayChannelEvents.UNREGISTER	n/a	Registrar::add_payload
+# object-builder-api-v1
+FabricDefaultAttributeRegistry.MODIFY	covered	Registrar::modify_entity_attributes
+# particles-v1
+ParticleRenderEvents.ALLOW_TERRAIN_PARTICLE_TINT	covered	hook:register_block_tint_sources	BlockTintSource::color_as_terrain_particle answers the colour; white leaves the particle untinted
+# permission-api-v1
+PermissionEvents.ON_REQUEST	covered	Registrar::register_permission_handler, Registrar::register_permission_resolver
+PermissionEvents.PREPARE_OFFLINE_PLAYER	covered	Registrar::register_permission_handler	the handler is asked with an offline UUID and loads what it needs
+# recipe-api-v1
+ClientRecipeSynchronizedEvent.EVENT	covered	hook:recipes_received
+# registry-sync-v0
+DynamicRegistrySetupCallback.EVENT	covered	Registrar::declare_datapack_registry
+# rendering-v1
+BuiltInBlockModelsCallback.EVENT	covered	hook:register_special_model_renderer
+ClientTooltipComponentCallback.EVENT	covered	hook:tooltip_component
+ExtractItemDecorationsCallback.EVENT	covered	hook:item_decorations	per item, as NeoForge: a part attached to each item it decorates (all of them through item_keys)
+InvalidateRenderStateCallback.EVENT	covered	hook:add_client_reload_listeners
+LivingEntityFeatureRenderEvents.ALLOW_CAPE_RENDER	covered	hook:render_player_pre	hidden.hide_named("cape") leaves only the cape out this frame
+LivingEntityRenderLayerRegistrationCallback.EVENT	covered	hook:register_entity_layers
+LevelExtractionEvents.AFTER_BLOCK_OUTLINE_EXTRACTION	covered	hook:block_highlight
+LevelExtractionEvents.END_EXTRACTION	covered	hook:extract_level_render_state	once a frame as the world is extracted, before drawing; the mod stores its own render data
+LevelRenderEvents.BEFORE_RENDER_PASS	covered	hook:render_level_stage, host:visible_sections	the AfterSky stage, before any terrain; visible_sections gives the sections (the last drawn frame's camera)
+LevelRenderEvents.START_MAIN	covered	hook:render_frame_pre, hook:render_level_stage	the sample's mods (polytone, kiwi) use it as a per-frame tick before the world draws; geometry goes at AfterSky, nothing draws before the sky
+LevelRenderEvents.AFTER_OPAQUE_TERRAIN	covered	hook:render_level_stage	AfterOpaqueBlocks
+LevelRenderEvents.COLLECT_SUBMITS	covered	hook:submit_custom_geometry	geometry submitted with the frame's features
+LevelRenderEvents.AFTER_SOLID_FEATURES	covered	hook:render_level_stage	AfterOpaqueFeatures
+LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES	covered	hook:render_level_stage	AfterTranslucentFeatures
+LevelRenderEvents.BEFORE_BLOCK_OUTLINE	covered	hook:block_highlight
+LevelRenderEvents.BEFORE_GIZMOS	covered	hook:debug_renderer_draw	the sample's use (polytone) emits a debug renderer's gizmos, which registered debug renderers draw there
+LevelRenderEvents.BEFORE_TRANSLUCENT_TERRAIN	covered	hook:render_level_stage	AfterTranslucentFeatures, the stage right before translucent terrain
+LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN	covered	hook:render_level_stage	AfterTranslucentBlocks
+LevelRenderEvents.AFTER_RENDER_PASS	covered	hook:world_drawn	AfterLevel
+LevelRenderEvents.END_MAIN	covered	hook:world_drawn
+LevelRenderEvents.AFTER_BLOCK_OUTLINE_EXTRACTION	covered	hook:block_highlight
+LevelRenderEvents.END_EXTRACTION	covered	hook:extract_level_render_state	as LevelExtractionEvents.END_EXTRACTION
+# screen-api-v1
+ScreenEvents.BEFORE_INIT	covered	hook:screen_init_pre
+ScreenEvents.AFTER_INIT	covered	hook:screen_init_post
+# transfer-api-v1
+FluidStorage.GENERAL_COMBINED_PROVIDER	covered	Registrar::item_capability_any(&ITEM_FLUIDS)	asked for every item where neither the item's own providers nor the game's bucket answered; every enabled mod's answer for the stack is joined into one handler, their tanks one after another

@@ -1,0 +1,59 @@
+interface	status	route	note
+# One row per interface Fabric API injects into vanilla classes (see fabric-api-list.md), written by hand.
+FabricAdvancementBuilder	covered	hook:advancement_load	criteria/rewards/parent edited as JSON; datagen save() is n/a because mods ship JSON
+FabricBlock	covered	hook:block_appearance, hook:enchant_power_bonus	getAppearance; getProvidedEnchantmentPower
+FabricBlock.FabricProperties	n/a	-	blockId() is vanilla Properties plumbing; Horizon block declarations name their id
+FabricBlockState	covered	host:level_block_appearance, host:level_enchant_power	getAppearance; getProvidedEnchantmentPower as the table counts it (provider tag default, parts' enchant_power_bonus answers)
+FabricBlockGetter	covered	BlockAndTintGetter::model_data, BlockAndTintGetter::biome	render data and the biome at a position (4x4x4 cells), while meshing
+RenderDataBlockEntity	covered	hook:block_model_data	ModelData per block entity, read while meshing through BlockAndTintGetter::model_data
+FabricEntitySelectorParser	covered	Registrar::register_entity_selector_option	custom [ns_path=value] options (EntitySelectorOptionRegistry.register/registerNonRepeatable): mod checks the raw value and filters candidates; custom flags only as the non-repeatable bit
+FabricTagKey	covered	host:translate	tag.<registry>.<ns>.<path> translated, falling back to the id
+FabricCreativeModeInventoryScreen	covered	host:creative_selected_tab, host:creative_page, host:creative_page_count, host:creative_set_page	selected tab, current page, page count and switching pages
+AttachmentTarget	covered	AttachmentType::get	get/has/set/remove on entities, players, block entities, chunks and levels
+GlobalAttachmentsProvider	covered	AttachmentType::get	Holder::Global: one server-wide map saved once per world and synced to every player
+FabricBlockLootSubProvider	n/a	data:loot_table	datagen; Horizon mods ship loot table files
+FabricEntityLootSubProvider	n/a	data:loot_table	datagen; Horizon mods ship loot table files
+FabricRecipeOutput	n/a	data:recipe	datagen; Horizon mods ship recipe files
+FabricTagAppender	n/a	data:tag	datagen; tag files may carry a "remove" list
+FabricTagBuilder	n/a	data:tag	datagen; tag files may carry a "remove" list
+FabricMobEffect	covered	hook:on_effect_added, hook:mob_effect_remove, hook:mob_effect_expired	started, removed, expired
+FabricItem	covered	hook:crafting_remainder	with supports_enchantment, creator mod id, re-equip and block-break-reset answers
+FabricItem.Properties	covered	hook:modify_default_components, hook:damage_item	equipment slot through minecraft:equippable; custom damage
+FabricItemStack	covered	host:item_crafting_remainder, host:item_can_be_enchanted_with	remainder, creator mod id, and canBeEnchantedWith on both sides (primary or acceptable, with the item parts' stored answers)
+FabricComponentMapBuilder	covered	hook:modify_default_components	get/contains/set on the default component map
+FabricTooltipFlag	covered	hook:item_tooltip	advanced and creative flags passed in
+EntityLoadData	covered	hook:entity_join_level, host:mob_spawn_reason	loaded_from_disk on the join; spawnReason per mob (finalize reason, Load from saved data, Command for /summon); None for non-mobs, as Fabric's null
+FabricLootTableBuilder	covered	hook:loot_table_load	pools and functions edited in the table JSON
+FabricLootPoolBuilder	covered	hook:loot_table_load	entries, conditions and functions edited in the pool JSON
+FabricMenuProvider	covered	host:player_open_mod_menu	MenuReplace picks close-and-reopen or in place
+FabricModelManager	covered	hook:standalone_models	extra models registered, then resolved through RenderAssets::model
+FabricServerConfigurationPacketListenerImpl	covered	Registrar::register_configuration_task	IConfigurationTask::start and ConfigurationTaskContext::finish
+PacketContextProvider	n/a	-	networking internals; payload handlers get their context
+FabricEntityType.Builder	covered	Registrar::declare_general_entity, Registrar::declare_entity_type_flags	attributes and spawn placement; alwaysUpdateVelocity overrides the tracker's trackDeltas; canPotentiallyExecuteCommands makes spawn egg entity data op-only (onlyOpCanSetNbt)
+FabricBlockEntityType	covered	hook:block_entity_type_add_blocks	addValidBlock
+FabricBlockParticleOption	covered	ParticleOptions::block_at, ParticleOptions::block_pos	create(type, state, pos) and getBlockPos(): brushing, sprinting, landing, falling dust and block markers carry their block; None from the other constructors; client-side only, as vanilla's codec carries only the state
+PermissionContextOwner	covered	host:player_permission	with server permission queries and permission nodes
+FabricIngredient	covered	Ingredient::custom	custom ingredient kinds and rules
+FabricRecipeManager	covered	host:recipes_of_type, host:level_recipes_matching	getAllOfType; getAllMatches as the ids of every matching recipe of the engine-matchable types, in table order
+FabricRecipeAccess	covered	hook:datapack_sync	the server sends recipe types; the client reads them by type
+FabricRegistry	covered	Registrar::add_registry_alias	addAlias
+FabricBlockStateModel	covered	hook:register_data_models, hook:bake_model_loader, Registrar::add_section_geometry, hook:block_particle_sprite	parts picked by model data, custom quads at bake, per-position quads emitted by code reading the level (section geometry on mesh workers), particle sprite by position
+FabricBlockStateModelPart	covered	hook:register_block_model_emitters, BakedModelView::quads	quads emitted while the block meshes from its position, state and level, beside or in place of its baked quads (native; BlockModelEmitter on mesh workers); baked quads editable in modify_baking_result
+FabricBlockStateModelSet	covered	hook:block_particle_sprite, host:block_sprites	particle sprite per state and position
+FabricBlockModelRenderState	covered	BlockEntityDrawContext::terrain_model, BlockEntityDrawContext::model	the sample's use (travelersbackpack's badge: setupMesh, emitQuads, submit) draws a loaded standalone model in an entity layer, which model(ModelRef) does
+FabricLayerRenderState	covered	hook:item_model_update, hook:modify_baked_item_model	item layers draw named models; modify_baked_item_model appends quads with their own [block, sky] light when an item model bakes (continuity emissive overlays); quads are read and appended, not removed
+FabricOrderedSubmitNodeCollector	covered	BlockEntityDrawContext::block, BlockEntityDrawContext::breaking_block	block, item, model and pipeline quads covered; submitBreakingBlockModel is breaking_block (waystones); the sample calls submitBlockModel otherwise
+FabricMaterialBaker	n/a	-	bake plumbing; Horizon quads carry sprite ids
+FabricPreparations	n/a	-	bake plumbing; Horizon quads carry sprite ids
+FabricTextureAtlas	covered	host:texture_sprites	quads name their sprite, so no UV-to-sprite finder is needed
+FabricRenderPipeline	covered	RenderPipeline::use_pipeline_draw_mode_for_gui, RenderPipeline::gui_draw_mode, DrawContext::pipeline_vertices	usePipelineDrawModeForGui read off the registered pipeline; DrawContext::pipeline_vertices draws a mod pipeline's GUI vertices as its draw_mode's shapes (quads, triangles, 1-pixel lines) when set, as quads otherwise
+FabricRenderPipeline.Snippet	n/a	-	KubeRizon pipelines have no snippets: a RenderPipeline is one value whose use_pipeline_draw_mode_for_gui field the mod sets itself, so there is no Optional to inherit (usePipelineDrawModeForGui, with/withoutPipelineDrawModeForGui)
+FabricRenderPipeline.Builder	covered	RenderPipeline::with_use_pipeline_draw_mode_for_gui	withUsePipelineDrawModeForGui(b) is with_use_pipeline_draw_mode_for_gui(b); withoutUsePipelineDrawModeForGui is (false), the default with no snippet; the mode itself is RenderPipeline::with_draw_mode
+FabricModel	covered	ModelPart::get_child	with ModelPart::copy_from; get_child is direct, not a deep search
+FabricRenderState	covered	hook:extract_entity_render_state, hook:extract_level_render_state, hook:extract_block_entity_render_state	RenderData on entity, level and mod block-entity states, read back by the same frame's draws through BlockEntityDrawContext::render_data and level_render_data; the sample sets data on PlayerRenderState and LevelRenderState only
+DataResourceStore	covered	hook:add_server_reload_listeners	reload results kept in the mod's memory
+FabricResource	covered	host:resource_pack	getFabricPackSource: server data names vanilla, mods or the world/feature/built-in pack; client resources name the highest selected/server resource pack with the asset, else mods or vanilla
+FabricValueInput	covered	data:nbt	save data is an NBT compound (byte and long arrays included)
+FabricValueOutput	covered	data:nbt	save data is an NBT compound (byte and long arrays included)
+FabricSoundInstance	covered	host:play_local_stream, host:play_local_pcm	getAudioStream: a PcmStream the engine pulls chunk by chunk (endless or procedural, native and wasm); whole decoded clips through play_local_pcm
+FabricTagFile	covered	data:tag	tag files may carry a "remove" list

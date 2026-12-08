@@ -248,8 +248,10 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
                 cell(&a.horizon)
             );
         }
-        for (class, hooks) in &plan.fabric {
-            let (coverage, stub) = if hooks.is_empty() {
+        for (class, (hooks, other)) in &plan.fabric {
+            let (coverage, stub) = if hooks.is_empty() && !other.is_empty() {
+                ("covered", "-".to_owned())
+            } else if hooks.is_empty() {
                 ("missing", "-".to_owned())
             } else {
                 (
@@ -263,10 +265,10 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
             };
             o += &format!(
                 "| Fabric API `{class}` | {coverage} | {} | {stub} |\n",
-                if hooks.is_empty() {
-                    "look it up by behaviour"
-                } else {
-                    "hook counterparts"
+                match (hooks.is_empty(), other.is_empty()) {
+                    (true, true) => "look it up by behaviour".to_owned(),
+                    (_, false) => format!("`{other}`"),
+                    (false, true) => "hook counterparts".to_owned(),
                 }
             );
         }

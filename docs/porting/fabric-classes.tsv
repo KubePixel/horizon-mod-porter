@@ -1,0 +1,189 @@
+name	status	route	note
+# Fabric API classes that are neither events (fabric-map.tsv) nor injected interfaces (fabric-injected-map.tsv), by simple name, written by hand: `hook:<name>`, `host:<method>`, `data:<what>` routes, or status n/a. Ours; the porter reads it after the fork maps.
+Event	n/a		Fabric's event object; Horizon calls hooks instead, so there is nothing to create or register
+KeyBindingHelper	covered	Registrar::register_key_mapping, hook:key_mapping_pre	register a KeyRegistration in register; react to presses in key_mapping_pre or the client tick
+PayloadTypeRegistry	covered	Registrar::payload_handlers	declare the payload as a PayloadCodec struct and call registrar(version).play_to_client_typed or play_to_server_typed (configuration_to_* for the configuration phase)
+ClientPlayNetworking.Context	covered	IPayloadContext::player, IPayloadContext::client_host	the typed client handler gets an IPayloadContext; client_host gives the client host and enqueue_work runs code on the main thread
+ClientPlayNetworking.PlayPayloadHandler	covered	Registrar::payload_handlers	the closure given to play_to_client_typed; it receives the decoded payload and the context
+ServerPlayNetworking.Context	covered	IPayloadContext::player, IPayloadContext::server_host	player is the sender, server_host the server host, reply answers on the same connection
+ServerPlayNetworking.PlayPayloadHandler	covered	Registrar::payload_handlers	the closure given to play_to_server_typed; it receives the decoded payload and the context
+ResourceLoader	covered	hook:add_client_reload_listeners, hook:add_server_reload_listeners, hook:add_pack_finders	registerReloader goes to the reload hook of its side; registerBuiltinPack goes to add_pack_finders
+ResourceManagerHelper	covered	hook:add_client_reload_listeners, hook:add_server_reload_listeners, hook:add_pack_finders	registerReloadListener goes to the reload hook of its pack type; registerBuiltinResourcePack goes to add_pack_finders
+ParticleFactoryRegistry.PendingParticleFactory	covered	hook:register_particle_providers	register a ParticleProvider per particle type name; sprite sets stay in assets/<ns>/particles/<name>.json
+ClientCommandManager	covered	hook:register_client_commands, hook:command	push a Command per usage in register_client_commands and run it in the client command hook
+EventFactory	n/a		builds Fabric Event objects; Horizon has fixed hooks, so nothing to port
+IdentifiableResourceReloadListener	covered	hook:add_client_reload_listeners, hook:add_server_reload_listeners	register the listener in the hook of its side; there is no id or dependency list to declare
+PlayerLookup	covered	host:server_players, host:level_online_players, host:chunk_watchers, host:entity_trackers	all, world, tracking-chunk and tracking-entity lookups; filter by distance yourself for around()
+FabricParticleTypes	covered	hook:register_particle_providers	a mod particle is a name plus assets/<ns>/particles/<name>.json; Registrar::particle_key gives a key for a vanilla particle to spawn
+WorldRenderContext	covered	hook:render_level_stage	check event.stage and draw with event.draw; WorldRenderEvents stages map to the stages of that hook
+PacketSender	covered	ToClient::send, ToServer::send, IPayloadContext::reply	use the typed token returned at registration to send; inside a handler reply answers on the same connection
+EntityModelLayerRegistry.TexturedModelDataProvider	covered	hook:register_layer_definitions	return the layer definition from the hook and draw it from your entity renderer
+FabricClientCommandSource	covered	hook:command	there is no source object; the client command hook runs on the client with the client host
+FabricItemGroup	covered	data:creative_tab, hook:build_creative_mode_tab_contents	declare the tab in data/<id>/horizon/creative_tab/<name>.json and add its stacks in the hook
+ClientConfigurationNetworking.ConfigurationPayloadHandler	covered	Registrar::payload_handlers	the closure given to configuration_to_client_typed
+ClientConfigurationNetworking.Context	covered	IPayloadContext::reply, IPayloadContext::finish_configuration_task	same context type as play; reply answers the server and finish_configuration_task ends the task
+HudElementRegistry	covered	hook:register_gui_layers, hook:gui_layer_draw	push a GuiLayer with a placement (Below, Above, BelowAll, AboveAll) and draw it by id; to replace a vanilla element cancel it in gui_layer_pre
+PackActivationType	covered	hook:add_pack_finders	always-enabled is PackRegistration.always_active; normal is the default; default-enabled has no flag
+BlockRenderLayerMap	n/a		the chunk layer comes from the texture's transparency, so there is nothing to register; mod models can set a render_type per quad
+ServerConfigurationNetworking.ConfigurationPacketHandler	covered	Registrar::payload_handlers	the closure given to configuration_to_server_typed
+ServerConfigurationNetworking.Context	covered	IPayloadContext::reply, IPayloadContext::finish_configuration_task	reply answers the client; finish_configuration_task ends the running task
+ServerPlayNetworking	covered	Registrar::payload_handlers, ToClient::send	register the receiver with play_to_server_typed; send with the ToClient token (send, send_to_all, send_in_level, send_tracking_entity)
+FabricItemGroupEntries	covered	hook:build_creative_mode_tab_contents	the hook is asked per tab id; add the stacks for your tab or another one
+FabricRegistryBuilder	covered	Registrar::declare_mod_registry	declares a registry of your own entries that exists on both sides once registration seals; Fabric registry attributes have no flags
+FluidRenderHandlerRegistry	covered	hook:register_fluid_models	collect a FluidModel with still, flowing and overlay sprites; a simple tint can go in the fluid's data file
+HudRenderCallback	covered	hook:gui_layer_draw, hook:render_gui_post	draw in gui_layer_draw for a layer you registered, or in render_gui_post after the whole HUD
+SimpleSynchronousResourceReloadListener	covered	hook:add_client_reload_listeners, hook:add_server_reload_listeners	one listener with prepare then apply; read the merged assets or data in prepare
+ConventionalItemTags	covered	host:registry_entry_in_tag	convention tags are plain c:<path> tag ids such as c:ingots; ship them as data tags and test with the host call
+ColorProviderRegistry	covered	hook:register_block_tint_sources, hook:register_item_tint_sources	register a tint source per block or item; hook:register_color_resolvers covers biome colour resolvers
+ExtendedScreenHandlerFactory	covered	hook:menu_extra_data	declare the menu type in data, then set the extra bytes in the hook; the client reads them with screen_extra_data
+ExtendedScreenHandlerType.ExtendedFactory	covered	data:menu, hook:menu_extra_data	declare the menu in data/<id>/horizon/menu/<name>.json; extra open data goes through menu_extra_data
+FluidRenderHandler	covered	hook:register_fluid_models	return still, flowing and overlay sprites in a FluidModel; the tint can come from the fluid data file
+FluidVariant	covered	FluidResource::of	FluidResource is the variant (id and components, no amount); FluidStack carries the amount in millibuckets, 81 droplets per mB
+ItemGroupEvents.ModifyEntries	covered	hook:build_creative_mode_tab_contents	check the tab id in the event and add stacks
+ItemGroupEvents.ModifyEntriesAll	covered	hook:build_creative_mode_tab_contents	the same hook is asked for every tab
+PacketByteBufs	n/a		payloads are PayloadCodec structs, not raw buffers; Registrar::add_raw_payload exists when raw bytes are really needed
+RegistryAttribute	n/a		mod registries from declare_mod_registry exist on both sides after sealing; there are no attributes to set
+RegistryEntryAddedCallback	covered	hook:registry_entry_sealed	told once per entry in registration order after the registry seals; filter on the registry name
+TooltipComponentCallback	covered	hook:tooltip_component, hook:tooltip_component_draw	return a client image component for the stack and draw it in tooltip_component_draw
+FabricBlockEntityTypeBuilder.Factory	covered	Registrar::declare_block_entity_type	declare the type with its blocks; the factory becomes a BlockEntityPart attached to it
+ScreenMouseEvents.AllowMouseClick	covered	hook:screen_mouse_button_pressed_pre	cancel the pre hook to block the click
+ScreenMouseEvents.AllowMouseRelease	covered	hook:screen_mouse_button_released_pre	cancel the pre hook to block the release
+DataGeneratorEntrypoint	n/a		mods ship their JSON directly, so no datagen entrypoint is needed
+BiomeModification	covered	Registrar::declare_biome_modifier	declare a modifier that names its biomes and what to add or remove; or ship data/<ns>/neoforge/biome_modifier JSON
+BiomeModificationContext.GenerationSettingsContext	covered	Registrar::declare_biome_modifier	add or remove features per generation step in the declared modifier
+BiomeModificationContext.SpawnSettingsContext	covered	Registrar::declare_biome_modifier	add or remove spawners and spawn costs in the declared modifier
+BiomeModifications	covered	Registrar::declare_biome_modifier	one declaration per change instead of a callback chain; the game applies it when the biome tables build
+BiomeSelectionContext	covered	Registrar::declare_biome_modifier	there is no predicate object; the modifier names biomes by id or tag
+EntityRendererRegistry	covered	hook:register_entity_renderers	register an EntityRenderer per entity type id; it replaces the type's own drawing
+FuelRegistryEvents.BuildCallback	covered	data:cooking_fuel item component, hook:modify_default_components	fuel is the item's cooking_fuel component; add it to your item data or patch vanilla items in modify_default_components
+FuelRegistryEvents.Context	covered	host:item_burn_time	reads an item's burn time in ticks from its cooking_fuel component
+ModificationPhase	covered	Registrar::declare_biome_modifier	a modifier does its additions, then removals, then ModifyBiome; the order replaces explicit phases
+ResourcePackActivationType	covered	hook:add_pack_finders	PackRegistration.always_active is always-enabled; normal is the default; default-enabled has no flag
+AttachmentRegistry.Builder	covered	AttachmentType::get_existing, AttachmentType::set	declare a static AttachmentType<T> with its codec and sync flag; read and write it on a holder
+ModelLoadingPlugin.Context	covered	hook:standalone_models, hook:register_block_state_models, hook:modify_baking_result	addModels maps to standalone_models, block state resolvers to register_block_state_models, model modifiers to modify_baking_result
+ScreenKeyboardEvents.AfterKeyPress	covered	hook:screen_key_pressed_post	listen to the post hook
+ScreenKeyboardEvents.AfterKeyRelease	covered	hook:screen_key_released_post	listen to the post hook
+ScreenKeyboardEvents.AllowKeyPress	covered	hook:screen_key_pressed_pre	cancel the pre hook to block the key
+ScreenKeyboardEvents.AllowKeyRelease	covered	hook:screen_key_released_pre	cancel the pre hook to block the release
+ScreenMouseEvents.AfterMouseClick	covered	hook:screen_mouse_button_pressed_post	listen to the post hook
+ScreenMouseEvents.AfterMouseRelease	covered	hook:screen_mouse_button_released_post	listen to the post hook
+ScreenMouseEvents.AfterMouseScroll	covered	hook:screen_mouse_scrolled_post	listen to the post hook
+ScreenMouseEvents.AllowMouseScroll	covered	hook:screen_mouse_scrolled_pre	cancel the pre hook to block the scroll
+SpecialGuiElementRegistry.Context	covered	hook:register_picture_in_picture_renderers	the hook registers the renderers for a mod's own GUI element states
+SpecialGuiElementRegistry.Factory	covered	hook:register_picture_in_picture_renderers	register a picture-in-picture renderer for the element state and draw it in render_picture_in_picture
+HudElement	covered	hook:gui_layer_draw	the element's draw is your layer's turn in gui_layer_draw, matched by the layer id
+VanillaHudElements	covered	hook:register_gui_layers, hook:gui_layer_pre	vanilla layer ids are the ones gui_layer_pre lists; use them in Below and Above placements
+WorldExtractionContext	covered	hook:extract_level_render_state	runs once a frame as the world is extracted; keep your own render data there
+ParticleRendererRegistry	covered	hook:register_particle_groups	register a particle group for a custom rendering style
+BiomeModificationContext.EffectsContext	covered	Registrar::declare_biome_modifier	ModifyBiome sets effect colours; hook:biome_colors retints on one client
+BiomeModificationContext.WeatherContext	covered	Registrar::declare_biome_modifier	ModifyBiome sets climate values such as temperature and downfall
+FabricSpriteProvider	covered	hook:register_particle_providers	sprite sets are listed in the particle's assets json; the game resolves them for the provider
+StorageView	covered	ResourceHandler::resource, ResourceHandler::amount, ResourceHandler::capacity	one handler index is one view; there is no view object or iterator
+TradeOfferHelper.WanderingTraderOffersBuilder	covered	data:trade_set	villager and wandering trader offers are the trade_set and villager_trade datapack registries
+ExtraModelKey	covered	hook:standalone_models	list the model ids in the hook and resolve the ModelRef in model_baking_completed
+FakePlayer	covered	host:fake_player	creates a connectionless player in a level; player_perform_action acts as it and player_remove_fake removes it
+ItemStorage	covered	LevelRef::capability	ask the ITEMS capability at a position and side; it returns a ResourceHandler for the block
+ResourceCondition	covered	hook:register_load_conditions	register a named condition in your namespace; data files use the neoforge:conditions key, not the Fabric one
+ResourceConditionType	covered	hook:register_load_conditions	the registered name is the type; the handler reads the condition's raw JSON
+ResourceConditions	covered	hook:register_load_conditions	built-in conditions such as mod_loaded are in the neoforge:conditions array; custom ones come from the hook
+ScreenMouseEvents.AfterMouseDrag	covered	hook:screen_mouse_dragged_post	listen to the post hook
+ScreenMouseEvents.AllowMouseDrag	covered	hook:screen_mouse_dragged_pre	cancel the pre hook to block the drag
+SimpleUnbakedExtraModel	covered	hook:standalone_models	list the model id; the model JSON ships in assets and is baked with the block models
+SingleSlotStorage	covered	ResourceHandler::insert, ResourceHandler::extract	a handler of size 1; items and fluids both use the same handler trait
+RenderStateDataKey	covered	hook:extract_entity_render_state	set your data on the event's data and read it in the same frame's draw
+DynamicRegistries.SyncOption	covered	Registrar::declare_datapack_registry	declare the datapack registry in register; no sync option is needed from the mod
+FabricBlockView	gap	hook:block_model_data	nearest is per-position model data (block_model_data, block_state_model_data); the extra render-attached view calls have no equivalent
+MutableQuadView	gap	hook:add_section_geometry	no quad emitter API; extra terrain quads go through section geometry and mod models carry their own quads
+QuadAtlas	gap		no quad atlas enum; sprites are named by id in model JSON and draw calls
+QuadEmitter	gap	hook:add_section_geometry	no quad emitter API; extra terrain quads go through section geometry
+QuadView	gap	hook:add_section_geometry	no readable quad view; modify_baking_result shows baked block geometry to edit
+ShadeMode	n/a		shading is the model JSON's shade flag and the engine's lighting; there is no per-quad mode to choose
+TriState	n/a		use Option of bool; nothing to port
+FabricBrewingRecipeRegistryBuilder.BuildCallback	gap	hook:potion_brew_pre	no brewing recipe registration; potion_brew_pre and potion_brew_post change a brew as it happens
+Screens	gap	hook:screen_init_post	no call to read or add a vanilla screen's widgets; screen_init_post only tells you a screen opened or resized
+ArgumentTypeRegistry	covered	Registrar::register_command_argument	register a CommandArgumentType under your id; usages then use it as a kind
+ItemVariant	covered	ItemResource::of	ItemResource is the variant (item and components, no amount); to_stack gives a stack with a count
+LivingEntityFeatureRendererRegistrationCallback.RegistrationHelper	covered	hook:register_entity_layers	register your layer for the entity types it applies to
+SpecialBlockRendererRegistry	covered	hook:register_special_model_renderer	register a special model renderer for a block or item model type
+BlockEntityRendererRegistry	covered	hook:block_entity_submit	draw the block entity in the submit hook of its BlockEntityPart
+FluidVariantAttributeHandler	covered	data:fluid	fluid properties (temperature, viscosity, light, sounds) are keys in the fluid's data file
+FluidVariantAttributes	covered	data:fluid	set temperature, viscosity and sounds in the fluid data file; mods read them through the fluid states host
+FluidVariantRenderHandler	covered	hook:register_fluid_models	sprites and tint are per fluid, not per component variant
+FluidVariantRendering	covered	hook:register_fluid_models	rendering is per fluid; per-variant colouring has no equivalent
+FuelRegistryEvents.ExclusionsCallback	covered	hook:modify_default_components	remove the cooking_fuel component from the item to make it no fuel
+LootTableSource	covered	hook:loot_table_load	the hook gives the table id and its JSON; there is no source object
+BlockApiLookup.BlockApiProvider	covered	Registrar::block_capability	answer a block capability for blocks in register
+BlockApiLookup.BlockEntityApiProvider	covered	Registrar::block_entity_capability	answer a capability for a block entity type in register
+InventoryStorage	covered	Registrar::block_container	declare slots as a ModContainer on the block; it is exposed as an ITEMS handler
+ResourceAmount	n/a		use ItemStack or FluidStack, which already pair a resource with an amount
+SimpleFluidRenderHandler	covered	hook:register_fluid_models	give the still, flowing and overlay sprites in a FluidModel
+SnapshotParticipant	gap	host:transaction	no public participant trait; keep state where the game journals it or in the test host's whole state
+StoragePreconditions	n/a		resource validity is checked by the handler's is_valid and the game; no extra checks to call
+SynchronizedRecipes	covered	hook:recipes_received	the client is told when the synchronized recipes arrive and can read them
+TradeOfferHelper	covered	data:villager_trade	offers are data: villager_trade and trade_set datapack files
+AttachmentSyncPredicate	covered	AttachmentType::sync_data	an attachment either syncs to the clients that see its holder or not; per-player predicates have no equivalent
+FabricLanguageProvider.TranslationBuilder	n/a		datagen; ship the lang JSON in assets
+ConventionalBlockTags	covered	host:block_in_tag	convention tags are plain c:<path> ids such as c:ores; ship them as data tags and test with the host call
+ClientLoginNetworking.LoginQueryRequestHandler	covered	Registrar::register_configuration_task	the login query handshake becomes a configuration task and its payload exchange
+LoginPacketSender	covered	IPayloadContext::reply	answer through the payload context of the configuration phase
+ServerLoginNetworking.LoginQueryResponseHandler	covered	Registrar::register_configuration_task	handle the client's answer in the configuration payload handler and call finish_configuration_task
+ServerLoginNetworking.LoginSynchronizer	covered	Registrar::register_configuration_task	a configuration task holds the client until it is finished, which is what the synchronizer waits for
+ClientPlayNetworking	covered	ToServer::send, Registrar::payload_handlers	send with the ToServer token; register receivers with play_to_client_typed
+FabricDataOutput	n/a		datagen output; mods ship JSON directly
+SpriteFinder	gap	host:texture_sprites	texture_sprites resolves named textures to sprites; there is no finder for a quad's sprite
+ServerConfigurationNetworking	covered	Registrar::register_configuration_task, Registrar::payload_handlers	send in a configuration task and receive with configuration_to_server_typed
+BlockApiLookup	covered	Registrar::block_capability, LevelRef::capability	register providers with block_capability and look up with LevelRef::capability
+FabricCreativeInventoryScreen	covered	host:creative_page, host:creative_select_tab	read or change the creative screen's page and tab through the client host
+FabricReadView	gap		no Fabric value reader; read NBT compounds and attachment codecs directly
+ScreenMouseEvents.BeforeMouseClick	covered	hook:screen_mouse_button_pressed_pre	the pre hook runs before the screen sees the click
+ColorResolverRegistry	covered	hook:register_color_resolvers	register a ColorResolver per id for biome-based block tints
+CustomUnbakedBlockStateModel	covered	hook:register_model_loaders	register a model loader under your id; model JSON of that type is then loaded by it
+WorldTerrainRenderContext	gap	hook:add_section_geometry	no terrain render context; extra terrain quads go through section geometry
+AttachmentType	covered	AttachmentType::get_existing, AttachmentType::set	a static typed value on a level, entity, chunk or block entity with a codec; sync_data sends it
+BlockStateResolver.Context	covered	hook:register_block_state_models	register the block state to model mapping in the hook
+CompostingChanceRegistry	covered	data:compostable item component	compost chance is the item's compostable component; host:item_compost_chance reads it
+DataResourceLoader	covered	hook:add_server_reload_listeners	register a data reload listener that reads the merged data in prepare
+DefaultCustomIngredients	covered	hook:ingredient, hook:ingredient_test	ingredient kinds are matched by these hooks; built-in kinds like any, all and difference come from data
+DrawItemStackOverlayCallback	covered	hook:item_decorations, hook:item_bar	draw extra overlay or a bar on the item in its slot
+EnchantingContext	covered	hook:supports_enchantment	answer whether an item accepts an enchantment; the context kind is part of the event
+FabricServerConfigurationNetworkHandler	covered	Registrar::register_configuration_task	the handler's task start becomes a configuration task; finish_configuration_task ends it
+FabricTrackedDataRegistry	gap		no tracked data serializer registry; use an AttachmentType with sync for per-entity data
+FlammableBlockRegistry	covered	data:neoforge:flammable data map	ship data/neoforge/data_maps/block/flammable.json; hook:fire_odds answers per block in code
+FlattenableBlockRegistry	covered	hook:block_tool_modification	shovel flattening is a tool transform; answer it in the hook or the block's tool_modified_state part
+GameRuleEvents.ValueUpdate	covered	hook:game_rule_changed	told when a game rule value changes
+HudStatusBarHeightRegistry	gap	hook:health_hud	health_hud lays out the health rows; there is no shared status bar height registry
+ModelModifier.AfterBakeBlock.Context	covered	hook:modify_baking_result	edit the baked block geometry before it is published
+ModelModifier.AfterBakeItem.Context	covered	hook:modify_baked_item_model	inspect and add quads to a baked item model
+ModelModifier.BeforeBakeBlock.Context	gap	hook:register_block_state_models	no pre-bake edit; replace the block state model in register_block_state_models
+ModelModifier.BeforeBakeItem.Context	gap	hook:register_item_models	no pre-bake edit; register a replacement item model instead
+ModelModifier.OnLoad.Context	gap	hook:register_model_loaders	no hook on unbaked model load; a model loader of your own type is the nearest
+ModelModifier.OnLoadBlock.Context	gap	hook:register_block_state_models	no hook on unbaked block model load; replace through register_block_state_models
+OxidizableBlocksRegistry	covered	data:neoforge:oxidizables and neoforge:waxables data maps	ship the block data maps; oxidize and wax pairs are loaded with no code
+PointOfInterestHelper	covered	hook:extend_poi_types	add your block states to an existing POI type; a new type comes with a villager profession
+PreparableModelLoadingPlugin.DataLoader	covered	hook:add_client_reload_listeners	read your data in the listener's prepare, then use it from model hooks
+ResourceReloaderKeys.Client	n/a		ordering keys for reloaders; listeners are registered per hook and carry no id
+ResourceReloaderKeys.Server	n/a		ordering keys for reloaders; listeners are registered per hook and carry no id
+StrippableBlockRegistry	covered	hook:block_tool_modification	an axe strip is a tool transform; answer it in the hook or the block's tool_modified_state part
+TillableBlockRegistry	covered	hook:block_tool_modification	a hoe till is a tool transform; answer it in the hook or the block's tool_modified_state part
+FabricDataGenerator.Pack	n/a		datagen; mods ship JSON directly
+BlockVertexConsumerProvider	n/a		Sodium renderer internals; Horizon draws terrain with its own mesher
+FabricBlockModelPart	gap	hook:add_section_geometry	no Fabric quad access on model parts; mod models are drawn with the model drawing API
+FabricBlockModelRenderer	n/a		Sodium renderer internals; Horizon has its own block mesher
+FluidRendering.DefaultRenderer	n/a		Sodium renderer internals; custom fluid looks come from register_fluid_models
+ItemRenderTypeGetter	n/a		Sodium renderer internals; item drawing is Horizon's own
+Mesh	gap	hook:add_section_geometry	no mesh builder; extra terrain quads go through section geometry
+MeshView	gap	hook:add_section_geometry	no mesh builder; extra terrain quads go through section geometry
+MutableMesh	gap	hook:add_section_geometry	no mesh builder; extra terrain quads go through section geometry
+QuadTransform	gap	hook:modify_baking_result	no per-quad transform; edit baked block geometry in modify_baking_result
+RenderLayerHelper	n/a		the chunk layer comes from the texture's transparency; nothing to choose
+Renderer	n/a		Fabric's renderer plug-in point (Indigo or Sodium); Horizon has one built-in renderer
+FabricCodecDataProvider	n/a		datagen; mods ship JSON directly
+FabricDataGenerator.Pack.RegistryDependentFactory	n/a		datagen; mods ship JSON directly
+ResourceReloaderKeys	n/a		ordering keys for reloaders; listeners are registered per hook and carry no id
+FabricDataGenerator.Pack.Factory	n/a		datagen; mods ship JSON directly
+SlottedStorage	covered	ResourceHandler::size, ResourceHandler::resource	index based: size, then resource and amount by slot index
+Storage	covered	ResourceHandler::insert, ResourceHandler::extract	ResourceHandler<ItemResource or FluidResource>; moves answer u32 amounts and take a &Transaction
+Transaction	covered	host:transaction	host.transaction runs a closure; Ok commits into the outer one and Err aborts
+TransactionContext	covered	host:transaction	handlers are lent a &Transaction; nested host.transaction calls nest
+FabricEntityTypeBuilder	covered	Registrar::declare_general_entity	or declare it in data/<id>/horizon/entity_type/<name>.json copying a vanilla type
+GameRuleBuilder.BooleanRuleBuilder	covered	Registrar::game_rule_bool	declare the bool rule in register; game_rule_category sets its category

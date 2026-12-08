@@ -223,6 +223,7 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
     let mut by_id: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut failed = Vec::new();
     let mut depends = BTreeMap::new();
+    let mut versions: BTreeMap<String, usize> = BTreeMap::new();
     for jar in jars {
         match convert::mod_id(&jar) {
             Ok(id) if by_id.contains_key(&id) => {
@@ -230,6 +231,7 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
             }
             Ok(id) => {
                 let info = horizon_port_pack::jar::read(&jar)?;
+                *versions.entry(info.minecraft.clone()).or_default() += 1;
                 depends.insert(
                     id.clone(),
                     info.depends.iter().map(|d| d.replace('-', "_")).collect(),
@@ -248,6 +250,9 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
     let layers = classify::layers(&depends);
     let mut opts = opts.clone();
     opts.depended_on = depends.values().flatten().cloned().collect();
+    if opts.pack_minecraft.is_none() {
+        opts.pack_minecraft = versions.into_iter().filter(|(v, _)| !v.is_empty()).max_by_key(|(_, n)| *n).map(|(v, _)| v);
+    }
     let opts = &opts;
     let mut order: Vec<&String> = by_id.keys().collect();
     order.sort_by_key(|id| (layers.get(*id).copied().unwrap_or(0), (*id).clone()));

@@ -613,7 +613,9 @@ pub fn behaviour(a: &Analysis, mc: &str) -> (Vec<String>, Vec<String>, BTreeMap<
         let simple = m.class.rsplit('/').next().unwrap_or(&m.class);
         let targets = m.targets.join(", ");
         let mut inj = vec![];
-        let loader = !m.targets.is_empty() && m.targets.iter().all(|t| t.replace('.', "/").starts_with("net/neoforged/"));
+        let loader = !m.targets.is_empty() && m.targets.iter().all(|t| ["net/neoforged/", "net/fabricmc/"].iter().any(|p| t.replace('.', "/").starts_with(p)));
+        // Neither the game nor the loader: a compatibility patch on another mod (Sodium, a library).
+        let other_mod = !loader && !m.targets.is_empty() && m.targets.iter().all(|t| !["net/minecraft/", "com/mojang/"].iter().any(|p| t.replace('.', "/").starts_with(p)));
         for (i, (kind, method, at)) in m.injections.iter().enumerate() {
             let route = m
                 .targets
@@ -624,7 +626,11 @@ pub fn behaviour(a: &Analysis, mc: &str) -> (Vec<String>, Vec<String>, BTreeMap<
             let text = if m.empty.get(i).copied().unwrap_or(false) {
                 "empty handler: the Mixin does nothing, so there is nothing to port (check whether a Mixin plugin condition gates it)".to_owned()
             } else if loader && route == MixinRoute::Unmapped {
-                "loader internal, not a vanilla member: Horizon has no such class, so port what the NeoForge feature does (or leave it)".to_owned()
+                "loader internal, not a vanilla member: Horizon has no such class, so port what the loader feature does (or leave it)".to_owned()
+            } else if other_mod && route == MixinRoute::Unmapped {
+                let owner = m.targets[0].replace('.', "/");
+                let owner = owner.rsplit_once('/').map_or(owner.as_str(), |(pkg, _)| pkg).to_owned();
+                format!("compatibility patch on another mod (`{owner}`): port it only with that mod, against its Horizon port")
             } else {
                 route_text(&route, &mut stubs, &format!("Mixin `{simple}` ({targets}.{method} {at})"))
             };
@@ -824,6 +830,14 @@ mod mixin_names_tests {
         let (_, mixins, _) = behaviour(&a, "1.21.1");
         assert!(mixins.iter().any(|m| m.contains("CapMixin") && m.contains("loader internal, not a vanilla member") && !m.contains("no mapped hook")), "{mixins:?}");
         assert!(mixins.iter().any(|m| m.contains("NopMixin") && m.contains("empty handler")), "{mixins:?}");
+        a.mixins.insert(crate::analyze::Mixin {
+            class: "p/SodiumMixin".into(),
+            targets: vec!["net/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline/BlockRenderer".into()],
+            injections: vec![("Inject".into(), "renderModel".into(), "HEAD".into())],
+            empty: vec![false],
+        });
+        let (_, mixins, _) = behaviour(&a, "1.21.1");
+        assert!(mixins.iter().any(|m| m.contains("SodiumMixin") && m.contains("compatibility patch on another mod (`net/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline`)")), "{mixins:?}");
     }
 }
 

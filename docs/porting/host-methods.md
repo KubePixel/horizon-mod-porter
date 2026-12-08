@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `f702ca68b6ee14de0ef669b0cdb7449781d78e6c` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -181,6 +181,9 @@ Generated from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python too
 | `selected_item_name_ticks` | client | Ticks the selected item's name still shows above the hotbar (`Gui.toolHighlightTimer`): |
 | `creative_selected_tab` | client | The creative screen's selected tab (`CreativeModeInventoryScreen.selectedTab`) as the tab's id (`minecraft:inventory` for the survival inventory tab, `minecraft:search`, a mod tab's registered id). |
 | `creative_select_tab` | client | Selects creative tab `tab` of the open creative screen (`CreativeModeInventoryScreen.selectTab`), as a click on it does: |
+| `creative_page` | client | The page of tabs the open creative screen shows, from 0 (Fabric's `FabricCreativeModeInventoryScreen.getCurrentPage`). |
+| `creative_page_count` | client | How many pages of tabs the open creative screen has (`getPageCount`): |
+| `creative_set_page` | client | Shows page `page` of the open creative screen (`switchToPage`), as its page buttons do: |
 | `creative_destroy_slot_hovered` | client | Whether the pointer is over the creative screen's destroy item slot (`CreativeModeInventoryScreen.destroyItemSlot`, the bin at the survival inventory tab's lower right). |
 | `frustum_contains_box` | client | Whether the world-space box `min`..`max` (block coordinates, `min` below `max` on each axis) touches the camera's view frustum of the last drawn frame (`Frustum.isVisible(AABB)` on `LevelRenderer.cullingFrustum`, or `cap |
 | `set_screen_post_effect` | client | Has the world drawn through the post chain `effect` (`post_effect/<path>.json` of a resource pack, as the server's `ClientboundPostEffects` and a spectated creeper name theirs; `GameRenderer.postEffect` with `effectActiv |
@@ -307,6 +310,7 @@ Generated from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python too
 | `game_time_delta_ticks` |  | The frame's gameplay-time advance in ticks (`DeltaTracker.getGameTimeDeltaTicks`), not the partial tick or the wall-clock GUI easing delta. |
 | `hotbar_origin` |  | The stock HUD hotbar panel's top-left in absolute GUI pixels. |
 | `gui_draw_item_decorations_with` |  | Draw only the normal bar, cooldown shade and count for a non-empty stack at `at` (its icon's top-left in GUI pixels). |
+| `pipeline_vertices` |  | Draw `vertices` with the mod pipeline `pipeline`, atomically, as a GUI element of its own (vanilla's `GuiGraphics` with a `RenderPipeline`): |
 | `push` |  | `PoseStack.pushPose`: |
 | `pop` |  | `PoseStack.popPose`; the block's own pose is never popped. |
 | `translate` |  | Moves what is drawn next by `by`, in blocks. |
@@ -314,7 +318,7 @@ Generated from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python too
 | `scale` |  | Scales what is drawn next by `by` about the pose's origin. |
 | `keep` |  | Keeps what this call drew, with neither `block_entity_submit` nor `block_entity_render_bounding_box` called until its state, block entity, light or resource packs change. |
 | `partial` |  | The frame's partial tick, 0 to 1 (`BlockEntityRenderState`). |
-| `render_data` |  | `getRenderData` on the entity being drawn: |
+| `render_data` |  | `getRenderData` on the entity or mod block entity being drawn: |
 | `level_render_data` |  | `getRenderData` on the level's render state: |
 | `game_time` |  | The level's game time, or the scene's tick for a ticking scene block entity. |
 | `animation_time` |  | The frame on this client's animation clock, in ticks with the partial tick: |
@@ -324,6 +328,7 @@ Generated from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python too
 | `quad` |  | Draws a quad with `corners` in blocks under `draw`'s pose, in a model face's order (top left, bottom left, bottom right, top right as seen from its front), textured with the `uv` rectangle (u0, v0, u1, v1 in texels of 16 |
 | `cube` |  | Draws a box from `from` to `to` (texels of 16 per block, as a block model's element) under `draw`'s pose, with the faces given, by `Direction` (down, up, north, south, west, east), baked as a model element's are (`FaceBa |
 | `block` |  | Draws block `block`'s model (`mymod:cog`, any block with a model) in the state with `properties` (`[("axis", "x")]`, the rest default) under `draw`'s pose, as vanilla's `submitBlockModel` draws a block in an entity's pla |
+| `breaking_block` |  | Draws block `block`'s model as [`Self::block`] does, then the block-breaking crack over it at `stage` (0 to 9, `block/destroy_stage_<stage>`), as vanilla's `SubmitNodeCollector.submitBreakingBlockModel` (Fabric's) does: |
 | `item` |  | Draws `stack` under `draw`'s pose as an item is drawn in the world (`ItemModelResolver.updateForTopItem` and `ItemStackRenderState.submit`), centred on the pose's origin, in its model's `display` transform: |
 | `spin` |  | What is drawn next turns by itself: |
 | `still` |  | What is drawn next stands still again, after `spin`. |
@@ -358,6 +363,7 @@ Generated from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python too
 | `flame_particle` | client | A small local vanilla particle; caller should rate-limit emission. |
 | `play_local_sound` | client | Plays `sound` for this player only (`SoundPlay`'s event: |
 | `play_local_pcm` | client | Plays the mod's own samples for this player only, as `play_local_sound` plays a sound event: |
+| `play_local_stream` | client | Plays audio the mod makes or decodes as it goes, for this player only (Fabric's `FabricSoundInstance.getAudioStream`): |
 | `sound_source_pause` | client | Pauses every sound of `source` (`paused` true) or carries them on (false), as the pause menu pauses the world's sounds (`SoundEngine.pauseAllExcept`) but for one source and until it is carried on: |
 | `sound_source_stop` | client | Stops every sound of `source` playing, a paused one too, as a stop-sound packet naming only the source does (`SoundEngine.stop(null, source)`, `/stopsound @s <source>`); a sound still waiting out a delay isn't playing ye |
 | `particle_count` | client | The particles alive in the client's level (`ParticleEngine.countParticles`): |
@@ -511,6 +517,7 @@ Generated from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python too
 | `item_burn_time` | both | Item `item`'s cooking-fuel burn time in ticks (`FuelValues.burnDuration` of its `cooking_fuel` component, the data pack's context int provider resolved), None where it is no fuel. |
 | `item_compost_chance` | both | Item `item`'s chance to raise a composter's level (its `compostable` component's layers provider resolved), None where it is not compostable. |
 | `enchantments_compatible` | both | Whether enchantments `a` and `b` may share an item (`Enchantment.areCompatible`), by the world's enchantment definitions. |
+| `item_can_be_enchanted_with` | both | Fabric's `FabricItemStack.canBeEnchantedWith`: |
 | `entity_type_in_tag` | both | `EntityType.is(TagKey)`: |
 | `flower_pot_potted_block` | both | `FlowerPotBlock.POTTED_BY_CONTENT`: |
 | `spawn_egg_for` | both | `SpawnEggItem.byId`: the spawn egg item of entity type `entity`: |
@@ -1053,6 +1060,7 @@ Generated from Horizon `9dcab659101c635a0903c3fd41513aeb44a6e2d4` by `python too
 | Method | Side | What |
 |---|---|---|
 | `resource` | both | The winning bytes of resource `id` in `pack_type`'s stack, as `ResourceManager.getResource` answers it: |
+| `resource_pack` | both | The pack the winning [`resource`](Self::resource) of `identifier` comes from, as Fabric's `Resource.getFabricPackSource` answers it: |
 
 ## scoreboard
 
