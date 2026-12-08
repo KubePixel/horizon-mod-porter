@@ -311,13 +311,15 @@ pub fn mixin_route(target: &str, method: &str, at: &str) -> MixinRoute {
 
 /// `mixin_route` for a mod of Minecraft `mc` (its metadata's version or range): the target is first
 /// translated to the canonical 1.21.1 names through `docs/porting/mixin-names/` (no file for `mc`, or a
-/// name the table does not know: the name stays as it is).
+/// name the table does not know: the name stays as it is). Rows for members newer than 1.21.1 are keyed
+/// by their newer name, so a translation with no row falls back to the jar's own name when that has one.
 pub fn mixin_route_in(mc: &str, target: &str, method: &str, at: &str) -> MixinRoute {
     // Injection targets come as `name(descriptor)`, e.g. `pickBlock()V`; the tables key on the name.
     let method = method.split('(').next().unwrap_or(method);
+    let row = |t: &str, m: &str| target_rows().contains_key(&format!("{}#{m}", t.rsplit('/').next().unwrap_or(t)));
     let (target, method) = match crate::mixin_names::translate(mc, target, method) {
-        Some((c, m, _)) => (c, m),
-        None => (target.to_owned(), method.to_owned()),
+        Some((c, m, _)) if row(&c, &m) || !row(target, method) => (c, m),
+        _ => (target.to_owned(), method.to_owned()),
     };
     let (target, method) = (target.as_str(), method.as_str());
     let class = target.rsplit('/').next().unwrap_or(target);
@@ -810,6 +812,14 @@ mod mixin_names_tests {
         assert_ne!(mixin_route_in("1.21.3", tl, "tryBuildTag", ""), MixinRoute::Unmapped);
         // the member is missing in 1.20.1's mappings: reported
         assert!(crate::mixin_names::missing_in("1.20.1").iter().any(|m| m.1 == "byType"));
+    }
+
+    #[test]
+    fn a_row_keyed_by_a_newer_name_is_found() {
+        // 1.21.11 maps AvatarRenderer back to 1.21.1's PlayerRenderer, which has no `<init>` row; the
+        // table's row is keyed by the newer name.
+        let r = mixin_route_in("1.21.11", "net/minecraft/client/renderer/entity/player/AvatarRenderer", "<init>", "");
+        assert!(matches!(&r, MixinRoute::Hooks(h) if h.contains(&"register_entity_layers")), "{r:?}");
     }
 
     #[test]

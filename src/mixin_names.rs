@@ -409,7 +409,9 @@ mod tests {
         let rows: Vec<Vec<&str>> = text.lines().skip(1).map(|l| l.split('\t').collect()).collect();
         assert!(rows.len() > 200, "{} rows", rows.len());
         for f in &rows {
-            assert!(f[0] == f[3] && matches(f[4], f[1]) && f[5] == "same", "{f:?}");
+            // a row keyed by a newer version's name (absent in 1.21.1) is listed as missing
+            let newer = f[5] == "missing" && f[6].contains("absent in the canonical mappings");
+            assert!(newer || (f[0] == f[3] && matches(f[4], f[1]) && f[5] == "same"), "{f:?}");
         }
         // every row of the table is there
         for (c, m) in table_targets(include_str!("../docs/porting/mixin-targets.tsv")) {
