@@ -42,6 +42,9 @@ pub struct Options {
     /// The Minecraft version most mods of a zip or pack declare: a mod whose declared range admits it
     /// is read (remapped, decompiled) for it instead of its range's lower bound.
     pub pack_minecraft: Option<String>,
+    /// The loader most mods of a zip or pack run on: a multi-loader jar (Fabric and NeoForge metadata
+    /// in one) is read as that loader's mod, with only that loader's Mixins.
+    pub pack_loader: Option<String>,
 }
 
 /// Whether a declared Minecraft range (`>=1.21.9 <1.22`, `~1.21`, `1.21.x`, `[1.21.11,1.22)`, `*`) admits `v`.
@@ -256,6 +259,19 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     {
         info.minecraft = v.clone();
     }
+    let jar_has = |l: &str| {
+        let names = archive::open(jar_in).ok().and_then(|z| archive::names(&z).ok()).unwrap_or_default();
+        analyze::loader_metadata(l).iter().any(|m| names.iter().any(|n| n == m))
+    };
+    let multi_loader = ["fabric", "neoforge", "forge"].into_iter().filter(|l| jar_has(l)).count() > 1;
+    let mut loader_chosen = false;
+    if let Some(l) = &opts.pack_loader
+        && *l != info.loader
+        && jar_has(l)
+    {
+        info.loader = l.clone();
+        loader_chosen = true;
+    }
     let id = mod_id(jar_in)?;
     let mut notes: Vec<String> = Vec::new();
     // Old jars name Minecraft by SRG / intermediary names: remap to Mojang names first, so the
@@ -285,11 +301,17 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     }
     let dir = opts.out.join(&id);
     let work = Scratch::new("work")?;
-    let check = check::check(jar, &work.0)?;
+    let mut check = check::check(jar, &work.0)?;
+    if loader_chosen {
+        check.loader = info.loader.clone();
+    }
     let meta = meta::read(jar);
     let catalog = hooks::catalog();
     let refs = scan::scan(jar, &catalog)?;
-    let analysis = analyze::read(jar)?;
+    let mut analysis = analyze::read(jar)?;
+    if multi_loader && let Some(keep) = analyze::loader_mixin_classes(jar_in, &info.loader) {
+        analysis.mixins.retain(|m| keep.contains(&m.class));
+    }
     let jar_names = archive::names(&archive::open(jar)?)?;
     if let Some((short, all)) = decompile::obfuscated(&jar_names) {
         notes.push(format!("The jar looks obfuscated (ProGuard-style short class names: {short} of {all} classes): names in decompiled code are meaningless (a, b, method_1...); it is decompiled anyway."));

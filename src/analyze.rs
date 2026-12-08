@@ -80,6 +80,52 @@ fn snake(s: &str) -> String {
     out
 }
 
+/// The metadata file each loader reads (a multi-loader jar carries several).
+pub fn loader_metadata(loader: &str) -> &'static [&'static str] {
+    match loader {
+        "fabric" | "quilt" => &["fabric.mod.json", "quilt.mod.json"],
+        "neoforge" => &["META-INF/neoforge.mods.toml"],
+        "forge" => &["META-INF/mods.toml"],
+        _ => &[],
+    }
+}
+
+/// The Mixin classes (`a/b/FooMixin`) the configs of `loader`'s metadata list, or None when that
+/// metadata names no config the jar has. A multi-loader jar holds every loader's Mixins; only these
+/// are applied by the loader the pack runs.
+pub fn loader_mixin_classes(jar: &Path, loader: &str) -> Option<BTreeSet<String>> {
+    let mut zip = archive::open(jar).ok()?;
+    let mut budget = Budget::archive();
+    let mut text = |name: &str| archive::read(&mut zip, name, &mut budget, 1 << 20).ok().and_then(|b| String::from_utf8(b).ok());
+    let mut configs = Vec::new();
+    for meta in loader_metadata(loader) {
+        let Some(t) = text(meta) else { continue };
+        if meta.ends_with(".json") {
+            let v: serde_json::Value = serde_json::from_str(&horizon_port_pack::jar::escape_string_controls(&t)).ok()?;
+            for m in v["mixins"].as_array().into_iter().flatten() {
+                configs.extend(m.as_str().or_else(|| m["config"].as_str()).map(str::to_owned));
+            }
+        } else if let Ok(doc) = toml::from_str::<toml::Table>(&t) {
+            for m in doc.get("mixins").and_then(|m| m.as_array()).into_iter().flatten() {
+                configs.extend(m.get("config").and_then(|c| c.as_str()).map(str::to_owned));
+            }
+        }
+    }
+    let mut classes = BTreeSet::new();
+    let mut found = false;
+    for config in configs {
+        let Some(v) = text(&config).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { continue };
+        found = true;
+        let package = v["package"].as_str().unwrap_or("").replace('.', "/");
+        for key in ["mixins", "client", "server"] {
+            for c in v[key].as_array().into_iter().flatten().filter_map(|c| c.as_str()) {
+                classes.insert(format!("{package}/{}", c.replace('.', "/")).trim_start_matches('/').to_owned());
+            }
+        }
+    }
+    found.then_some(classes)
+}
+
 pub fn read(jar: &Path) -> Result<Analysis, String> {
     let mut zip = archive::open(jar)?;
     let mut budget = Budget::archive();
@@ -272,6 +318,28 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_loader_keeps_the_mixins_its_own_configs_list() {
+        use std::io::Write;
+        let t = crate::convert::Scratch::new("multi-loader").unwrap();
+        let jar = t.0.join("m.jar");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&jar).unwrap());
+        let mut put = |name: &str, text: &str| {
+            z.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(text.as_bytes()).unwrap();
+        };
+        put("fabric.mod.json", "{\"id\":\"m\",\"description\":\"two\nlines\",\"mixins\":[\"m.fabric.mixins.json\",{\"config\":\"m.client.mixins.json\"}]}");
+        put("META-INF/neoforge.mods.toml", "[[mixins]]\nconfig = \"m.neoforge.mixins.json\"\n");
+        put("m.fabric.mixins.json", r#"{"package":"a.fabric.mixin","mixins":["GoalMixin"],"server":["sub.ServerMixin"]}"#);
+        put("m.client.mixins.json", r#"{"package":"a.fabric.mixin","client":["HudMixin"]}"#);
+        put("m.neoforge.mixins.json", r#"{"package":"a.neoforge.mixin","mixins":["GoalMixin"]}"#);
+        z.finish().unwrap();
+        let fabric: Vec<_> = loader_mixin_classes(&jar, "fabric").unwrap().into_iter().collect();
+        assert_eq!(fabric, ["a/fabric/mixin/GoalMixin", "a/fabric/mixin/HudMixin", "a/fabric/mixin/sub/ServerMixin"]);
+        assert_eq!(loader_mixin_classes(&jar, "neoforge").unwrap().into_iter().collect::<Vec<_>>(), ["a/neoforge/mixin/GoalMixin"]);
+        assert_eq!(loader_mixin_classes(&jar, "forge"), None);
+    }
 
     #[test]
     fn constant_ints() {

@@ -35,6 +35,9 @@ OPTIONS:
     --no-remap           do not remap Forge/NeoForge 1.17-1.20.4 (SRG) and Fabric/Quilt (intermediary) jars to
                          Mojang names; by default the jar is remapped first into <out>/.remapped/<mod id>.jar
                          (mappings and remapper jars are downloaded, hash-checked and cached; needs Java)
+    --loader <fabric|neoforge|forge>
+                         read a multi-loader jar (several loaders' metadata in one) as that loader's mod, with only
+                         its Mixins (a zip or pack uses the loader most of its mods run on)
     --library            generate the library crate shape (a `standalone` default feature gates the entry point) and the
                          library verdict, whatever the input; a zip or pack finds its libraries by itself (a mod with no
                          blocks or items that another mod of the input depends on)
@@ -213,6 +216,7 @@ fn run() -> Result<(), String> {
             "--allow-licence" | "--allow-license" => opts.allow_licence = true,
             "--no-parchment" => opts.no_parchment = true,
             "--no-remap" => opts.no_remap = true,
+            "--loader" => opts.pack_loader = Some(value("--loader")?.to_string_lossy().into_owned()),
             "--library" => opts.library = true,
             "--dep" => opts.dep_sources.push(value("--dep")?),
             f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
