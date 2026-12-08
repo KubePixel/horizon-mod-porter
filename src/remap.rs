@@ -148,6 +148,79 @@ fn scan_jar(jar: &Path) -> Result<Scan, String> {
     Ok(out)
 }
 
+/// A class file with each constant-pool string passed through `f` (entries are length-prefixed and
+/// nothing points into the pool by byte offset, so a string may change length). `None`: not a class file.
+fn map_utf8(bytes: &[u8], f: impl Fn(&str) -> String) -> Option<Vec<u8>> {
+    if bytes.get(..4)? != [0xCA, 0xFE, 0xBA, 0xBE] {
+        return None;
+    }
+    let u2 = |at: usize| Some(u16::from_be_bytes([*bytes.get(at)?, *bytes.get(at + 1)?]) as usize);
+    let count = u2(8)?;
+    let mut out = bytes.get(..10)?.to_vec();
+    let (mut at, mut i) = (10, 1);
+    while i < count {
+        let tag = *bytes.get(at)?;
+        let len = match tag {
+            1 => {
+                let n = u2(at + 1)?;
+                // Modified UTF-8 that is not plain UTF-8 (an encoded NUL) stays as it is.
+                if let Ok(s) = std::str::from_utf8(bytes.get(at + 3..at + 3 + n)?) {
+                    let new = f(s);
+                    if new != s && new.len() <= 0xFFFF {
+                        out.push(1);
+                        out.extend((new.len() as u16).to_be_bytes());
+                        out.extend(new.as_bytes());
+                        (at, i) = (at + 3 + n, i + 1);
+                        continue;
+                    }
+                }
+                3 + n
+            }
+            3 | 4 | 9 | 10 | 11 | 12 | 17 | 18 => 5,
+            5 | 6 => 9,
+            7 | 8 | 16 | 19 | 20 => 3,
+            15 => 4,
+            _ => return None,
+        };
+        out.extend(bytes.get(at..at + len)?);
+        at += len;
+        i += if matches!(tag, 5 | 6) { 2 } else { 1 };
+    }
+    out.extend(bytes.get(at..)?);
+    Some(out)
+}
+
+/// Renames the intermediary ids tiny-remapper leaves in strings (Mixin targets on inherited members:
+/// the stubs cannot place their owner) in every class of `jar`.
+fn rename_leftover_ids(jar: &Path, names: &std::collections::HashMap<String, String>) -> Result<(), String> {
+    use std::io::{Read, Write};
+    let err = |e: &dyn std::fmt::Display| format!("{}: {e}", jar.display());
+    let tmp = jar.with_extension("ids.jar");
+    {
+        let mut zin = zip::ZipArchive::new(fs::File::open(jar).map_err(|e| err(&e))?).map_err(|e| err(&e))?;
+        let mut zout = zip::ZipWriter::new(fs::File::create(&tmp).map_err(|e| err(&e))?);
+        for i in 0..zin.len() {
+            let mut e = zin.by_index(i).map_err(|e| err(&e))?;
+            let name = e.name().map_err(|x| err(&x))?.into_owned();
+            if e.is_dir() {
+                zout.add_directory(name, zip::write::SimpleFileOptions::default()).map_err(|e| err(&e))?;
+                continue;
+            }
+            let mut buf = vec![];
+            e.read_to_end(&mut buf).map_err(|e| err(&e))?;
+            if name.ends_with(".class")
+                && let Some(b) = map_utf8(&buf, |s| mappings::rename_ids(s, names))
+            {
+                buf = b;
+            }
+            zout.start_file(name, zip::write::SimpleFileOptions::default()).map_err(|e| err(&e))?;
+            zout.write_all(&buf).map_err(|e| err(&e))?;
+        }
+        zout.finish().map_err(|e| err(&e))?;
+    }
+    fs::rename(&tmp, jar).map_err(|e| err(&e))
+}
+
 /// A class file with no code: `name extends Object` with the given native methods and fields.
 fn stub_class(name: &str, members: &[(String, Option<String>)]) -> Vec<u8> {
     let mut cp: Vec<u8> = Vec::new();
@@ -177,7 +250,9 @@ fn stub_class(name: &str, members: &[(String, Option<String>)]) -> Vec<u8> {
     for (m, desc) in members {
         let mu = utf(m, &mut cp, &mut n);
         match desc {
-            Some(d) => methods.push((mu, utf(d, &mut cp, &mut n))),
+            Some(d) if d.starts_with('(') => methods.push((mu, utf(d, &mut cp, &mut n))),
+            // The real field type: the Mixin extension matches an accessor to its field by it.
+            Some(d) => fields.push((mu, utf(d, &mut cp, &mut n))),
             None => fields.push((mu, obj_desc)),
         }
     }
@@ -216,7 +291,8 @@ fn stubs_of(text: &str, tiny: bool) -> Stubs {
                 (true, ["m", desc, name, _]) | (false, [name, desc, _]) if desc.starts_with('(') => {
                     v.push((name.to_string(), Some(desc.to_string())))
                 }
-                (true, ["f", _, name, _]) | (false, [name, _]) => v.push((name.to_string(), None)),
+                (true, ["f", desc, name, _]) => v.push((name.to_string(), Some(desc.to_string()))),
+                (false, [name, _]) => v.push((name.to_string(), None)),
                 _ => {}
             }
         } else if let Some(n) = l.split(if tiny { '\t' } else { ' ' }).nth(usize::from(tiny)) {
@@ -303,6 +379,7 @@ pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remappe
                 TINY_SHA256,
             )?;
             java(&["-jar".as_ref(), tr.as_os_str(), a, b, map.as_os_str(), "intermediary".as_ref(), "named".as_ref(), stubs.as_os_str(), "--ignoreConflicts".as_ref(), "--mixin".as_ref()])?;
+            rename_leftover_ids(out_jar, &mappings::id_names(&text))?;
             format!("intermediary to Mojang names with tiny-remapper {TINY_VERSION} (LGPL-3.0), Fabric intermediary {mc}, Mojang official mappings for {mc}")
         }
     };
@@ -320,6 +397,26 @@ pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remappe
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leftover_intermediary_ids_are_renamed_in_the_constant_pool() {
+        let tiny = "tiny	2	0	intermediary	named
+c	net/minecraft/class_1	net/minecraft/client/Screen
+	m	(DDI)Z	method_25402	mouseClicked
+	f	I	field_2776	leftPos
+";
+        let names = mappings::id_names(tiny);
+        assert_eq!(
+            mappings::rename_ids("method_25402(Lnet/minecraft/class_1;DDI)Z field_2776 xmethod_25402 method_9", &names),
+            "mouseClicked(Lnet/minecraft/client/Screen;DDI)Z leftPos xmethod_25402 method_9"
+        );
+        let class = stub_class("p/Mixin", &[("method_25402".into(), Some("(DDI)Z".into())), ("field_2776".into(), Some("I".into()))]);
+        let renamed = map_utf8(&class, |s| mappings::rename_ids(s, &names)).unwrap();
+        let parsed = crate::classfile::parse(&renamed).expect("still a class file");
+        assert_eq!(parsed.name, "p/Mixin");
+        let text = String::from_utf8_lossy(&renamed);
+        assert!(text.contains("mouseClicked") && text.contains("leftPos") && !text.contains("method_25402"), "{text}");
+    }
 
     #[test]
     fn which_jars_need_remapping() {

@@ -296,6 +296,68 @@ fn global(ids: &BTreeMap<(String, String, bool), String>) -> HashMap<(String, bo
     seen.into_iter().filter_map(|(k, v)| v.map(|v| (k, v))).collect()
 }
 
+/// Intermediary ids (`net/minecraft/class_N`, `method_N`, `field_N`) to Mojang names, from a composed
+/// tiny mapping (`intermediary_to_mojang`); a member id with two names is left out.
+pub fn id_names(tiny: &str) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    let mut members: HashMap<String, Option<String>> = HashMap::new();
+    for l in tiny.lines().skip(1) {
+        let p: Vec<&str> = l.trim_start_matches('\t').split('\t').collect();
+        match p.as_slice() {
+            ["c", inter, named] if !l.starts_with('\t') => {
+                out.insert(inter.to_string(), named.to_string());
+            }
+            ["m" | "f", _, inter, named] => {
+                let e = members.entry(inter.to_string()).or_insert_with(|| Some(named.to_string()));
+                if e.as_deref() != Some(*named) {
+                    *e = None;
+                }
+            }
+            _ => {}
+        }
+    }
+    out.extend(members.into_iter().filter_map(|(k, v)| v.map(|v| (k, v))));
+    out
+}
+
+/// `s` with each whole intermediary id that `names` knows replaced by its Mojang name.
+pub fn rename_ids(s: &str, names: &HashMap<String, String>) -> String {
+    let b = s.as_bytes();
+    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let (mut out, mut last, mut i) = (String::new(), 0, 0);
+    while i < b.len() {
+        // A class follows `L` in a descriptor, so only member ids need a word boundary before them.
+        let boundary = i == 0 || !(word(b[i - 1]) || b[i - 1] == b'$');
+        {
+            if let Some(p) = ["net/minecraft/class_", "method_", "field_"].iter().find(|p| b[i..].starts_with(p.as_bytes()) && (boundary || p.starts_with("net/"))) {
+                let mut j = i + p.len();
+                let digits = j;
+                while j < b.len() && b[j].is_ascii_digit() {
+                    j += 1;
+                }
+                // Nested classes: `class_1$class_2`.
+                while p.starts_with("net/") && b[j..].starts_with(b"$class_") && b.get(j + 7).is_some_and(u8::is_ascii_digit) {
+                    j += 7;
+                    while j < b.len() && b[j].is_ascii_digit() {
+                        j += 1;
+                    }
+                }
+                if j > digits && (j == b.len() || !word(b[j])) {
+                    if let Some(n) = names.get(&s[i..j]) {
+                        out.push_str(&s[last..i]);
+                        out.push_str(n);
+                        (last, i) = (j, j);
+                        continue;
+                    }
+                }
+            }
+        }
+        i += 1;
+    }
+    out.push_str(&s[last..]);
+    out
+}
+
 /// TSRG (v1) for AutoRenamingTool: SRG-named jar (Mojang class names) -> Mojang names. `jar` is
 /// every member the mod's classes declare or reference.
 pub fn srg_to_mojang(o: &Official, srg: &[SrgClass], jar: &[Member]) -> String {
