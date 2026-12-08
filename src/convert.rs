@@ -47,6 +47,28 @@ pub struct Options {
     pub pack_loader: Option<String>,
 }
 
+/// Packages (dotted) of a multi-loader jar that belong to the loaders other than `loader`: a package
+/// segment named after one (`neoforge`, `forge`, `fabric`, `quilt`) or ending in `_<name>`
+/// (`mymod_common_forge`). Only the shortest such prefixes.
+pub fn other_loader_packages(names: &[String], loader: &str) -> Vec<String> {
+    let others: &[&str] = match loader {
+        "fabric" | "quilt" => &["forge", "neoforge"],
+        "neoforge" => &["fabric", "quilt", "forge"],
+        "forge" => &["fabric", "quilt", "neoforge"],
+        _ => &[],
+    };
+    let mut out = std::collections::BTreeSet::new();
+    for n in names.iter().filter(|n| n.ends_with(".class") && !n.starts_with("META-INF/")) {
+        let segs: Vec<&str> = n.split('/').collect();
+        let pkg = &segs[..segs.len() - 1];
+        if let Some(i) = pkg.iter().position(|s| others.iter().any(|o| s == o || s.ends_with(&format!("_{o}")))) {
+            out.insert(pkg[..=i].join("."));
+        }
+    }
+    let all: Vec<String> = out.into_iter().collect();
+    all.iter().filter(|p| !all.iter().any(|q| q != *p && p.starts_with(&format!("{q}.")))).cloned().collect()
+}
+
 /// Whether a declared Minecraft range (`>=1.21.9 <1.22`, `~1.21`, `1.21.x`, `[1.21.11,1.22)`, `*`) admits `v`.
 pub fn admits(declared: &str, v: &str) -> bool {
     let key = |s: &str| s.split('.').map(|p| p.trim_matches(|c: char| !c.is_ascii_digit()).parse::<u32>().unwrap_or(0)).collect::<Vec<_>>();
@@ -317,6 +339,15 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         notes.push(format!("The jar looks obfuscated (ProGuard-style short class names: {short} of {all} classes): names in decompiled code are meaningless (a, b, method_1...); it is decompiled anyway."));
     }
     prepare(&dir, opts.force)?;
+    let other_loaders = if multi_loader { other_loader_packages(&jar_names, &info.loader) } else { Vec::new() };
+    if !other_loaders.is_empty() {
+        let text = format!("# Packages of the jar's other loaders (generated: a multi-loader jar read as {}); not translated.
+{}
+", info.loader, other_loaders.join("
+"));
+        write(&dir.join("translate-skip.txt"), &text)?;
+        notes.push(format!("A multi-loader jar read as a {} mod: its other loaders' packages are left out of the translation (`translate-skip.txt`): {}.", info.loader, other_loaders.join(", ")));
+    }
     let gi = opts.out.join(".gitignore");
     write(&gi, &generate::out_gitignore(&fs::read_to_string(&gi).unwrap_or_default()))?;
 
@@ -627,7 +658,24 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
 
 #[cfg(test)]
 mod admits_tests {
-    use super::admits;
+    use super::{admits, other_loader_packages};
+
+    #[test]
+    fn other_loaders_packages_are_found() {
+        let names: Vec<String> = [
+            "a/m/ModFabric.class",
+            "a/m_common_fabric/mixin/G.class",
+            "a/m_common_forge/mixin/G.class",
+            "a/m_common_neoforge/util/R.class",
+            "a/lib/neoforge/services/H.class",
+            "a/lib/neoforge/services/deep/I.class",
+            "a/lib/fabric/services/H.class",
+        ]
+        .map(String::from)
+        .into();
+        assert_eq!(other_loader_packages(&names, "fabric"), ["a.lib.neoforge", "a.m_common_forge", "a.m_common_neoforge"]);
+        assert_eq!(other_loader_packages(&names, "neoforge"), ["a.lib.fabric", "a.m_common_fabric", "a.m_common_forge"]);
+    }
 
     #[test]
     fn declared_ranges_admit_the_pack_version() {
