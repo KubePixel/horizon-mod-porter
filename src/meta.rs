@@ -79,7 +79,7 @@ pub fn mods_toml(text: &str) -> Meta {
 }
 
 pub fn fabric(text: &str) -> Meta {
-    let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&horizon_port_pack::jar::escape_string_controls(text)) else {
         return Meta::default();
     };
     let s = |v: &serde_json::Value| v.as_str().and_then(filled);
