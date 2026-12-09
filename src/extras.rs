@@ -411,6 +411,17 @@ fn resolve_hooks(horizon: &str) -> Vec<&'static str> {
     horizon.split(',').map(str::trim).filter_map(|h| hooks::get(h).map(|k| k.name)).collect()
 }
 
+/// The hooks a candidate's places declare (`crates/horizon-mod-vocab/src/hooks/<hook>.rs:N`).
+fn candidate_hooks(places: &str) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = places
+        .split(';')
+        .filter_map(|p| p.trim().strip_prefix("crates/horizon-mod-vocab/src/hooks/")?.split(".rs:").next())
+        .filter_map(|h| hooks::get(h).map(|k| k.name))
+        .collect();
+    out.dedup();
+    out
+}
+
 /// The Hopper map's hooks. Its names are 26.x, so a 1.21.1 name is also tried through the alias table.
 fn hopper_hooks(class: &str, method: &str) -> Vec<&'static str> {
     let key = (class, method);
@@ -522,7 +533,13 @@ fn route_text(route: &MixinRoute, stubs: &mut BTreeMap<String, Vec<String>>, fro
         MixinRoute::NotNeeded(n) => format!("not needed in Horizon: {n}"),
         MixinRoute::Gap(n) => format!("Horizon gap: {n}"),
         MixinRoute::Candidate(places) => {
-            format!("candidate, confirm with REA (`tools/rea_vanilla.py`): Horizon code that ports it: {places}")
+            // A candidate place that is a hook declaration names the hook: stub it, so the port starts from it.
+            let hooks = candidate_hooks(places);
+            for h in &hooks {
+                stubs.entry(h.to_string()).or_default().push(from.to_owned());
+            }
+            let named = if hooks.is_empty() { String::new() } else { format!(" (hooks {})", hooks.iter().map(|h| format!("`{h}`")).collect::<Vec<_>>().join(", ")) };
+            format!("candidate{named}, confirm with REA (`tools/rea_vanilla.py`): Horizon code that ports it: {places}")
         }
         MixinRoute::Shared(route) => format!("shared by another port, unverified, confirm with REA (`tools/rea_vanilla.py`): {route}"),
         MixinRoute::Unmapped => "no mapped hook: needs a native mixin or a lookup".to_owned(),
@@ -745,6 +762,15 @@ mod mixin_table_tests {
         );
         assert_eq!(rows.get("A#doIt").map(String::as_str), Some("hook server_tick: per tick (shared in issue 7)"));
         assert_eq!(rows.len(), 1);
+    }
+
+    #[test]
+    fn a_candidate_hook_declaration_is_stubbed() {
+        let mut stubs = BTreeMap::new();
+        let route = MixinRoute::Candidate("crates/horizon-client/src/entities.rs:1017 fn can_merge; crates/horizon-mod-vocab/src/hooks/experience_orb_can_merge.rs:52 item".into());
+        let text = route_text(&route, &mut stubs, "MixinOrb.canMerge");
+        assert!(text.starts_with("candidate (hooks `experience_orb_can_merge`)"), "{text}");
+        assert_eq!(stubs.get("experience_orb_can_merge").map(Vec::len), Some(1));
     }
 
     #[test]
