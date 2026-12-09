@@ -253,6 +253,8 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
             let checks = verify::run(&p, &s, &a.verify)?;
             let md = verify::report(&p, &checks, started.elapsed());
             let f = p.dir.join("VERIFY.md");
+            // The previous run's evidence (often the vanilla baseline a port is compared with) stays readable.
+            let _ = fs::rename(&f, p.dir.join("VERIFY.prev.md"));
             fs::write(&f, &md).map_err(|e| format!("{}: {e}", f.display()))?;
             for c in &checks {
                 println!("{:8} {:<48} {:>7.1}s", format!("{:?}", c.status).to_uppercase(), c.name, c.secs);

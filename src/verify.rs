@@ -275,7 +275,7 @@ fn user_scenarios(p: &Project, s: &Settings, ns: &[String], o: &Options) -> Vec<
                     }
                     let answers: Vec<String> = run.results.iter().map(|r| format!("{} -> {}", r.cmd, r.lines.join(" | "))).collect();
                     if bad.is_empty() { (true, format!("{} commands; answers:
-{}", run.results.len(), some(&answers, 15))) } else { (false, some(&bad, 25)) }
+{}", run.results.len(), some(&answers, 200))) } else { (false, some(&bad, 25)) }
                 }
             }
         } else {
