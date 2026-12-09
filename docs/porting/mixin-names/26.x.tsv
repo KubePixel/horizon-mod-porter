@@ -1057,7 +1057,15 @@ net/minecraft/world/entity/Entity	wasTouchingWater		net/minecraft/world/entity/E
 net/minecraft/world/entity/Entity	xRot		net/minecraft/world/entity/Entity	xRot	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	yRot		net/minecraft/world/entity/Entity	yRot	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ExperienceOrb	*		net/minecraft/world/entity/ExperienceOrb	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ExperienceOrb	addAdditionalSaveData		net/minecraft/world/entity/ExperienceOrb	addAdditionalSaveData	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ExperienceOrb	age		net/minecraft/world/entity/ExperienceOrb	age	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ExperienceOrb	canMerge		net/minecraft/world/entity/ExperienceOrb	canMerge	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ExperienceOrb	count		net/minecraft/world/entity/ExperienceOrb	count	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ExperienceOrb	merge		net/minecraft/world/entity/ExperienceOrb	merge	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ExperienceOrb	playerTouch		net/minecraft/world/entity/ExperienceOrb	playerTouch	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ExperienceOrb	readAdditionalSaveData		net/minecraft/world/entity/ExperienceOrb	readAdditionalSaveData	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ExperienceOrb	repairPlayerItems		net/minecraft/world/entity/ExperienceOrb	repairPlayerItems	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ExperienceOrb	tryMergeToExisting		net/minecraft/world/entity/ExperienceOrb	tryMergeToExisting	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LightningBolt	*		net/minecraft/world/entity/LightningBolt	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LightningBolt	getStrikePosition		net/minecraft/world/entity/LightningBolt	getStrikePosition	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LightningBolt	powerLightningRod		net/minecraft/world/entity/LightningBolt	powerLightningRod	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1113,6 +1121,8 @@ net/minecraft/world/entity/ai/goal/GoalSelector	*		net/minecraft/world/entity/ai
 net/minecraft/world/entity/ai/goal/GoalSelector	availableGoals		net/minecraft/world/entity/ai/goal/GoalSelector	availableGoals	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal	*		net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal	horse		net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal	horse	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ai/goal/TemptGoal	*		net/minecraft/world/entity/ai/goal/TemptGoal	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/ai/goal/TemptGoal	stop		net/minecraft/world/entity/ai/goal/TemptGoal	stop	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ai/goal/target/NearestAttackableTargetGoal	*		net/minecraft/world/entity/ai/goal/target/NearestAttackableTargetGoal	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ai/goal/target/NearestAttackableTargetGoal	targetType		net/minecraft/world/entity/ai/goal/target/NearestAttackableTargetGoal	targetType	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ai/sensing/SensorType	*		net/minecraft/world/entity/ai/sensing/SensorType	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1389,6 +1399,7 @@ net/minecraft/world/level/block/Blocks	<clinit>		net/minecraft/world/level/block
 net/minecraft/world/level/block/Blocks	never		net/minecraft/world/level/block/Blocks	never	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/BubbleColumnBlock	*		net/minecraft/world/level/block/BubbleColumnBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/BubbleColumnBlock	canSurvive		net/minecraft/world/level/block/BubbleColumnBlock	canSurvive	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/BubbleColumnBlock	updateColumn		net/minecraft/world/level/block/BubbleColumnBlock	updateColumn	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/ButtonBlock	*		net/minecraft/world/level/block/ButtonBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/ButtonBlock	<init>		net/minecraft/world/level/block/ButtonBlock	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/CampfireBlock	*		net/minecraft/world/level/block/CampfireBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1453,6 +1464,9 @@ net/minecraft/world/level/block/LeavesBlock	randomTick		net/minecraft/world/leve
 net/minecraft/world/level/block/LiquidBlock	*		net/minecraft/world/level/block/LiquidBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/LiquidBlock	<init>		net/minecraft/world/level/block/LiquidBlock	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/LiquidBlock	fluid		net/minecraft/world/level/block/LiquidBlock	fluid	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/MagmaBlock	*		net/minecraft/world/level/block/MagmaBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/MagmaBlock	destroy		net/minecraft/world/level/block/MagmaBlock	destroy	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/MagmaBlock	updateShape		net/minecraft/world/level/block/MagmaBlock	updateShape	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/MangroveRootsBlock	*		net/minecraft/world/level/block/MangroveRootsBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/MangroveRootsBlock	<init>		net/minecraft/world/level/block/MangroveRootsBlock	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/PowderSnowBlock	*		net/minecraft/world/level/block/PowderSnowBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1470,6 +1484,9 @@ net/minecraft/world/level/block/SkullBlock	*		net/minecraft/world/level/block/Sk
 net/minecraft/world/level/block/SkullBlock	<init>		net/minecraft/world/level/block/SkullBlock	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/SnowyDirtBlock	*		net/minecraft/world/level/block/SnowyDirtBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/SnowyDirtBlock	<init>		net/minecraft/world/level/block/SnowyDirtBlock	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/SoulSandBlock	*		net/minecraft/world/level/block/SoulSandBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/SoulSandBlock	destroy		net/minecraft/world/level/block/SoulSandBlock	destroy	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/block/SoulSandBlock	updateShape		net/minecraft/world/level/block/SoulSandBlock	updateShape	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/SpreadingSnowyDirtBlock	*		net/minecraft/world/level/block/SpreadingSnowyDirtBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/SpreadingSnowyDirtBlock	canBeGrass		net/minecraft/world/level/block/SpreadingSnowyDirtBlock	canBeGrass	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/block/StairBlock	*		net/minecraft/world/level/block/StairBlock	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1694,6 +1711,8 @@ net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	pl
 net/minecraft/world/level/material/FlowingFluid	*		net/minecraft/world/level/material/FlowingFluid	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/material/FlowingFluid	canPassThrough		net/minecraft/world/level/material/FlowingFluid	canPassThrough	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/material/FlowingFluid	getNewLiquid		net/minecraft/world/level/material/FlowingFluid	getNewLiquid	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/material/WaterFluid	*		net/minecraft/world/level/material/WaterFluid	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/material/WaterFluid	tick		net/minecraft/world/level/material/WaterFluid	tick	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*		net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState		net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	*		net/minecraft/world/level/saveddata/maps/MapItemSavedData	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

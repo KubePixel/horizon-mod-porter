@@ -1136,7 +1136,16 @@ net/minecraft/world/entity/Entity	wasTouchingWater	Z	net/minecraft/world/entity/
 net/minecraft/world/entity/Entity	xRot	F	net/minecraft/world/entity/Entity	xRot	same	
 net/minecraft/world/entity/Entity	yRot	F	net/minecraft/world/entity/Entity	yRot	same	
 net/minecraft/world/entity/ExperienceOrb	*		net/minecraft/world/entity/ExperienceOrb	*	same	
+net/minecraft/world/entity/ExperienceOrb	addAdditionalSaveData	(Lnet/minecraft/world/level/storage/ValueOutput;)V	net/minecraft/world/entity/ExperienceOrb	addAdditionalSaveData	same	
+net/minecraft/world/entity/ExperienceOrb	age	I	net/minecraft/world/entity/ExperienceOrb	age	same	
+net/minecraft/world/entity/ExperienceOrb	canMerge	(Lnet/minecraft/world/entity/ExperienceOrb;)Z	net/minecraft/world/entity/ExperienceOrb	canMerge	same	
+net/minecraft/world/entity/ExperienceOrb	canMerge	(Lnet/minecraft/world/entity/ExperienceOrb;II)Z	net/minecraft/world/entity/ExperienceOrb	canMerge	same	
 net/minecraft/world/entity/ExperienceOrb	count	I	net/minecraft/world/entity/ExperienceOrb	count	same	
+net/minecraft/world/entity/ExperienceOrb	merge	(Lnet/minecraft/world/entity/ExperienceOrb;)V	net/minecraft/world/entity/ExperienceOrb	merge	same	
+net/minecraft/world/entity/ExperienceOrb	playerTouch	(Lnet/minecraft/world/entity/player/Player;)V	net/minecraft/world/entity/ExperienceOrb	playerTouch	same	
+net/minecraft/world/entity/ExperienceOrb	readAdditionalSaveData	(Lnet/minecraft/world/level/storage/ValueInput;)V	net/minecraft/world/entity/ExperienceOrb	readAdditionalSaveData	same	
+net/minecraft/world/entity/ExperienceOrb	repairPlayerItems	(Lnet/minecraft/server/level/ServerPlayer;I)I	net/minecraft/world/entity/ExperienceOrb	repairPlayerItems	same	
+net/minecraft/world/entity/ExperienceOrb	tryMergeToExisting	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;I)Z	net/minecraft/world/entity/ExperienceOrb	tryMergeToExisting	same	
 net/minecraft/world/entity/LightningBolt	*		net/minecraft/world/entity/LightningBolt	*	same	
 net/minecraft/world/entity/LightningBolt	getStrikePosition	()Lnet/minecraft/core/BlockPos;	net/minecraft/world/entity/LightningBolt	getStrikePosition	same	
 net/minecraft/world/entity/LightningBolt	powerLightningRod	()V	net/minecraft/world/entity/LightningBolt	powerLightningRod	same	
@@ -1195,6 +1204,8 @@ net/minecraft/world/entity/ai/goal/GoalSelector	*		net/minecraft/world/entity/ai
 net/minecraft/world/entity/ai/goal/GoalSelector	availableGoals	Ljava/util/Set;	net/minecraft/world/entity/ai/goal/GoalSelector	availableGoals	same	
 net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal	*		net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal	*	same	
 net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal	horse	Lnet/minecraft/world/entity/animal/equine/AbstractHorse;	net/minecraft/world/entity/ai/goal/RunAroundLikeCrazyGoal	horse	same	
+net/minecraft/world/entity/ai/goal/TemptGoal	*		net/minecraft/world/entity/ai/goal/TemptGoal	*	same	
+net/minecraft/world/entity/ai/goal/TemptGoal	stop	()V	net/minecraft/world/entity/ai/goal/TemptGoal	stop	same	
 net/minecraft/world/entity/ai/goal/target/NearestAttackableTargetGoal	*		net/minecraft/world/entity/ai/goal/target/NearestAttackableTargetGoal	*	same	
 net/minecraft/world/entity/ai/goal/target/NearestAttackableTargetGoal	targetType	Ljava/lang/Class;	net/minecraft/world/entity/ai/goal/target/NearestAttackableTargetGoal	targetType	same	
 net/minecraft/world/entity/ai/sensing/SensorType	*		net/minecraft/world/entity/ai/sensing/SensorType	*	same	
@@ -1485,6 +1496,8 @@ net/minecraft/world/level/block/Blocks	never	(Lnet/minecraft/world/level/block/s
 net/minecraft/world/level/block/Blocks	never	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/EntityType;)Ljava/lang/Boolean;	net/minecraft/world/level/block/Blocks	never	same	
 net/minecraft/world/level/block/BubbleColumnBlock	*		net/minecraft/world/level/block/BubbleColumnBlock	*	same	
 net/minecraft/world/level/block/BubbleColumnBlock	canSurvive	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/BubbleColumnBlock	canSurvive	same	
+net/minecraft/world/level/block/BubbleColumnBlock	updateColumn	(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V	net/minecraft/world/level/block/BubbleColumnBlock	updateColumn	same	
+net/minecraft/world/level/block/BubbleColumnBlock	updateColumn	(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V	net/minecraft/world/level/block/BubbleColumnBlock	updateColumn	same	
 net/minecraft/world/level/block/ButtonBlock	*		net/minecraft/world/level/block/ButtonBlock	*	same	
 net/minecraft/world/level/block/ButtonBlock	<init>	(Lnet/minecraft/world/level/block/state/properties/BlockSetType;ILnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/ButtonBlock	<init>	same	
 net/minecraft/world/level/block/CampfireBlock	*		net/minecraft/world/level/block/CampfireBlock	*	same	
@@ -1550,6 +1563,9 @@ net/minecraft/world/level/block/LeavesBlock	randomTick	(Lnet/minecraft/world/lev
 net/minecraft/world/level/block/LiquidBlock	*		net/minecraft/world/level/block/LiquidBlock	*	same	
 net/minecraft/world/level/block/LiquidBlock	<init>	(Lnet/minecraft/world/level/material/FlowingFluid;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/LiquidBlock	<init>	same	
 net/minecraft/world/level/block/LiquidBlock	fluid	Lnet/minecraft/world/level/material/FlowingFluid;	net/minecraft/world/level/block/LiquidBlock	fluid	same	
+net/minecraft/world/level/block/MagmaBlock			net/minecraft/world/level/block/MagmaBlock	destroy	missing	member absent in the canonical mappings
+net/minecraft/world/level/block/MagmaBlock	*		net/minecraft/world/level/block/MagmaBlock	*	same	
+net/minecraft/world/level/block/MagmaBlock	updateShape	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;	net/minecraft/world/level/block/MagmaBlock	updateShape	same	
 net/minecraft/world/level/block/MangroveRootsBlock	*		net/minecraft/world/level/block/MangroveRootsBlock	*	same	
 net/minecraft/world/level/block/MangroveRootsBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/MangroveRootsBlock	<init>	same	
 net/minecraft/world/level/block/PowderSnowBlock	*		net/minecraft/world/level/block/PowderSnowBlock	*	same	
@@ -1567,6 +1583,9 @@ net/minecraft/world/level/block/SkullBlock	*		net/minecraft/world/level/block/Sk
 net/minecraft/world/level/block/SkullBlock	<init>	(Lnet/minecraft/world/level/block/SkullBlock$Type;Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/SkullBlock	<init>	same	
 net/minecraft/world/level/block/SnowyDirtBlock	*		net/minecraft/world/level/block/SnowyDirtBlock	*	same	
 net/minecraft/world/level/block/SnowyDirtBlock	<init>	(Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;)V	net/minecraft/world/level/block/SnowyDirtBlock	<init>	same	
+net/minecraft/world/level/block/SoulSandBlock			net/minecraft/world/level/block/SoulSandBlock	destroy	missing	member absent in the canonical mappings
+net/minecraft/world/level/block/SoulSandBlock	*		net/minecraft/world/level/block/SoulSandBlock	*	same	
+net/minecraft/world/level/block/SoulSandBlock	updateShape	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;	net/minecraft/world/level/block/SoulSandBlock	updateShape	same	
 net/minecraft/world/level/block/SpreadingSnowyDirtBlock	*		net/minecraft/world/level/block/SpreadingSnowyDirtBlock	*	same	
 net/minecraft/world/level/block/SpreadingSnowyDirtBlock	canBeGrass	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/SpreadingSnowyDirtBlock	canBeGrass	same	
 net/minecraft/world/level/block/StairBlock	*		net/minecraft/world/level/block/StairBlock	*	same	
@@ -1811,6 +1830,8 @@ net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	pl
 net/minecraft/world/level/material/FlowingFluid	*		net/minecraft/world/level/material/FlowingFluid	*	same	
 net/minecraft/world/level/material/FlowingFluid	canPassThrough	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)Z	net/minecraft/world/level/material/FlowingFluid	canPassThrough	same	
 net/minecraft/world/level/material/FlowingFluid	getNewLiquid	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;	net/minecraft/world/level/material/FlowingFluid	getNewLiquid	same	
+net/minecraft/world/level/material/WaterFluid			net/minecraft/world/level/material/WaterFluid	tick	missing	member absent in the canonical mappings
+net/minecraft/world/level/material/WaterFluid	*		net/minecraft/world/level/material/WaterFluid	*	same	
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*		net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*	same	
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/pathfinder/PathType;	net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData			net/minecraft/world/level/saveddata/maps/MapItemSavedData	load	missing	`load` absent in V's mappings
