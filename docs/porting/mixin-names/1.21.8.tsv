@@ -1495,6 +1495,9 @@ net/minecraft/world/level/block/ButtonBlock	<init>	(Lnet/minecraft/world/level/b
 net/minecraft/world/level/block/CampfireBlock	*		net/minecraft/world/level/block/CampfireBlock	*	same	
 net/minecraft/world/level/block/CampfireBlock	animateTick	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V	net/minecraft/world/level/block/CampfireBlock	animateTick	same	
 net/minecraft/world/level/block/CampfireBlock	isSmokeSource	(Lnet/minecraft/world/level/block/state/BlockState;)Z	net/minecraft/world/level/block/CampfireBlock	isSmokeSource	same	
+net/minecraft/world/level/block/CarvedPumpkinBlock	*		net/minecraft/world/level/block/CarvedPumpkinBlock	*	same	
+net/minecraft/world/level/block/CarvedPumpkinBlock	getOrCreateIronGolemBase	()Lnet/minecraft/world/level/block/state/pattern/BlockPattern;	net/minecraft/world/level/block/CarvedPumpkinBlock	getOrCreateIronGolemBase	same	
+net/minecraft/world/level/block/CarvedPumpkinBlock	getOrCreateIronGolemFull	()Lnet/minecraft/world/level/block/state/pattern/BlockPattern;	net/minecraft/world/level/block/CarvedPumpkinBlock	getOrCreateIronGolemFull	same	
 net/minecraft/world/level/block/ChiseledBookShelfBlock	*		net/minecraft/world/level/block/ChiseledBookShelfBlock	*	same	
 net/minecraft/world/level/block/ChiseledBookShelfBlock	getHitSlot	(Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/OptionalInt;	net/minecraft/world/level/block/ChiseledBookShelfBlock	getHitSlot	same	
 net/minecraft/world/level/block/ChiseledBookShelfBlock	getRelativeHitCoordinatesForBlockFace	(Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/core/Direction;)Ljava/util/Optional;	net/minecraft/world/level/block/ChiseledBookShelfBlock	getRelativeHitCoordinatesForBlockFace	same	
