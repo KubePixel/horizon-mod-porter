@@ -512,6 +512,11 @@ fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[
     let seg: Vec<&str> = pkg.split('.').collect();
     let has = |names: &[&str]| seg.iter().any(|s| names.contains(s));
     let imports = || f.all_imports.iter().chain(f.static_imports.iter().map(|(o, _)| o));
+    // A Mixin's body is an injection into vanilla code: the mixin-porter routes it from PORTING.md's Mixin table
+    // (hook, Part, host method), so a translated class would only be `todo!` scaffolding.
+    if imports().any(|i| i.starts_with("org.spongepowered.asm.mixin.")) {
+        return Some(MIXIN_REASON.into());
+    }
     if has(&["ponder"]) || imports().any(|i| i.contains("SceneBuilder") || i.contains("SceneBuildingUtil") || i.contains("PonderStoryBoard")) {
         return Some("tutorial (Ponder scenes)".into());
     }
@@ -533,6 +538,8 @@ fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[
     None
 }
 
+/// The skip reason of Mixin classes.
+const MIXIN_REASON: &str = "mixin: route with mixin-porter (PORTING.md lists each injection)";
 /// Imports that make a class client code (drawing, screens, keybinds).
 const CLIENT_ROOTS: &[&str] = &["net.minecraft.client.", "com.mojang.blaze3d.", "net.neoforged.neoforge.client.", "net.fabricmc.fabric.api.client."];
 /// The skip reason of client classes: they are listed for the client-specialist, not translated by default.

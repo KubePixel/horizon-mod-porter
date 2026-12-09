@@ -185,6 +185,22 @@ fn properties(setup: &script::Setup) -> String {
     lines.join("\n") + "\n"
 }
 
+/// A port no one listens on now (the OS picks it). shortcut: another process may take it before the server binds, rare enough for test runs.
+fn free_port() -> Result<String, String> {
+    let l = std::net::TcpListener::bind("0.0.0.0:0").map_err(|e| format!("no free port: {e}"))?;
+    Ok(l.local_addr().map_err(|e| e.to_string())?.port().to_string())
+}
+
+/// `text` (server.properties) with `server-port` and `query.port` set to `port`.
+fn with_port(text: &str, port: &str) -> String {
+    let mut lines: Vec<String> = text.lines().filter(|l| !l.starts_with("server-port=") && !l.starts_with("query.port=")).map(str::to_owned).collect();
+    lines.push(format!("server-port={port}"));
+    lines.push(format!("query.port={port}"));
+    lines.join("
+") + "
+"
+}
+
 /// Why a server did not come up: the reason, the lines that look like the cause, the last 40 log lines.
 pub fn boot_failure(reason: &str, log: &[String], log_file: &Path) -> String {
     // The loader's own "content not loaded: <file>: <why>" lines first (a bad content value), then flagged lines.
@@ -506,11 +522,18 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
     fs::create_dir_all(&home).map_err(|e| e.to_string())?;
     // The test folder accepts the EULA so the server can start; the user-facing package never does.
     fs::write(dir.join("eula.txt"), "eula=true\n").map_err(|e| e.to_string())?;
-    // Directives rewrite the properties; without them a hand-edited file is kept.
-    if !dir.join("server.properties").exists() || !setup.props.is_empty() {
-        fs::write(dir.join("server.properties"), properties(&setup)).map_err(|e| e.to_string())?;
-    }
-    let port = setup.props.iter().rev().find(|(k, _)| k == "server-port").map_or("25590", |(_, v)| v.as_str()).to_owned();
+    // Directives rewrite the properties; without them a hand-edited file is kept. Without an `@property server-port`
+    // each run takes a free port, so servers of parallel ports do not fight over one.
+    let port = match setup.props.iter().rev().find(|(k, _)| k == "server-port") {
+        Some((_, v)) => v.clone(),
+        None => free_port()?,
+    };
+    let file = dir.join("server.properties");
+    let text = match fs::read_to_string(&file) {
+        Ok(t) if setup.props.is_empty() => t,
+        _ => properties(&setup),
+    };
+    fs::write(&file, with_port(&text, &port)).map_err(|e| e.to_string())?;
     let crash_dir = dir.join("crash-reports");
     let before = fs::read_dir(&crash_dir).map(|d| d.count()).unwrap_or(0);
     let start = Instant::now();
@@ -784,6 +807,16 @@ mod tests {
         assert!(m.contains("exited") && m.contains("likely cause") && m.contains("unknown field `sounds`"));
         assert!(m.find("unknown field `sounds`") < m.find("consequence"), "{m}");
         assert!(m.contains("line 59") && !m.contains("noise first") && !m.contains("line 10\n"), "{m}");
+    }
+
+    #[test]
+    fn each_run_sets_its_port_once() {
+        let text = with_port(&properties(&script::Setup::default()), "31337");
+        assert_eq!(text.matches("server-port=").count(), 1);
+        assert!(text.contains("server-port=31337
+query.port=31337
+"));
+        assert_ne!(free_port().unwrap(), "0");
     }
 
     #[test]

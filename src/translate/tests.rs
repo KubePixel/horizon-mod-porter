@@ -163,14 +163,19 @@ fn skip_routes_leave_out_library_tutorial_datagen_and_compat_classes() {
     let gen_ = "package a.b.data;\nimport net.minecraft.data.DataGenerator;\npublic class Gen { }\n";
     let compat = "package a.b.compat.jei;\nimport mezz.jei.api.IModPlugin;\npublic class Plugin { }\n";
     let vanilla_compat = "package a.b.compat;\nimport net.minecraft.world.level.Level;\npublic class Vanilla { }\n";
-    let files = [("a/b/Own.java", own), ("a/b/ponder/Scenes.java", ponder), ("a/b/data/Gen.java", gen_), ("a/b/compat/jei/Plugin.java", compat), ("a/b/compat/Vanilla.java", vanilla_compat)];
+    let mixin = "package a.b.mixin;
+import org.spongepowered.asm.mixin.Mixin;
+@Mixin(Object.class)
+public class M { void f() { this.missing(); } }
+";
+    let files = [("a/b/Own.java", own), ("a/b/ponder/Scenes.java", ponder), ("a/b/data/Gen.java", gen_), ("a/b/compat/jei/Plugin.java", compat), ("a/b/compat/Vanilla.java", vanilla_compat), ("a/b/mixin/M.java", mixin)];
     let (_, md, dir) = translate(&files, None);
     assert!(dir.join("src/ported/a/b/own.rs").exists());
     assert!(dir.join("src/ported/a/b/compat/vanilla.rs").exists(), "a compat package without a foreign import is the mod's own");
-    for gone in ["a/b/ponder/scenes.rs", "a/b/data/gen.rs", "a/b/compat/jei/plugin.rs"] {
+    for gone in ["a/b/ponder/scenes.rs", "a/b/data/gen.rs", "a/b/compat/jei/plugin.rs", "a/b/mixin/m.rs"] {
         assert!(!dir.join("src/ported").join(gone).exists(), "{gone} should be skipped");
     }
-    assert!(md.contains("## Skipped classes (route `skip`)") && md.contains("tutorial (Ponder scenes)") && md.contains("datagen") && md.contains("compat module for another mod"), "{md}");
+    assert!(md.contains("## Skipped classes (route `skip`)") && md.contains("tutorial (Ponder scenes)") && md.contains("datagen") && md.contains("compat module for another mod") && md.contains("mixin: route with mixin-porter"), "{md}");
     // the translator can force them back in
     fs::remove_dir_all(dir.join("src/ported")).unwrap();
     run_with(&dir, &Opts { include_skipped: true, ..Default::default() }, &[]).unwrap();

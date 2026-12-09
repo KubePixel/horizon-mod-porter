@@ -188,6 +188,8 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
     // ---- client
     if o.no_client {
         checks.push(skipped("client smoke", "--no-client"));
+        // The crate's `.server` scenarios still run (user_scenarios leaves the `.client` ones out).
+        checks.extend(user_scenarios(p, s, &ns, o));
         return Ok(checks);
     }
     let t = Instant::now();

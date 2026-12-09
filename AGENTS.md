@@ -101,7 +101,7 @@ Read `pitfalls.md` "Converter output to check by hand" and "Scenarios" before po
    notes name (`src/lib.rs`, a `BlockPart`...), delete the class from `src/ported/` when it lives in the real modules, and enable the `ported` module by
    module (`cargo check --features ported`; the crate itself must build without it). Translated structs are plain data: fields and `new` are mechanical,
    superclass behaviour (`super`), `instanceof`, anonymous classes and NBT are the usual `todo!`s. Map every other Java call with `api-map.md`, follow `cookbook.md`, put pure rules in testable
-   code, un-comment only the `//~ ` stubs you port, add unit tests, then `horizon-mod-porter build out/<modid>`, `cargo test`, and the unit's
+   code, un-comment only the `//~ ` stubs you port, add unit tests, then `horizon-mod-porter build out/<modid>`, `cargo test` (with `CARGO_TARGET_DIR` set to the kit's shared target folder, or it compiles Horizon again), and the unit's
    scenarios with `horizon-mod-porter server|client out/<modid> <script>` until green. Independent units may run in parallel (separate git
    worktrees, separate `CARGO_TARGET_DIR`); dependent ones in order. A missing Horizon API goes to role `gap-reporter`: a `GAPS.md` entry with the
    exact hook or host method wanted and a workaround; never invented behaviour. `gap-implementer` then builds it in the user's Horizon fork when they have one.

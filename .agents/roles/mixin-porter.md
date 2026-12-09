@@ -29,7 +29,8 @@ Horizon, and you file a precise gap when there is no route. You write the routin
 4. Cancelling mixins (`ci.cancel()`, `cir.setReturnValue`) need a hook whose declared contract is `cancel` or `replace`; read the hook's declaration, not just its name.
 5. Describe behaviour in your words; never copy handler text; keep the numbers.
 6. **Read the vanilla target with REA before routing an unmapped mixin.** Translate the target to 26.3 names (`docs/porting/mixin-names/26.x.tsv`), then
-   `python3 <horizon-src>/tools/rea_vanilla.py method <class> <method>` (also `callers`, `class`) shows what the vanilla method does and who calls it,
+   `python3 <horizon-src>/tools/rea_vanilla.py method <fully.qualified.Class> <method> [--overload-index N]` (also `callers`, `class`; `classes <Short>` finds the full name;
+   about a minute per query; on Windows set `TMP`/`TEMP` to a folder you can write, `C:\WINDOWS\TEMP` is refused) shows what the vanilla method does and who calls it,
    from the shipped bytecode. Horizon's functions usually name the vanilla method they port in their doc comment (`` /// `DropperBlock.dispenseFrom`: ``):
    grep `<horizon-src>/crates` for the class and method name to find the counterpart. REA needs the 26.3 game files prepared (`python3 tools/lab.py
    prepare` in the fork), Node.js 22.19+ and Java 17+; without them, say the mixin was routed without REA.

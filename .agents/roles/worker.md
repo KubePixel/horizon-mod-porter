@@ -20,7 +20,7 @@ Your unit section of `out/<modid>/PLAN.md` (or the task the orchestrator gave yo
    edge cases, NBT round trips (including "the Java's format only"). Port the numbers, not an approximation.
 4. Write the hooks/Parts following `cookbook.md`; un-comment only the `//~ ` stubs you port. Add the data files the unit needs
    (block/item/menu declarations, lang keys the code uses, sounds).
-5. `horizon-mod-porter build out/<modid>` (or `cargo check`), then `cargo test` in the crate. Fix until both are green, no new warnings.
+5. `horizon-mod-porter build out/<modid>` (or `cargo check`), then `CARGO_TARGET_DIR=$HORIZON_PORTER_TARGET cargo test` in the crate (the kit's shared target folder; a plain `cargo test` compiles Horizon again in the crate's own `target/`, ~10 min). Fix until both are green, no new warnings.
 6. Run the unit's scenarios: `horizon-mod-porter server out/<modid> scenarios/<unit>.server` and, for drawing,
    `horizon-mod-porter client out/<modid> scenarios/<unit>.client`. Read the output; open the screenshots and look at them
    (a file existing proves nothing). On failure: diagnose, fix, rerun. After 6 loops on the same failure stop, write down what you

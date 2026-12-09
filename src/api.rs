@@ -257,6 +257,11 @@ pub fn fresh_generated(src: &Path, vocab: &[PathBuf]) -> Option<PathBuf> {
 /// `targets` are cargo target folders (the checkout's `target/`, the kit's shared `.target/`).
 pub fn fresh_generated_file(targets: &[PathBuf], vocab: &[PathBuf], name: &str) -> Option<PathBuf> {
     let newest_src = vocab.iter().filter_map(|f| mtime(f)).max()?;
+    generated_files(targets, name).into_iter().filter(|(t, _)| *t >= newest_src).max().map(|x| x.1)
+}
+
+/// Every compiled `name` under the vocabulary's build folders in `targets`, with its modification time.
+fn generated_files(targets: &[PathBuf], name: &str) -> Vec<(SystemTime, PathBuf)> {
     let mut files = vec![];
     for profile in targets.iter().flat_map(|t| fs::read_dir(t).into_iter().flatten().flatten()) {
         let build = profile.path().join("build");
@@ -269,7 +274,7 @@ pub fn fresh_generated_file(targets: &[PathBuf], vocab: &[PathBuf], name: &str) 
             files.extend(hashes.into_iter().map(|h| h.join("out").join(name)).filter(|f| f.is_file()));
         }
     }
-    files.into_iter().filter_map(|f| Some((mtime(&f)?, f))).filter(|(t, _)| *t >= newest_src).max().map(|x| x.1)
+    files.into_iter().filter_map(|f| Some((mtime(&f)?, f))).collect()
 }
 
 pub fn load(src: &Path) -> Result<Vec<Item>, String> {
@@ -288,10 +293,16 @@ pub fn load_in(src: &Path, extra: &[PathBuf]) -> Result<Vec<Item>, String> {
     let mut items = vec![];
     let targets: Vec<PathBuf> = std::iter::once(src.join("target")).chain(extra.iter().cloned()).collect();
     for name in ["mod_api_generated.rs", "mod_api_generated_host.rs"] {
-        if let Some(g) = fresh_generated_file(&targets, &files, name) {
-            let text = fs::read_to_string(&g).map_err(|e| format!("{}: {e}", g.display()))?;
-            items.extend(scan_source(&text, &format!("{} (compiled API)", g.file_name().unwrap().to_string_lossy()), true));
-        }
+        // An older build still gives the parameters of every hook it knows; say so instead of printing `fn x();`.
+        let (g, label) = match fresh_generated_file(&targets, &files, name) {
+            Some(g) => (g, "compiled API"),
+            None => match generated_files(&targets, name).into_iter().max() {
+                Some((_, g)) => (g, "compiled API, older than the vocabulary sources: hooks added since lack their parameters"),
+                None => continue,
+            },
+        };
+        let text = fs::read_to_string(&g).map_err(|e| format!("{}: {e}", g.display()))?;
+        items.extend(scan_source(&text, &format!("{} ({label}; {})", g.file_name().unwrap().to_string_lossy(), g.display()), true));
     }
     for f in &files {
         if let Ok(text) = fs::read_to_string(f) {
