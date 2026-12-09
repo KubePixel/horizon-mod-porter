@@ -208,9 +208,7 @@ fn with_port(text: &str, port: &str) -> String {
     let mut lines: Vec<String> = text.lines().filter(|l| !l.starts_with("server-port=") && !l.starts_with("query.port=")).map(str::to_owned).collect();
     lines.push(format!("server-port={port}"));
     lines.push(format!("query.port={port}"));
-    lines.join("
-") + "
-"
+    lines.join("\n") + "\n"
 }
 
 /// Why a server did not come up: the reason, the lines that look like the cause, the last 40 log lines.
@@ -832,9 +830,7 @@ mod tests {
     fn each_run_sets_its_port_once() {
         let text = with_port(&properties(&script::Setup::default()), "31337");
         assert_eq!(text.matches("server-port=").count(), 1);
-        assert!(text.contains("server-port=31337
-query.port=31337
-"));
+        assert!(text.contains("server-port=31337\nquery.port=31337\n"));
         assert_ne!(free_port().unwrap(), "0");
     }
 

@@ -163,11 +163,7 @@ fn skip_routes_leave_out_library_tutorial_datagen_and_compat_classes() {
     let gen_ = "package a.b.data;\nimport net.minecraft.data.DataGenerator;\npublic class Gen { }\n";
     let compat = "package a.b.compat.jei;\nimport mezz.jei.api.IModPlugin;\npublic class Plugin { }\n";
     let vanilla_compat = "package a.b.compat;\nimport net.minecraft.world.level.Level;\npublic class Vanilla { }\n";
-    let mixin = "package a.b.mixin;
-import org.spongepowered.asm.mixin.Mixin;
-@Mixin(Object.class)
-public class M { void f() { this.missing(); } }
-";
+    let mixin = "package a.b.mixin;\nimport org.spongepowered.asm.mixin.Mixin;\n@Mixin(Object.class)\npublic class M { void f() { this.missing(); } }\n";
     let files = [("a/b/Own.java", own), ("a/b/ponder/Scenes.java", ponder), ("a/b/data/Gen.java", gen_), ("a/b/compat/jei/Plugin.java", compat), ("a/b/compat/Vanilla.java", vanilla_compat), ("a/b/mixin/M.java", mixin)];
     let (_, md, dir) = translate(&files, None);
     assert!(dir.join("src/ported/a/b/own.rs").exists());

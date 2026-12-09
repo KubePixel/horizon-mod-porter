@@ -444,12 +444,26 @@ pub fn intermediary_to_mojang(o: &Official, tiny: &[TinyClass], jar: &[Member]) 
     }
     let ids = global(&by_id);
     let mut done = HashSet::new();
+    // tiny-remapper aborts ("Unfixable conflicts", even with --ignoreConflicts) when two members of a class map to
+    // one name and descriptor, as a jar built for another version can ask for: such a jar member keeps its id.
+    let mut taken: HashSet<(String, bool, String, String)> = HashSet::new();
+    for (inter, (_, lines)) in &blocks {
+        for l in lines {
+            let f: Vec<&str> = l.trim_start_matches('\t').split('\t').collect();
+            if let [kind, desc, _, name] = f[..] {
+                taken.insert((inter.clone(), kind == "m", desc.to_owned(), name.to_owned()));
+            }
+        }
+    }
     for (owner, name, desc, method) in jar {
         if owner.starts_with('[') || is_id(name, "method_", "field_").is_none_or(|m| m != *method) {
             continue;
         }
         let Some(moj) = ids.get(&(name.clone(), *method)) else { continue };
         if !done.insert((owner.clone(), name.clone(), desc.clone(), *method)) {
+            continue;
+        }
+        if !taken.insert((owner.clone(), *method, desc.clone(), moj.clone())) {
             continue;
         }
         let line = format!("\t{}\t{desc}\t{name}\t{moj}", if *method { "m" } else { "f" });
@@ -500,6 +514,27 @@ mod tests {
         let tiny = parse_tiny2("tiny\t2\t0\tofficial\tintermediary\nc\ta\tnet/minecraft/class_1\n\tm\t(Lb;[J)V\tc\tmethod_3\nc\tb\tnet/minecraft/class_2\n");
         let t = intermediary_to_mojang(&o, &tiny, &[]);
         assert!(t.contains("c\tnet/minecraft/class_1\tnet/minecraft/world/Block\n\tm\t(Lnet/minecraft/class_2;[J)V\tmethod_3\tuse\n"), "{t}");
+    }
+
+    #[test]
+    fn a_jar_reference_that_would_clash_with_a_vanilla_name_keeps_its_id() {
+        let o = Official::parse("net.minecraft.world.Block -> a:\n    1:2:void use(long[]) -> c\n    1:2:void use(int) -> d\n");
+        let tiny = parse_tiny2("tiny\t2\t0\tofficial\tintermediary\nc\ta\tnet/minecraft/class_1\n\tm\t([J)V\tc\tmethod_3\n\tm\t(I)V\td\tmethod_4\n");
+        // built for another version: method_4 asked for with method_3's descriptor
+        let jar = vec![("net/minecraft/class_1".to_owned(), "method_4".to_owned(), "([J)V".to_owned(), true)];
+        let t = intermediary_to_mojang(&o, &tiny, &jar);
+        assert_eq!(t.matches("\tm\t([J)V\t").count(), 1, "{t}");
+        assert!(t.contains("\tm\t(I)V\tmethod_4\tuse\n"), "{t}");
+    }
+
+    #[test]
+    fn a_tiny_remapper_conflict_pins_the_unmapped_id() {
+        let tiny = "tiny\t2\t0\tintermediary\tnamed\nc\tnet/minecraft/class_5676\tCycleButton\n\tm\t(Z)LX;\tmethod_32614\tonOffBuilder\n";
+        let log = "[ERROR] There were unfixable conflicts. [WARN]   METHODs net/minecraft/class_5676/[method_32613, method_32614](Z)LX; -> onOffBuilder [WARN] Mapping target name conflicts detected:";
+        let t = crate::remap::pin_conflicting_ids(tiny, log);
+        assert!(t.contains("CycleButton\n\tm\t(Z)LX;\tmethod_32613\tmethod_32613\n"), "{t}");
+        assert!(!t.contains("method_32614\tmethod_32614"), "{t}");
+        assert_eq!(crate::remap::pin_conflicting_ids(tiny, "no conflicts"), tiny);
     }
 
     #[test]

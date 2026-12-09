@@ -338,6 +338,57 @@ fn java(args: &[&std::ffi::OsStr]) -> Result<(), String> {
     }
 }
 
+/// `tiny` with an identity line for every id of a tiny-remapper "unfixable conflict" (`METHODs owner/[id, id]desc -> name`
+/// in its `log`) that `tiny` does not map in that class: the remapper then leaves it alone instead of naming it twice.
+pub fn pin_conflicting_ids(tiny: &str, log: &str) -> String {
+    let mut extra: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for l in log.lines().flat_map(|l| l.split("[WARN]")) {
+        let l = l.trim();
+        let Some(rest) = l.strip_prefix("METHODs ").or_else(|| l.strip_prefix("FIELDs ")) else { continue };
+        let kind = if l.starts_with("METHODs") { "m" } else { "f" };
+        let Some((owner, rest)) = rest.split_once("/[") else { continue };
+        let Some((ids, rest)) = rest.split_once(']') else { continue };
+        let desc = rest.split(" -> ").next().unwrap_or("").trim();
+        for id in ids.split(',').map(str::trim) {
+            if !tiny.contains(&format!("\t{desc}\t{id}\t")) {
+                extra.entry(owner.to_owned()).or_default().push(format!("\t{kind}\t{desc}\t{id}\t{id}"));
+            }
+        }
+    }
+    if extra.is_empty() {
+        return tiny.to_owned();
+    }
+    let mut out = String::new();
+    for l in tiny.lines() {
+        out.push_str(l);
+        out.push('\n');
+        if let Some(owner) = l.strip_prefix("c\t").and_then(|r| r.split('\t').next())
+            && let Some(lines) = extra.remove(owner)
+        {
+            for x in lines {
+                out.push_str(&x);
+                out.push('\n');
+            }
+        }
+    }
+    for (owner, lines) in extra {
+        out.push_str(&format!("c\t{owner}\t{owner}\n"));
+        for x in lines {
+            out.push_str(&x);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// Debugging aid: a copy of the composed mapping where HORIZON_PORTER_KEEP_MAPPING points, made before the
+/// remapper runs so a failed run can be read too.
+fn keep_mapping(map: &Path) {
+    if let Some(keep) = std::env::var_os("HORIZON_PORTER_KEEP_MAPPING") {
+        let _ = fs::copy(map, keep);
+    }
+}
+
 /// Remaps `jar` to Mojang names into `out_jar`, for `kind` and Minecraft `mc`.
 pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remapped, String> {
     let official = Official::parse(&mojang_mappings(mc)?);
@@ -356,6 +407,7 @@ pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remappe
             let map = scratch.0.join("srg-to-mojang.tsrg");
             let tsrg = mappings::srg_to_mojang(&official, &srg, &scan.members);
             fs::write(&map, &tsrg).map_err(|e| e.to_string())?;
+            keep_mapping(&map);
             let stubs = scratch.0.join("minecraft-stubs.jar");
             stub_jar(stubs_of(&tsrg, false), &scan, &stubs)?;
             let art = tool(
@@ -371,6 +423,7 @@ pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remappe
             let map = scratch.0.join("intermediary-to-mojang.tiny");
             let text = mappings::intermediary_to_mojang(&official, &tiny, &scan.members);
             fs::write(&map, &text).map_err(|e| e.to_string())?;
+            keep_mapping(&map);
             let stubs = scratch.0.join("minecraft-stubs.jar");
             stub_jar(stubs_of(&text, true), &scan, &stubs)?;
             let tr = tool(
@@ -378,16 +431,24 @@ pub fn remap(jar: &Path, out_jar: &Path, kind: Kind, mc: &str) -> Result<Remappe
                 &format!("https://maven.fabricmc.net/net/fabricmc/tiny-remapper/{TINY_VERSION}/tiny-remapper-{TINY_VERSION}-fat.jar"),
                 TINY_SHA256,
             )?;
-            java(&["-jar".as_ref(), tr.as_os_str(), a, b, map.as_os_str(), "intermediary".as_ref(), "named".as_ref(), stubs.as_os_str(), "--ignoreConflicts".as_ref(), "--mixin".as_ref()])?;
+            let run = || java(&["-jar".as_ref(), tr.as_os_str(), a, b, map.as_os_str(), "intermediary".as_ref(), "named".as_ref(), stubs.as_os_str(), "--ignoreConflicts".as_ref(), "--mixin".as_ref()]);
+            let mut text = text;
+            if let Err(e) = run() {
+                // A jar built for an older 1.21.x asks for ids the newer version dropped; tiny-remapper then gives two
+                // ids one name and aborts. Pin the ids the mapping does not name to themselves and try once more.
+                let pinned = pin_conflicting_ids(&text, &e);
+                if pinned == text {
+                    return Err(e);
+                }
+                text = pinned;
+                fs::write(&map, &text).map_err(|e| e.to_string())?;
+                let _ = fs::remove_file(out_jar);
+                run()?;
+            }
             rename_leftover_ids(out_jar, &mappings::id_names(&text))?;
             format!("intermediary to Mojang names with tiny-remapper {TINY_VERSION} (LGPL-3.0), Fabric intermediary {mc}, Mojang official mappings for {mc}")
         }
     };
-    // Debugging aid: keep the composed mapping where HORIZON_PORTER_KEEP_MAPPING points.
-    if let Some(keep) = std::env::var_os("HORIZON_PORTER_KEEP_MAPPING") {
-        let map = scratch.0.join(if kind == Kind::Srg { "srg-to-mojang.tsrg" } else { "intermediary-to-mojang.tiny" });
-        let _ = fs::copy(map, keep);
-    }
     if !out_jar.is_file() {
         return Err("the remapper wrote no jar".into());
     }
