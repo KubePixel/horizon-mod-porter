@@ -504,10 +504,14 @@ pub fn mentions_host(code: &str) -> bool {
 
 /// The `skip` route of a file: library and tutorial code, datagen, tests, compat modules for other mods.
 /// `extra` are package prefixes from `translate-skip.txt`.
-fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[String], extra: &[String]) -> Option<String> {
+fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[String], extra: &[String], other_loaders: &[&str]) -> Option<String> {
     let pkg = f.package.as_str();
     if let Some(x) = extra.iter().find(|x| pkg == x.as_str() || pkg.starts_with(&format!("{x}."))) {
         return Some(format!("listed in translate-skip.txt ({x})"));
+    }
+    // A multi-loader jar ships the other loader's entry classes too; they never run on this one.
+    if let Some(r) = f.all_imports.iter().find_map(|i| other_loaders.iter().find(|r| i.starts_with(**r))) {
+        return Some(format!("another loader's code ({}*)", r));
     }
     let seg: Vec<&str> = pkg.split('.').collect();
     let has = |names: &[&str]| seg.iter().any(|s| names.contains(s));
@@ -536,6 +540,18 @@ fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[
         return Some(CLIENT_REASON.into());
     }
     None
+}
+
+/// Import roots of the loaders a crate was not converted from, read from the loader its `src/lib.rs` header names.
+fn other_loader_roots(lib_rs: &str) -> &'static [&'static str] {
+    let head = lib_rs.lines().next().unwrap_or("");
+    if head.contains("(fabric)") {
+        &["net.neoforged.", "net.minecraftforge."]
+    } else if head.contains("(neoforge)") || head.contains("(forge)") {
+        &["net.fabricmc."]
+    } else {
+        &[]
+    }
 }
 
 /// The skip reason of Mixin classes.
@@ -854,13 +870,14 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     // ---- skip routes: library, tutorial, datagen and compat classes are not translated by default
     let own_root = own_root(&parsed);
     let skip_extra: Vec<String> = fs::read_to_string(dir.join("translate-skip.txt")).map(|t| t.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect()).unwrap_or_default();
+    let other_loaders = other_loader_roots(&fs::read_to_string(dir.join("src/lib.rs")).unwrap_or_default());
     let mut reasons: Vec<Option<String>> = vec![None; index.classes.len()];
     for (pi, decls) in all_decls.iter().enumerate() {
         if decls.is_empty() {
             continue;
         }
         let c0 = &index.classes[first[pi]];
-        let r = skip_reason(&parsed[pi].file, &own_root, c0.superclass.as_deref(), &c0.ifaces, &skip_extra);
+        let r = skip_reason(&parsed[pi].file, &own_root, c0.superclass.as_deref(), &c0.ifaces, &skip_extra, other_loaders);
         for k in 0..decls.len() {
             reasons[first[pi] + k] = r.clone();
         }
