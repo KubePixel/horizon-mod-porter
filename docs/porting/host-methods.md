@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `7e4e1c6d4616096f9b28c34192dd8aec141e4312` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `7d72369e4914cd0ba7cc9e43ddd22a3bd8ab6e8a` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -74,6 +74,7 @@ Generated from Horizon `7e4e1c6d4616096f9b28c34192dd8aec141e4312` by `python too
 | `key_active_and_matches` | client | `KeyMapping.isActiveAndMatches(key)`: |
 | `set_key_context` | client | `KeyMapping.setKeyConflictContext`: |
 | `playing` | client | Playing, with nothing over the world: |
+| `pointer_grabbed` | client | `MouseHandler.isMouseGrabbed` (the `mouseGrabbed` field Fabric mods read through an accessor): |
 | `mapping` | client | A vanilla mapping (`key.forward`, `key.jump`, `key.attack`…): |
 | `all_keybinds` | client | Every registered key mapping across Minecraft vanilla controls, Horizon built-ins, and loaded mods, with translated labels, current/default keys, modifiers, and conflict scenes. |
 | `set_keybind` | client | Rebinds a mapping (`owner == ""` for Vanilla/Horizon id like `"key.forward"`; non-empty `owner` for a mod's registration id), saves settings, and syncs live bindings. |
@@ -132,6 +133,8 @@ Generated from Horizon `7e4e1c6d4616096f9b28c34192dd8aec141e4312` by `python too
 | `gui_sprite` | client | Published asset/data read: |
 | `player_skin` | client | For a client mod drawing a player's model itself (a 3D map, a portrait): |
 | `block_sprites_version` | client | Published asset/data read: |
+| `block_light_flicker` | client | The torch light flicker the lightmap adds to block light (vanilla's `LightTexture.blockLightRedFlicker`, `LightmapRenderStateExtractor.blockLightFlicker` in 26.3, which Fabric mods such as Polytone and Wakes shadow): |
+| `set_block_light_flicker` | client | Set the torch light flicker [`Self::block_light_flicker`] reads. |
 | `submit_feature` | client | Submit a feature of `feature_type` (see `Hooks::register_feature_renderers`) from an entity renderer, layer, block entity drawing part or `submit_custom_geometry`. |
 
 ## client_text
@@ -522,6 +525,7 @@ Generated from Horizon `7e4e1c6d4616096f9b28c34192dd8aec141e4312` by `python too
 | `flower_pot_potted_block` | both | `FlowerPotBlock.POTTED_BY_CONTENT`: |
 | `spawn_egg_for` | both | `SpawnEggItem.byId`: the spawn egg item of entity type `entity`: |
 | `bucket_entity_type` | both | `MobBucketItem.type`: |
+| `item_bucket_fluid` | both | `BucketItem.content` (`BucketItem.getContent`; Fabric mods read the field through an accessor): |
 | `item_from_snbt` | both | The stack an SNBT item compound stands for, read as `ItemStack.CODEC` reads a saved item: |
 | `dispense_default` | server | Drop one item as DefaultDispenseItemBehavior does. |
 | `scratch_stack` | server | Holds `stack` outside the world, in the open transaction `tx` (`ItemAccess.forStack`): |
