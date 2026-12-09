@@ -185,6 +185,18 @@ fn properties(setup: &script::Setup) -> String {
     lines.join("\n") + "\n"
 }
 
+/// Held while a server or client runs in the crate's test folder: a second run there would wipe the first one's world.
+fn run_lock(p: &Project) -> Result<fs::File, String> {
+    fs::create_dir_all(p.test()).map_err(|e| e.to_string())?;
+    let path = p.test().join("run.lock");
+    let f = fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    match f.try_lock() {
+        Ok(()) => Ok(f),
+        Err(fs::TryLockError::WouldBlock) => Err(format!("another server or client run is using {}: wait for it to end", p.test().display())),
+        Err(fs::TryLockError::Error(e)) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
 /// A port no one listens on now (the OS picks it). shortcut: another process may take it before the server binds, rare enough for test runs.
 fn free_port() -> Result<String, String> {
     let l = std::net::TcpListener::bind("0.0.0.0:0").map_err(|e| format!("no free port: {e}"))?;
@@ -516,12 +528,18 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
     if !p.exe().is_file() {
         return Err(format!("{} is missing: run `horizon-mod-porter build {}` first", p.exe().display(), p.dir.display()));
     }
+    let _lock = run_lock(p)?;
     let (dir, home) = (p.test().join("server"), p.test().join("home"));
     let _ = fs::remove_dir_all(dir.join("world"));
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     fs::create_dir_all(&home).map_err(|e| e.to_string())?;
     // The test folder accepts the EULA so the server can start; the user-facing package never does.
     fs::write(dir.join("eula.txt"), "eula=true\n").map_err(|e| e.to_string())?;
+    // Mod config files a scenario needs live in the crate (`scenarios/config/`), so a fresh kit has them too.
+    let cfg = p.dir.join("scenarios/config");
+    if cfg.is_dir() {
+        crate::decompile::copy_tree(&cfg, &dir.join("config"))?;
+    }
     // Directives rewrite the properties; without them a hand-edited file is kept. Without an `@property server-port`
     // each run takes a free port, so servers of parallel ports do not fight over one.
     let port = match setup.props.iter().rev().find(|(k, _)| k == "server-port") {
@@ -700,6 +718,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     if !p.exe().is_file() {
         return Err(format!("{} is missing: run `horizon-mod-porter build {}` first", p.exe().display(), p.dir.display()));
     }
+    let _lock = run_lock(p)?;
     let (cwd, home) = (p.test().join("client"), p.test().join("home"));
     let world = "porter-test";
     let _ = fs::remove_dir_all(cwd.join("saves").join(world));

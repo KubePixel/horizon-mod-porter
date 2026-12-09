@@ -116,6 +116,25 @@ fn fabric_map_rows(name: &str) -> Vec<(&'static str, &'static str, &'static str)
             if !hit.is_empty() {
                 return hit;
             }
+            // `ClientTickEvents.EndTick` is the callback of `END_CLIENT_TICK`: same first and last word, and the
+            // extra word is the class's own (`Client`), not another field's (`END_LEVEL_TICK`).
+            let words: Vec<String> = upper_snake(i).split('_').map(str::to_owned).collect();
+            let near: Vec<_> = rows
+                .iter()
+                .filter(|(n, _, _)| {
+                    let f = n.rsplit('.').next().unwrap_or(n);
+                    words.len() > 1 && f.starts_with(&format!("{}_", words[0])) && f.ends_with(&format!("_{}", words[words.len() - 1]))
+                })
+                .copied()
+                .collect();
+            let own = upper_snake(&o).split('_').next().unwrap_or("").to_owned();
+            let picked: Vec<_> = near.iter().filter(|(n, _, _)| n.rsplit('.').next().unwrap_or(n).split('_').any(|w| w == own)).copied().collect();
+            if !picked.is_empty() {
+                return picked;
+            }
+            if near.len() == 1 {
+                return near;
+            }
         }
         return rows;
     }
@@ -210,6 +229,12 @@ pub fn answer(catalog: &Catalog, name: &str) -> Answer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_callback_interface_picks_its_own_event_field() {
+        let (hooks, _) = fabric("ClientTickEvents.EndTick");
+        assert_eq!(hooks.iter().map(|h| h.name).collect::<Vec<_>>(), ["client_tick_post"]);
+    }
 
     #[test]
     fn snapshot_parses_and_covers_known_hooks() {

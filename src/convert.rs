@@ -69,6 +69,17 @@ pub fn other_loader_packages(names: &[String], loader: &str) -> Vec<String> {
     all.iter().filter(|p| !all.iter().any(|q| q != *p && p.starts_with(&format!("{q}.")))).cloned().collect()
 }
 
+/// The newest Minecraft version named in `text` (`1.21.11`, `mc1.21.9`) that `declared` admits.
+pub fn version_hint(text: &str, declared: &str) -> Option<String> {
+    let key = |s: &str| s.split('.').map(|p| p.parse::<u32>().unwrap_or(0)).collect::<Vec<_>>();
+    text.split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .map(|t| t.trim_matches('.'))
+        .filter(|t| t.starts_with("1.") && t.split('.').count() >= 2 && t.split('.').all(|p| !p.is_empty()))
+        .filter(|t| !declared.trim().is_empty() && admits(declared, t))
+        .max_by_key(|t| key(t))
+        .map(str::to_owned)
+}
+
 /// Whether a declared Minecraft range (`>=1.21.9 <1.22`, `~1.21`, `1.21.x`, `[1.21.11,1.22)`, `*`) admits `v`.
 pub fn admits(declared: &str, v: &str) -> bool {
     let key = |s: &str| s.split('.').map(|p| p.trim_matches(|c: char| !c.is_ascii_digit()).parse::<u32>().unwrap_or(0)).collect::<Vec<_>>();
@@ -307,9 +318,16 @@ fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats, gui: &std::collecti
 
 pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<Row, String> {
     let mut info = jar::read(jar_in)?;
-    if let Some(v) = &opts.pack_minecraft
+    let declared = meta::read(jar_in).minecraft;
+    // A single jar has no pack majority: its file name or version (`mod-1.21.11-2.0.jar`, `2.0+1.21.9`) says which
+    // Minecraft it was built for better than its range's lower bound.
+    let hinted = opts.pack_minecraft.clone().or_else(|| {
+        let name = jar_in.file_name().unwrap_or_default().to_string_lossy();
+        version_hint(&format!("{name} {}", info.version), &declared)
+    });
+    if let Some(v) = &hinted
         && info.minecraft != *v
-        && admits(&meta::read(jar_in).minecraft, v)
+        && admits(&declared, v)
     {
         info.minecraft = v.clone();
     }
@@ -656,11 +674,13 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         )?;
     }
     write(&dir.join(".gitignore"), generate::gitignore())?;
-    let horizon = crate::settings::Settings::resolve(&dir, &Default::default()).horizon();
+    let settings = crate::settings::Settings::resolve(&dir, &Default::default());
+    let horizon = settings.horizon();
     // Against a local Horizon checkout the crate itself builds against it too (not just the runner).
     if let crate::kit::Horizon::Path(src) = &horizon {
         fs::create_dir_all(dir.join(".cargo")).map_err(|e| e.to_string())?;
-        write(&dir.join(".cargo/config.toml"), &generate::cargo_patch_config(src))?;
+        let target = std::path::absolute(&settings.target_dir).unwrap_or_else(|_| settings.target_dir.clone());
+        write(&dir.join(".cargo/config.toml"), &generate::cargo_patch_config(src, &target))?;
     }
     crate::kit::write_runner(&dir, &id, &plan.version, &horizon)?;
     outside.clear();
@@ -713,7 +733,15 @@ mod src_stamp_tests {
 
 #[cfg(test)]
 mod admits_tests {
-    use super::{admits, other_loader_packages};
+    use super::{admits, other_loader_packages, version_hint};
+
+    #[test]
+    fn a_single_jar_takes_the_version_its_name_or_version_names() {
+        assert_eq!(version_hint("noanimaltemptdelay-1.21.11-1.2.jar 1.2", ">=1.21.9 <1.22").as_deref(), Some("1.21.11"));
+        assert_eq!(version_hint("mod.jar 3.0.1+1.21.9", ">=1.20.5 <1.22").as_deref(), Some("1.21.9"));
+        assert_eq!(version_hint("mod-1.20.1.jar", ">=1.21"), None, "a name outside the range is ignored");
+        assert_eq!(version_hint("mod.jar 2.1", "~1.21"), None);
+    }
 
     #[test]
     fn other_loaders_packages_are_found() {
