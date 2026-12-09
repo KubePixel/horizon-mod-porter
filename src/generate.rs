@@ -202,6 +202,9 @@ path = "src/lib.rs"
 # match it). Building against a local checkout instead:
 # horizon-mod-api = {{ path = "../horizon-src/crates/horizon-mod-api" }}
 horizon-mod-api = {{ git = "https://github.com/KubePixel/kuberizon", rev = "{rev}" }}
+# Already in Horizon's build (no extra compile): Gson code ports to serde_json, a Java logger to log.
+serde_json = "1"
+log = "0.4"
 
 # A crate of its own, outside any workspace it is generated into.
 [workspace]

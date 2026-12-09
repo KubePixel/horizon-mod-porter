@@ -479,3 +479,13 @@ call	ItemStack	getDamageValue	0	$0.damage() as i32	int
 call	ItemStack	setDamageValue	1	$0.set_damage($1 as u32)	void
 call	ItemStack	isSameItem	2	$1.same_item(&$2)	boolean
 call	ItemStack	getHoverName	0	$0.display_name(host).unwrap()	Component
+# --- learned from ports (VANILLA ETERNAL: reveal_hidden_raiders, verified by a server run)
+call	Raider	getCurrentRaid	0	$0.raid(host)	Raid	MobRef::raid, None for a non-raider
+call	Raider	hasActiveRaid	0	$0.raid(host).is_some_and(|r| r.is_active(host))	boolean	
+call	Raid	getAllRaiders	0	$0.raiders(host).unwrap_or_default()	List	Vec<EntityRef>
+call	Scoreboard	getPlayerTeam	1	host.team($1)	PlayerTeam	Option<TeamRef>
+call	Scoreboard	addPlayerTeam	1	host.add_team($1).ok()	PlayerTeam	Option<TeamRef>
+call	Scoreboard	addPlayerToTeam	2	host.team_join($2, ScoreHolder::Name($1))	boolean	prefer ScoreHolder::Entity when $1 is getStringUUID()
+call	PlayerTeam	setColor	1	host.team_set_color($0, Some($1))	void	ChatFormatting -> TeamColor
+call	MobEffectInstance	new	5	ActiveEffect::new($1, $2, $3, $4, $5, $5)	MobEffectInstance	five-argument form: showIcon = visible
+call	LivingEntity	addEffect	1	$0.add_effect(host, &$1)	boolean	receiver must be a LivingRef (mob.living())
