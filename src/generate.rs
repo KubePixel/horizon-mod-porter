@@ -439,7 +439,32 @@ pub fn stubs(plan: &Plan) -> BTreeMap<&'static str, (Hook, Vec<String>)> {
             out.entry(hook.name).or_insert((hook, vec![])).1.extend(why.iter().cloned());
         }
     }
+    // Opt-in gates: `entity_tick_pre` fires only for a mod whose `entity_tick_listened` sets `listened`.
+    let gated: Vec<(&'static str, &'static str)> = out
+        .keys()
+        .filter_map(|name| gate_of(name).map(|g| (*name, g)))
+        .collect();
+    for (name, gate) in gated {
+        if let Some(hook) = hooks::get(gate) {
+            out.entry(hook.name).or_insert((hook, vec![])).1.push(format!("the gate of `{name}`: set `event.listened = true`, or `{name}` never fires"));
+        }
+    }
     out
+}
+
+/// The `<prefix>_listened` hook that gates `name` (`entity_tick_pre` -> `entity_tick_listened`), if one exists.
+fn gate_of(name: &str) -> Option<&'static str> {
+    if name.ends_with("_listened") {
+        return None;
+    }
+    let mut prefix = name;
+    while let Some((head, _)) = prefix.rsplit_once('_') {
+        if let Some(h) = hooks::get(&format!("{head}_listened")) {
+            return Some(h.name);
+        }
+        prefix = head;
+    }
+    None
 }
 
 fn stub(hook: &Hook, from: &[String]) -> String {
@@ -572,6 +597,14 @@ pub fn lib_rs(plan: &Plan) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn a_gated_hook_brings_its_listened_gate() {
+        assert_eq!(gate_of("entity_tick_pre"), Some("entity_tick_listened"));
+        assert_eq!(gate_of("entity_tick_listened"), None);
+        assert_eq!(gate_of("server_tick"), None);
+    }
 
     fn plan() -> Plan {
         let catalog = hooks::catalog();

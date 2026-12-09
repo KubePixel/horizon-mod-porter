@@ -153,6 +153,10 @@ fn prepare(dir: &Path, force: bool) -> Result<(), String> {
             }
         }
         let src = dir.join("src");
+        // A src/ exactly as the porter left it holds nothing of the user's: regenerate it without a backup.
+        if src.exists() && src_untouched(dir) {
+            fs::remove_dir_all(&src).map_err(|e| format!("{}: {e}", src.display()))?;
+        }
         if src.exists() {
             let backup = (1..)
                 .map(|n| dir.join(format!("src.orig-{n}")))
@@ -163,6 +167,34 @@ fn prepare(dir: &Path, force: bool) -> Result<(), String> {
         }
     }
     fs::create_dir_all(dir.join("src")).map_err(|e| format!("{}: {e}", dir.display()))
+}
+
+/// The file that records `src/` as the porter wrote it (`convert`, `translate`).
+const SRC_STAMP: &str = ".porter-src";
+
+fn src_digest(dir: &Path) -> String {
+    use sha1::Digest;
+    let src = dir.join("src");
+    let mut files = Vec::new();
+    files_under(&src, &src, &mut files);
+    files.sort();
+    let mut h = sha1::Sha1::new();
+    for f in files {
+        h.update(f.as_bytes());
+        h.update([0]);
+        h.update(fs::read(src.join(&f)).unwrap_or_default());
+        h.update([0]);
+    }
+    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Records `src/` as just written, so a later `--force` knows whether the user changed it.
+pub fn stamp_src(dir: &Path) -> Result<(), String> {
+    fs::write(dir.join(SRC_STAMP), src_digest(dir)).map_err(|e| format!("{}: {e}", dir.display()))
+}
+
+fn src_untouched(dir: &Path) -> bool {
+    fs::read_to_string(dir.join(SRC_STAMP)).is_ok_and(|s| s.trim() == src_digest(dir))
 }
 
 fn files_under(dir: &Path, base: &Path, out: &mut Vec<String>) {
@@ -645,6 +677,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         .filter(|a| !matches!(a.coverage, "missing" | "no hook"))
         .count()
         + plan.fabric.values().filter(|(h, other)| !h.is_empty() || !other.is_empty()).count();
+    stamp_src(&dir)?;
     Ok(Row {
         id,
         version: plan.version.clone(),
@@ -654,6 +687,28 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         covered,
         layer: 0,
     })
+}
+
+#[cfg(test)]
+mod src_stamp_tests {
+    use super::*;
+
+    #[test]
+    fn force_keeps_a_backup_only_of_an_edited_src() {
+        let dir = std::env::temp_dir().join(format!("porter-stamp-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::write(dir.join("src/lib.rs"), "generated").unwrap();
+        stamp_src(&dir).unwrap();
+        prepare(&dir, true).unwrap();
+        assert!(!dir.join("src.orig-1").exists(), "an untouched src/ needs no backup");
+        fs::write(dir.join("src/lib.rs"), "generated").unwrap();
+        stamp_src(&dir).unwrap();
+        fs::write(dir.join("src/lib.rs"), "edited").unwrap();
+        prepare(&dir, true).unwrap();
+        assert!(dir.join("src.orig-1/lib.rs").exists());
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }
 
 #[cfg(test)]

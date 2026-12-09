@@ -508,7 +508,7 @@ fn built_in_mixin_hooks(class: &str, method: &str, head: bool) -> Vec<&'static s
         ("Minecraft", "tick") => vec![if head { "client_tick_pre" } else { "client_tick_post" }],
         ("Player" | "ServerPlayer", "tick") => vec![if head { "player_tick_pre" } else { "player_tick_post" }],
         ("ServerLevel", "tick") => vec![if head { "level_tick_pre" } else { "level_tick_post" }],
-        ("Entity", "tick") => vec![if head { "entity_tick_pre" } else { "entity_tick_post" }],
+        ("Entity" | "LivingEntity" | "Mob", "tick") => vec![if head { "entity_tick_pre" } else { "entity_tick_post" }],
         _ => vec![],
     }
     .into_iter()
