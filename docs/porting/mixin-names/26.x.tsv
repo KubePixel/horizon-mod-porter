@@ -1020,6 +1020,7 @@ net/minecraft/world/entity/Entity	*		net/minecraft/world/entity/Entity	*	same?	u
 net/minecraft/world/entity/Entity	<init>		net/minecraft/world/entity/Entity	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	blockPosition		net/minecraft/world/entity/Entity	blockPosition	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	boardingCooldown		net/minecraft/world/entity/Entity	boardingCooldown	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/Entity	canAddPassenger		net/minecraft/world/entity/Entity	canAddPassenger	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	collide		net/minecraft/world/entity/Entity	collide	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	createHoverEvent		net/minecraft/world/entity/Entity	createHoverEvent	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	dimensions		net/minecraft/world/entity/Entity	dimensions	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1134,6 +1135,8 @@ net/minecraft/world/entity/animal/Wolf	*		net/minecraft/world/entity/animal/Wolf
 net/minecraft/world/entity/animal/Wolf	setCollarColor		net/minecraft/world/entity/animal/Wolf	setCollarColor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/armadillo/Armadillo	*		net/minecraft/world/entity/animal/armadillo/Armadillo	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/armadillo/Armadillo	scuteTime		net/minecraft/world/entity/animal/armadillo/Armadillo	scuteTime	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/animal/horse/AbstractHorse	*		net/minecraft/world/entity/animal/horse/AbstractHorse	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/animal/horse/AbstractHorse	mobInteract		net/minecraft/world/entity/animal/horse/AbstractHorse	mobInteract	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/decoration/BlockAttachedEntity	*		net/minecraft/world/entity/decoration/BlockAttachedEntity	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/decoration/BlockAttachedEntity	readAdditionalSaveData		net/minecraft/world/entity/decoration/BlockAttachedEntity	readAdditionalSaveData	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/decoration/Painting	*		net/minecraft/world/entity/decoration/Painting	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
