@@ -542,6 +542,14 @@ fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[
     None
 }
 
+/// The jar's `fabric.mod.json` (carried into `decompiled/`) says `"environment": "client"`.
+fn client_only(dec: &Path) -> bool {
+    fs::read_to_string(dec.join("fabric.mod.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .is_some_and(|v| v["environment"] == "client")
+}
+
 /// Import roots of the loaders a crate was not converted from, read from the loader its `src/lib.rs` header names.
 fn other_loader_roots(lib_rs: &str) -> &'static [&'static str] {
     let head = lib_rs.lines().next().unwrap_or("");
@@ -744,6 +752,8 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
             }
         }
     }
+    // Even when every class is skipped, the module files below are written into it.
+    fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     let mut maps = vec![];
     for p in extra_maps.iter().cloned().chain([dir.join("java-map.tsv")]) {
         if let Ok(t) = fs::read_to_string(&p) {
@@ -882,7 +892,8 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
             reasons[first[pi] + k] = r.clone();
         }
     }
-    if opts.include_client {
+    // A client-only mod is all client code: skipping it would leave nothing to translate.
+    if opts.include_client || client_only(&dec) {
         for r in reasons.iter_mut() {
             if r.as_deref() == Some(CLIENT_REASON) {
                 *r = None;

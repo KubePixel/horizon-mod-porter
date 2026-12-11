@@ -430,3 +430,24 @@ fn the_other_loaders_classes_are_skipped() {
     assert_eq!(other_loader_roots("//! X, ported from `x` 1.0 (neoforge): ...\n"), ["net.fabricmc."]);
     assert!(other_loader_roots("//! t\n").is_empty());
 }
+
+#[test]
+fn a_client_only_mod_is_translated_and_an_all_skipped_one_runs_to_the_end() {
+    let screen = "package a.b;\nimport net.minecraft.client.Minecraft;\npublic class Hud { void f() { } }\n";
+    let crate_with = |env: &str| {
+        let dir = std::env::temp_dir().join(format!("hmp-client-only-{}-{}", std::process::id(), env.len()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::write(dir.join("Cargo.toml"), "[package]\nname = \"t\"\n\n[workspace]\n").unwrap();
+        fs::write(dir.join("src/lib.rs"), "//! t\n").unwrap();
+        fs::create_dir_all(dir.join("decompiled/a/b")).unwrap();
+        fs::write(dir.join("decompiled/a/b/Hud.java"), screen).unwrap();
+        fs::write(dir.join("decompiled/fabric.mod.json"), format!("{{\"id\": \"x\", \"environment\": \"{env}\"}}")).unwrap();
+        run(&dir, false, &[]).unwrap();
+        dir
+    };
+    let both = crate_with("*");
+    assert!(!both.join("src/ported/a/b/hud.rs").exists(), "a client class is skipped by default");
+    assert!(both.join("src/ported/types.rs").exists(), "translate runs to the end even when every class is skipped");
+    assert!(crate_with("client").join("src/ported/a/b/hud.rs").exists(), "a client-only mod's classes are translated");
+}
