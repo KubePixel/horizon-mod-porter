@@ -197,6 +197,24 @@ fn run_lock(p: &Project) -> Result<fs::File, String> {
     }
 }
 
+/// Held while a game client runs: one client per machine (window, graphics memory, ports), so a client run of
+/// another crate or another agent waits for it instead of starting a second window.
+fn client_lock() -> Result<fs::File, String> {
+    let dir = crate::decompile::cache_dir().ok_or("no cache folder (set LOCALAPPDATA, XDG_CACHE_HOME or HOME)")?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("client-run.lock");
+    let f = fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    match f.try_lock() {
+        Ok(()) => {}
+        Err(fs::TryLockError::WouldBlock) => {
+            eprintln!("another game client is running on this machine: waiting for it to end ({})", path.display());
+            f.lock().map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+        Err(fs::TryLockError::Error(e)) => return Err(format!("{}: {e}", path.display())),
+    }
+    Ok(f)
+}
+
 /// A port no one listens on now (the OS picks it). shortcut: another process may take it before the server binds, rare enough for test runs.
 fn free_port() -> Result<String, String> {
     let l = std::net::TcpListener::bind("0.0.0.0:0").map_err(|e| format!("no free port: {e}"))?;
@@ -717,6 +735,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         return Err(format!("{} is missing: run `horizon-mod-porter build {}` first", p.exe().display(), p.dir.display()));
     }
     let _lock = run_lock(p)?;
+    let _client = client_lock()?;
     let (cwd, home) = (p.test().join("client"), p.test().join("home"));
     let world = "porter-test";
     let _ = fs::remove_dir_all(cwd.join("saves").join(world));
