@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `7d72369e4914cd0ba7cc9e43ddd22a3bd8ab6e8a` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `8b739e6fb11f2da34fd0766b279a7e19e1793e0d` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -446,6 +446,7 @@ Generated from Horizon `7d72369e4914cd0ba7cc9e43ddd22a3bd8ab6e8a` by `python too
 | `entity_set_fuse` |  | Sets the fuse of a primed TNT: |
 | `entity_set_hanging_direction` | server | Turns a painting, item frame or glow item frame in place to face `direction` (`HangingEntity.setDirection`, `ItemFrame.setDirection`): |
 | `entity_set_item_frame_rotation` | server | Turns the item in an item frame or glow item frame (`ItemFrame.setRotation`): |
+| `entity_set_painting_variant` | server | Changes a painting's variant in place (`Painting.setVariant`): |
 | `entity_set_boarding_cooldown` | server | Sets `Entity.boardingCooldown` (see `entity_boarding_cooldown`) of a mob, which ticks down by one each tick; a negative count is 0. |
 | `entity_set_no_gravity` | server | Sets the mob's no-gravity flag (`Entity.setNoGravity`). |
 | `entity_set_no_physics` | server | Sets the entity's no-physics flag (`Entity.noPhysics`), the value `entity_no_physics` reads: |
@@ -596,6 +597,7 @@ Generated from Horizon `7d72369e4914cd0ba7cc9e43ddd22a3bd8ab6e8a` by `python too
 | `level_invalidate_capabilities` | server | Tells kept capabilities at `pos` that a provider's answer there changed with no change of block or block entity (NeoForge's `invalidateCapabilities`), such as a machine whose side configuration changed: |
 | `level_invalidate_chunk_capabilities` | server | [`LevelRef::invalidate_capabilities`] for every position of chunk `chunk` (its x and z chunk coordinates), NeoForge's `invalidateCapabilities(ChunkPos)`: |
 | `level_destroy_block` | server | Destroy a block in the level in place (`Level.destroyBlock`), optionally dropping resources with `tool` (None is an empty hand). |
+| `level_destroy_block_by` | server | [`LevelRef::destroy_block`] with `breaker` as the entity that breaks it (`Level.destroyBlock(pos, drop, entity)`): |
 | `level_set_respawn_data` | server | `LevelData.setRespawnData(RespawnData.of(..))`, as `/setworldspawn` does: |
 | `level_set_clock_time` | server | Sets the time of the level's own clock (its dimension type's `default_clock`, the one `level_clock_time` reads) to `time` ticks, as `/time set <time>` run in that level does: |
 | `level_set_game_rule` | server | Sets game rule `rule` (`minecraft:keep_inventory` or `keep_inventory`) to `value`, as `/gamerule <rule> <value>` does (`GameRules.set` and `MinecraftServer.onGameRuleChanged`): |
@@ -688,6 +690,7 @@ Generated from Horizon `7d72369e4914cd0ba7cc9e43ddd22a3bd8ab6e8a` by `python too
 | `living_set_is_jumping` | server | `LivingEntity.setJumping`: |
 | `living_set_sprinting` | server | `Entity.setSprinting` for a mob: |
 | `living_set_tamed` |  | `TamableAnimal.setTame(tame, false)`: |
+| `living_tame` | server | Tames a mob for `owner` as vanilla's taming does: |
 | `living_set_health` | server | Sets the entity's health (`LivingEntity.setHealth`; Paper's `Damageable#setHealth`), cut to its maximum health. |
 | `living_set_absorption` | server | Sets the entity's absorption amount (`LivingEntity.setAbsorptionAmount`; Paper's `Damageable#setAbsorptionAmount`), cut to `0..=max_absorption` (the `minecraft:max_absorption` attribute). |
 | `living_heal` | server | Heals the entity by `amount` (`LivingEntity.heal`), through the `living_heal` hook, which may change or cancel it. |

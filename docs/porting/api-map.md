@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `7d72369e4914cd0ba7cc9e43ddd22a3bd8ab6e8a` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `8b739e6fb11f2da34fd0766b279a7e19e1793e0d` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-996 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1001 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -637,6 +637,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no such event)` | `block_failed_dispense` | server | global | A dispenser at `pos` failed to dispense `item`. |
 | `none (NeoForge has no such event)` | `block_form` | server | global | Precipitation is about to form ice or place or thicken snow at `pos`. |
 | `none (NeoForge has no such event)` | `block_lock_check` | server | global | A guest's block inventory lock check at `pos`. |
+| `none (NeoForge has no such event)` | `block_pattern_cell` | server | global | One cell of a vanilla block pattern is being matched (`BlockPattern.matches`, the `BlockInWorld` predicate of one key). |
 | `none (NeoForge has no such event)` | `block_receive_game` | server | global | A sculk sensor or shrieker received a vibration for `event` at `pos`. |
 | `none (NeoForge has no such event)` | `block_shear_entity` | server | global | A dispenser sheared `entity` of kind `kind` at the block in front of its own block at `pos`, after the shearing effects. |
 | `none (NeoForge has no such event)` | `brewing_complete` | server | global | A brewing stand finished brewing at `pos`, after its bottle contents were changed. |
@@ -685,6 +686,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no such event)` | `lightning_strike` | server | global | A server lightning bolt is about to be created. |
 | `none (NeoForge has no such event)` | `modify_dimension_attributes` | server | global | The environment attributes a mod sets on the dimension type `dimension_type` (`minecraft:overworld`, `minecraft:the_nether`, `minecraft:the_end`, a data pack's or another mod's type) while a world opens, before its playe |
 | `none (NeoForge has no such event)` | `moisture_change` | server | global | Farmland at `pos` is about to change moisture from `from` to `to`. |
+| `none (NeoForge has no such event)` | `passenger_position` | both | global | The mob `vehicle` of type `kind` seats `passenger`, its rider at `index` in `getPassengers` (0 the first, controlling one), after it moved (`Entity.positionRider`). |
 | `none (NeoForge has no such event)` | `player_attack_cooldown_reset` | server | global | A server player reset their attack strength by swinging (`handlePunch`). |
 | `none (NeoForge has no such event)` | `player_bucket_entity` | server | global | A server player caught a mob in a bucket, after it was removed and the filled bucket was given. |
 | `none (NeoForge has no such event)` | `player_change_beacon_effect` | server | global | A server player changed a beacon's selected effects, after they were stored. |
@@ -733,6 +735,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (NeoForge has no such event)` | `time_skip` | server | global | The overworld clock is about to jump, from sleep or `/time`. |
 | `none (NeoForge has no such event)` | `trade_select` | server | global | A server player selected trade `index` from `villager` in the trading menu. |
 | `none (NeoForge has no such event)` | `vault_change_state` | server | global | A vault at `pos` changed to `state`. |
+| `none (NeoForge has no such event)` | `vehicle_can_add_passenger` | server | global | Whether the mob `vehicle` of type `kind` takes `passenger` as one more rider while `passengers` already ride it (`Entity.canAddPassenger`, asked by an unforced `Entity.startRiding`). |
 | `none (NeoForge has no such event)` | `weather_change` | server | global | The server changed its weather parameters. |
 | `none (NeoForge has no such event)` | `world_border_bounds_changed` | server | global | The server world's border bounds changed, either immediately or when its timed size change was requested. |
 | `none (NeoForge has no such event)` | `world_border_center_changed` | server | global | The server world's border center changed. |
@@ -880,6 +883,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla LivingEntity.getSpeed; NeoForge adds no event or extension for it)` | `living_speed` | both | global | A living entity's movement speed (`LivingEntity.getSpeed`) is about to drive its travel on the ground and through fluids. |
 | `none (vanilla LivingEntity.handleDamageEvent)` | `living_hurt_client` | client | global | The client played the hurt animation of entity `entity` of type `kind` (`minecraft:player` for the window's own player) from the server's damage event packet (`ClientPacketListener.handleDamageEvent`, which runs `LivingE |
 | `none (vanilla LivingEntity.swing)` | `living_swing_client` | client | global | A living entity `entity` of type `kind` is about to start a swing of `hand` on this client (`LivingEntity.swing`): |
+| `none (vanilla LivingEntity.travel; NeoForge adds no event for it)` | `mob_travel` | server | global | A mob is about to travel (the head of vanilla's `LivingEntity.travel`, which a mob's own travel override reaches too): |
 | `none (vanilla MapItemSavedData.<init>; NeoForge adds no event for it)` | `map_created` | server | global | A new map's data was made as map `id` (vanilla's `MapItemSavedData` constructor through `createFresh`, which Fabric mods such as Map Distance Fix and MoreCulling patch with Mixin): |
 | `none (vanilla Minecraft.getTickTargetMillis; NeoForge adds no event or extension for it)` | `tick_target_millis` | client | global | How many milliseconds a client tick lasts (`Minecraft.getTickTargetMillis`, the target the window's `DeltaTracker.Timer` divides the frame's time by): |
 | `none (vanilla MinecraftServer.onTickRateChanged; NeoForge adds no event or extension for it)` | `server_tick_rate_changed` | server | global | `/tick rate` set the server's rate, or a `/tick sprint` ended (`MinecraftServer.onTickRateChanged`, before its autosave wait is adjusted). |
@@ -899,6 +903,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla SpriteSource.run of a type RegisterSpriteSourcesEvent registers; NeoForge adds no event for it)` | `sprite_source` | client | global | An entry of an atlas definition whose `type` a mod registered (`register_sprite_sources`, vanilla's `SpriteSource.run`), asked at the entry's place in the definition's `sources`, each time the atlas is loaded or reloaded |
 | `none (vanilla SubmitNodeCollection.submitModel)` | `render_entity_models` | client | global | The models a vanilla entity is about to draw this frame, each as vanilla submits it (`SubmitNodeCollection.submitModel` and `submitModelPart`, drawn by `ModelFeatureRenderer.renderModel` and `ModelPartFeatureRenderer.ren |
 | `none (vanilla TamableAnimal.die owner message; separate from living death)` | `living_death_message` | server | global | `living_death_message` is asked for the death message a tamed mob sends its owner (`TamableAnimal.die`), once the message is built and only when it would be sent (owner online, `show_death_messages` on). |
+| `none (vanilla TemptGoal.stop; NeoForge adds no event for it)` | `tempt_goal_stop` | server | global | A tempt goal of `mob` (a [`MobRef`]) just stopped (vanilla's `TemptGoal.stop`, also its subclasses: |
 | `none (vanilla UnbakedGeometry.bake of a loader ModelEvent.RegisterLoaders registers; NeoForge adds no event for it)` | `bake_model_loader` | client | global | A model whose `loader` a mod registered (`register_model_loaders`) is baked: |
 | `none (vanilla WeatherEffectRenderer.tickRainParticles; NeoForge adds no event for it)` | `rain_particle` | client | global | The weather is about to spawn one rain splash at `position` (vanilla's `WeatherEffectRenderer.tickRainParticles`, in 26.3 `ClientLevel.tickWeatherEffects`, which Fabric mods such as Cool Rain, Particular and Subtle Effec |
 | `none (vanilla wind-charge block interaction; NeoForge adds no event)` | `wind_burst` | server | global | Before a wind burst interacts with blocks, `wind_burst(dimension, center, blocks)` receives the shuffled candidate positions. |
