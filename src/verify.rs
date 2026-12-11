@@ -69,8 +69,25 @@ pub fn looks_failed(line: &str) -> bool {
             let chat = o.get("chat").map(|c| c.to_string()).unwrap_or_default();
             return !ok || (!chat.is_empty() && keyword_failed(&chat));
         }
+        // No `ok`: only the values speak (`status` has a `decode_errors` key, which is no failure).
+        let mut text = String::new();
+        strings(&serde_json::Value::Object(o), &mut text);
+        return keyword_failed(&text);
     }
     keyword_failed(line)
+}
+
+/// Every string value in `v`, one per line.
+fn strings(v: &serde_json::Value, out: &mut String) {
+    match v {
+        serde_json::Value::String(s) => {
+            out.push_str(s);
+            out.push('\n');
+        }
+        serde_json::Value::Array(a) => a.iter().for_each(|x| strings(x, out)),
+        serde_json::Value::Object(o) => o.values().for_each(|x| strings(x, out)),
+        _ => {}
+    }
 }
 
 fn keyword_failed(line: &str) -> bool {
@@ -344,6 +361,8 @@ mod tests {
     fn failure_words_and_regions() {
         assert!(looks_failed("Unknown block type 'tm:x'"));
         assert!(looks_failed("{\"ok\":false}"));
+        assert!(!looks_failed("{\"decode_errors\":0,\"state\":\"in game\"}"), "a key name is no failure");
+        assert!(looks_failed("{\"state\":\"Unknown screen\"}"));
         assert!(!looks_failed("Changed the block at -11, -60, -11"));
         // options-get echoes `key.keyboard.unknown`; a chat error behind ok:true is still a failure
         assert!(!looks_failed(r#"{"ok":true,"options":{"key_x":{"value":"key.keyboard.unknown"}}}"#));

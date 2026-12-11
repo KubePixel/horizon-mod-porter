@@ -167,7 +167,10 @@ pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>,
             if !namespaces.contains(ns) {
                 continue; // vanilla or another mod: not ours to check
             }
-            let want = if texture {
+            let want = if texture && rel.contains("/particles/") {
+                // A particle definition names sprites of the particle atlas, under textures/particle/.
+                format!("assets/{ns}/textures/particle/{path}.png")
+            } else if texture {
                 format!("assets/{ns}/textures/{path}.png")
             } else {
                 format!("assets/{ns}/models/{path}.json")
@@ -234,6 +237,10 @@ mod tests {
         let (p, dep) = static_problems(&t.0, &c, &own);
         assert_eq!(p.len(), 1, "{p:?}");
         assert!(dep.is_empty());
+        // A particle definition's sprite lives under textures/particle/.
+        w("assets/m/particles/spark.json", r#"{"textures":["m:spark"]}"#);
+        w("assets/m/textures/particle/spark.png", "x");
+        assert_eq!(static_problems(&t.0, &c, &own).0.len(), 1);
     }
 
     #[test]
