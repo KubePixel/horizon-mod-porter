@@ -5,6 +5,8 @@ com/mojang/blaze3d/platform/GlStateManager$BlendState	*		com/mojang/blaze3d/plat
 com/mojang/blaze3d/platform/GlStateManager$BooleanState	*		com/mojang/blaze3d/platform/GlStateManager$BooleanState	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/platform/GlStateManager$BooleanState	enabled		com/mojang/blaze3d/platform/GlStateManager$BooleanState	enabled	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/platform/GlStateManager$DepthState	*		com/mojang/blaze3d/platform/GlStateManager$DepthState	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+com/mojang/blaze3d/platform/InputConstants	*		com/mojang/blaze3d/platform/InputConstants	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+com/mojang/blaze3d/platform/InputConstants	isKeyDown		com/mojang/blaze3d/platform/InputConstants	isKeyDown	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/platform/NativeImage	*		com/mojang/blaze3d/platform/NativeImage	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/platform/NativeImage	pixels		com/mojang/blaze3d/platform/NativeImage	pixels	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/platform/NativeImage	writeToChannel		com/mojang/blaze3d/platform/NativeImage	writeToChannel	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -124,13 +126,16 @@ net/minecraft/client/gui/Gui	minecraft		net/minecraft/client/gui/Gui	minecraft	s
 net/minecraft/client/gui/Gui	overlayMessageString		net/minecraft/client/gui/Gui	overlayMessageString	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Gui	overlayMessageTime		net/minecraft/client/gui/Gui	overlayMessageTime	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Gui	render		net/minecraft/client/gui/Gui	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/Gui	renderCameraOverlays		net/minecraft/client/gui/Gui	renderCameraOverlays	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Gui	renderCrosshair		net/minecraft/client/gui/Gui	renderCrosshair	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/Gui	renderHearts		net/minecraft/client/gui/Gui	renderHearts	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Gui	renderHotbarAndDecorations		net/minecraft/client/gui/Gui	renderHotbarAndDecorations	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Gui	renderTextureOverlay		net/minecraft/client/gui/Gui	renderTextureOverlay	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Gui	subtitleOverlay		net/minecraft/client/gui/Gui	subtitleOverlay	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Gui	toolHighlightTimer		net/minecraft/client/gui/Gui	toolHighlightTimer	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/GuiGraphics	*		net/minecraft/client/gui/GuiGraphics	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/GuiGraphics	<init>		net/minecraft/client/gui/GuiGraphics	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/GuiGraphics	blit		net/minecraft/client/gui/GuiGraphics	blit	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/GuiGraphics	blitSprite		net/minecraft/client/gui/GuiGraphics	blitSprite	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/GuiGraphics	bufferSource		net/minecraft/client/gui/GuiGraphics	bufferSource	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/GuiGraphics	flushIfUnmanaged		net/minecraft/client/gui/GuiGraphics	flushIfUnmanaged	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -227,10 +232,14 @@ net/minecraft/client/gui/components/tabs/TabNavigationBar	*		net/minecraft/clien
 net/minecraft/client/gui/components/tabs/TabNavigationBar	render		net/minecraft/client/gui/components/tabs/TabNavigationBar	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/tabs/TabNavigationBar	tabManager		net/minecraft/client/gui/components/tabs/TabNavigationBar	tabManager	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/tabs/TabNavigationBar	tabs		net/minecraft/client/gui/components/tabs/TabNavigationBar	tabs	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/components/toasts/AdvancementToast	*		net/minecraft/client/gui/components/toasts/AdvancementToast	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/components/toasts/AdvancementToast	advancement		net/minecraft/client/gui/components/toasts/AdvancementToast	advancement	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/toasts/ToastComponent	*		net/minecraft/client/gui/components/toasts/ToastComponent	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/toasts/ToastComponent	addToast		net/minecraft/client/gui/components/toasts/ToastComponent	addToast	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/toasts/ToastManager	*		net/minecraft/client/gui/components/toasts/ToastManager	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/toasts/ToastManager	clear		net/minecraft/client/gui/components/toasts/ToastManager	clear	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/components/toasts/TutorialToast	*		net/minecraft/client/gui/components/toasts/TutorialToast	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/components/toasts/TutorialToast	render		net/minecraft/client/gui/components/toasts/TutorialToast	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/font/FontManager	*		net/minecraft/client/gui/font/FontManager	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/font/FontManager	fontSets		net/minecraft/client/gui/font/FontManager	fontSets	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/render/GuiRenderer	*		net/minecraft/client/gui/render/GuiRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -288,11 +297,13 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	hoveredSlot		
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageHeight		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageHeight	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageWidth		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	imageWidth	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isHovering		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isHovering	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isQuickCrafting		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isQuickCrafting	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isSplittingStack		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	isSplittingStack	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	leftPos		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	leftPos	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	menu		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	menu	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	mouseClicked		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	mouseClicked	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	mouseReleased		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	mouseReleased	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	quickCraftingButton		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	quickCraftingButton	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	quickCraftingType		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	quickCraftingType	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	recalculateQuickCraftRemaining		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	recalculateQuickCraftRemaining	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	render		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -321,6 +332,7 @@ net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	scrollOff
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	searchBox		net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	searchBox	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectTab		net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectTab	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectedTab		net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectedTab	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	slotClicked		net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	slotClicked	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/EffectsInInventory	*		net/minecraft/client/gui/screens/inventory/EffectsInInventory	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/EffectsInInventory	renderEffects		net/minecraft/client/gui/screens/inventory/EffectsInInventory	renderEffects	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/inventory/InventoryScreen	*		net/minecraft/client/gui/screens/inventory/InventoryScreen	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -459,6 +471,7 @@ net/minecraft/client/particle/DripParticle$FallAndLandParticle	<init>		net/minec
 net/minecraft/client/particle/DripParticle$FallAndLandParticle	postMoveUpdate		net/minecraft/client/particle/DripParticle$FallAndLandParticle	postMoveUpdate	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/Particle	*		net/minecraft/client/particle/Particle	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/Particle	gravity		net/minecraft/client/particle/Particle	gravity	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/particle/Particle	setAlpha		net/minecraft/client/particle/Particle	setAlpha	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/Particle	setSize		net/minecraft/client/particle/Particle	setSize	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/Particle	stoppedByCollision		net/minecraft/client/particle/Particle	stoppedByCollision	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/Particle	x		net/minecraft/client/particle/Particle	x	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -487,6 +500,7 @@ net/minecraft/client/player/LocalPlayer	*		net/minecraft/client/player/LocalPlay
 net/minecraft/client/player/LocalPlayer	aiStep		net/minecraft/client/player/LocalPlayer	aiStep	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/player/LocalPlayer	drop		net/minecraft/client/player/LocalPlayer	drop	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/player/LocalPlayer	input		net/minecraft/client/player/LocalPlayer	input	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/player/LocalPlayer	respawn		net/minecraft/client/player/LocalPlayer	respawn	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/player/LocalPlayer	xRotLast		net/minecraft/client/player/LocalPlayer	xRotLast	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/player/LocalPlayer	yRotLast		net/minecraft/client/player/LocalPlayer	yRotLast	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	*		net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -551,7 +565,9 @@ net/minecraft/client/renderer/LevelRenderer	renderShape		net/minecraft/client/re
 net/minecraft/client/renderer/LevelRenderer	renderSky		net/minecraft/client/renderer/LevelRenderer	renderSky	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/LevelRenderer	renderSnowAndRain		net/minecraft/client/renderer/LevelRenderer	renderSnowAndRain	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/LevelRenderer	renderedEntities		net/minecraft/client/renderer/LevelRenderer	renderedEntities	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/LevelRenderer	setBlocksDirty		net/minecraft/client/renderer/LevelRenderer	setBlocksDirty	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/LevelRenderer	setLevel		net/minecraft/client/renderer/LevelRenderer	setLevel	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/LevelRenderer	setSectionDirty		net/minecraft/client/renderer/LevelRenderer	setSectionDirty	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/LevelRenderer	setupRender		net/minecraft/client/renderer/LevelRenderer	setupRender	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/LevelRenderer	shouldShowEntityOutlines		net/minecraft/client/renderer/LevelRenderer	shouldShowEntityOutlines	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/LevelRenderer	skyBuffer		net/minecraft/client/renderer/LevelRenderer	skyBuffer	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -711,6 +727,9 @@ net/minecraft/client/renderer/entity/EntityRenderDispatcher	submit		net/minecraf
 net/minecraft/client/renderer/entity/EntityRenderer	*		net/minecraft/client/renderer/entity/EntityRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/EntityRenderer	createRenderState		net/minecraft/client/renderer/entity/EntityRenderer	createRenderState	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/EntityRenderer	extractRenderState		net/minecraft/client/renderer/entity/EntityRenderer	extractRenderState	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/entity/FishingHookRenderer	*		net/minecraft/client/renderer/entity/FishingHookRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/entity/FishingHookRenderer	getPlayerHandPos		net/minecraft/client/renderer/entity/FishingHookRenderer	getPlayerHandPos	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/entity/FishingHookRenderer	render		net/minecraft/client/renderer/entity/FishingHookRenderer	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/ItemFrameRenderer	*		net/minecraft/client/renderer/entity/ItemFrameRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/ItemFrameRenderer	blockRenderer		net/minecraft/client/renderer/entity/ItemFrameRenderer	blockRenderer	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/ItemFrameRenderer	submit		net/minecraft/client/renderer/entity/ItemFrameRenderer	submit	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1013,6 +1032,8 @@ net/minecraft/world/damagesource/CombatTracker	*		net/minecraft/world/damagesour
 net/minecraft/world/damagesource/CombatTracker	entries		net/minecraft/world/damagesource/CombatTracker	entries	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/damagesource/DamageSources	*		net/minecraft/world/damagesource/DamageSources	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/damagesource/DamageSources	source		net/minecraft/world/damagesource/DamageSources	source	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/effect/MobEffect	*		net/minecraft/world/effect/MobEffect	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/effect/MobEffect	getColor		net/minecraft/world/effect/MobEffect	getColor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/effect/MobEffectInstance	*		net/minecraft/world/effect/MobEffectInstance	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/effect/MobEffectInstance	duration		net/minecraft/world/effect/MobEffectInstance	duration	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/effect/MobEffectInstance	hiddenEffect		net/minecraft/world/effect/MobEffectInstance	hiddenEffect	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1361,6 +1382,7 @@ net/minecraft/world/level/BaseSpawner	spawnRange		net/minecraft/world/level/Base
 net/minecraft/world/level/Level	*		net/minecraft/world/level/Level	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/Level	blockEntityTickers		net/minecraft/world/level/Level	blockEntityTickers	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/Level	getEntities		net/minecraft/world/level/Level	getEntities	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/Level	getFluidState		net/minecraft/world/level/Level	getFluidState	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/NaturalSpawner	*		net/minecraft/world/level/NaturalSpawner	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/NaturalSpawner	isInNetherFortressBounds		net/minecraft/world/level/NaturalSpawner	isInNetherFortressBounds	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/NaturalSpawner	spawnCategoryForPosition		net/minecraft/world/level/NaturalSpawner	spawnCategoryForPosition	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

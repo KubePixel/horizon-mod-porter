@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `8b739e6fb11f2da34fd0766b279a7e19e1793e0d` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1001 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1005 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -806,7 +806,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (see screen)` | `screen_tooltip` | client | block_entity | The tooltip at `at` (as in `screen_click`) on block `block`'s screen, a mod's, over no item: |
 | `none (SelectMusicEvent swaps the one track; NeoForge has no layered music)` | `music_layers` | client | global | The tracks to play over (or instead of) the music on this client, asked once a client tick: |
 | `none (static factory ownership for vanilla EntityBlock.newBlockEntity)` | `stateful_block_entity` | both | block_entity |  |
-| `none (the read-only screen hooks cover NeoForge's ScreenEvent)` | `container_mouse_input_pre` | client | global | Real mouse input on an open non-creative container screen, after the matching read-only screen Pre hook let it through and before the screen handles it. |
+| `none (the read-only screen hooks cover NeoForge's ScreenEvent)` | `container_mouse_input_pre` | client | global | Real mouse input on an open container screen (the creative screen's inventory tab included, whose `menu` is the inventory menu; not its item tabs), after the matching read-only screen Pre hook let it through and before t |
 | `none (vanilla AbstractContainerMenu.clicked; NeoForge adds no event or extension for it)` | `menu_clicked` | server | global | A click in a menu a mod opened (`native_open_menu`), which moved nothing: |
 | `none (vanilla AbstractContainerMenu.clickMenuButton; NeoForge adds no event)` | `menu_button_clicked` | server | menu | A player pressed button `id` of the mod menu type `menu` they have open as window `window` (`AbstractContainerMenu.clickMenuButton`, sent by `MenuRef::click_button`), on the server. |
 | `none (vanilla AbstractContainerMenu.stillValid` | `menu_still_valid` | server | menu |  |
@@ -861,6 +861,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla ExperienceOrb.canMerge; NeoForge adds no event or extension for it)` | `experience_orb_can_merge` | server | global | Whether the experience orb `into` takes the orb `from` in (vanilla's `ExperienceOrb.canMerge`): |
 | `none (vanilla ExperienceOrb.tryMergeToExisting; NeoForge adds no event or extension for it)` | `experience_orb_merge` | server | global |  |
 | `none (vanilla FenceBlock.connectsTo / WallBlock.connectsTo / IronBarsBlock.attachsTo)` | `connects_to` | server | block | Whether a fence, wall, or iron bars or pane of yours connects a side: |
+| `none (vanilla FishingHookRenderer.submit; NeoForge adds no event for it)` | `fishing_line` | client | global | A fishing hook's line is about to be drawn (vanilla's `FishingHookRenderer.submit`, from the ends its `extractRenderState` computes), once a frame for each line: |
 | `none (vanilla FlowingFluid.getFlow; NeoForge adds no event or extension for it)` | `fluid_flow` | both | global |  |
 | `none (vanilla FramerateLimitTracker.getFramerateLimit fires no event)` | `framerate_limit` | client | global | The frame rate this window is about to be held to: |
 | `none (vanilla GuiGraphicsExtractor.componentHoverEffect; NeoForge adds no event)` | `component_hover` | client | global | `GuiGraphicsExtractor.componentHoverEffect`: |
@@ -889,6 +890,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla MinecraftServer.onTickRateChanged; NeoForge adds no event or extension for it)` | `server_tick_rate_changed` | server | global | `/tick rate` set the server's rate, or a `/tick sprint` ended (`MinecraftServer.onTickRateChanged`, before its autosave wait is adjusted). |
 | `none (vanilla MinecraftServer.tell(TickTask); NeoForge adds no event for it)` | `scheduled_task` | server | global |  |
 | `none (vanilla MobEffect.applyEffectTick; NeoForge adds no event or extension for it)` | `apply_effect_tick` | server | global | `MobEffect.applyEffectTick`: |
+| `none (vanilla MobEffect.getColor; NeoForge adds no event for it)` | `mob_effect_colors` | client | global | New colours for mob effects (vanilla's `MobEffect.getColor`, the colour a Fabric mod sets on a `MobEffect` with Mixin): |
 | `none (vanilla MobEffect.onEffectAdded; NeoForge adds no event or extension for it)` | `on_effect_added` | server | global | `MobEffect.onEffectAdded`: |
 | `none (vanilla MobEffect.shouldApplyEffectTickThisTick; NeoForge adds no event or extension for it)` | `should_apply_effect_tick_this_tick` | server | global | `MobEffect.shouldApplyEffectTickThisTick` for a content mod's effect `effect` (an `EffectKey` for `ruby:bleeding`), each tick a player or a mob has it, in `MobEffectInstance.tickServer` before it counts down: |
 | `none (vanilla ParticleEngine.createParticle; NeoForge adds no event for it)` | `particle_created` | client | global | A particle was just made (vanilla's `ParticleEngine.createParticle`, the `makeParticle` that Fabric mods such as Polytone and Particle Effects patch with Mixin): |
@@ -1043,7 +1045,9 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `RenderGuiLayerEvent.Post` | `gui_layer_post` | client | global | After one of vanilla's HUD layers (or after the layer a mod hid), with the ids of `gui_layer_pre`: |
 | `RenderGuiLayerEvent.Pre` | `gui_layer_draw` | client | global | Draw one HUD layer a mod registered (`register_gui_layers`), each frame the HUD shows, between that layer's `gui_layer_pre` and `gui_layer_post`; not asked when a mod's `gui_layer_pre` hid it. |
 | `RenderGuiLayerEvent.Pre` | `gui_layer_pre` | client | global | Before one of vanilla's HUD layers is drawn (`RenderGuiLayerEvent.Pre`): |
+| `RenderGuiLayerEvent.Pre` | `health_hearts` | client | global | The local player's heart row, once a frame the HUD draws the health rows (not under F1, in creative or spectator mode, or when `health_hud` answered), on the client: |
 | `RenderGuiLayerEvent.Pre` | `health_hud` | client | global | The player-health HUD rows, once a frame the HUD draws them (`HealthHud::layout`, not under F1): |
+| `RenderGuiLayerEvent.Pre` | `toast_render_pre` | client | global | Side: client. The toasts of family `kind` are about to draw this frame (Horizon's per-frame cancel of `ToastManager.extractRenderState`, which mods wrap per toast). |
 | `RenderHandEvent` | `hand_drawn` | client | global | The first-person hand is drawn (see [`HandDrawn`]), on every frame [`world_drawn`] runs, with no hand too. |
 | `RenderHandEvent` | `render_hand` | client | global | Before one first-person hand of this window's player is drawn (`RenderHandEvent`, client): |
 | `RenderItemInFrameEvent` | `render_item_in_frame` | client | global |  |

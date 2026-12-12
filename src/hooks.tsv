@@ -477,6 +477,7 @@ Hooks	extract_level_render_state	client	extract_level_render_state.rs	LevelExtra
 Hooks	farmland_trample	server	farmland_trample.rs		BlockEvent.FarmlandTrampleEvent	fn farmland_trample(&self, context: &dyn LoopContext, event: &mut FarmlandTrampleEvent) -> Flow { let _ = context;let _ = event; Flow::Continue }
 Hooks	feature_placing	server	feature_placing.rs			fn feature_placing(&self, context: &dyn WorldgenHost, event: &mut FeaturePlacingEvent<'_>) -> Flow { let _ = context;let _ = event; Flow::Continue }
 Hooks	finalize_spawn	server	finalize_spawn.rs		FinalizeSpawnEvent	fn finalize_spawn(&self, host: &dyn Host, event: &mut FinalizeSpawnEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
+Hooks	fishing_line	client	fishing_line.rs			fn fishing_line(&self, host: &dyn ClientHost, event: &mut FishingLineEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	flip_frame	client	flip_frame.rs		FlipFrameEvent	fn flip_frame(&self, host: &mut dyn ClientHost, event: &mut FlipFrameEvent) { let _ = host;let _ = event;  }
 Hooks	fluid_flow	both	fluid_flow.rs			fn fluid_flow(&self, context: &dyn LoopContext, event: &mut FluidFlowEvent<'_>) { let _ = context;let _ = event;  }
 Hooks	fluid_place_block	server	fluid_place_block.rs		BlockEvent.FluidPlaceBlockEvent	fn fluid_place_block(&self, level: &dyn LevelHost, event: &mut FluidPlaceBlockEvent<'_>) -> Flow { let _ = level;let _ = event; Flow::Continue }
@@ -493,6 +494,7 @@ Hooks	grindstone_place	server	grindstone_place.rs		GrindstoneEvent.OnPlaceItem	f
 Hooks	grindstone_take	server	grindstone_take.rs		GrindstoneEvent.OnTakeItem	fn grindstone_take(&self, host: &mut dyn ServerHost, event: &mut GrindstoneTakeEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	gui_layer_draw	client	gui_layer_draw.rs		RenderGuiLayerEvent.Pre,RenderGuiLayerEvent.Post	fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	gui_render_post	client	gui_render_post.rs		RenderGuiEvent.Post	fn gui_render_post(&self, host: &dyn ClientHost, event: &mut GuiRenderPostEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	health_hearts	client	health_hearts.rs		RenderGuiLayerEvent.Pre	fn health_hearts(&self, host: &mut dyn ClientHost, event: &mut HealthHeartsEvent<'_>) -> Option < Vec < GuiDraw > > { let _ = host;let _ = event; None }
 Hooks	hotbar_attack_indicator_progress	client	hotbar_attack_indicator_progress.rs			fn hotbar_attack_indicator_progress(&self, host: &dyn ClientHost, event: &mut HotbarAttackIndicatorProgressEvent) { let _ = host;let _ = event;  }
 Hooks	hotbar_scrolled	client	hotbar_scrolled.rs			fn hotbar_scrolled(&self, host: &mut dyn ClientHost, event: &mut HotbarScrolledEvent) { let _ = host;let _ = event;  }
 Hooks	ingredient_test	both	ingredient_test.rs		ICustomIngredient	fn ingredient_test(&self, context: &dyn LoopContext, event: &mut IngredientTestEvent<'_>) { let _ = context;let _ = event;  }
@@ -553,6 +555,7 @@ Hooks	menu_links	server	menu_links.rs			fn menu_links(&self, host: &mut dyn Serv
 Hooks	menu_slot_take	server	menu_slot_take.rs		Slot.onTake	fn menu_slot_take(&self, host: &mut dyn ServerHost, event: &mut MenuSlotTakeEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	mob_despawn	server	mob_despawn.rs		MobDespawnEvent	fn mob_despawn(&self, host: &dyn Host, event: &mut MobDespawnEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	mob_effect_added_detail	server	mob_effect_added_detail.rs		MobEffectEvent.Added	fn mob_effect_added_detail(&self, host: &mut dyn ServerHost, event: &mut MobEffectAddedDetailEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	mob_effect_colors	client	mob_effect_colors.rs			fn mob_effect_colors(&self, context: &RegistrationContext, event: &mut MobEffectColorsEvent<'_>) { let _ = context;let _ = event;  }
 Hooks	mob_effect_applicable	server	mob_effect_events.rs		MobEffectEvent.Applicable	fn mob_effect_applicable(&self, host: &mut dyn ServerHost, event: &mut MobEffectApplicableEvent) -> Option < mod_api :: EffectApplicable > { let _ = host;let _ = event; None }
 Hooks	mob_effect_expired	server	mob_effect_events.rs		MobEffectEvent.Expired	fn mob_effect_expired(&self, host: &dyn Host, event: &mut MobEffectExpiredEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	mob_effect_remove	server	mob_effect_events.rs	ServerMobEffectEvents.ALLOW_EARLY_REMOVE,ServerMobEffectEvents.BEFORE_REMOVE	MobEffectEvent.Remove	fn mob_effect_remove(&self, host: &mut dyn ServerHost, event: &mut MobEffectRemoveEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
@@ -751,6 +754,7 @@ Hooks	tempt_goal_stop	server	tempt_goal_stop.rs			fn tempt_goal_stop(&self, host
 Hooks	texture_atlas_stitched	client	texture_atlas_stitched.rs		TextureAtlasStitchedEvent	fn texture_atlas_stitched(&self, host: &mut dyn ClientHost, event: &mut TextureAtlasStitchedEvent) { let _ = host;let _ = event;  }
 Hooks	tick_target_millis	client	tick_target_millis.rs			fn tick_target_millis(&self, host: &dyn ClientHost, event: &mut TickTargetMillisEvent) { let _ = host;let _ = event;  }
 Hooks	toast_add	client	toast_add.rs		ToastAddEvent	fn toast_add(&self, host: &dyn ClientHost, event: &mut ToastAddEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
+Hooks	toast_render_pre	client	toast_render_pre.rs		RenderGuiLayerEvent.Pre	fn toast_render_pre(&self, host: &dyn ClientHost, event: &mut ToastRenderPreEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	use_item_on_block	both	use_item_on_block.rs		UseItemOnBlockEvent	fn use_item_on_block(&self, host: HostSide, event: &mut UseItemOnBlockEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	validate_tickets	server	validate_tickets.rs		LoadingValidationCallback	fn validate_tickets(&self, host: &mut dyn ServerHost, event: &mut ValidateTicketsEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	vanilla_block_entity_submit	client	vanilla_block_entity_submit.rs			fn vanilla_block_entity_submit(&self, host: &dyn ClientHost, event: &mut VanillaBlockEntitySubmitEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }

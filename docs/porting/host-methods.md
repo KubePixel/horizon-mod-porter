@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `8b739e6fb11f2da34fd0766b279a7e19e1793e0d` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -119,6 +119,7 @@ Generated from Horizon `8b739e6fb11f2da34fd0766b279a7e19e1793e0d` by `python too
 | `refresh_render_visibility` | client | Asks `block_render_visibility` again for every state and, when the answers differ from those in use, remeshes every loaded section with them. |
 | `refresh_biome_colors` | client | Asks `biome_colors` again for every biome and, when the colours differ from those in use, rebuilds every loaded section and the far terrain with them (`LevelRenderer.allChanged`, as changing Biome Blend does). |
 | `request_model_data_update` | client | NeoForge's `IBlockEntityExtension.requestModelDataUpdate`: |
+| `set_blocks_dirty` | client | Vanilla's `LevelExtractor.setBlocksDirty(x0, y0, z0, x1, y1, z1)`: |
 | `level_model_data` | client | NeoForge's `ILevelExtension.getModelDataManager().getAt(pos)`: |
 | `mod_image` | client | A mod's own RGBA image, uploaded into the HUD atlas slot `MOD_IMAGE_SPRITE` and drawn with `native_sprite`: |
 | `create_dynamic_texture` | client | Vanilla's `TextureManager.register(id, new DynamicTexture(...))`, without a resource reload: |
@@ -153,6 +154,7 @@ Generated from Horizon `8b739e6fb11f2da34fd0766b279a7e19e1793e0d` by `python too
 |---|---|---|
 | `block_collision` | both | Collision boxes in block-local coordinates with an empty collision context. |
 | `client_session_set` | client | Store `value` under `key` in the calling mod's session data for this connection (`IClientPacketListenerExtension.getSessionData`). |
+| `client_fluid_state` | client | The fluid at `pos` in this client's copy of its level (`ClientLevel.getFluidState`): |
 | `client_session_get` | client | The calling mod's session value under `key`, if set during this connection. |
 | `client_session_remove` | client | Remove the calling mod's session value under `key`; whether there was one. |
 | `hud_mode` | client | Read effective HUD visibility independently of first-person hands. |
@@ -738,6 +740,7 @@ Generated from Horizon `8b739e6fb11f2da34fd0766b279a7e19e1793e0d` by `python too
 | `menu_click` | client | Submit clicks on the local player's live menu through normal prediction and `ContainerClick`. |
 | `menu_close` | client | Close the local player's open container screen as Escape does (`AbstractContainerScreen.onClose`, `LocalPlayer.closeContainer`): |
 | `menu_click_button` | client | Press button `button` of the local player's open menu as a click on one of its buttons does (`MultiPlayerGameMode.handleInventoryButtonClick`, `ContainerButtonClick`): |
+| `menu_skip_release` | client | Tell `menu`'s open container screen that a mod took the press: |
 | `menu_close_container` | server | Close a player's open menu as `ServerPlayer.closeContainer` does, running the normal lifecycle once: |
 
 ## merchants
@@ -1101,6 +1104,7 @@ Generated from Horizon `8b739e6fb11f2da34fd0766b279a7e19e1793e0d` by `python too
 | `mod_screen_grab_pointer` | client | Grabs (`grab`) or frees the pointer over mod `mod_id`'s own screen, as the world grabs it: |
 | `mod_screen_mouse_motion` | client | The motion the grabbed pointer made over mod `mod_id`'s own screen since that screen opened, summed: |
 | `close_screen` | client | Closes the open screen as its Escape key does: |
+| `request_respawn` | client | `LocalPlayer.respawn`, as the death screen's Respawn button: |
 | `request_client_quit` |  | Queues the primary window's normal Quit Game action after the current hook dispatch. |
 | `preview_loading_overlay` |  | Shows the branded loading overlay over the current screen for `desired_ms` milliseconds starting with its first frame. |
 | `open_inventory` | client | Opens the player's inventory as the inventory key does: |
