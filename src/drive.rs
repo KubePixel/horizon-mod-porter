@@ -743,9 +743,11 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     fs::create_dir_all(shots).map_err(|e| e.to_string())?;
     let shots = kit::canon(shots).map_err(|e| e.to_string())?;
     // Unix-domain socket paths are short: keep it in the test folder, or the temp folder when that is deep.
-    let mut socket = kit::canon(&p.test()).map_err(|e| e.to_string())?.join("c.sock");
+    // A name of its own per run: a game that is still exiting deletes its socket file, which must not be the next run's.
+    let run_id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() % 1_000_000).unwrap_or(0);
+    let mut socket = kit::canon(&p.test()).map_err(|e| e.to_string())?.join(format!("c-{run_id}.sock"));
     if socket.as_os_str().len() > 90 {
-        socket = std::env::temp_dir().join(format!("porter-{}.sock", std::process::id()));
+        socket = std::env::temp_dir().join(format!("porter-{}-{run_id}.sock", std::process::id()));
     }
     let _ = fs::remove_file(&socket);
     let script_file = kit::canon(&p.test()).map_err(|e| e.to_string())?.join("client-script.txt");
@@ -774,6 +776,15 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         run.log.extend(l);
     }
     let _ = ctl(&ctl_exe, &socket, &cwd, &home, &["quit"], Duration::from_secs(60));
+    // `quit` answers before the game has exited; the game removes its socket when it is gone. Wait for that, so the
+    // next run (and the machine-wide client lock) does not meet a game still running or a locked runner exe.
+    let gone = Instant::now();
+    while socket.exists() && gone.elapsed() < Duration::from_secs(60) {
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    if socket.exists() {
+        eprintln!("the game client did not exit within 60 s of `quit` ({} still exists)", socket.display());
+    }
     run.total = start.elapsed();
     for step in steps {
         if let Step::Shot(n) = step {
