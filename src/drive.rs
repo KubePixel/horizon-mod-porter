@@ -726,6 +726,35 @@ fn ctl(ctl_exe: &Path, socket: &Path, cwd: &Path, home: &Path, args: &[&str], ti
     Ok(read_lines_lossy(&log))
 }
 
+/// Starts `n` bots against the client's LAN port and waits until its log shows them joined (45 s).
+#[allow(clippy::too_many_arguments)]
+fn start_client_bots(s: &Settings, p: &Project, ctl_exe: &Path, socket: &Path, cwd: &Path, home: &Path, port: &str, n: u32, extra: &[String]) -> Result<Child, String> {
+    let joined = || ctl(ctl_exe, socket, cwd, home, &["logs", "--lines", "20000"], Duration::from_secs(60)).map(|l| l.iter().filter(|x| x.contains("joined the game")).count()).unwrap_or(0);
+    let before = joined();
+    let (report, out) = (p.test().join("bots.json"), p.test().join("bots.log"));
+    let f = fs::File::create(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let mut child = Command::new(s.bots()?)
+        .args(bots_args(port, n, extra, &report))
+        .stdin(Stdio::null())
+        .stdout(f.try_clone().map_err(|e| e.to_string())?)
+        .stderr(f)
+        .spawn()
+        .map_err(|e| format!("cannot start the bots: {e}"))?;
+    let end = Instant::now() + Duration::from_secs(45);
+    while Instant::now() < end {
+        std::thread::sleep(Duration::from_secs(1));
+        if joined() >= before + n as usize {
+            return Ok(child);
+        }
+        if let Ok(Some(st)) = child.try_wait() {
+            return Err(format!("the bots exited ({st}); {}", tail(&read_lines_lossy(&out), 10)));
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(format!("not all {n} bots joined within 45 s; {}", tail(&read_lines_lossy(&out), 10)))
+}
+
 /// Launches the real client offscreen in a fresh creative world, runs `steps` through
 /// `horizon-ctl script`, saves screenshots into `shots`, and returns the client log.
 pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Result<ClientRun, String> {
@@ -763,14 +792,37 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let probed = ctl(&ctl_exe, &socket, &cwd, &home, &["screenshot", &probe.to_string_lossy().replace('\\', "/")], Duration::from_secs(60)).ok().and_then(|l| window_of_reply(&l));
     let _ = fs::remove_file(&probe);
     let (window, gui_scale) = window_and_scale(probed);
-    let ctl_script = script::ctl_script_scaled(steps, &shots, gui_scale)?;
-    fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
     let mut run = ClientRun { boot, log: launch, gui_scale, window, ..ClientRun::default() };
-    let sf = script_file.to_string_lossy().into_owned();
-    let replies = ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "script", &sf, "--keep-going"], Duration::from_secs(3600));
-    match &replies {
-        Ok(r) => run.replies = r.clone(),
-        Err(e) => run.replies = vec![format!("script failed: {e}")],
+    // `@bots`: the world is opened to LAN (`publish`) once, then the bots join it between two parts of the script.
+    let bot_steps: Vec<&Step> = steps.iter().filter(|x| matches!(x, Step::Bots(..))).collect();
+    let (mut bots, mut lan): (Vec<Child>, Option<String>) = (vec![], None);
+    for (i, part) in steps.split(|x| matches!(x, Step::Bots(..))).enumerate() {
+        let mut ctl_script = script::ctl_script_scaled(part, &shots, gui_scale)?;
+        let next = bot_steps.get(i);
+        if next.is_some() && lan.is_none() {
+            let port = free_port()?;
+            ctl_script += &format!("command publish false creative {port}\nwait 20\n");
+            lan = Some(port);
+        }
+        fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
+        let sf = script_file.to_string_lossy().into_owned();
+        match ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "script", &sf, "--keep-going"], Duration::from_secs(3600)) {
+            Ok(r) => run.replies.extend(r),
+            Err(e) => run.replies.push(format!("script failed: {e}")),
+        }
+        if let (Some(Step::Bots(n, extra)), Some(port)) = (next, &lan) {
+            match start_client_bots(s, p, &ctl_exe, &socket, &cwd, &home, port, *n, extra) {
+                Ok(c) => {
+                    run.replies.push(format!("@bots {n}: joined"));
+                    bots.push(c);
+                }
+                Err(e) => run.replies.push(format!("@bots {n} failed: {e}")),
+            }
+        }
+    }
+    for b in &mut bots {
+        let _ = b.kill();
+        let _ = b.wait();
     }
     if let Ok(l) = ctl(&ctl_exe, &socket, &cwd, &home, &["logs", "--lines", "20000"], Duration::from_secs(60)) {
         run.log.extend(l);

@@ -362,8 +362,10 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
             Step::Key(k) => out += &format!("key {k} tap\n"),
             Step::Stage(_) => {}
             Step::World(w) if w == "flat" || w == "normal" => {}
-            Step::Expect(_) | Step::Reject(_) | Step::RejectSince(_) | Step::Restart | Step::Bots(..) | Step::Count(_) => {
-                return Err("@expect, @reject, @reject-since, @restart, @bots and @count are for server scripts".into());
+            // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
+            Step::Bots(..) => return Err("@bots must be handled by the client run, not in a ctl script".into()),
+            Step::Expect(_) | Step::Reject(_) | Step::RejectSince(_) | Step::Restart | Step::Count(_) => {
+                return Err("@expect, @reject, @reject-since, @restart and @count are for server scripts".into());
             }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => {
                 return Err("@difficulty, @gamerule, @time, @seed and @property are server directives; on a client use `command gamerule ...`, `time N` (`@world flat` and `@stage` build a stone stage)".into());

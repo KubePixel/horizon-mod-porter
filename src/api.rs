@@ -418,7 +418,16 @@ pub fn answer(items: &[Item], query: &str, max: usize) -> String {
     if let Some(l) = listing(items, query) {
         return l;
     }
-    let hits = find(items, query);
+    let mut hits = find(items, query);
+    // `XEvent`: the hook's source declaration lists the fields as parameters, also before a build
+    // regenerates the event struct (new fields, or a new event type).
+    if let Some(stem) = query.rsplit("::").next().and_then(|q| q.strip_suffix("Event")).map(norm).filter(|s| !s.is_empty()) {
+        for it in items.iter().filter(|i| i.kind == "fn" && !i.generated && i.owner.as_deref().is_none_or(|o| o == "Hooks") && norm(&i.name) == stem) {
+            if !hits.iter().any(|h| std::ptr::eq(*h, it)) {
+                hits.push(it);
+            }
+        }
+    }
     if hits.is_empty() {
         return format!("nothing named `{query}`. Try a shorter word, `Owner::name`, or the NeoForge name (`addHitEffects`).\n");
     }
@@ -453,7 +462,7 @@ pub fn run(src: &Path, query: &str) -> Result<String, String> {
 /// [`run`] with extra cargo target folders to find the compiled API in.
 pub fn run_in(src: &Path, query: &str, extra: &[PathBuf]) -> Result<String, String> {
     let mut items = load_in(src, extra)?;
-    if find(&items, query).is_empty() {
+    if find(&items, query).is_empty() && !answer(&items, query, 1).starts_with("== ") {
         items = load_core(src);
     }
     let rev = fs::read_to_string(src.join(".git/HEAD")).ok().and_then(|h| {
@@ -544,6 +553,14 @@ fn free() {}
         assert!(!l.contains("player_thing") && l.contains("(self, host: &dyn Host, pos: BlockPos)") && l.contains("// Reads."), "{l}");
         assert!(l.find("block_state") < l.find("fluid_state"), "the handle's own methods first: {l}");
         assert!(listing(&items, "LevelRef::set_block").is_none());
+    }
+
+    #[test]
+    fn an_event_query_also_shows_the_hooks_declaration() {
+        let src = "pub trait Hooks {\n    /// Drawn.\n    fn fishing_line(hook_end: [f64; 3], cancel: &mut bool);\n}\n";
+        let items = scan_source(src, "hooks/fishing_line.rs", false);
+        let a = answer(&items, "FishingLineEvent", 5);
+        assert!(a.contains("fn fishing_line(hook_end"), "{a}");
     }
 
     #[test]
