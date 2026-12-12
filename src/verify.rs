@@ -309,7 +309,8 @@ fn user_scenarios(p: &Project, s: &Settings, ns: &[String], o: &Options) -> Vec<
                         }
                     }
                     bad.extend(logscan::scan(&run.log, ns, &o.ignore).iter().map(|f| format!("[{}] {}", f.kind.word(), f.line)));
-                    if bad.is_empty() { (true, format!("{} screenshots in `verify/screenshots/`", run.shots.len())) } else { (false, some(&bad, 25)) }
+                    // The replies are evidence too (a `menu` JSON, a count): keep them as the server scenarios keep their answers.
+                    if bad.is_empty() { (true, format!("{} screenshots in `verify/screenshots/`; replies:\n{}", run.shots.len(), some(&run.replies, 200))) } else { (false, some(&bad, 25)) }
                 }
             }
         };
