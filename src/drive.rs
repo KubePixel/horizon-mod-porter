@@ -801,7 +801,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         let next = bot_steps.get(i);
         if next.is_some() && lan.is_none() {
             let port = free_port()?;
-            ctl_script += &format!("command publish false creative {port}\nwait 20\n");
+            ctl_script += &format!("command publish false {port}\nwait 20\n");
             lan = Some(port);
         }
         fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
