@@ -93,8 +93,87 @@ fn attr_summary(attr: &str) -> String {
         .join(" ")
 }
 
-/// The items declared in one Rust file, with their docs.
+/// The items declared in one Rust file, with their docs, including the ones its own `macro_rules!` generate
+/// (`typed_methods!(play_to_client_typed, play_to_server_typed, ..)`), placed at the macro call.
 pub fn scan_source(text: &str, file: &str, generated: bool) -> Vec<Item> {
+    let mut items = scan_plain(text, file, generated);
+    for (line, expanded) in expand_macros(text) {
+        items.extend(scan_plain(&expanded, file, generated).into_iter().map(|i| Item { line, ..i }));
+    }
+    items
+}
+
+/// The text from `open` (a `(`, `[` or `{` at byte `at`) to its matching close, without both; and the index after it.
+fn balanced(text: &str, at: usize) -> Option<(&str, usize)> {
+    let (open, close) = match text.as_bytes().get(at)? {
+        b'(' => (b'(', b')'),
+        b'[' => (b'[', b']'),
+        b'{' => (b'{', b'}'),
+        _ => return None,
+    };
+    let (mut depth, mut in_str, mut esc) = (0i32, false, false);
+    for (k, &b) in text.as_bytes().iter().enumerate().skip(at) {
+        if in_str {
+            (esc, in_str) = (!esc && b == b'\\', in_str && (esc || b != b'"'));
+            continue;
+        }
+        if b == b'"' {
+            in_str = true;
+        } else if b == open {
+            depth += 1;
+        } else if b == close {
+            depth -= 1;
+            if depth == 0 {
+                return Some((&text[at + 1..k], k + 1));
+            }
+        }
+    }
+    None
+}
+
+/// Each call of a one-arm `macro_rules!` of `text` whose matcher is a plain list of `$name:fragment`, expanded by
+/// substituting the call's comma-separated arguments: `(line of the call, expanded body)`.
+fn expand_macros(text: &str) -> Vec<(usize, String)> {
+    let mut out = vec![];
+    for (at, _) in text.match_indices("macro_rules!") {
+        let after = &text[at + 12..];
+        let name = ident(after);
+        let Some(open) = after.find('{').map(|o| at + 12 + o) else { continue };
+        let Some((block, _)) = balanced(text, open) else { continue };
+        let Some(m) = block.find('(') else { continue };
+        let Some((matcher, rest)) = balanced(block, m) else { continue };
+        let body_at = block[rest..].find("=>").and_then(|a| block[rest + a..].find('{').map(|b| rest + a + b));
+        let Some((body, end)) = body_at.and_then(|b| balanced(block, b)) else { continue };
+        // shortcut: one arm, no repetitions; a macro with `$(..)*` or several arms is not expanded.
+        if matcher.contains("$(") || block[end..].contains("=>") {
+            continue;
+        }
+        let mut params: Vec<String> = matcher.split('$').skip(1).map(ident).filter(|p| !p.is_empty()).collect();
+        let order = params.clone();
+        params.sort_by_key(|p| std::cmp::Reverse(p.len()));
+        let call = format!("{name}!");
+        for (c, _) in text.match_indices(&call) {
+            let mut k = c + call.len();
+            while text.as_bytes().get(k).is_some_and(u8::is_ascii_whitespace) {
+                k += 1;
+            }
+            let Some((args, _)) = balanced(text, k) else { continue };
+            let args: Vec<&str> = args.split(',').map(str::trim).filter(|a| !a.is_empty()).collect();
+            if args.len() != order.len() {
+                continue;
+            }
+            let mut b = body.to_owned();
+            for p in &params {
+                let i = order.iter().position(|o| o == p).unwrap();
+                b = b.replace(&format!("${p}"), args[i]);
+            }
+            out.push((text[..c].matches('\n').count() + 1, b));
+        }
+    }
+    out
+}
+
+fn scan_plain(text: &str, file: &str, generated: bool) -> Vec<Item> {
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
     let (mut items, mut owners): (Vec<Item>, Vec<(i32, String)>) = (vec![], vec![]);
     let (mut depth, mut i) = (0i32, 0usize);
@@ -637,6 +716,18 @@ fn free() {}
         // Architectury's name: the row's note is the answer (no call)
         assert!(answer(&items, "canPlayerReceive", 20).contains("NetworkManager.canPlayerReceive (2 args) -> true"));
         assert!(answer(&items, "Other.displayClientMessage", 20).starts_with("nothing named"));
+    }
+
+    #[test]
+    fn methods_a_macro_generates_are_found_at_its_call() {
+        let src = "struct R;\nmacro_rules! typed {\n    ($to_server:ident, $to:ident, $p:ident) => {\n        impl R {\n            /// Typed serverbound, `{ T }`.\n            pub fn $to_server<T>(&mut self, id: u8) -> P::$p { todo!(\"}\") }\n        }\n    };\n}\ntyped!(play_to_server_typed, x, Play);\ntyped!(\n    common_to_server_typed,\n    y,\n    Common\n);\n";
+        let items = scan_source(src, "payload/typed.rs", false);
+        let m = find(&items, "R::play_to_server_typed");
+        assert_eq!(m.len(), 1, "{items:?}");
+        assert_eq!((m[0].line, m[0].owner.as_deref()), (10, Some("R")));
+        assert!(m[0].doc.contains("Typed serverbound") && m[0].text.contains("-> P::Play"), "{:?}", m[0]);
+        assert_eq!(find(&items, "common_to_server_typed")[0].line, 11);
+        assert!(find(&items, "to_server").iter().all(|i| !i.name.contains('$')));
     }
 
     #[test]
