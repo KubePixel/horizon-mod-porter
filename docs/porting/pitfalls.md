@@ -247,6 +247,7 @@ Since Horizon 8c23898201: NeoForge's 94 `c:` biome tags are built in (a mod no l
     - `options-set chat_visibility hidden` is an unknown option: a client script cannot hide the chat.
     - A server scenario's `@reject` sees the whole log, use `@reject-since`; a status effect read with `data get` has often expired after a long `@wait`.
     - `data/minecraft/tags/entity_type/*.json` of a mod loaded without refusing it (pitfall 124 is about other files).
+    - A bot picks up item entities within about 2 blocks of it, so an `@count minecraft:item` or `data get entity @e[type=item]` near a bot is flaky: keep the drop point at least 3 blocks from every bot (`--goto` it away), or count the bot's inventory instead.
 
 ## Reporting honestly
 
