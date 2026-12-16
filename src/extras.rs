@@ -532,6 +532,10 @@ fn route_text(route: &MixinRoute, stubs: &mut BTreeMap<String, Vec<String>>, fro
         }
         MixinRoute::NotNeeded(n) => format!("not needed in Horizon: {n}"),
         MixinRoute::Gap(n) => format!("Horizon gap: {n}"),
+        // Only engine code names the member (no hook, host method or mod type does): nothing a mod can call.
+        MixinRoute::Candidate(places) if !places.contains("crates/horizon-mod-vocab/") && !places.contains("crates/horizon-mod-api/") => {
+            format!("Horizon gap: no hook or host method reaches it (only engine code handles it: {places}); a new hook or a `[[native.mixin]]` is needed")
+        }
         MixinRoute::Candidate(places) => {
             // A candidate place that is a hook declaration names the hook: stub it, so the port starts from it.
             let hooks = candidate_hooks(places);
@@ -922,6 +926,15 @@ mod mixin_table_tests {
         let text = route_text(&route, &mut stubs, "MixinOrb.canMerge");
         assert!(text.starts_with("candidate (hooks `experience_orb_can_merge`)"), "{text}");
         assert_eq!(stubs.get("experience_orb_can_merge").map(Vec::len), Some(1));
+    }
+
+    #[test]
+    fn a_candidate_only_engine_code_handles_is_a_gap() {
+        let mut stubs = BTreeMap::new();
+        let route = MixinRoute::Candidate("crates/horizon-client-render/src/particles/explosions.rs:66 fn explosion".into());
+        let text = route_text(&route, &mut stubs, "M.handleExplosion");
+        assert!(text.starts_with("Horizon gap: no hook") && text.contains("explosions.rs:66"), "{text}");
+        assert!(stubs.is_empty());
     }
 
     #[test]
