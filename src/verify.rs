@@ -310,7 +310,9 @@ fn user_scenarios(p: &Project, s: &Settings, ns: &[String], o: &Options) -> Vec<
                     }
                     bad.extend(logscan::scan(&run.log, ns, &o.ignore).iter().map(|f| format!("[{}] {}", f.kind.word(), f.line)));
                     // The replies are evidence too (a `menu` JSON, a count): keep them as the server scenarios keep their answers.
-                    if bad.is_empty() { (true, format!("{} screenshots in `verify/screenshots/`; replies:\n{}", run.shots.len(), some(&run.replies, 200))) } else { (false, some(&bad, 25)) }
+                    let mods = drive::mod_lines(&run.log);
+                    let mods = if mods.is_empty() { String::new() } else { format!("\nmod log (`target/kit/test/client-mod.log`):\n{}", some(&mods, 50)) };
+                    if bad.is_empty() { (true, format!("{} screenshots in `verify/screenshots/`; replies (`target/kit/test/client-replies.txt`):\n{}{mods}", run.shots.len(), some(&run.answers, 200))) } else { (false, some(&bad, 25)) }
                 }
             }
         };

@@ -695,6 +695,8 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
 pub struct ClientRun {
     /// Output of the scripted commands, one entry per line.
     pub replies: Vec<String>,
+    /// `command -> reply` per script line when the replies line up with the script (else the bare replies).
+    pub answers: Vec<String>,
     pub log: Vec<String>,
     pub shots: Vec<PathBuf>,
     pub boot: Duration,
@@ -821,16 +823,26 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
         let sf = script_file.to_string_lossy().into_owned();
         match ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "script", &sf, "--keep-going"], Duration::from_secs(3600)) {
-            Ok(r) => run.replies.extend(r),
-            Err(e) => run.replies.push(format!("script failed: {e}")),
+            Ok(r) => {
+                run.answers.extend(pair_replies(&ctl_script, &r));
+                run.replies.extend(r);
+            }
+            Err(e) => {
+                run.answers.push(format!("script failed: {e}"));
+                run.replies.push(format!("script failed: {e}"));
+            }
         }
         if let (Some(Step::Bots(n, extra)), Some(port)) = (next, &lan) {
             match start_client_bots(s, p, &ctl_exe, &socket, &cwd, &home, port, *n, extra) {
                 Ok(c) => {
                     run.replies.push(format!("@bots {n}: joined"));
+                    run.answers.push(format!("@bots {n}: joined"));
                     bots.push(c);
                 }
-                Err(e) => run.replies.push(format!("@bots {n} failed: {e}")),
+                Err(e) => {
+                    run.replies.push(format!("@bots {n} failed: {e}"));
+                    run.answers.push(format!("@bots {n} failed: {e}"));
+                }
             }
         }
     }
@@ -861,12 +873,39 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         }
     }
     let _ = fs::write(p.test().join("client.log"), run.log.join("\n"));
+    // Kept beside the log: the replies are the run's evidence, and the mod's own `log` lines (`[mod_<id>]`) are easy to miss in it.
+    let _ = fs::write(p.test().join("client-replies.txt"), run.answers.join("\n"));
+    let _ = fs::write(p.test().join("client-mod.log"), mod_lines(&run.log).join("\n"));
     Ok(run)
+}
+
+/// The lines a native mod logged (`[mod_<id>] ...`).
+pub fn mod_lines(log: &[String]) -> Vec<String> {
+    log.iter().filter(|l| l.contains("[mod_")).cloned().collect()
+}
+
+/// `command -> reply` for each line of a horizon-ctl script, when there is one reply per line (or per line
+/// other than `sleep`); otherwise the replies as they came.
+pub fn pair_replies(script: &str, replies: &[String]) -> Vec<String> {
+    let all: Vec<&str> = script.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    let busy: Vec<&str> = all.iter().copied().filter(|l| !l.starts_with("sleep ")).collect();
+    match [all, busy].into_iter().find(|c| c.len() == replies.len()) {
+        Some(cmds) => cmds.iter().zip(replies).map(|(c, r)| format!("{c} -> {r}")).collect(),
+        None => replies.to_vec(),
+    }
 }
 
 #[cfg(test)]
 mod boot_timeout_tests {
     use super::*;
+    #[test]
+    fn client_replies_pair_with_their_commands() {
+        let r = vec!["{\"ok\":true,\"ticks\":3}".to_owned(), "{\"chat\":[\"x\"]}".to_owned()];
+        assert_eq!(pair_replies("wait 3\nsleep 1\ncommand say x\n", &r), ["wait 3 -> {\"ok\":true,\"ticks\":3}", "command say x -> {\"chat\":[\"x\"]}"]);
+        assert_eq!(pair_replies("wait 3\n", &r), r);
+        assert_eq!(mod_lines(&["[a] [mod_x] hi".into(), "other".into()]), ["[a] [mod_x] hi"]);
+    }
+
     #[test]
     fn scenario_config_reaches_any_game_folder() {
         let t = crate::convert::Scratch::new("scfg").unwrap();
