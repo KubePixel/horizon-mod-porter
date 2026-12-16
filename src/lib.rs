@@ -34,6 +34,7 @@ pub mod parchment;
 pub mod remap;
 pub mod porting;
 pub mod scan;
+pub mod structfix;
 pub mod scenario;
 pub mod script;
 pub mod settings;

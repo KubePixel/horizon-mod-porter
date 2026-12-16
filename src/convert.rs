@@ -587,6 +587,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         registry::walk(r, &mut java_texts);
     }
     findings.builtin_packs = extras::builtin_packs(&dir, &java_texts);
+    let vanilla_data = crate::settings::Settings::resolve(&dir, &Default::default()).resources.map(|r| r.join("data"));
+    findings.fixes.extend(crate::structfix::vanilla_structures(&dir, &info.mod_id, vanilla_data.as_deref())?);
     let reg = java_root.as_ref().map(|_| registry::scan_sources(&java_texts));
     let mut stats = blockfix::prepare(&dir, &own_ns, reg.as_ref(), &mut findings.block_notes);
     let lang = Content::read(&dir, &id).lang_keys;
