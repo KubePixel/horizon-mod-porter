@@ -800,6 +800,7 @@ net/minecraft/client/renderer/blockentity/BellRenderer			net/minecraft/client/re
 net/minecraft/client/renderer/blockentity/BellRenderer	*		net/minecraft/client/renderer/blockentity/BellRenderer	*	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher			net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	submit	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	*		net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	*	same	
+net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	render	(Lnet/minecraft/world/level/block/entity/BlockEntity;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V	net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	render	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*		net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register	(Lnet/minecraft/world/level/block/entity/BlockEntityType;Lnet/minecraft/client/renderer/blockentity/BlockEntityRendererProvider;)V	net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register	same	
 net/minecraft/client/renderer/blockentity/DecoratedPotRenderer			net/minecraft/client/renderer/blockentity/DecoratedPotRenderer	submit	missing	member absent in the canonical mappings
@@ -976,6 +977,9 @@ net/minecraft/data/worldgen/placement/OrePlacements	commonOrePlacement	(ILnet/mi
 net/minecraft/data/worldgen/placement/OrePlacements	rareOrePlacement	(ILnet/minecraft/world/level/levelgen/placement/PlacementModifier;)Ljava/util/List;	net/minecraft/data/worldgen/placement/OrePlacements	rareOrePlacement	same	
 net/minecraft/gametest/framework/GameTestHelper	*		net/minecraft/gametest/framework/GameTestHelper	*	same	
 net/minecraft/gametest/framework/GameTestHelper	testInfo	Lnet/minecraft/gametest/framework/GameTestInfo;	net/minecraft/gametest/framework/GameTestHelper	testInfo	same	
+net/minecraft/nbt/NbtIo	*		net/minecraft/nbt/NbtIo	*	same	
+net/minecraft/nbt/NbtIo	writeCompressed	(Lnet/minecraft/nbt/CompoundTag;Ljava/io/OutputStream;)V	net/minecraft/nbt/NbtIo	writeCompressed	same	
+net/minecraft/nbt/NbtIo	writeCompressed	(Lnet/minecraft/nbt/CompoundTag;Ljava/nio/file/Path;)V	net/minecraft/nbt/NbtIo	writeCompressed	same	
 net/minecraft/network/Connection	*		net/minecraft/network/Connection	*	same	
 net/minecraft/network/Connection	packetListener	Lnet/minecraft/network/PacketListener;	net/minecraft/network/Connection	packetListener	same	
 net/minecraft/network/chat/TextColor	*		net/minecraft/network/chat/TextColor	*	same	
@@ -1051,6 +1055,8 @@ net/minecraft/server/level/ServerPlayer	lastSentHealth	F	net/minecraft/server/le
 net/minecraft/server/level/ServerPlayer	openMenu	(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;	net/minecraft/server/level/ServerPlayer	openMenu	same	
 net/minecraft/server/level/ServerPlayer	tick	()V	net/minecraft/server/level/ServerPlayer	tick	same	
 net/minecraft/server/level/ServerPlayer	triggerDimensionChangeTriggers	(Lnet/minecraft/server/level/ServerLevel;)V	net/minecraft/server/level/ServerPlayer	triggerDimensionChangeTriggers	same	
+net/minecraft/server/level/ServerPlayerGameMode	*		net/minecraft/server/level/ServerPlayerGameMode	*	same	
+net/minecraft/server/level/ServerPlayerGameMode	destroyBlock	(Lnet/minecraft/core/BlockPos;)Z	net/minecraft/server/level/ServerPlayerGameMode	destroyBlock	same	
 net/minecraft/server/network/ServerCommonPacketListenerImpl	*		net/minecraft/server/network/ServerCommonPacketListenerImpl	*	same	
 net/minecraft/server/network/ServerCommonPacketListenerImpl	connection	Lnet/minecraft/network/Connection;	net/minecraft/server/network/ServerCommonPacketListenerImpl	connection	same	
 net/minecraft/server/network/ServerGamePacketListenerImpl	*		net/minecraft/server/network/ServerGamePacketListenerImpl	*	same	
@@ -1118,6 +1124,7 @@ net/minecraft/util/datafix/schemas/V3818_3	lambda$registerTypes$14	(Lcom/mojang/
 net/minecraft/util/datafix/schemas/V3818_3	registerTypes	(Lcom/mojang/datafixers/schemas/Schema;Ljava/util/Map;Ljava/util/Map;)V	net/minecraft/util/datafix/schemas/V3818_3	registerTypes	same	
 net/minecraft/world/damagesource/CombatTracker	*		net/minecraft/world/damagesource/CombatTracker	*	same	
 net/minecraft/world/damagesource/CombatTracker	entries	Ljava/util/List;	net/minecraft/world/damagesource/CombatTracker	entries	same	
+net/minecraft/world/damagesource/CombatTracker	getDeathMessage	()Lnet/minecraft/network/chat/Component;	net/minecraft/world/damagesource/CombatTracker	getDeathMessage	same	
 net/minecraft/world/damagesource/DamageSources	*		net/minecraft/world/damagesource/DamageSources	*	same	
 net/minecraft/world/damagesource/DamageSources	source	(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/damagesource/DamageSource;	net/minecraft/world/damagesource/DamageSources	source	same	
 net/minecraft/world/damagesource/DamageSources	source	(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/damagesource/DamageSource;	net/minecraft/world/damagesource/DamageSources	source	same	
@@ -1319,6 +1326,7 @@ net/minecraft/world/entity/player/Player	attack	(Lnet/minecraft/world/entity/Ent
 net/minecraft/world/entity/player/Player	die	(Lnet/minecraft/world/damagesource/DamageSource;)V	net/minecraft/world/entity/player/Player	die	same	
 net/minecraft/world/entity/player/Player	drop	(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/entity/item/ItemEntity;	net/minecraft/world/entity/player/Player	drop	same	
 net/minecraft/world/entity/player/Player	getEnchantedDamage	(Lnet/minecraft/world/entity/Entity;FLnet/minecraft/world/damagesource/DamageSource;)F	net/minecraft/world/entity/player/Player	getEnchantedDamage	same	
+net/minecraft/world/entity/player/Player	giveExperiencePoints	(I)V	net/minecraft/world/entity/player/Player	giveExperiencePoints	same	
 net/minecraft/world/entity/player/Player	interactOn	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;	net/minecraft/world/entity/player/Player	interactOn	same	
 net/minecraft/world/entity/player/Player	tick	()V	net/minecraft/world/entity/player/Player	tick	same	
 net/minecraft/world/entity/player/Player	updatePlayerPose	()V	net/minecraft/world/entity/player/Player	updatePlayerPose	same	
@@ -1714,6 +1722,7 @@ net/minecraft/world/level/block/piston/PistonStructureResolver	addBlockLine	(Lne
 net/minecraft/world/level/block/piston/PistonStructureResolver	pushDirection	Lnet/minecraft/core/Direction;	net/minecraft/world/level/block/piston/PistonStructureResolver	pushDirection	same	
 net/minecraft/world/level/block/state/BlockBehaviour	*		net/minecraft/world/level/block/state/BlockBehaviour	*	same	
 net/minecraft/world/level/block/state/BlockBehaviour	canSurvive	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/state/BlockBehaviour	canSurvive	same	
+net/minecraft/world/level/block/state/BlockBehaviour	getAnalogOutputSignal	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I	net/minecraft/world/level/block/state/BlockBehaviour	getAnalogOutputSignal	same	
 net/minecraft/world/level/block/state/BlockBehaviour	getShape	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;	net/minecraft/world/level/block/state/BlockBehaviour	getShape	same	
 net/minecraft/world/level/block/state/BlockBehaviour	properties	()Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;	net/minecraft/world/level/block/state/BlockBehaviour	properties	same	
 net/minecraft/world/level/block/state/BlockBehaviour	properties	Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;	net/minecraft/world/level/block/state/BlockBehaviour	properties	same	
@@ -1867,6 +1876,12 @@ net/minecraft/world/level/levelgen/structure/StructureCheck	storageAccess	Lnet/m
 net/minecraft/world/level/levelgen/structure/StructureCheck	structureTemplateManager	Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;	net/minecraft/world/level/levelgen/structure/StructureCheck	structureTemplateManager	same	
 net/minecraft/world/level/levelgen/structure/StructurePiece	*		net/minecraft/world/level/levelgen/structure/StructurePiece	*	same	
 net/minecraft/world/level/levelgen/structure/StructurePiece	boundingBox	Lnet/minecraft/world/level/levelgen/structure/BoundingBox;	net/minecraft/world/level/levelgen/structure/StructurePiece	boundingBox	same	
+net/minecraft/world/level/levelgen/structure/StructureSet	*		net/minecraft/world/level/levelgen/structure/StructureSet	*	same	
+net/minecraft/world/level/levelgen/structure/StructureSet	<init>	(Ljava/util/List;Lnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement;)V	net/minecraft/world/level/levelgen/structure/StructureSet	<init>	same	
+net/minecraft/world/level/levelgen/structure/StructureSet	<init>	(Lnet/minecraft/core/Holder;Lnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement;)V	net/minecraft/world/level/levelgen/structure/StructureSet	<init>	same	
+net/minecraft/world/level/levelgen/structure/StructureSet	placement	()Lnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement;	net/minecraft/world/level/levelgen/structure/StructureSet	placement	same	
+net/minecraft/world/level/levelgen/structure/placement/RandomSpreadStructurePlacement	*		net/minecraft/world/level/levelgen/structure/placement/RandomSpreadStructurePlacement	*	same	
+net/minecraft/world/level/levelgen/structure/placement/RandomSpreadStructurePlacement	getPotentialStructureChunk	(JII)Lnet/minecraft/world/level/ChunkPos;	net/minecraft/world/level/levelgen/structure/placement/RandomSpreadStructurePlacement	getPotentialStructureChunk	same	
 net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	*		net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	*	same	
 net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlacementChunk	(Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;II)Z	net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlacementChunk	same	
 net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isStructureChunk	(Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;II)Z	net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isStructureChunk	same	

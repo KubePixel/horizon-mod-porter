@@ -337,6 +337,7 @@ Hooks	bake_model_loader	client	bake_model_loader.rs			fn bake_model_loader(&self
 Hooks	bed_occupation	server	bed_occupation.rs			fn bed_occupation(&self, host: &mut dyn ServerHost, event: &mut BedOccupationEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	block_animate_tick	client	block_animate_tick.rs			fn block_animate_tick(&self, event: &mut BlockAnimateTickEvent) -> Flow { let _ = event; Flow::Continue }
 Hooks	block_drops	server	block_drops.rs		BlockDropsEvent	fn block_drops(&self, level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow { let _ = level;let _ = event; Flow::Continue }
+Hooks	block_entity_pose	client	block_entity_pose.rs			fn block_entity_pose(&self, host: &dyn ClientHost, event: &mut BlockEntityPoseEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	block_entity_type_add_blocks	both	block_entity_type_add_blocks.rs		BlockEntityTypeAddBlocksEvent	fn block_entity_type_add_blocks(&self, context: &RegistrationContext, event: &mut BlockEntityTypeAddBlocksEvent<'_>) { let _ = context;let _ = event;  }
 Hooks	block_grow_feature	server	block_grow_feature.rs		BlockGrowFeatureEvent	fn block_grow_feature(&self, level: &mut dyn LevelRandomHost, event: &mut BlockGrowFeatureEvent<'_>) -> Flow { let _ = level;let _ = event; Flow::Continue }
 Hooks	block_pattern_cell	server	block_pattern_cell.rs			fn block_pattern_cell(&self, host: &dyn Host, event: &mut BlockPatternCellEvent<'_>) { let _ = host;let _ = event;  }
@@ -592,6 +593,7 @@ Hooks	permissions_changed	server	permissions_changed.rs		PermissionsChangedEvent
 Hooks	player_break_speed	both	player_break_speed.rs		PlayerEvent.BreakSpeed	fn player_break_speed(&self, host: HostSide, event: &mut PlayerBreakSpeedEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	player_brewed_potion	server	player_brewed_potion.rs		PlayerBrewedPotionEvent	fn player_brewed_potion(&self, host: &mut dyn ServerHost, event: &mut PlayerBrewedPotionEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_connection_ended	server	player_connection_ended.rs	ServerConfigurationConnectionEvents.DISCONNECT,ServerLoginConnectionEvents.DISCONNECT		fn player_connection_ended(&self, event: &mut PlayerConnectionEndedEvent<'_>) { let _ = event;  }
+Hooks	player_death_message	server	player_death_message.rs			fn player_death_message(&self, host: &mut dyn ServerHost, event: &mut PlayerDeathMessageEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_destroyed_block	server	player_destroyed_block.rs			fn player_destroyed_block(&self, host: &mut dyn ServerHost, event: &mut PlayerDestroyedBlockEvent) { let _ = host;let _ = event;  }
 Hooks	player_enchant_item	server	player_enchant_item.rs		PlayerEnchantItemEvent	fn player_enchant_item(&self, host: &mut dyn ServerHost, event: &mut PlayerEnchantItemEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_flyable_fall	server	player_flyable_fall.rs		PlayerFlyableFallEvent	fn player_flyable_fall(&self, host: &mut dyn ServerHost, event: &mut PlayerFlyableFallEvent<'_>) { let _ = host;let _ = event;  }

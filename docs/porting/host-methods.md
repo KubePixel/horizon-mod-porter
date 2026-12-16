@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `b7cd7a35de77aef566f1ccb6ce93a35cf672ecfa` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `8e68f5e407c0253e49959e3305c1d9513bbf2fef` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -137,6 +137,7 @@ Generated from Horizon `b7cd7a35de77aef566f1ccb6ce93a35cf672ecfa` by `python too
 | `block_light_flicker` | client | The torch light flicker the lightmap adds to block light (vanilla's `LightTexture.blockLightRedFlicker`, `LightmapRenderStateExtractor.blockLightFlicker` in 26.3, which Fabric mods such as Polytone and Wakes shadow): |
 | `set_block_light_flicker` | client | Set the torch light flicker [`Self::block_light_flicker`] reads. |
 | `submit_feature` | client | Submit a feature of `feature_type` (see `Hooks::register_feature_renderers`) from an entity renderer, layer, block entity drawing part or `submit_custom_geometry`. |
+| `set_block_render_hidden` | client | Leaves the block at `pos` out of its section's mesh (`hidden`) or puts it back: |
 
 ## client_text
 
@@ -233,6 +234,7 @@ Generated from Horizon `b7cd7a35de77aef566f1ccb6ce93a35cf672ecfa` by `python too
 | `world_data_files` | server | `horizon-mod-data/<mod id>/`, copied, backed up and deleted with that save. |
 | `world_saved_data_read` | server | The calling mod's saved data file `<world>/data/<name>.dat`, where vanilla's `SavedDataStorage` (Fabric's `PersistentStateManager`) keeps a level's saved data: |
 | `world_saved_data_write` | server | Writes `data` as the calling mod's `<world>/data/<name>.dat` at the call, as vanilla saves a `SavedData`: |
+| `world_saved_data_write_raw` | server | Writes `root` as the whole gzipped NBT root of the calling mod's `<world>/data/<name>.dat`, as a Fabric or NeoForge mod writing its own file with `NbtIo.writeCompressed` does: |
 | `game_rules` | server | Every current rule in the one server-wide store, by namespaced id. |
 | `game_rule` | server | Read the server-wide rule from the first server hook onward. |
 | `game_rule_default` | server | The default value of rule `id` in the server-wide store (`GameRule.getDefault`), the value the rule has before `/gamerule` or a mod changes it. |
@@ -350,6 +352,7 @@ Generated from Horizon `b7cd7a35de77aef566f1ccb6ce93a35cf672ecfa` by `python too
 | `model_part` |  | Draws model part `part` and the parts under it under `draw`'s pose, as vanilla's `ModelPart.render` does: |
 | `fluid_box` |  | Draws `stack` as a still fluid filling `bounds` (`[x0, y0, z0, x1, y1, z1]` in blocks under `draw`'s pose), as a tank's contents: |
 | `fluid_box_sprite` |  | Draws a still fluid box of any fluid: |
+| `item_bounds` |  | `ItemStackRenderState.getModelBoundingBox` of `stack` as [`item`](Self::item) would draw it in `display` (no owner, seed 0): |
 | `quad` |  | A quad of corners `corners` in solid `argb`. |
 | `sprite` |  | A quad of corners `corners` showing sprite `name` of the game's 2D atlas (`block/fire_1`, `misc/underwater`), with `uv` the texture coordinates of each corner in sprite units (0 to 1 is the sprite once; beyond that it re |
 | `draw_instance_group` |  | Draw a retained group once per view, with per-view culling and the batch route rules. |
@@ -728,6 +731,7 @@ Generated from Horizon `b7cd7a35de77aef566f1ccb6ce93a35cf672ecfa` by `python too
 | `living_set_waypoint_style` | server | Sets the style of the entity's locator bar waypoint (`Waypoint.Icon.style`, a `waypoint_style` asset id such as `minecraft:default`), as `/waypoint modify <entity> style` does: |
 | `living_set_waypoint_color` | server | Sets the colour of the entity's locator bar waypoint (`Waypoint.Icon.color`) to `rgb` (`0xRRGGBB`; the bits above are dropped), or back to none, which shows a player in their team's colour. |
 | `living_set_riptiding` | server | `LivingEntity.startAutoSpinAttack(ticks, damage)`: |
+| `living_death_message` |  | Refuses text deeper than 512 component nodes. |
 
 ## math
 
@@ -969,11 +973,13 @@ Generated from Horizon `b7cd7a35de77aef566f1ccb6ce93a35cf672ecfa` by `python too
 | `player_reset_recipes` | server | `ServerPlayer.resetRecipes`, as `/recipe take` does. |
 | `player_give_experience_points` | server | `ExperienceOrb.playerTouch`: |
 | `player_give_levels` | server | `Player.giveExperienceLevels`: |
+| `player_add_experience_points` | server | `Player.giveExperiencePoints` as it is: |
 | `player_stop_sound` | server | `StopSoundCommand` for one player: |
 | `player_play_sound` | server | `PlaySoundCommand` for one player: |
 | `player_set_chunk_areas` | server | The calling mod's chunk areas for this player, in place of the ones it asked before; an empty slice withdraws them, and other mods' areas stay. |
 | `player_set_view_center` | server | Centres the player's chunk tracking on `center`, a chunk of their own level, as `ServerPlayer.setCamera` does for a camera entity but without moving the player: |
 | `player_destroy_block` | server | `ServerPlayerGameMode.destroyBlock`: |
+| `player_break_allowed` | server | Whether the player may break the block at `pos` as far as the mods say, without breaking it: |
 | `player_simulate_move` | both | Simulate one client movement tick for this server player without changing the player. |
 | `player_respawn` | server | Respawns a dead player as their client's Respawn button does (`ServerGamePacketListenerImpl.handleClientCommand`'s `PERFORM_RESPAWN`, then `PlayerList.respawn`): |
 | `player_take_packet_counts` | server | The play packets the player's connection sent and received since the last call while packets were counted (`count_packets`), by direction (sent first) then id; clears them. |
