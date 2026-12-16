@@ -47,6 +47,8 @@ pub struct Findings {
     pub nested_decompiled: bool,
     /// Packed jars with their own mod metadata: `` `id` version (`path`) `` each.
     pub nested_mods: Vec<String>,
+    /// Built-in data/resource packs (`extras::builtin_packs`): merged or left, one line each.
+    pub builtin_packs: Vec<String>,
     pub junk: Vec<String>,
     /// The Minecraft version and loader the jar says it targets (horizon-port-pack's `JarInfo`).
     pub detected: String,
@@ -206,6 +208,12 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         "Vanilla methods the classes override",
         "Each override with where it goes in Horizon (hooks are stubbed, commented out, in `src/lib.rs`):",
         &f.overrides,
+    );
+    section(
+        &mut o,
+        "Built-in packs",
+        "Packs the original registers as built-in (Puzzles Lib `registerBuiltInPack`, Fabric `registerBuiltinResourcePack`):",
+        &f.builtin_packs,
     );
     section(
         &mut o,

@@ -698,6 +698,94 @@ pub fn nested_jars(names: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// Built-in packs the Java registers, pack folder -> enabled by default: Puzzles Lib's
+/// `registerBuiltInPack(id, title, true)` and Fabric's `registerBuiltinResourcePack(id, container, DEFAULT_ENABLED)`.
+/// The id is a literal or a constant whose initializer holds one (`id("name_tag_recipe")`).
+pub fn builtin_pack_defaults(java: &[String]) -> BTreeMap<String, bool> {
+    let mut out = BTreeMap::new();
+    let lits = |t: &str| t.split('"').skip(1).step_by(2).map(str::to_owned).collect::<Vec<_>>();
+    for src in java {
+        for call in ["registerBuiltInPack(", "registerBuiltinResourcePack("] {
+            for (i, _) in src.match_indices(call) {
+                let rest = &src[i + call.len()..];
+                let (mut depth, mut args, mut cur) = (0, vec![], String::new());
+                for c in rest.chars() {
+                    match c {
+                        '(' => depth += 1,
+                        ')' if depth == 0 => break,
+                        ')' => depth -= 1,
+                        ',' if depth == 0 => {
+                            args.push(std::mem::take(&mut cur));
+                            continue;
+                        }
+                        _ => {}
+                    }
+                    cur.push(c);
+                }
+                args.push(cur);
+                let (first, last) = (args[0].trim(), args.last().map_or("", |a| a.trim()));
+                let mut names = lits(first);
+                if names.is_empty() {
+                    // a constant: `NAME = id("x");`
+                    if let Some(d) = src.find(&format!("{first} = ")) {
+                        names = lits(src[d..].split(';').next().unwrap_or(""));
+                    }
+                }
+                if let Some(n) = names.last() {
+                    let pack = n.rsplit([':', '/']).next().unwrap_or(n).to_owned();
+                    out.insert(pack, last == "true" || last.contains("DEFAULT_ENABLED") || last.contains("ALWAYS_ENABLED"));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Puzzles-style built-in packs carried with the data (`data/<ns>/datapacks/<pack>/`, `assets/<ns>/resourcepacks/<pack>/`):
+/// a pack the Java enables by default is merged into the crate's own `data/` and `assets/` (Horizon loads no built-in packs;
+/// files the mod already has win); an optional or unknown one stays where it is. One PORTING.md line each.
+pub fn builtin_packs(dir: &Path, java: &[String]) -> Vec<String> {
+    let defaults = builtin_pack_defaults(java);
+    let mut lines = vec![];
+    for (root, kind) in [("data", "datapacks"), ("assets", "resourcepacks")] {
+        for ns in fs::read_dir(dir.join(root)).into_iter().flatten().flatten() {
+            let packs = ns.path().join(kind);
+            for pack in fs::read_dir(&packs).into_iter().flatten().flatten().filter(|p| p.path().is_dir()) {
+                let name = pack.file_name().to_string_lossy().into_owned();
+                let rel = format!("{root}/{}/{kind}/{name}/", ns.file_name().to_string_lossy());
+                match defaults.get(&name) {
+                    Some(true) => {
+                        let mut n = 0;
+                        for sub in ["data", "assets"] {
+                            n += merge_tree(&pack.path().join(sub), &dir.join(sub));
+                        }
+                        let _ = fs::remove_dir_all(pack.path());
+                        lines.push(format!("`{rel}` (enabled by default in the original): merged into the crate's `data/` and `assets/` ({n} files); Horizon loads no built-in packs"));
+                    }
+                    Some(false) => lines.push(format!("`{rel}` (optional in the original, off by default): not loaded; copy its `data/`/`assets/` into the crate's to ship it on, or into a world's `datapacks/` to offer it")),
+                    None => lines.push(format!("`{rel}`: not loaded; no `registerBuiltInPack` call for it found in the Java (decompile to decide), so whether the original enables it is unknown")),
+                }
+            }
+            let _ = fs::remove_dir(&packs);
+        }
+    }
+    lines
+}
+
+/// Copies the files under `from` into `to`, keeping files `to` already has; the count copied.
+fn merge_tree(from: &Path, to: &Path) -> usize {
+    let mut n = 0;
+    for e in fs::read_dir(from).into_iter().flatten().flatten() {
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        if src.is_dir() {
+            n += merge_tree(&src, &dst);
+        } else if !dst.exists() && fs::create_dir_all(to).is_ok() && fs::copy(&src, &dst).is_ok() {
+            n += 1;
+        }
+    }
+    n
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -718,6 +806,32 @@ not an at line
         // A whole-class AT finds the table's `Class` row with an empty member.
         let whole = access_transformer_rows(&parse_access_transformer("public net.minecraft.client.model.geom.ModelPart\n"), "1.21.1", &mut stubs);
         assert!(whole[0].contains("-> not needed in Horizon: "), "{whole:?}");
+    }
+
+    #[test]
+    fn default_enabled_builtin_packs_merge_into_data() {
+        let java = vec![
+            "class A { static final Identifier REC = id(\"name_tag_recipe\");\n void f(C context) { context.registerBuiltInPack(REC, Component.literal(\"Name Tag\"), true);\n context.registerBuiltInPack(id(\"map\"), Component.literal(\"Map\"), false); } }".to_owned(),
+        ];
+        let d = builtin_pack_defaults(&java);
+        assert_eq!(d.get("name_tag_recipe"), Some(&true));
+        assert_eq!(d.get("map"), Some(&false));
+        let t = crate::convert::Scratch::new("packs").unwrap();
+        let put = |p: &str| {
+            let f = t.0.join(p);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(f, "{}").unwrap();
+        };
+        put("data/m/datapacks/name_tag_recipe/data/m/recipe/name_tag.json");
+        put("data/m/datapacks/name_tag_recipe/pack.mcmeta");
+        put("data/m/datapacks/map/data/minecraft/x/map.json");
+        put("data/m/datapacks/other/data/m/y.json");
+        let lines = builtin_packs(&t.0, &java);
+        assert!(t.0.join("data/m/recipe/name_tag.json").is_file() && !t.0.join("data/m/datapacks/name_tag_recipe").exists());
+        assert!(t.0.join("data/m/datapacks/map/data/minecraft/x/map.json").is_file() && !t.0.join("data/minecraft/x/map.json").exists());
+        assert_eq!(lines.len(), 3, "{lines:?}");
+        assert!(lines.iter().any(|l| l.contains("name_tag_recipe/` (enabled by default") && l.contains("(1 files)")), "{lines:?}");
+        assert!(lines.iter().any(|l| l.contains("map/` (optional")) && lines.iter().any(|l| l.contains("other/`: not loaded")), "{lines:?}");
     }
 
     #[test]

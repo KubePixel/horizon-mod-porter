@@ -646,7 +646,7 @@ class ").map_or(body, |n| &body[..n + 1]);
     }
 }
 
-fn walk(dir: &Path, out: &mut Vec<String>) {
+pub fn walk(dir: &Path, out: &mut Vec<String>) {
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
         let p = e.path();
         if p.is_dir() {

@@ -580,7 +580,12 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     }
 
     findings.java_registry = java_root.is_some();
-    let reg = java_root.as_deref().map(registry::scan);
+    let mut java_texts = vec![];
+    if let Some(r) = &java_root {
+        registry::walk(r, &mut java_texts);
+    }
+    findings.builtin_packs = extras::builtin_packs(&dir, &java_texts);
+    let reg = java_root.as_ref().map(|_| registry::scan_sources(&java_texts));
     let mut stats = blockfix::prepare(&dir, &own_ns, reg.as_ref(), &mut findings.block_notes);
     let lang = Content::read(&dir, &id).lang_keys;
     findings.block_notes.extend(blocks::refine(&dir, &analysis));
