@@ -489,6 +489,49 @@ fn console(live: &mut Live, log: &mut Vec<String>, n: &mut usize, c: &str) -> Re
 
 /// The `horizon-bots` arguments for `@bots n extra...`: the server's address, the mod-list echo the
 /// kit's mod needs, a long run (the kit kills the bots), a report, and `stand` unless a behaviour is asked for.
+/// The UUIDs in `lines` written as NBT int arrays (`data get entity .. UUID` answers `[I; a, b, c, d]`).
+pub fn uuids_in(lines: &[String]) -> Vec<String> {
+    let mut out = vec![];
+    for l in lines {
+        for part in l.split("[I;").skip(1) {
+            let ints: Vec<i32> = part.split(']').next().unwrap_or("").split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            if let [a, b, c, d] = ints[..] {
+                let v = (u128::from(a as u32) << 96) | (u128::from(b as u32) << 64) | (u128::from(c as u32) << 32) | u128::from(d as u32);
+                let h = format!("{v:032x}");
+                out.push(format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..]));
+            }
+        }
+    }
+    out
+}
+
+/// `@interact` targets (`script::INTERACT_TARGET` pairs) as horizon-bots' `--interact UUID,..`: a selector (`@e[..]`) is
+/// resolved through `resolve` (the lines a `execute as SEL run data get entity @s UUID` printed); UUIDs and names pass.
+pub fn resolve_interact(extra: &[String], mut resolve: impl FnMut(&str) -> Result<Vec<String>, String>) -> Result<Vec<String>, String> {
+    let (mut out, mut targets) = (vec![], vec![]);
+    let mut it = extra.iter();
+    while let Some(a) = it.next() {
+        if a != script::INTERACT_TARGET {
+            out.push(a.clone());
+            continue;
+        }
+        let t = it.next().ok_or("@interact without a target")?;
+        if t.starts_with('@') {
+            let found = uuids_in(&resolve(&format!("execute as {t} run data get entity @s UUID"))?);
+            if found.is_empty() {
+                return Err(format!("@interact {t}: the selector matched no entity"));
+            }
+            targets.extend(found);
+        } else {
+            targets.push(t.clone());
+        }
+    }
+    if !targets.is_empty() {
+        out.extend(["--interact".to_owned(), targets.join(",")]);
+    }
+    Ok(out)
+}
+
 pub fn bots_args(port: &str, n: u32, extra: &[String], report: &Path) -> Vec<String> {
     let mut a: Vec<String> = ["--server".to_owned(), format!("127.0.0.1:{port}"), "--bots".into(), n.to_string(), "--accept-server-mods".into(), "--seconds".into(), "3600".into(), "--report".into(), report.to_string_lossy().into_owned()].into();
     if !extra.iter().any(|x| x == "--behaviour") {
@@ -625,9 +668,20 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                 (live, _) = start_server(p, resources, &dir, &home, boot_timeout, &mut run.log)?;
             }
             Step::Bots(count, extra) => {
+                let resolved = resolve_interact(extra, |c| {
+                    let from = console(&mut live, &mut run.log, &mut n, c)?;
+                    Ok(run.log[from..].to_vec())
+                });
+                let extra = match resolved {
+                    Ok(x) => x,
+                    Err(e) => {
+                        run.failures.push(e);
+                        break;
+                    }
+                };
                 let from = run.log.len();
                 (window, after) = (from, Some(format!("@bots {count}")));
-                match start_bots(p, s, &mut live, &mut run.log, &port, *count, extra) {
+                match start_bots(p, s, &mut live, &mut run.log, &port, *count, &extra) {
                     Ok(()) => {
                         let lines = run.log[from..].iter().filter(|l| l.contains("joined the game")).cloned().collect();
                         run.results.push(CmdResult { cmd: format!("@bots {count}"), lines });
@@ -833,7 +887,8 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
             }
         }
         if let (Some(Step::Bots(n, extra)), Some(port)) = (next, &lan) {
-            match start_client_bots(s, p, &ctl_exe, &socket, &cwd, &home, port, *n, extra) {
+            let extra = resolve_interact(extra, |c| ctl(&ctl_exe, &socket, &cwd, &home, &["command", c], Duration::from_secs(60)));
+            match extra.and_then(|extra| start_client_bots(s, p, &ctl_exe, &socket, &cwd, &home, port, *n, &extra)) {
                 Ok(c) => {
                     run.replies.push(format!("@bots {n}: joined"));
                     run.answers.push(format!("@bots {n}: joined"));
@@ -898,6 +953,21 @@ pub fn pair_replies(script: &str, replies: &[String]) -> Vec<String> {
 #[cfg(test)]
 mod boot_timeout_tests {
     use super::*;
+    #[test]
+    fn interact_selectors_become_uuids() {
+        let extra: Vec<String> = ["--goto", "0,80,0", script::INTERACT_TARGET, "@e[type=villager]", script::INTERACT_TARGET, "Steve", "--interact-after", "2"].map(String::from).to_vec();
+        let answer = vec!["[12:00:00] [Server thread/INFO]: Villager has the following entity data: [I; 1, -2, 3, -4]".to_owned()];
+        let mut asked = vec![];
+        let out = resolve_interact(&extra, |c| {
+            asked.push(c.to_owned());
+            Ok(answer.clone())
+        })
+        .unwrap();
+        assert_eq!(asked, ["execute as @e[type=villager] run data get entity @s UUID"]);
+        assert_eq!(out, ["--goto", "0,80,0", "--interact-after", "2", "--interact", "00000001-ffff-fffe-0000-0003fffffffc,Steve"]);
+        assert!(resolve_interact(&extra, |_| Ok(vec![])).unwrap_err().contains("matched no entity"));
+    }
+
     #[test]
     fn client_replies_pair_with_their_commands() {
         let r = vec!["{\"ok\":true,\"ticks\":3}".to_owned(), "{\"chat\":[\"x\"]}".to_owned()];

@@ -370,10 +370,15 @@ impl Snbt<'_> {
     }
 }
 
+/// The porter's own `@bots` flag for one `@interact` target; `drive` turns them into horizon-bots' `--interact`.
+pub const INTERACT_TARGET: &str = "--interact-target";
+
 pub fn parse(text: &str) -> Result<Vec<Step>, String> {
     let mut steps = Vec::new();
     // `@use` / `@click-action` before a `@bots`: `--raw` packets those bots send after joining.
     let mut actions: Vec<String> = vec![];
+    // `@interact` targets for the next `@bots` (`--interact-target T` pairs, resolved by `drive::resolve_interact`).
+    let (mut interacts, mut interact_after): (Vec<String>, Option<f64>) = (vec![], None);
     for (n, raw) in text.lines().enumerate() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -396,7 +401,22 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 actions.push(click_action(arg, tick).map_err(|e| at(&e))?);
                 continue;
             }
-            "interact" => return Err(at("@interact is not supported yet: horizon-bots has no way to right-click an entity (it needs an `--interact UUID` option)")),
+            "interact" => {
+                // `@interact SELECTOR [AFTER]`: the next bots right-click it; a selector is resolved to UUIDs when they start.
+                let mut t: Vec<&str> = arg.split_whitespace().collect();
+                let after = t.last().filter(|_| t.len() > 1).and_then(|a| a.parse::<f64>().ok());
+                if after.is_some() {
+                    t.pop();
+                }
+                if t.is_empty() {
+                    return Err(at("@interact needs a SELECTOR (`@e[type=villager,limit=1]`), a UUID or a player name, then optional seconds after joining"));
+                }
+                interacts.push(t.join(" "));
+                if let Some(a) = after {
+                    interact_after = Some(a);
+                }
+                continue;
+            }
             _ => {}
         }
         steps.push(match word {
@@ -447,6 +467,12 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 if !actions.is_empty() {
                     extra.extend(["--raw".to_owned(), std::mem::take(&mut actions).join(",")]);
                 }
+                for t in std::mem::take(&mut interacts) {
+                    extra.extend([INTERACT_TARGET.to_owned(), t]);
+                }
+                if let Some(a) = interact_after.take() {
+                    extra.extend(["--interact-after".to_owned(), a.to_string()]);
+                }
                 Step::Bots(n, extra)
             }
             "count" => parse_count(arg).ok_or_else(|| at("@count needs TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N|<=N|=N] (TYPE: minecraft:zombie or zombie)"))?,
@@ -463,8 +489,8 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             other => return Err(at(&format!("unknown directive @{other}"))),
         });
     }
-    if !actions.is_empty() {
-        return Err("@use and @click-action are done by the bots of the next @bots line: put them before one".into());
+    if !actions.is_empty() || !interacts.is_empty() {
+        return Err("@use, @click-action and @interact are done by the bots of the next @bots line: put them before one".into());
     }
     Ok(steps)
 }
@@ -732,7 +758,10 @@ mod tests {
         assert_eq!(s, vec![Step::Bots(1, vec!["--goto".into(), "3,-58,3".into(), "--raw".into(), format!("{use_on},{click}")])]);
         assert!(parse("@use 1 2 3 sideways\n@bots 1").is_err() && parse("@use 1 2 3 up\n").is_err());
         assert!(parse("@use 1 2 3 up 200\n@bots 1").unwrap()[0] == Step::Bots(1, vec!["--raw".into(), use_on_part(200)]));
-        assert!(parse("@interact @e[type=villager]").unwrap_err().contains("--interact"));
+        let s = parse("@interact @e[type=villager,limit=1] 2\n@interact Steve\n@bots 1 --goto 0,80,0\n").unwrap();
+        assert_eq!(s, vec![Step::Bots(1, ["--goto", "0,80,0", INTERACT_TARGET, "@e[type=villager,limit=1]", INTERACT_TARGET, "Steve", "--interact-after", "2"].map(String::from).to_vec())]);
+        assert!(parse("@interact @e[type=villager]").unwrap_err().contains("next @bots"));
+        assert!(parse("@interact\n@bots 1").is_err());
         assert!(parse("@click-action a {x:1\n@bots 1").is_err());
         // lists widen numbers to their first element's type; bare words are strings
         let (t, p) = Snbt { s: b"[1b,2b]", i: 0 }.value().unwrap();
