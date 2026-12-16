@@ -464,7 +464,26 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     own_ns.push(info.mod_id.clone());
     own_ns.sort();
     own_ns.dedup();
-    findings.nested = extras::nested_jars(&jar_names);
+    // Packed jars with their own mod metadata (`fabric.mod.json`, `mods.toml`) are separate mods or libraries: dependencies,
+    // listed in PORTING.md, never decompiled or translated as this mod's code. The rest are extracted for decompiling.
+    let mut nested_libs: Vec<PathBuf> = vec![];
+    {
+        let mut zip = archive::open(jar)?;
+        let mut budget = horizon_port_pack::entry::Budget::archive();
+        for nested in extras::nested_jars(&jar_names) {
+            let bytes = archive::read(&mut zip, &nested, &mut budget, archive::MAX_JAR)?;
+            let stem = nested.rsplit('/').next().unwrap_or(&nested).trim_end_matches(".jar");
+            let tmp = work.0.join(format!("nested-{stem}.jar"));
+            fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
+            match jar::read(&tmp) {
+                Ok(i) if !i.loader.is_empty() && !i.mod_id.is_empty() => findings.nested_mods.push(format!("`{}` {} (`{nested}`)", i.mod_id, i.version)),
+                _ => {
+                    findings.nested.push(nested);
+                    nested_libs.push(tmp);
+                }
+            }
+        }
+    }
     // The carry refuses a jar whose metadata names an older Minecraft: its lang and GUI sprites still belong to the port.
     findings.fixes.extend(complement_assets(jar, &dir, &own_ns));
     let mut logic = Logic::default();
@@ -530,18 +549,13 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             notes.push(format!("{note}, applied to the decompiled code: {} methods, {} parameter names, {} javadoc blocks (matched by method name and parameter types; ambiguous ones left alone).", s.methods, s.params, s.javadoc));
         }
         // Libraries packed inside (jar-in-jar) go to their own subfolder each.
-        let mut zip = archive::open(jar)?;
-        let mut budget = horizon_port_pack::entry::Budget::archive();
-        for nested in &findings.nested {
-            let bytes = archive::read(&mut zip, nested, &mut budget, archive::MAX_JAR)?;
-            let stem = nested.rsplit('/').next().unwrap_or(nested).trim_end_matches(".jar");
-            let tmp = work.0.join(format!("nested-{stem}.jar"));
-            fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
+        for tmp in &nested_libs {
+            let stem = tmp.file_stem().and_then(|s| s.to_str()).unwrap_or("lib").trim_start_matches("nested-");
             let folder: String = stem
                 .chars()
                 .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '_' })
                 .collect();
-            decompile::decompile(&tmp, &to.join(&folder), &vineflower)?;
+            decompile::decompile(tmp, &to.join(&folder), &vineflower)?;
             if let Some((idx, _)) = &parchment {
                 crate::parchment::apply_dir(idx, &to.join(&folder))?;
             }

@@ -90,6 +90,12 @@ fn fixture_jar(tmp: &Path) -> Option<PathBuf> {
         )],
     );
     entries.push(("META-INF/jarjar/nestedlib-1.0.jar".into(), nested));
+    // A separate mod packed inside (its own fabric.mod.json, as cloth-config in a Fabric jar): a dependency, not decompiled.
+    let meta = tmp.join("fabric.mod.json");
+    fs::write(&meta, r#"{"schemaVersion": 1, "id": "clothlib", "version": "2.0"}"#).unwrap();
+    let packed_mod = tmp.join("clothlib-2.0.jar");
+    zip(&packed_mod, &[("fabric.mod.json".into(), meta), ("com/example/fixturemod/FixtureMod.class".into(), classes.join("com/example/fixturemod/FixtureMod.class"))]);
+    entries.push(("META-INF/jars/clothlib-2.0.jar".into(), packed_mod));
     let jar = tmp.join("fixturemod-1.2.3.jar");
     zip(&jar, &entries);
     Some(jar)
@@ -335,6 +341,7 @@ fn check_decompiled(opts: Options) {
     assert!(read(out.join("fixturemod/PORTING.md")).contains("## Decompiled code"));
     // Create issue 3: the jar-in-jar library is decompiled into its own subfolder.
     assert!(dir.join("nestedlib-1_0/com/example/fixturemod/FixtureMod.java").is_file());
+    assert!(!dir.join("clothlib-2_0").exists(), "a packed mod is a dependency, not decompiled");
     assert!(read(out.join("fixturemod/PORTING.md")).contains("`decompiled/<library>/`"));
 }
 
@@ -502,6 +509,8 @@ fn blocks_menus_tabs_config_and_hooks_are_derived() {
         "creative_tab/fixturemod.json",
         "`src/config.rs`",
         "- `META-INF/jarjar/nestedlib-1.0.jar`",
+        "## Dependencies packed in the jar",
+        "- `clothlib` 2.0 (`META-INF/jars/clothlib-2.0.jar`)",
         "Detected source | Minecraft 1.21.1, loader neoforge",
         "`fixturemod:crank`: template `minecraft:waxed_lightning_rod`",
     ] {

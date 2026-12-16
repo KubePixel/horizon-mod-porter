@@ -45,6 +45,8 @@ pub struct Findings {
     pub light_values: Vec<i32>,
     pub nested: Vec<String>,
     pub nested_decompiled: bool,
+    /// Packed jars with their own mod metadata: `` `id` version (`path`) `` each.
+    pub nested_mods: Vec<String>,
     pub junk: Vec<String>,
     /// The Minecraft version and loader the jar says it targets (horizon-port-pack's `JarInfo`).
     pub detected: String,
@@ -211,6 +213,13 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         "Targets and injections from the jar's `@Mixin` annotations:",
         &f.mixins,
     );
+    if !f.nested_mods.is_empty() {
+        o += "\n## Dependencies packed in the jar\n\nSeparate mods or libraries (each has its own mod metadata), not this mod's code: they are not decompiled or translated. \
+              Port each once on its own (see `docs/porting/libraries.md` for ported ones) and depend on it; never copy it into this crate.\n\n";
+        for n in &f.nested_mods {
+            o += &format!("- {n}\n");
+        }
+    }
     if !f.nested.is_empty() {
         o += "\n## Libraries packed in the jar\n\n";
         for n in &f.nested {
