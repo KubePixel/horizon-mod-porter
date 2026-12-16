@@ -8,6 +8,12 @@ const HOPPER: &str = include_str!("../../docs/porting/java-map.hopper.tsv");
 const HOPPER_UNVERIFIED: &str = include_str!("../../docs/porting/java-map.hopper.unverified.tsv");
 /// Guesses not checked against the Horizon API: used only as a hint in the todo text.
 const UNVERIFIED: &str = include_str!("../../docs/porting/java-map.unverified.tsv");
+const BLOCK_CLASSES: &str = include_str!("../../docs/porting/block-classes.tsv");
+
+/// The generated block tag Horizon keeps for a vanilla block class (`CropBlock` -> `horizon:class/crop`).
+pub fn block_class_tag(class: &str) -> Option<&'static str> {
+    BLOCK_CLASSES.lines().filter(|l| !l.starts_with('#')).find_map(|l| l.trim_end().split_once('\t').filter(|(c, _)| *c == class).map(|(_, t)| t))
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct Row {

@@ -238,6 +238,8 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
   `docs/` files of the same names (refresh with `cp`, like the Mixin table); `docs/porting/fabric-classes.tsv` (the other API classes:
   registries, networking, renderers) is ours, by hand. `hooks::fabric` reads all three: a 1.21.x name is also tried in its 26.3 spelling
   (`World` to `Level`) and a callback type (`ClientTickEvents.EndWorldTick`) picks its event field.
+- Block class tags: `docs/porting/block-classes.tsv` (vanilla block class TAB `horizon:class/*` tag, read by `translate` for `instanceof`) is the
+  table of the fork's `docs/modding/src/how-to/world/block-class-tags.md`, columns swapped; refresh it from that table after the fork adds classes.
 - Mixin names per Minecraft version: `docs/porting/mixin-names/<V>.tsv` (generated, see its README; `cargo run -- mixin-names ...`) translate a jar's V-named Mixin target to the table's 1.21.1 names (`src/mixin_names.rs`, used by `extras::mixin_route_in`). Regenerate after the table changes.
 - Commits: plain messages, no co-author trailers.
 - After moving to a newer Horizon, regenerate the API map: `python tools/gen_api_map.py <horizon-src>` and commit `docs/porting/`.

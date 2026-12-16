@@ -300,6 +300,22 @@ impl<'a> Ctx<'a> {
         }
         let mut e = Ex { ty: JType::named("boolean"), ..Default::default() };
         let target = self.idx.resolve(&ty.name, self.file);
+        // a vanilla block class: membership of Horizon's generated `horizon:class/*` block tag
+        if target.is_none() && !l.poisoned && let Some(tag) = super::map::block_class_tag(&ty.name) {
+            let test = format!("host.block_in_tag({}, \"{tag}\").unwrap_or(false)", l.code);
+            self.mapped(&format!("instanceof.{}", ty.name));
+            match name {
+                None => e.code = test,
+                Some(nm) if self.cond_ok => e.code = format!("let Some({}) = {test}.then_some({})", rust_ident(&snake(nm)), l.code),
+                Some(nm) => {
+                    let rn = rust_ident(&snake(nm));
+                    self.pending_after.push((format!("let {rn} = {};", l.code), nm.to_string(), ty.clone()));
+                    e.bind = Some((rn, format!("{test}.then_some({})", l.code)));
+                    e.code = test;
+                }
+            }
+            return e;
+        }
         let is_iface = target.is_some_and(|i| self.idx.classes[i].kind == super::Kind::Interface);
         let rty = self.rt(&ty);
         if l.poisoned && !l.is_type || rty == "JavaType" || is_iface || ty.is_unknown() {
@@ -745,7 +761,10 @@ impl<'a> Ctx<'a> {
             return self.todo(&format!("?.{name}"), text, &g);
         }
         let usable = |row: &&super::map::Row| !row.template.contains("format!($*)") || args.first().is_some_and(|f| f.is_str_lit);
-        if let Some((row_owner, row)) = self.map.call_owner(&owner, name, argc).filter(|(_, row)| usable(row)) {
+        // an overload picked by its argument types (`is(TagKey)`) before the row of that arity
+        let typed = format!("{name}({})", args.iter().map(|a| a.ty.name.as_str()).collect::<Vec<_>>().join(","));
+        let found = self.map.call_owner(&owner, &typed, argc).or_else(|| self.map.call_owner(&owner, name, argc));
+        if let Some((row_owner, row)) = found.filter(|(_, row)| usable(row)) {
             // an Entity row on a Player, LivingEntity, Mob or ItemEntity handle goes through `.entity()`
             let recv = if row_owner == "Entity" && owner != "Entity" && !r.is_type && matches!(owner.as_str(), "Player" | "ServerPlayer" | "LocalPlayer" | "LivingEntity" | "Mob" | "ItemEntity") {
                 format!("{recv}.entity()")
@@ -766,9 +785,13 @@ impl<'a> Ctx<'a> {
             if name == "get" && owner.ends_with("Map") && r.ty.args.get(1).is_some_and(|t| self.idx.resolve(&t.name, self.file).is_some()) {
                 code = code.trim_end_matches(".cloned()").to_string();
             }
+            let lit = fold_literal_format(&row.template, &args);
+            if let Some(l) = &lit {
+                code = l.clone();
+            }
             let ty = elem_ret(&r.ty, name, argc, &row.ret);
             self.mapped(&format!("{owner}.{name}"));
-            return Ex { code, ty, ..Default::default() }.tap_todo(self, &owner, name);
+            return Ex { code, ty, is_str_lit: lit.is_some(), ..Default::default() }.tap_todo(self, &owner, name);
         }
         let g = self.guess_for(&owner, name, argc);
         self.todo(&format!("{owner}.{name}"), text, &g)
@@ -1703,4 +1726,20 @@ impl TapTodo for Ex {
         }
         self
     }
+}
+
+/// A `format!("{}:{}", $1, $2)` row called with string literals only is the literal itself:
+/// `ResourceLocation.fromNamespaceAndPath("a", "b")` is `"a:b".to_string()`.
+fn fold_literal_format(template: &str, args: &[Ex]) -> Option<String> {
+    let rest: String = (1..=args.len()).map(|i| format!(", ${i}")).collect();
+    let f = template.strip_prefix("format!(\"")?.strip_suffix(&format!("\"{rest})"))?;
+    let lits: Vec<&str> = args.iter().map(|a| a.is_str_lit.then(|| a.code.strip_suffix(".to_string()")?.strip_prefix('"')?.strip_suffix('"')).flatten()).collect::<Option<_>>()?;
+    if args.is_empty() || f.matches("{}").count() != lits.len() || f.contains(['\\', '"']) || lits.iter().any(|l| l.contains(['{', '}', '\\', '"'])) {
+        return None;
+    }
+    let mut out = f.to_string();
+    for l in lits {
+        out = out.replacen("{}", l, 1);
+    }
+    Some(format!("\"{out}\".to_string()"))
 }

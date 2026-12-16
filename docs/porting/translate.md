@@ -33,6 +33,10 @@ agree. Constructors and initializers cannot take it: they bind `host` with a `to
 `instanceof T` is `x.as_any().is::<T>()`; with a binding it is a let chain in `if`/`while`/`?:` (`if let Some(t) = x.as_any().downcast_ref::<T>() && ..`),
 a closure for `a instanceof T t && use(t)` elsewhere, and a `let t = ..unwrap();` after the `if` for the negated guard
 form. Interfaces and unresolved types have no Rust type to test against: `todo!` keyed `instanceof.Type`.
+A vanilla block class Horizon tags (`docs/porting/block-classes.tsv`, a copy of the fork's `block-class-tags.md` table) is a tag
+check instead: `block instanceof CropBlock` is `host.block_in_tag(block, "horizon:class/crop").unwrap_or(false)` (a binding: `.then_some(block)`).
+`state.is(tag)` with a `TagKey` argument is `host.block_in_tag(..)` (the `is(TagKey)` row: an overload picked by argument types), and
+`TagKey.create(registry, id)` is the id text; `ResourceLocation.fromNamespaceAndPath("a", "b")` of literals folds to `"a:b"`.
 `int`/`long`/`short`/`byte` arithmetic wraps (`wrapping_add`, `wrapping_mul`, `wrapping_div`...), shifts mask their count
 (`wrapping_shl`, `>>>` through `u32`/`u64`), `byte`/`short` promote to `int`, casts are `as` (`(char) i` is `char::from_u32`).
 Lambdas and method references are closures, boxed (`Box::new(..)`) where the declared type is `Function`, `Supplier`...;

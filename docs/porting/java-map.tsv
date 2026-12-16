@@ -4,6 +4,7 @@
 # kind `super`: owner extends/implements `name` (the call rows of the supertype apply to the subtype).
 # kind `call`:  owner.name with `arity` arguments (empty = any); template uses $0 (receiver), $1..$9 (arguments), $* (all arguments);
 #               `ret` = Java type of the result, so chained calls resolve. A static call has no $0. `new` is a constructor.
+#               `name(T1,T2)` (Java simple type names of the arguments) is an overload tried before the plain `name` row: `is(TagKey)`.
 # kind `field`: owner.name static field; template is the Rust expression.
 # The variable `host` in a template is the hook's host argument (`&mut dyn ServerHost`, `&dyn ClientHost`, a HostSide match).
 # Add rows when you learn a mapping; later rows override earlier ones; a crate-local `java-map.tsv` overrides this file.
@@ -208,6 +209,7 @@ call	Level	dimension	0	host.dimension()	String
 field	Level	isClientSide		false /* which HostSide variant you are in */
 call	BlockState	getBlock	0	$0.block()	Block
 call	BlockState	is	1	$0.block() == $1	boolean	tag: host.block_in_tag(id, tag)
+call	BlockState	is(TagKey)	1	host.block_in_tag($0.block(), &$1).unwrap_or(false)	boolean	None (tags not loaded) reads as false
 call	BlockState	getValue	1	host.block_states().get($0, $1)		decode through the block state helpers
 call	BlockState	setValue	2	host.block_states().with($0, $1, $2)	BlockState
 call	BlockEntity	getBlockPos	0	$0.pos()	BlockPos
@@ -241,6 +243,8 @@ call	Component	literal	1	mod_api::Text::literal($1)
 call	Logger	info		host.messages().console_log("mod", mod_api::ConsoleLevel::Info, &format!($*))
 call	Logger	warn		host.messages().console_log("mod", mod_api::ConsoleLevel::Warn, &format!($*))
 call	Logger	error		host.messages().console_log("mod", mod_api::ConsoleLevel::Error, &format!($*))
+type	TagKey			String		the tag's "ns:path"; block_in_tag and friends take it as text
+call	TagKey	create	2	$2	TagKey	the registry argument is dropped: the tag is its id
 call	ResourceLocation	fromNamespaceAndPath	2	format!("{}:{}", $1, $2)	ResourceLocation
 call	ResourceLocation	parse	1	$1	ResourceLocation
 call	ResourceLocation	withDefaultNamespace	1	format!("minecraft:{}", $1)	ResourceLocation

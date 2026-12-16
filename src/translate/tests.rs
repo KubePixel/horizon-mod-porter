@@ -451,3 +451,31 @@ fn a_client_only_mod_is_translated_and_an_all_skipped_one_runs_to_the_end() {
     assert!(both.join("src/ported/types.rs").exists(), "translate runs to the end even when every class is skipped");
     assert!(crate_with("client").join("src/ported/a/b/hud.rs").exists(), "a client-only mod's classes are translated");
 }
+
+#[test]
+fn block_tags_and_vanilla_block_classes_become_tag_checks() {
+    let java = r#"package a;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
+public class Harvest {
+    public static final TagKey<Block> CROPS = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("rch", "crops"));
+    public boolean ok(BlockState state, Block block) {
+        if (state.is(CROPS)) { return true; }
+        if (state.is(Blocks.STONE)) { return false; }
+        if (block instanceof CropBlock crop) { return crop != null; }
+        return state.getBlock() instanceof CropBlock;
+    }
+}
+"#;
+    let (rs, _, _) = translate(&[("a/Harvest.java", java)], None);
+    assert!(rs.contains("pub fn CROPS() -> String { \"rch:crops\".to_string() }"), "{rs}");
+    assert!(rs.contains("host.block_in_tag(state.block(), &Self::CROPS()).unwrap_or(false)"), "{rs}");
+    assert!(rs.contains("state.block() == "), "{rs}");
+    assert!(rs.contains("let Some(crop) = host.block_in_tag(block, \"horizon:class/crop\").unwrap_or(false).then_some(block)"), "{rs}");
+    assert!(rs.contains("host.block_in_tag(state.block(), \"horizon:class/crop\").unwrap_or(false)"), "{rs}");
+}
