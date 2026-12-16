@@ -538,7 +538,9 @@ pub fn lib_rs(plan: &Plan) -> String {
          //! PORTING.md lists what is left. The marked `impl Hooks` must stay at the crate root.\n\
          #![allow(unused_imports)]\n{lib_attr}\
          mod content;\n{config_mod}\
-         use mod_api::*;\n\n\
+         use mod_api::*;\n\
+         // Styled text (chat lines, tooltips) is built from these; the glob above does not bring them.\n\
+         use mod_api::text::{{TextClick, TextContent, TextStyle}};\n\n\
          {gate}#[derive(Default)]\n\
          pub struct Mod {{\n    /// Every block and item the mod declares, requested in `register`.\n    keys: std::sync::OnceLock<content::Keys>,\n}}\n\n\
          {gate}#[mod_api::horizon_mod]\n\
@@ -699,6 +701,7 @@ mod tests {
         assert!(lib.contains("fn light_emission("));
         assert!(lib.contains("`Capabilities.ItemHandler.BLOCK` -> `mod_api::ITEMS`"));
         assert!(!lib.contains("todo!"));
+        assert!(lib.contains("use mod_api::text::{TextClick, TextContent, TextStyle};"));
         let content = content_rs(&p);
         assert!(content.contains("pub ruby_block: BlockKey"));
         assert!(content.contains("pub type_: BlockKey"));
