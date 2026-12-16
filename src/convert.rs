@@ -619,7 +619,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     let content = Content::read(&dir, &id);
     // A pure library: code, no blocks or items, and another mod of the input needs it.
     let library = opts.library || (opts.depended_on.contains(&id) && content.blocks.is_empty() && content.items.is_empty() && !refs.classes.is_empty());
-    let plan = Plan {
+    let mut plan = Plan {
+        horizon_rev: String::new(),
         library,
         recipe_types: findings.recipe_own.keys().cloned().collect(),
         config,
@@ -656,6 +657,12 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             .collect(),
     };
 
+    let settings = crate::settings::Settings::resolve(&dir, &Default::default());
+    let horizon = settings.horizon();
+    // Against a local checkout the crate pins that checkout's commit, not the porter's compiled-in one.
+    if let crate::kit::Horizon::Path(src) = &horizon {
+        plan.horizon_rev = generate::checkout_rev(src).unwrap_or_default();
+    }
     logic.notes = notes;
     write(&dir.join("Cargo.toml"), &generate::cargo_toml(&plan))?;
     let manifest = generate::manifest(&plan);
@@ -674,8 +681,6 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         )?;
     }
     write(&dir.join(".gitignore"), generate::gitignore())?;
-    let settings = crate::settings::Settings::resolve(&dir, &Default::default());
-    let horizon = settings.horizon();
     // Against a local Horizon checkout the crate itself builds against it too (not just the runner).
     if let crate::kit::Horizon::Path(src) = &horizon {
         fs::create_dir_all(dir.join(".cargo")).map_err(|e| e.to_string())?;

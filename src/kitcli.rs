@@ -366,7 +366,8 @@ fn pack_from(p: &Project, root: &std::path::Path, pin: Option<&str>) -> Result<P
         if pin.len() != 40 || !pin.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
             return Err(format!("--pin needs a 40-character lowercase commit, got {pin:?}"));
         }
-        text = text.replace(crate::hooks::rev(), pin);
+        // The `[native] horizon` line, whatever commit convert pinned (the compiled-in one or a checkout's HEAD).
+        text = text.lines().map(|l| if l.starts_with("horizon = \"") { format!("horizon = \"{pin}\"") } else { l.to_owned() }).collect::<Vec<_>>().join("\n") + "\n";
     }
     // The launcher builds an installed mod against the SDK it downloads and refuses a git
     // dependency (`E_SDK_SOURCE`), so the packed copy points horizon-mod-api at the SDK.

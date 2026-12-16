@@ -37,6 +37,26 @@ pub struct Plan {
     pub library: bool,
     /// Hooks found by other means (vanilla overrides, Mixin targets, menus): hook -> why.
     pub extra_stubs: BTreeMap<String, Vec<String>>,
+    /// The Horizon commit `Cargo.toml` and `[native]` pin: a local checkout's HEAD (`checkout_rev`); empty means the compiled-in rev.
+    pub horizon_rev: String,
+}
+
+impl Plan {
+    pub fn rev(&self) -> &str {
+        if self.horizon_rev.is_empty() { hooks::rev() } else { &self.horizon_rev }
+    }
+}
+
+/// The HEAD commit of a local Horizon checkout, when a remote branch has it (a git dependency must resolve,
+/// and cargo fetches the pinned commit even under a `[patch]`).
+/// shortcut: an unpushed HEAD falls back to the compiled-in rev, not to its newest pushed ancestor; upgrade if forks diverge a lot.
+pub fn checkout_rev(src: &Path) -> Option<String> {
+    let git = |args: &[&str]| {
+        let o = std::process::Command::new("git").arg("-C").arg(src).args(args).output().ok()?;
+        o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+    };
+    let head = git(&["rev-parse", "HEAD"])?;
+    (head.len() == 40 && !git(&["branch", "-r", "--contains", &head])?.is_empty()).then_some(head)
 }
 
 /// The config file the jar registers (`ModConfigSpec`), as far as the class files say.
@@ -211,7 +231,7 @@ log = "0.4"
 "#,
         name = line(&plan.name),
         id = plan.id,
-        rev = hooks::rev(),
+        rev = plan.rev(),
     );
     if plan.library {
         // Dependents use the crate with default features off, so its entry point is not linked twice.
@@ -272,7 +292,7 @@ pub fn manifest(plan: &Plan) -> String {
         "\n# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.\n\
          # `cargo horizon-mod update` moves the pin to a newer Horizon build.\n\
          [native]\ngame = \"26.3\"\nhorizon = \"{}\"\nmixins = \"{}\"\n",
-        hooks::rev(),
+        plan.rev(),
         horizon_mod_package::mixins_tool::REV,
     );
     out
@@ -644,6 +664,22 @@ mod tests {
             neoforge,
             ..Plan::default()
         }
+    }
+
+    #[test]
+    fn a_checkout_rev_is_what_the_crate_pins() {
+        let mut p = plan();
+        assert!(cargo_toml(&p).contains(hooks::rev()) && manifest(&p).contains(hooks::rev()));
+        p.horizon_rev = "1".repeat(40);
+        assert!(cargo_toml(&p).contains(&format!("rev = \"{}\"", p.horizon_rev)), "{}", cargo_toml(&p));
+        assert!(manifest(&p).contains(&format!("horizon = \"{}\"", p.horizon_rev)) && !manifest(&p).contains(hooks::rev()));
+        // a commit no remote has (a fresh repository) is not pinned: cargo could not fetch it
+        let t = crate::convert::Scratch::new("ckrev").unwrap();
+        let git = |a: &[&str]| std::process::Command::new("git").arg("-C").arg(&t.0).args(a).output().map(|o| o.status.success()).unwrap_or(false);
+        if git(&["init", "-q"]) && git(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"]) {
+            assert_eq!(checkout_rev(&t.0), None);
+        }
+        assert_eq!(checkout_rev(&t.0.join("missing")), None);
     }
 
     #[test]
