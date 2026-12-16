@@ -542,6 +542,16 @@ fn start_bots(p: &Project, s: &Settings, live: &mut Live, log: &mut Vec<String>,
     Err(format!("@bots {n}: {why}; bots output ({}):\n{}", out.display(), tail(&read_lines_lossy(&out), 15)))
 }
 
+/// Mod config files a scenario needs live in the crate (`scenarios/config/`), so a fresh kit has them too:
+/// copied into the game folder's `config/` of every server and client run.
+fn scenario_config(p: &Project, game_dir: &Path) -> Result<(), String> {
+    let cfg = p.dir.join("scenarios/config");
+    if cfg.is_dir() {
+        crate::decompile::copy_tree(&cfg, &game_dir.join("config"))?;
+    }
+    Ok(())
+}
+
 /// Starts the packaged dedicated server in `<crate>/test/server`, runs `steps`, stops it.
 /// `server.log` is written as lines arrive, so it can be read (or waited on) while the scenario runs.
 pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Duration) -> Result<ServerRun, String> {
@@ -558,11 +568,7 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
     fs::create_dir_all(&home).map_err(|e| e.to_string())?;
     // The test folder accepts the EULA so the server can start; the user-facing package never does.
     fs::write(dir.join("eula.txt"), "eula=true\n").map_err(|e| e.to_string())?;
-    // Mod config files a scenario needs live in the crate (`scenarios/config/`), so a fresh kit has them too.
-    let cfg = p.dir.join("scenarios/config");
-    if cfg.is_dir() {
-        crate::decompile::copy_tree(&cfg, &dir.join("config"))?;
-    }
+    scenario_config(p, &dir)?;
     // Directives rewrite the properties; without them a hand-edited file is kept. Without an `@property server-port`
     // each run takes a free port, so servers of parallel ports do not fight over one.
     let port = match setup.props.iter().rev().find(|(k, _)| k == "server-port") {
@@ -776,6 +782,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let world = "porter-test";
     let _ = fs::remove_dir_all(cwd.join("saves").join(world));
     fs::create_dir_all(&cwd).map_err(|e| e.to_string())?;
+    scenario_config(p, &cwd)?;
     fs::create_dir_all(shots).map_err(|e| e.to_string())?;
     let shots = kit::canon(shots).map_err(|e| e.to_string())?;
     // Unix-domain socket paths are short: keep it in the test folder, or the temp folder when that is deep.
@@ -860,6 +867,16 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
 #[cfg(test)]
 mod boot_timeout_tests {
     use super::*;
+    #[test]
+    fn scenario_config_reaches_any_game_folder() {
+        let t = crate::convert::Scratch::new("scfg").unwrap();
+        fs::create_dir_all(t.0.join("scenarios/config")).unwrap();
+        fs::write(t.0.join("scenarios/config/m-test.json"), "{}").unwrap();
+        let p = Project { dir: t.0.clone(), id: "m".into(), name: "M".into(), version: "1".into() };
+        scenario_config(&p, &t.0.join("target/kit/test/client")).unwrap();
+        assert!(t.0.join("target/kit/test/client/config/m-test.json").is_file());
+    }
+
     #[test]
     fn boot_timeout_scales_with_files_and_can_be_chosen() {
         let t = crate::convert::Scratch::new("boot").unwrap();
