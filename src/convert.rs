@@ -474,8 +474,13 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     let catalog = hooks::catalog();
     let refs = scan::scan(jar, &catalog)?;
     let mut analysis = analyze::read(jar)?;
-    if multi_loader && let Some(keep) = analyze::loader_mixin_classes(jar_in, &info.loader) {
-        analysis.mixins.retain(|m| keep.contains(&m.class));
+    // Only the Mixins a config of the loader's metadata lists are applied (a multi-loader jar holds every loader's;
+    // a jar may keep test or disabled ones): the rest are never routed.
+    if let Some(keep) = analyze::loader_mixin_classes(jar_in, &info.loader) {
+        let unlisted = analyze::drop_unlisted(&mut analysis.mixins, &keep);
+        if !unlisted.is_empty() && !multi_loader {
+            notes.push(format!("Mixin classes no `*.mixins.json` of the jar lists (never applied, not routed): `{}`.", unlisted.join("`, `")));
+        }
     }
     let jar_names = archive::names(&archive::open(jar)?)?;
     if let Some((short, all)) = decompile::obfuscated(&jar_names) {

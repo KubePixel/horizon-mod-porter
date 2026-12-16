@@ -126,6 +126,13 @@ pub fn loader_mixin_classes(jar: &Path, loader: &str) -> Option<BTreeSet<String>
     found.then_some(classes)
 }
 
+/// Keeps the Mixins whose class is in `keep` (the configs list them); returns the classes dropped.
+pub fn drop_unlisted(mixins: &mut BTreeSet<Mixin>, keep: &BTreeSet<String>) -> Vec<String> {
+    let gone = mixins.iter().filter(|m| !keep.contains(&m.class)).map(|m| m.class.clone()).collect();
+    mixins.retain(|m| keep.contains(&m.class));
+    gone
+}
+
 pub fn read(jar: &Path) -> Result<Analysis, String> {
     let mut zip = archive::open(jar)?;
     let mut budget = Budget::archive();
@@ -339,6 +346,15 @@ mod tests {
         assert_eq!(fabric, ["a/fabric/mixin/GoalMixin", "a/fabric/mixin/HudMixin", "a/fabric/mixin/sub/ServerMixin"]);
         assert_eq!(loader_mixin_classes(&jar, "neoforge").unwrap().into_iter().collect::<Vec<_>>(), ["a/neoforge/mixin/GoalMixin"]);
         assert_eq!(loader_mixin_classes(&jar, "forge"), None);
+    }
+
+    #[test]
+    fn mixins_no_config_lists_are_dropped() {
+        let m = |c: &str| Mixin { class: c.into(), targets: vec![], injections: vec![], empty: vec![] };
+        let mut set: BTreeSet<Mixin> = [m("a/mixin/DiveMixin"), m("a/mixin/CapeDisableMixin")].into();
+        let gone = drop_unlisted(&mut set, &["a/mixin/DiveMixin".to_owned()].into());
+        assert_eq!(gone, ["a/mixin/CapeDisableMixin"]);
+        assert_eq!(set.into_iter().map(|m| m.class).collect::<Vec<_>>(), ["a/mixin/DiveMixin"]);
     }
 
     #[test]
