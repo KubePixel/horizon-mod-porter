@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `b7cd7a35de77aef566f1ccb6ce93a35cf672ecfa` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1005 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1012 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -357,6 +357,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `IClientMobEffectExtensions.extractInventoryIcon` | `mob_effect_inventory_icon` | client | mob_effect | `IClientMobEffectExtensions.extractInventoryIcon` for one effect: |
 | `IClientMobEffectExtensions.extractInventoryText` | `effect_inventory_text` | client | global | An active effect's name and duration are about to be written in its panel beside an inventory (`IClientMobEffectExtensions.extractInventoryText`): |
 | `IClientMobEffectExtensions.extractInventoryText` | `mob_effect_inventory_text` | client | mob_effect | `IClientMobEffectExtensions.extractInventoryText` for one effect: |
+| `IConfigScreenFactory (ModContainer.registerExtensionPoint)` | `config_screen` | client | global | Mod `mod_id`'s config screen of its own, NeoForge's `IConfigScreenFactory` extension point (Fabric's Mod Menu `getModConfigScreenFactory`). |
 | `ICustomIngredient` | `ingredient` | both | global | A recipe ingredient of a mod's own kind: |
 | `ICustomIngredient` | `ingredient_test` | both | global | A mod's own ingredient kind, matching a concrete stack at craft time: |
 | `IDispensibleContainerItemExtension.emptyContents` | `empty_contents` | server | item | `IDispensibleContainerItemExtension.emptyContents`: |
@@ -527,6 +528,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (a command's executor is part of the Brigadier node added in RegisterCommandsEvent; CommandEvent only watches executions)` | `run_mod_command` | server | global |  |
 | `none (a Java menu overrides AbstractContainerMenu.quickMoveStack; no event)` | `menu_quick_move` | server | block_entity | A player shift-clicked slot `slot` of the menu of the mod block entity at `pos` (`AbstractContainerMenu.quickMoveStack`, the method a Java menu overrides), on the server, before the game's own routing: |
 | `none (a Mixin accessor in NeoForge: SinglePoolElement.template)` | `jigsaw_pool_expanded` | server | global |  |
+| `none (a mixin cancels EditBox.renderWidget at HEAD)` | `text_field_draw` | client | global | A text field of the game's own screens (`EditBox.renderWidget`: |
 | `none (a Mixin making the vehicle implement PlayerRideableJumping)` | `vehicle_can_jump` | both | global | `PlayerRideableJumping.canJump` for a vehicle the game does not jump natively (anything but a saddled horse, donkey, mule, camel or nautilus): |
 | `none (a Mixin making the vehicle implement PlayerRideableJumping)` | `vehicle_riding_jump` | server | global | `PlayerRideableJumping.handleStartJump` and `handleStopJump` for a vehicle a mod's `vehicle_can_jump` allowed: |
 | `none (a Mixin on the vehicle's onPlayerJump)` | `vehicle_jump_released` | client | global | The local player released the jump bar on `vehicle`, a vehicle a mod's `vehicle_can_jump` allowed, with `power` 1 to 100: |
@@ -810,6 +812,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla AbstractContainerMenu.clicked; NeoForge adds no event or extension for it)` | `menu_clicked` | server | global | A click in a menu a mod opened (`native_open_menu`), which moved nothing: |
 | `none (vanilla AbstractContainerMenu.clickMenuButton; NeoForge adds no event)` | `menu_button_clicked` | server | menu | A player pressed button `id` of the mod menu type `menu` they have open as window `window` (`AbstractContainerMenu.clickMenuButton`, sent by `MenuRef::click_button`), on the server. |
 | `none (vanilla AbstractContainerMenu.stillValid` | `menu_still_valid` | server | menu |  |
+| `none (vanilla AbstractHorse.mobInteract; NeoForge adds no event for it)` | `mount_interact` | server | global | The acting player right-clicks the horse, donkey, mule, zombie horse or tamed skeleton horse `entity` of type `kind` with `hand`, holding `stack` (none in an empty hand), and the click reached the shared `AbstractHorse.m |
 | `none (vanilla Block.affectNeighborsAfterRemoval; NeoForge adds no event or extension for it)` | `affect_neighbors_after_removal` | server | block | `Block.affectNeighborsAfterRemoval` for a mod's block: |
 | `none (vanilla Block.animateTick; NeoForge adds no event for it)` | `block_animate_tick` | client | global | The client's random display tick picked the block `state` at `pos` (vanilla's `Block.animateTick` of any block, vanilla's included: |
 | `none (vanilla Block.bounceOn; IBlockExtension.getBounceRestitution only returns a factor)` | `bounce_on` | server | block | An entity bounced off a block state this part is attached to (`Block.bounceOn`), after falling `event.fall_distance` blocks. |
@@ -893,6 +896,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla MobEffect.getColor; NeoForge adds no event for it)` | `mob_effect_colors` | client | global | New colours for mob effects (vanilla's `MobEffect.getColor`, the colour a Fabric mod sets on a `MobEffect` with Mixin): |
 | `none (vanilla MobEffect.onEffectAdded; NeoForge adds no event or extension for it)` | `on_effect_added` | server | global | `MobEffect.onEffectAdded`: |
 | `none (vanilla MobEffect.shouldApplyEffectTickThisTick; NeoForge adds no event or extension for it)` | `should_apply_effect_tick_this_tick` | server | global | `MobEffect.shouldApplyEffectTickThisTick` for a content mod's effect `effect` (an `EffectKey` for `ruby:bleeding`), each tick a player or a mob has it, in `MobEffectInstance.tickServer` before it counts down: |
+| `none (vanilla OldMinecartBehavior.tick reads Level.getBlockState)` | `minecart_rail_state` | server | global | The minecart `cart` reads the block `state` at `pos` for its rail logic: |
 | `none (vanilla ParticleEngine.createParticle; NeoForge adds no event for it)` | `particle_created` | client | global | A particle was just made (vanilla's `ParticleEngine.createParticle`, the `makeParticle` that Fabric mods such as Polytone and Particle Effects patch with Mixin): |
 | `none (vanilla Player.canEat; NeoForge adds no event or extension for it)` | `can_eat` | both | global | `Player.canEat` for `stack`, from `Consumable.canConsume` when eating starts and block interaction eligibility for cake and candle cake. |
 | `none (vanilla Player.isStayingOnGroundSurface; NeoForge adds no event or extension for it)` | `player_stays_on_ground_surface` | both | global |  |
@@ -903,12 +907,15 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla Slot.mayPickup; NeoForge adds no event or extension for it)` | `menu_slot_pickup` | both | menu | Whether a slot of a registered vanilla or mod menu gives up the stack it holds (vanilla's `Slot.mayPickup`, which a mod overrides). |
 | `none (vanilla Slot.mayPlace and mayPickup; NeoForge adds no event or extension for it)` | `menu_slot_rules` | both | menu | Slot placement and stack limits for registered vanilla and mod menus; mounts use `horizon:mount_inventory`, while player inventory and the creative picker have no registered type. |
 | `none (vanilla SpriteSource.run of a type RegisterSpriteSourcesEvent registers; NeoForge adds no event for it)` | `sprite_source` | client | global | An entry of an atlas definition whose `type` a mod registered (`register_sprite_sources`, vanilla's `SpriteSource.run`), asked at the entry's place in the definition's `sources`, each time the atlas is loaded or reloaded |
+| `none (vanilla StructureTemplate.fillFromWorld; NeoForge adds no event for it)` | `structure_template_capture` | server | global | A structure template is being filled from the box of `size` blocks whose minimum corner is `origin` in `level` (`StructureTemplate.fillFromWorld`: |
+| `none (vanilla StructureTemplate.placeInWorld; NeoForge adds no event for it)` | `structure_template_place` | server | global | A structure template was just placed in `level` with its origin at `at` (`StructureTemplate.placeInWorld`: |
 | `none (vanilla SubmitNodeCollection.submitModel)` | `render_entity_models` | client | global | The models a vanilla entity is about to draw this frame, each as vanilla submits it (`SubmitNodeCollection.submitModel` and `submitModelPart`, drawn by `ModelFeatureRenderer.renderModel` and `ModelPartFeatureRenderer.ren |
 | `none (vanilla TamableAnimal.die owner message; separate from living death)` | `living_death_message` | server | global | `living_death_message` is asked for the death message a tamed mob sends its owner (`TamableAnimal.die`), once the message is built and only when it would be sent (owner online, `show_death_messages` on). |
 | `none (vanilla TemptGoal.stop; NeoForge adds no event for it)` | `tempt_goal_stop` | server | global | A tempt goal of `mob` (a [`MobRef`]) just stopped (vanilla's `TemptGoal.stop`, also its subclasses: |
 | `none (vanilla UnbakedGeometry.bake of a loader ModelEvent.RegisterLoaders registers; NeoForge adds no event for it)` | `bake_model_loader` | client | global | A model whose `loader` a mod registered (`register_model_loaders`) is baked: |
 | `none (vanilla WeatherEffectRenderer.tickRainParticles; NeoForge adds no event for it)` | `rain_particle` | client | global | The weather is about to spawn one rain splash at `position` (vanilla's `WeatherEffectRenderer.tickRainParticles`, in 26.3 `ClientLevel.tickWeatherEffects`, which Fabric mods such as Cool Rain, Particular and Subtle Effec |
 | `none (vanilla wind-charge block interaction; NeoForge adds no event)` | `wind_burst` | server | global | Before a wind burst interacts with blocks, `wind_burst(dimension, center, blocks)` receives the shuffled candidate positions. |
+| `none (vanilla WitherSkullBlock.checkSpawn; NeoForge adds no event for it)` | `wither_skull_check_spawn` | server | global | A wither skeleton skull was just placed at `pos` in `level` and the game is about to look for a wither there (`WitherSkullBlock.checkSpawn`, HEAD): |
 | `none (vanilla's `LivingEntity.onEquipItem`; `living_equipment_change` is the `LivingEquipmentChangeEvent` counterpart)` | `on_equip` | server | global | A player's equipment slot `slot` (`head`, `chest`, `legs`, `feet`, `offhand`, and `mainhand` on a swap of the hands or `/item`) took a different item, `new` (none when it was emptied): |
 | `none (vanilla's ClientSuggestionProvider.getCustomTabSuggestions; NeoForge adds no event)` | `chat_suggestions` | client | global | Completions for plain chat text, beside the player names vanilla offers there (`ClientSuggestionProvider.getCustomTabSuggestions`). |
 | `none (vanilla: FoodData; Bukkit's FoodLevelChangeEvent)` | `food_level_changed` | server | global | The food level of the server player `player` (`name`) is about to change from `from` to `to` (Bukkit's `FoodLevelChangeEvent`): |

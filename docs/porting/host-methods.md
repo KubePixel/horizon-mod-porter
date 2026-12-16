@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `b7cd7a35de77aef566f1ccb6ce93a35cf672ecfa` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -167,6 +167,7 @@ Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python too
 | `clock` | client | The clock of the world this window shows, for client mods: |
 | `raycast` | client | The first block along the view within `distance` (at most 1024), past the loaded chunks over the distant terrain. |
 | `view_hit` | client | The first block along the view within `RAYCAST_MAX`, and its distance. |
+| `first_person_item_tip` | client | Where a point of the item held in `hand` showed in the last drawn frame's first-person view, as a world position (a mod drawing a fishing line from the drawn rod's tip): |
 | `camera` | client | The most recently extracted world frame's camera, if one exists. |
 | `project` | client | World point `at` projected on this frame's screen (`GameRenderer.projectPointToScreen`): |
 | `local_item_use` | client | The local player's item use as the client sees it: |
@@ -195,6 +196,9 @@ Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python too
 | `screen_post_effect` | client | The chain `set_screen_post_effect` set (`GameRenderer.postEffect`), None when none is set. |
 | `map_colors` | client | The colour bytes of map `id` as this client has them (`MapItemSavedData.colors`, what `MapRenderer.MapInstance.data` holds): |
 | `advancement_progress` | client | How far the local player is through advancement `id`, as the client knows it (`ClientAdvancements.progress`, from the server's `ClientboundUpdateAdvancements`; the player's own state in single player): |
+| `set_crosshair_block` | client | Replaces this client tick's crosshair block (`Minecraft.hitResult`) with one the mod traced itself, as a mod handing `GameRenderer.pick` its own `BlockHitResult` does (a block only the mod knows, such as an overlay drawn |
+| `destroy_delay` | client | `MultiPlayerGameMode.destroyDelay`: |
+| `set_destroy_delay` | client | Sets `MultiPlayerGameMode.destroyDelay`, as a mod breaking its own crosshair block from a held attack does: |
 
 ## config
 
@@ -227,6 +231,8 @@ Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python too
 | `world_dir` | server | The open world's folder (`world/`, beside its `level.dat`): |
 | `log_file` | server | The path of the server log being written now (`logs/latest.log` under the game's home). |
 | `world_data_files` | server | `horizon-mod-data/<mod id>/`, copied, backed up and deleted with that save. |
+| `world_saved_data_read` | server | The calling mod's saved data file `<world>/data/<name>.dat`, where vanilla's `SavedDataStorage` (Fabric's `PersistentStateManager`) keeps a level's saved data: |
+| `world_saved_data_write` | server | Writes `data` as the calling mod's `<world>/data/<name>.dat` at the call, as vanilla saves a `SavedData`: |
 | `game_rules` | server | Every current rule in the one server-wide store, by namespaced id. |
 | `game_rule` | server | Read the server-wide rule from the first server hook onward. |
 | `game_rule_default` | server | The default value of rule `id` in the server-wide store (`GameRule.getDefault`), the value the rule has before `/gamerule` or a mod changes it. |
@@ -566,6 +572,8 @@ Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python too
 | `registry_entry` | both | Resolve a canonical entry in the current side's live registry. |
 | `registry_entries` | both | Entry identifiers in the current table, each once. |
 | `registry_entry_in_tag` | both | Membership in the current side's merged tags. |
+| `registry_tag_entries` | both | The members of `tag` in `registry` in the merged tag's own order (`Registry.getTagOrEmpty`, `#tag` references expanded, each member once): |
+| `registry_entry_json` | both | The entry `id` of the data-driven `registry` as its codec encodes it, as JSON (`painting_variant` gives `{"asset_id":..,"width":..,"height":..,"title":..}`): |
 | `registry_entry_key_slot` | both | Resolve a live typed key's load-owned slot, never its protocol numeric id. |
 | `block_keys` | both | Every block key in the registry's registration order: |
 | `item_keys` | both | Every item key in the registry's registration order: |
@@ -594,6 +602,7 @@ Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python too
 | `chunk_set_transient_forced` | server | Hold or release a runtime-only ticket of `controller` on this chunk for `operation`, an id the mod picks (a teleport search, say): |
 | `level_set_block` | server | Set a block (`Level.setBlock`). |
 | `level_remove_block` | server | Remove a block in place (`Level.removeBlock`), preserving its fluid. |
+| `level_block_state_for_placement` | server | The state a placement described by `context` would get, without placing anything: |
 | `level_remove_block_entity` | server | Remove the block entity at `pos` and keep its block (`Level.removeBlockEntity`). |
 | `level_check_light` | server | Check the block light at `pos` again (`LevelLightEngine.checkBlock`), at the level's next light update, as an edit there is checked; checking the same position again before then queues nothing. |
 | `level_invalidate_capabilities` | server | Tells kept capabilities at `pos` that a provider's answer there changed with no change of block or block entity (NeoForge's `invalidateCapabilities`), such as a machine whose side configuration changed: |
@@ -693,6 +702,7 @@ Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python too
 | `living_set_sprinting` | server | `Entity.setSprinting` for a mob: |
 | `living_set_tamed` |  | `TamableAnimal.setTame(tame, false)`: |
 | `living_tame` | server | Tames a mob for `owner` as vanilla's taming does: |
+| `living_set_body_rotation` | server | Turns a mob's body to `degrees` (`LivingEntity.setYBodyRot`, the `yBodyRot` its model turns with), as a mod does for a mob it has just spawned so it faces its way from the first frame (the Wither Spawn Animation altar's |
 | `living_set_health` | server | Sets the entity's health (`LivingEntity.setHealth`; Paper's `Damageable#setHealth`), cut to its maximum health. |
 | `living_set_absorption` | server | Sets the entity's absorption amount (`LivingEntity.setAbsorptionAmount`; Paper's `Damageable#setAbsorptionAmount`), cut to `0..=max_absorption` (the `minecraft:max_absorption` attribute). |
 | `living_heal` | server | Heals the entity by `amount` (`LivingEntity.heal`), through the `living_heal` hook, which may change or cancel it. |
@@ -936,6 +946,7 @@ Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python too
 | `player_set_exp_cooldown` | server | Sets `Player.takeXpDelay`: |
 | `player_set_warden_warning_cooldown` | server | Sets the player's `WardenSpawnTracker.cooldownTicks`: |
 | `player_trigger_criterion` | server | Fires the mod's criteria trigger `trigger` (`mymod:pipe_connected`) for `player`: |
+| `player_trigger_summoned_entity` | server | Fires vanilla's `minecraft:summoned_entity` trigger for `player` with `entity` as the summoned one (`SummonedEntityTrigger.trigger`): |
 | `player_trigger_block_use` | server | The engine fires `any_block_use` once when the enclosing block use consumes. |
 | `player_trigger_item_used_on_block` | server | `original` is copied after a before-block PASS and before block/item effects. |
 | `player_trigger_consume_item` | server | (`CriteriaTriggers.CONSUME_ITEM.trigger`). |
@@ -984,6 +995,7 @@ Generated from Horizon `214d788b144cdf0b5b84f911e94d74a538fb7911` by `python too
 | `player_send_resource_pack` | server | Offers the player a resource pack (`ClientboundResourcePackPushPacket` in play, Paper's `Player.setResourcePack(url, hash, required, prompt)`). |
 | `player_set_view_distance` | server | Sets how many chunks around the player the server sends and keeps them (Paper's `Player.setViewDistance`), from 2 up to the server's view distance; a value outside is clamped, as `ChunkMap.getPlayerViewDistance` clamps w |
 | `player_select_entities` | server | Resolves the selector `token` (`@a`, `@e[type=villager]`, `@p`, a player name) as a command the player ran would: |
+| `player_try_pick_item` | server | `ServerGamePacketListenerImpl.tryPickItem`: |
 
 ## projectiles
 
