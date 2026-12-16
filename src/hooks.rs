@@ -67,18 +67,25 @@ pub fn fabric_hooks(class: &str) -> Vec<Hook> {
 }
 
 /// The fork's Fabric maps (copies, refreshed like the Mixin table) and our table of the other API classes.
+// Ours first: a row of `fabric-classes.tsv` replaces the fork maps' row of the same name.
 const FABRIC_MAPS: [&str; 3] = [
+    include_str!("../docs/porting/fabric-classes.tsv"),
     include_str!("../docs/porting/fabric-map.tsv"),
     include_str!("../docs/porting/fabric-injected-map.tsv"),
-    include_str!("../docs/porting/fabric-classes.tsv"),
 ];
 
 /// `(name, status, route)` rows of the Fabric maps.
 fn fabric_rows() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
-    FABRIC_MAPS.iter().flat_map(|t| t.lines().skip(1)).filter(|l| !l.starts_with('#')).filter_map(|l| {
-        let mut f = l.split('\t');
-        Some((f.next()?, f.next()?, f.next().unwrap_or("")))
-    })
+    let mut seen = std::collections::HashSet::new();
+    FABRIC_MAPS
+        .iter()
+        .flat_map(|t| t.lines().skip(1))
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut f = l.trim_end_matches('\r').split('\t');
+            Some((f.next()?, f.next()?, f.next().unwrap_or("")))
+        })
+        .filter(move |(n, _, _)| seen.insert(*n))
 }
 
 /// A 1.21.x name and its Fabric API 26.3 spelling (`World` became `Level`).
@@ -266,7 +273,9 @@ mod tests {
     fn fabric_names_resolve_through_the_fork_maps() {
         // A 1.21.x callback type: its field, `World` spelled `Level` as Fabric API 26.3 does.
         let (hooks, other) = fabric("ClientTickEvents.EndWorldTick");
-        assert_eq!(hooks.iter().map(|h| h.name).collect::<Vec<_>>(), ["level_tick_post"]);
+        // A client callback: the client tick, not the both-sided level tick (which also runs on the server).
+        assert_eq!(hooks.iter().map(|h| h.name).collect::<Vec<_>>(), ["client_tick_post"]);
+        assert_eq!(fabric("ServerTickEvents.EndWorldTick").0.iter().map(|h| h.name).collect::<Vec<_>>(), ["level_tick_post"]);
         assert!(other.is_empty(), "{other}");
         // A route that is not a hook comes back as text.
         assert_eq!(fabric("ServerConfigurationConnectionEvents.Configure"), (vec![], "Registrar::register_configuration_task".to_owned()));

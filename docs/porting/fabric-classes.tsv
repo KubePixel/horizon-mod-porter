@@ -1,5 +1,5 @@
 name	status	route	note
-# Fabric API classes that are neither events (fabric-map.tsv) nor injected interfaces (fabric-injected-map.tsv), by simple name, written by hand: `hook:<name>`, `host:<method>`, `data:<what>` routes, or status n/a. Ours; the porter reads it after the fork maps.
+# Fabric API classes that are neither events (fabric-map.tsv) nor injected interfaces (fabric-injected-map.tsv), by simple name, written by hand: `hook:<name>`, `host:<method>`, `data:<what>` routes, or status n/a. Ours; the porter reads it before the fork maps, and a row here replaces the fork map's row of the same name (client-side callbacks the fork maps to a both-sided hook).
 Event	n/a		Fabric's event object; Horizon calls hooks instead, so there is nothing to create or register
 KeyBindingHelper	covered	Registrar::register_key_mapping, hook:key_mapping_pre	register a KeyRegistration in register; react to presses in key_mapping_pre or the client tick
 PayloadTypeRegistry	covered	Registrar::payload_handlers	declare the payload as a PayloadCodec struct and call registrar(version).play_to_client_typed or play_to_server_typed (configuration_to_* for the configuration phase)
@@ -187,3 +187,5 @@ Transaction	covered	host:transaction	host.transaction runs a closure; Ok commits
 TransactionContext	covered	host:transaction	handlers are lent a &Transaction; nested host.transaction calls nest
 FabricEntityTypeBuilder	covered	Registrar::declare_general_entity	or declare it in data/<id>/horizon/entity_type/<name>.json copying a vanilla type
 GameRuleBuilder.BooleanRuleBuilder	covered	Registrar::game_rule_bool	declare the bool rule in register; game_rule_category sets its category
+ClientTickEvents.START_LEVEL_TICK	covered	hook:client_tick_pre	the client level ticks once per client tick; level_tick_pre also fires on the server, where this callback never runs
+ClientTickEvents.END_LEVEL_TICK	covered	hook:client_tick_post	the client level ticks once per client tick; level_tick_post also fires on the server, where this callback never runs
