@@ -138,10 +138,11 @@ pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>,
     for (kind, ids) in [("block", &c.blocks), ("item", &c.items)] {
         for id in ids {
             let (ns, path) = split(id);
-            let p = path.replace('/', ".");
             let keys = lang(ns);
-            if !keys.contains(&format!("{kind}.{ns}.{p}")) && !keys.contains(&format!("block.{ns}.{p}")) {
-                problems.push(format!("lang: no `{kind}.{ns}.{p}` in assets/{ns}/lang/en_us.json"));
+            // Horizon keeps a `/` of the id in the description id (`block.m.a/b`); vanilla's Java turned it into `.`
+            let found = [path.to_owned(), path.replace('/', ".")].iter().any(|p| keys.contains(&format!("{kind}.{ns}.{p}")) || keys.contains(&format!("block.{ns}.{p}")));
+            if !found {
+                problems.push(format!("lang: no `{kind}.{ns}.{path}` in assets/{ns}/lang/en_us.json"));
             }
         }
     }
@@ -241,6 +242,10 @@ mod tests {
         w("assets/m/particles/spark.json", r#"{"textures":["m:spark"]}"#);
         w("assets/m/textures/particle/spark.png", "x");
         assert_eq!(static_problems(&t.0, &c, &own).0.len(), 1);
+        // an id with `/`: the game's key keeps it (`block.m.c/d`); the Java's dotted key is accepted too
+        let c = Content { blocks: vec!["m:a".into(), "m:c/d".into(), "m:e/f".into()], ..Content::default() };
+        w("assets/m/lang/en_us.json", r#"{"block.m.a":"A","block.m.c/d":"C","block.m.e.f":"E"}"#);
+        assert!(static_problems(&t.0, &c, &own).0.iter().all(|x| !x.starts_with("lang:")));
     }
 
     #[test]
