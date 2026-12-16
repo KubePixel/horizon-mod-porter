@@ -32,7 +32,7 @@ agree. Constructors and initializers cannot take it: they bind `host` with a `to
 
 `instanceof T` is `x.as_any().is::<T>()`; with a binding it is a let chain in `if`/`while`/`?:` (`if let Some(t) = x.as_any().downcast_ref::<T>() && ..`),
 a closure for `a instanceof T t && use(t)` elsewhere, and a `let t = ..unwrap();` after the `if` for the negated guard
-form. Interfaces and unresolved types have no Rust type to test against: `todo!` keyed `instanceof.Type`.
+form. Interfaces and unresolved types have no Rust type to test against: `todo!` keyed `instanceof.Type`. `x instanceof Player` (and `ServerPlayer`, `LocalPlayer`...) is an entity-type check, `host.entity_kind(x.into()).is_some_and(|k| host.entity_type_key_id(k) == "minecraft:player")`; a binding is the player found by the entity's UUID (`host.entity_uuid(x.into()).and_then(|u| host.player(u))`).
 A vanilla block class Horizon tags (`docs/porting/block-classes.tsv`, a copy of the fork's `block-class-tags.md` table) is a tag
 check instead: `block instanceof CropBlock` is `host.block_in_tag(block, "horizon:class/crop").unwrap_or(false)` (a binding: `.then_some(block)`).
 `state.is(tag)` with a `TagKey` argument is `host.block_in_tag(..)` (the `is(TagKey)` row: an overload picked by argument types), and

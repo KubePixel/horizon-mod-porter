@@ -479,3 +479,22 @@ public class Harvest {
     assert!(rs.contains("let Some(crop) = host.block_in_tag(block, \"horizon:class/crop\").unwrap_or(false).then_some(block)"), "{rs}");
     assert!(rs.contains("host.block_in_tag(state.block(), \"horizon:class/crop\").unwrap_or(false)"), "{rs}");
 }
+
+#[test]
+fn instanceof_player_checks_the_entity_type() {
+    let java = r#"package a;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+public class Touch {
+    public boolean ok(Entity entity) {
+        if (entity instanceof Player player) { return player != null; }
+        return entity instanceof Player;
+    }
+}
+"#;
+    let (rs, _, _) = translate(&[("a/Touch.java", java)], None);
+    assert!(rs.contains("let Some(player) = host.entity_uuid(entity.into()).and_then(|u| host.player(u))"), "{rs}");
+    assert!(rs.contains("host.entity_kind(entity.into()).is_some_and(|k| host.entity_type_key_id(k) == \"minecraft:player\")"), "{rs}");
+    assert!(!rs.contains("is::<mod_api::PlayerRef>"), "{rs}");
+}
+

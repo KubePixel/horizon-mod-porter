@@ -316,6 +316,24 @@ impl<'a> Ctx<'a> {
             }
             return e;
         }
+        // a player type: the entity's type key (no registrar key needed), and the player found by its UUID for a binding
+        if target.is_none() && !l.poisoned && matches!(ty.name.as_str(), "Player" | "ServerPlayer" | "LocalPlayer" | "AbstractClientPlayer" | "RemotePlayer") {
+            let ent = format!("{}.into()", atom(&l.code));
+            let test = format!("host.entity_kind({ent}).is_some_and(|k| host.entity_type_key_id(k) == \"minecraft:player\")");
+            let bind = format!("host.entity_uuid({ent}).and_then(|u| host.player(u))");
+            self.mapped(&format!("instanceof.{}", ty.name));
+            match name {
+                None => e.code = test,
+                Some(nm) if self.cond_ok => e.code = format!("let Some({}) = {bind}", rust_ident(&snake(nm))),
+                Some(nm) => {
+                    let rn = rust_ident(&snake(nm));
+                    self.pending_after.push((format!("let {rn} = {bind}.unwrap();"), nm.to_string(), ty.clone()));
+                    e.bind = Some((rn, bind));
+                    e.code = test;
+                }
+            }
+            return e;
+        }
         let is_iface = target.is_some_and(|i| self.idx.classes[i].kind == super::Kind::Interface);
         let rty = self.rt(&ty);
         if l.poisoned && !l.is_type || rty == "JavaType" || is_iface || ty.is_unknown() {
