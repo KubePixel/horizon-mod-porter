@@ -467,6 +467,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     // Packed jars with their own mod metadata (`fabric.mod.json`, `mods.toml`) are separate mods or libraries: dependencies,
     // listed in PORTING.md, never decompiled or translated as this mod's code. The rest are extracted for decompiling.
     let mut nested_libs: Vec<PathBuf> = vec![];
+    let mut nested_code = false;
     {
         let mut zip = archive::open(jar)?;
         let mut budget = horizon_port_pack::entry::Budget::archive();
@@ -475,6 +476,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             let stem = nested.rsplit('/').next().unwrap_or(&nested).trim_end_matches(".jar");
             let tmp = work.0.join(format!("nested-{stem}.jar"));
             fs::write(&tmp, bytes).map_err(|e| format!("{}: {e}", tmp.display()))?;
+            nested_code |= archive::open(&tmp).and_then(|z| archive::names(&z)).is_ok_and(|n| n.iter().any(|f| f.ends_with(".class")));
             match jar::read(&tmp) {
                 Ok(i) if !i.loader.is_empty() && !i.mod_id.is_empty() => findings.nested_mods.push(format!("`{}` {} (`{nested}`)", i.mod_id, i.version)),
                 _ => {
@@ -725,7 +727,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     Ok(Row {
         id,
         version: plan.version.clone(),
-        code: check.code.behaviour() || !refs.neoforge.is_empty() || !refs.fabric.is_empty(),
+        // entrypoints, Mixins or a packed jar of classes run code even when the own classes only register things
+        code: check.code.behaviour() || !refs.neoforge.is_empty() || !refs.fabric.is_empty() || meta.entrypoints || !findings.mixins.is_empty() || nested_code,
         carried: copied,
         apis: plan.neoforge.len() + plan.fabric.len(),
         covered,

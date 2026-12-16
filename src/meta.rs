@@ -15,6 +15,8 @@ pub struct Meta {
     pub sources: String,
     /// The Minecraft versions it declares it runs on (`[1.21.1,1.22)`, `~1.20.1`), as written.
     pub minecraft: String,
+    /// `fabric.mod.json` names entrypoints or Mixin configs: the mod runs code, whatever its classes look like.
+    pub entrypoints: bool,
 }
 
 fn filled(s: &str) -> Option<String> {
@@ -75,6 +77,7 @@ pub fn mods_toml(text: &str) -> Meta {
             .and_then(filled)
             .unwrap_or_default(),
         minecraft: minecraft_range(&doc).unwrap_or_default(),
+        entrypoints: false,
     }
 }
 
@@ -97,6 +100,8 @@ pub fn fabric(text: &str) -> Meta {
             .unwrap_or_default(),
         issues: s(&contact["issues"]).unwrap_or_default(),
         sources: s(&contact["sources"]).unwrap_or_default(),
+        entrypoints: v["entrypoints"].as_object().is_some_and(|e| e.values().any(|l| l.as_array().is_some_and(|l| !l.is_empty())))
+            || v["mixins"].as_array().is_some_and(|m| !m.is_empty()),
         minecraft: s(&v["depends"]["minecraft"])
             .or_else(|| {
                 v["depends"]["minecraft"].as_array().map(|a| {
@@ -136,6 +141,8 @@ mod tests {
         );
         assert_eq!(m.issues, "https://x/issues");
         assert_eq!(m.minecraft, "[1.21.1,1.22)");
+        assert!(super::fabric(r#"{"entrypoints":{"main":["a.B"]}}"#).entrypoints && super::fabric(r#"{"mixins":["a.mixins.json"]}"#).entrypoints);
+        assert!(!super::fabric(r#"{"entrypoints":{"main":[]}}"#).entrypoints);
         let f = super::fabric(
             r#"{"description":"D","authors":["A",{"name":"B"}],"contact":{"sources":"https://s"},"depends":{"minecraft":"~1.20.1"}}"#,
         );
