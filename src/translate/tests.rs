@@ -498,3 +498,19 @@ public class Touch {
     assert!(!rs.contains("is::<mod_api::PlayerRef>"), "{rs}");
 }
 
+#[test]
+fn entity_box_queries_use_the_level_handle() {
+    let java = r#"package a;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+public class Near {
+    public int count(Level world, double x) {
+        return world.getEntitiesOfClass(Entity.class, new AABB(x, 0, 0, x, 1, 1).inflate(1.0)).size();
+    }
+}
+"#;
+    let (rs, _, _) = translate(&[("a/Near.java", java)], None);
+    assert!(rs.contains("world.entities_in(host, ") && !rs.contains("host.level_entities_in"), "{rs}");
+    assert!(rs.contains("[x as f64, 0 as f64, 0 as f64]"), "{rs}");
+}

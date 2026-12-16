@@ -202,7 +202,13 @@ call	Level	getMinBuildHeight	0	$0.height(host).0	int
 call	Level	getBrightness	2	$0.brightness(host, $1, $2)	int
 call	Level	getGameTime	0	$0.game_time(host)	long
 call	Level	getFluidState	1	$0.fluid_state(host, $1)	FluidState
-call	Level	getEntities	2	$0.entities_in(host, $1, $2)	List
+call	Level	getEntities	2	$0.entities_in(host, $2.0, $2.1).unwrap_or_default()	List	the entities meeting the box; Java leaves out $1 (the excepted entity): filter it out
+call	Level	getEntitiesOfClass	2	$0.entities_in(host, $2.0, $2.1).unwrap_or_default()	List	the entities meeting the box; keep those of class $1 yourself (host.entity_kind)
+call	ServerLevel	getEntities	2	$0.entities_in(host, $2.0, $2.1).unwrap_or_default()	List	the entities meeting the box; Java leaves out $1 (the excepted entity): filter it out
+call	ServerLevel	getEntitiesOfClass	2	$0.entities_in(host, $2.0, $2.1).unwrap_or_default()	List	the entities meeting the box; keep those of class $1 yourself (host.entity_kind)
+type	AABB			([f64; 3], [f64; 3])		min and max corners
+call	AABB	new	6	([$1 as f64, $2 as f64, $3 as f64], [$4 as f64, $5 as f64, $6 as f64])	AABB
+call	AABB	inflate	1	{ let (a, b) = $0; let d = $1 as f64; ([a[0] - d, a[1] - d, a[2] - d], [b[0] + d, b[1] + d, b[2] + d]) }	AABB
 call	Level	playSound	6	$0.play_sound(host, $*)
 call	Level	addParticle	7	host.add_particle(&mod_api::ParticleOptions::simple($1), [$2, $3, $4], [$5, $6, $7])	void	client only
 call	Level	dimension	0	host.dimension()	String
