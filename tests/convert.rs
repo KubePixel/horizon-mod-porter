@@ -145,7 +145,10 @@ fn fixture_jar_converts_to_a_crate() {
         );
     }
     let cargo = read(dir.join("Cargo.toml"));
-    assert!(cargo.contains(&format!("rev = \"{}\"", hooks::rev())));
+    // against a local checkout (HORIZON_SRC) the crate pins its HEAD
+    let pinned = horizon_mod_porter::settings::Settings::resolve(&dir, &Default::default()).horizon();
+    let pinned = match pinned { horizon_mod_porter::kit::Horizon::Path(s) => horizon_mod_porter::generate::checkout_rev(&s), _ => None };
+    assert!(cargo.contains(&format!("rev = \"{}\"", pinned.as_deref().unwrap_or(hooks::rev()))), "{cargo}");
     assert!(cargo.contains("[workspace]"));
 
     for carried in [
@@ -201,7 +204,8 @@ fn fixture_jar_converts_to_a_crate() {
         );
     }
 
-    // Safe overwrite: refused without --force; with it, the old src/ is kept.
+    // Safe overwrite: refused without --force; with it, an edited src/ is kept (an untouched one is just regenerated).
+    fs::write(dir.join("src/mine.rs"), "// the user's work\n").unwrap();
     let again = input::convert(
         &jar,
         &Options {
@@ -218,7 +222,7 @@ fn fixture_jar_converts_to_a_crate() {
             ..Options::default()
         },
     );
-    assert!(dir.join("src.orig-1/lib.rs").is_file());
+    assert!(dir.join("src.orig-1/lib.rs").is_file() && dir.join("src.orig-1/mine.rs").is_file());
 }
 
 #[test]
@@ -238,7 +242,8 @@ fn a_jar_renamed_to_zip_converts_identically() {
         a.iter().map(|f| &f.0).collect::<Vec<_>>(),
         b.iter().map(|f| &f.0).collect::<Vec<_>>()
     );
-    for ((name, x), (_, y)) in a.iter().zip(&b) {
+    // `.cargo/config.toml` names its own out folder's shared target (with a local checkout)
+    for ((name, x), (_, y)) in a.iter().zip(&b).filter(|((n, _), _)| !n.ends_with(".cargo/config.toml")) {
         assert!(
             fs::read(x).unwrap() == fs::read(y).unwrap(),
             "{name} differs"
