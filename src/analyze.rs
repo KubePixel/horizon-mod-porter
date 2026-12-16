@@ -179,7 +179,9 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
         {
             a.library_menus.insert(c.name.clone());
         }
-        if top.starts_with("net/minecraft/") {
+        // A Mixin may extend its target (`extends Player`) only to reach its members: it overrides nothing.
+        let mixin = c.annotations.iter().any(|a| a.ty == "Lorg/spongepowered/asm/mixin/Mixin;");
+        if top.starts_with("net/minecraft/") && !mixin {
             let methods: Vec<String> = c
                 .methods
                 .iter()
@@ -409,6 +411,21 @@ mod tests {
         assert!(a.menus_skipped["p/Te$1"].contains("anonymous"));
         assert!(a.menus_skipped["p/LostMenu"].contains("never registered"));
         assert_eq!(a.library_menus.iter().collect::<Vec<_>>(), ["p/ItemContainer"]);
+    }
+
+    #[test]
+    fn a_mixin_extending_its_target_is_no_override() {
+        use classfile::{Annotation, ClassFile, Method};
+        let c = |name: &str, mixin: bool| ClassFile {
+            name: name.into(),
+            superclass: "net/minecraft/world/entity/player/Player".into(),
+            methods: vec![Method { name: "tick".into(), desc: "()V".into(), ..Default::default() }],
+            annotations: if mixin { vec![Annotation { ty: "Lorg/spongepowered/asm/mixin/Mixin;".into(), pairs: vec![] }] } else { vec![] },
+            ..Default::default()
+        };
+        let own: BTreeMap<_, _> = [c("p/PlayerMixin", true), c("p/MyPlayer", false)].into_iter().map(|c| (c.name.clone(), c)).collect();
+        let a = analyze(&own);
+        assert_eq!(a.overrides.iter().map(|o| o.class.as_str()).collect::<Vec<_>>(), ["p/MyPlayer"]);
     }
 
     #[test]
