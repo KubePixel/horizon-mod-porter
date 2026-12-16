@@ -49,6 +49,8 @@ pub struct Findings {
     pub nested_mods: Vec<String>,
     /// Built-in data/resource packs (`extras::builtin_packs`): merged or left, one line each.
     pub builtin_packs: Vec<String>,
+    /// Config file names the Java uses that Horizon's `ConfigPath` refuses for the mod.
+    pub refused_configs: Vec<String>,
     pub junk: Vec<String>,
     /// The Minecraft version and loader the jar says it targets (horizon-port-pack's `JarInfo`).
     pub detected: String,
@@ -209,6 +211,7 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         "Each override with where it goes in Horizon (hooks are stubbed, commented out, in `src/lib.rs`):",
         &f.overrides,
     );
+    section(&mut o, "Config file names Horizon refuses", "A mod may only write `<id>.<ext>`, `<id>-<rest>` or files under `<id>/` in `config/` (`ConfigPath::owned_by`):", &f.refused_configs);
     section(
         &mut o,
         "Built-in packs",

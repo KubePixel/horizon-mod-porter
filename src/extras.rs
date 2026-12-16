@@ -772,6 +772,33 @@ pub fn builtin_packs(dir: &Path, java: &[String]) -> Vec<String> {
     lines
 }
 
+/// Config file names Horizon's `ConfigPath` would refuse to give the mod: a name must be `<id>.<ext>`, `<id>-<rest>`
+/// or under `<id>/`, so `<id>_1.properties` is someone else's. From the Java's string literals (names ending in a config
+/// extension) and libraries known to build the name themselves (libraryferret's `Configuration(id, ..)`: `<id>_1.properties`).
+pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
+    let owned = |name: &str| {
+        let first = name.split('/').next().unwrap_or(name);
+        first.get(..mod_id.len()).is_some_and(|h| h.eq_ignore_ascii_case(mod_id)) && {
+            let tail = &first[mod_id.len()..];
+            tail.is_empty() || (!name.contains('/') && (tail.starts_with('.') || tail.starts_with('-')))
+        }
+    };
+    let mut out = BTreeSet::new();
+    for src in java {
+        for lit in src.split('"').skip(1).step_by(2) {
+            let lit = lit.trim_start_matches("config/");
+            let config_ext = [".properties", ".toml", ".json", ".json5", ".cfg", ".conf", ".yml", ".yaml"].iter().any(|e| lit.ends_with(e));
+            if config_ext && !lit.contains([' ', '%', '{']) && lit.len() > 4 && !owned(lit) {
+                out.insert(format!("`{lit}` (a string in the Java): Horizon's ConfigPath refuses it for `{mod_id}`; name the file `{mod_id}-<rest>` or put it under `{mod_id}/`"));
+            }
+        }
+        if src.contains("libraryferret.conf.Configuration") && src.contains(&format!("new Configuration(\"{mod_id}\"")) {
+            out.insert(format!("libraryferret's `Configuration` writes `config/{mod_id}_1.properties`: Horizon's ConfigPath refuses that name for `{mod_id}`; write `{mod_id}-1.properties`"));
+        }
+    }
+    out.into_iter().collect()
+}
+
 /// Copies the files under `from` into `to`, keeping files `to` already has; the count copied.
 fn merge_tree(from: &Path, to: &Path) -> usize {
     let mut n = 0;
@@ -832,6 +859,16 @@ not an at line
         assert_eq!(lines.len(), 3, "{lines:?}");
         assert!(lines.iter().any(|l| l.contains("name_tag_recipe/` (enabled by default") && l.contains("(1 files)")), "{lines:?}");
         assert!(lines.iter().any(|l| l.contains("map/` (optional")) && lines.iter().any(|l| l.contains("other/`: not loaded")), "{lines:?}");
+    }
+
+    #[test]
+    fn config_names_horizon_refuses_are_flagged() {
+        let java = vec![
+            "import com.jtorleonstudios.libraryferret.conf.Configuration; x = new Configuration(\"bv\", p); a(\"bv_extra.toml\"); b(\"bv-client.toml\"); c(\"bv.json5\"); d(\"bv/a.json\"); e(\"config/other.cfg\"); f(\"bvx/a.json\");".to_owned(),
+        ];
+        let v = refused_config_names(&java, "bv");
+        assert_eq!(v.len(), 4, "{v:?}");
+        assert!(v.iter().any(|l| l.starts_with("`bv_extra.toml`")) && v.iter().any(|l| l.starts_with("`other.cfg`")) && v.iter().any(|l| l.contains("bv_1.properties")), "{v:?}");
     }
 
     #[test]
