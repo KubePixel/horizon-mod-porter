@@ -131,7 +131,7 @@ For `build`, `server`, `client`, `verify`: a flag, then an environment variable,
 |---|---|---|---|
 | prepared Horizon resources (needs `horizon-resources.json` or `asset-index.json`) | `--resources DIR` | `HORIZON_RESOURCES` | `resources` |
 | a Horizon checkout to build against (default: a `horizon-src` beside the project or the working directory) | `--horizon-src DIR` | `HORIZON_SRC` | `horizon_src` |
-| `horizon-ctl` (default: `<horizon-src>/target/{fast,release,debug}`, then `PATH`) | `--horizon-ctl EXE` | `HORIZON_CTL` | `horizon_ctl` |
+| `horizon-ctl` (default: the shared target folder, where `build` links it from horizon-client when none is found, then `<horizon-src>/target/{fast,release,debug}`, then `PATH`) | `--horizon-ctl EXE` | `HORIZON_CTL` | `horizon_ctl` |
 
 | `horizon-bots` for `@bots` (default: `porter-bots` built into the shared target folder with a local checkout, else `<horizon-src>/target/*/horizon-bots`, else the PATH) | `--horizon-bots EXE` | `HORIZON_BOTS` | `horizon_bots` |
 

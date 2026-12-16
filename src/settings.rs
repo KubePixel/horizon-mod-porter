@@ -121,9 +121,12 @@ impl Settings {
         if let Some(c) = &self.horizon_ctl {
             return if c.is_file() { Ok(c.clone()) } else { Err(format!("{} is not a file", c.display())) };
         }
-        if let Some(src) = &self.horizon_src {
+        // The shared target folder first (`build` leaves one there), then a build in the checkout.
+        let mut dirs = vec![self.target_dir.clone()];
+        dirs.extend(self.horizon_src.as_ref().map(|s| s.join("target")));
+        for d in &dirs {
             for p in ["fast", "release", "debug"] {
-                let c = src.join("target").join(p).join(&exe);
+                let c = d.join(p).join(&exe);
                 if c.is_file() {
                     return Ok(c);
                 }
