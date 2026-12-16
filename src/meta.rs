@@ -42,6 +42,35 @@ pub fn read(jar: &Path) -> Meta {
     Meta::default()
 }
 
+/// The Minecraft version of a jar that declares no `minecraft` range, from its `pack.mcmeta` (a data pack in a
+/// jar): `Some` replaces horizon-port-pack's guess (`""`: unknown). That guess reads a `lowcodefml` mods.toml's
+/// `loaderVersion` (`[40,)`, Forge 40 = 1.18.2) as the Minecraft version and only `pack_format`, not 1.21.9's
+/// `min_format` or `supported_formats`.
+pub fn pack_minecraft(jar: &Path) -> Option<String> {
+    let mut zip = archive::open(jar).ok()?;
+    let mut budget = Budget::archive();
+    let mut text = |name: &str| archive::read(&mut zip, name, &mut budget, MAX_TEXT).ok().and_then(|b| String::from_utf8(b).ok());
+    let tomls = [text("META-INF/neoforge.mods.toml"), text("META-INF/mods.toml")];
+    let fabric_json = text("fabric.mod.json").or_else(|| text("quilt.mod.json"));
+    if tomls.iter().flatten().map(|t| mods_toml(t)).chain(fabric_json.as_deref().map(fabric)).any(|m| !m.minecraft.is_empty()) {
+        return None;
+    }
+    let lowcode = tomls.iter().flatten().any(|t| toml::from_str::<toml::Table>(t).is_ok_and(|d| d.get("modLoader").and_then(|v| v.as_str()) == Some("lowcodefml")));
+    match text("pack.mcmeta").as_deref().and_then(pack_min_format).and_then(horizon_port_pack::source::from_pack_format) {
+        Some(v) => Some(v.to_string()),
+        None => lowcode.then(String::new),
+    }
+}
+
+/// The oldest data pack format a `pack.mcmeta` names: `pack_format`, else `min_format` (a number or
+/// `[major, minor]`), else `supported_formats` (a number, `[min, max]` or `{"min_inclusive": ..}`).
+pub fn pack_min_format(text: &str) -> Option<u32> {
+    let v: serde_json::Value = serde_json::from_str(text).ok()?;
+    let p = &v["pack"];
+    let first = |x: &serde_json::Value| x.as_u64().or_else(|| x[0].as_u64()).or_else(|| x["min_inclusive"].as_u64());
+    p["pack_format"].as_u64().or_else(|| first(&p["min_format"])).or_else(|| first(&p["supported_formats"])).and_then(|n| u32::try_from(n).ok())
+}
+
 pub fn mods_toml(text: &str) -> Meta {
     let Ok(doc) = toml::from_str::<toml::Table>(text) else {
         return Meta::default();
@@ -150,5 +179,14 @@ mod tests {
         assert_eq!(f.url, "https://s");
         assert_eq!(f.sources, "https://s");
         assert_eq!(f.minecraft, "~1.20.1");
+    }
+
+    #[test]
+    fn pack_formats_name_the_version() {
+        assert_eq!(super::pack_min_format(r#"{"pack":{"min_format":48,"max_format":107}}"#), Some(48));
+        assert_eq!(super::pack_min_format(r#"{"pack":{"min_format":[88,0]}}"#), Some(88));
+        assert_eq!(super::pack_min_format(r#"{"pack":{"supported_formats":{"min_inclusive":41,"max_inclusive":61}}}"#), Some(41));
+        assert_eq!(super::pack_min_format(r#"{"pack":{"pack_format":15,"supported_formats":[15,48]}}"#), Some(15));
+        assert_eq!(super::pack_min_format(r#"{"pack":{}}"#), None);
     }
 }

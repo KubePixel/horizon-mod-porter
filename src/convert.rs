@@ -231,6 +231,65 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// A copy of `jar` whose metadata horizon-port-pack reads as Minecraft `mc` (`""`: unknown): `pack.mcmeta` gets the
+/// `pack_format` of `mc` and mods.toml files lose a `lowcodefml` `loaderVersion` (read as Forge's Minecraft version).
+pub fn detect_copy(jar: &Path, to: &Path, mc: &str) -> Result<(), String> {
+    use std::io::{Read, Write};
+    let err = |e: &dyn std::fmt::Display| format!("{}: {e}", jar.display());
+    let format = horizon_port_pack::source::Mc::parse(mc).and_then(|v| (1..200).find(|n| horizon_port_pack::source::from_pack_format(*n) == Some(v)));
+    fs::create_dir_all(to.parent().unwrap()).map_err(|e| err(&e))?;
+    let mut zin = archive::open(jar)?;
+    let mut zout = zip::ZipWriter::new(fs::File::create(to).map_err(|e| err(&e))?);
+    for i in 0..zin.len() {
+        let mut e = zin.by_index(i).map_err(|e| err(&e))?;
+        let name = e.name().map_err(|x| err(&x))?.into_owned();
+        let edited = match name.as_str() {
+            "pack.mcmeta" | "META-INF/mods.toml" | "META-INF/neoforge.mods.toml" => {
+                let mut t = String::new();
+                e.read_to_string(&mut t).map_err(|e| err(&e))?;
+                Some(if name == "pack.mcmeta" {
+                    let mut v: serde_json::Value = serde_json::from_str(&t).map_err(|e| err(&e))?;
+                    match format {
+                        Some(n) => v["pack"]["pack_format"] = n.into(),
+                        None => drop(v["pack"].as_object_mut().map(|p| p.remove("pack_format"))),
+                    }
+                    v.to_string()
+                } else if t.contains("lowcodefml") {
+                    t.lines().filter(|l| !l.trim_start().starts_with("loaderVersion")).collect::<Vec<_>>().join("\n")
+                } else {
+                    t
+                })
+            }
+            _ => None,
+        };
+        drop(e);
+        match edited {
+            Some(t) => {
+                zout.start_file(name, zip::write::SimpleFileOptions::default()).map_err(|e| err(&e))?;
+                zout.write_all(t.as_bytes()).map_err(|e| err(&e))?;
+            }
+            None => zout.raw_copy_file(zin.by_index_raw(i).map_err(|e| err(&e))?).map_err(|e| err(&e))?,
+        }
+    }
+    zout.finish().map_err(|e| err(&e))?;
+    Ok(())
+}
+
+/// The namespaces under `<dir>/data/` with files, other than `own`, vanilla's, the convention tags' and the loaders'.
+fn data_namespaces(dir: &Path, own: &[&str]) -> Vec<String> {
+    let mut v: Vec<String> = fs::read_dir(dir.join("data"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| !own.contains(&n.as_str()) && !["minecraft", "c", "horizon", "forge", "neoforge", "fabric"].contains(&n.as_str()))
+        .filter(|n| n.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-".contains(&b)))
+        .filter(|n| { let mut f = vec![]; files_under(&dir.join("data").join(n), &dir.join("data"), &mut f); !f.is_empty() })
+        .collect();
+    v.sort();
+    v
+}
+
 /// The folder id a mod converts under.
 pub fn mod_id(jar: &Path) -> Result<String, String> {
     let info = jar::read(jar)?;
@@ -321,6 +380,11 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     let declared = meta::read(jar_in).minecraft;
     // A single jar has no pack majority: its file name or version (`mod-1.21.11-2.0.jar`, `2.0+1.21.9`) says which
     // Minecraft it was built for better than its range's lower bound.
+    // A data pack in a jar: its pack.mcmeta formats, not a `lowcodefml` loader range, say which Minecraft it is for.
+    let pack_version = meta::pack_minecraft(jar_in).filter(|v| *v != info.minecraft);
+    if let Some(v) = &pack_version {
+        info.minecraft = v.clone();
+    }
     let hinted = opts.pack_minecraft.clone().or_else(|| {
         let name = jar_in.file_name().unwrap_or_default().to_string_lossy();
         version_hint(&format!("{name} {}", info.version), &declared)
@@ -370,6 +434,13 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
                 }
             }
         }
+    }
+    // horizon-port-pack's carry reads the version again: hand it a copy whose metadata says what `pack_version` found.
+    let detect_path;
+    if pack_version.is_some() {
+        detect_path = opts.out.join(".remapped").join(format!("{id}.pack.jar"));
+        detect_copy(jar, &detect_path, &info.minecraft)?;
+        jar = &detect_path;
     }
     let dir = opts.out.join(&id);
     let work = Scratch::new("work")?;
@@ -456,7 +527,12 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         })
         .unwrap_or_default();
 
-    let namespaces = crate::depdup::live_namespaces(&dir, namespaces);
+    let mut namespaces = crate::depdup::live_namespaces(&dir, namespaces);
+    // Every other namespace left in `data/` is the mod's too (a data pack's `fall` under the id `mr_fall_effects`):
+    // the carry already moved files of namespaces it is not to own into `outside/`.
+    namespaces.extend(data_namespaces(&dir, &[&id, &info.mod_id]));
+    namespaces.sort();
+    namespaces.dedup();
     findings.fixes.extend(unported);
     findings.fixes.extend(crate::depdup::notes(&dedup));
     let mut own_ns = namespaces.clone();
@@ -758,6 +834,50 @@ mod src_stamp_tests {
         prepare(&dir, true).unwrap();
         assert!(dir.join("src.orig-1/lib.rs").exists());
         fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod pack_version_tests {
+    use std::io::Write;
+
+    #[test]
+    fn a_data_pack_jar_is_read_by_its_pack_formats_not_its_lowcodefml_range() {
+        let t = super::Scratch::new("packver").unwrap();
+        let jar = t.0.join("fall.jar");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&jar).unwrap());
+        for (n, b) in [
+            ("META-INF/mods.toml", "modLoader = 'lowcodefml'\nloaderVersion = '[40,)'\nlicense = 'MIT'\nmods = [{ modId = 'mr_fall', version = '1.0' }]\n"),
+            ("META-INF/neoforge.mods.toml", "modLoader = 'javafml'\nloaderVersion = '[1,)'\nlicense = 'MIT'\nmods = [{ modId = 'mr_fall', version = '1.0' }]\n"),
+            ("pack.mcmeta", r#"{"pack":{"description":"d","min_format":48,"max_format":107}}"#),
+            ("data/fall/function/load.mcfunction", "say hi\n"),
+        ] {
+            z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+        assert_eq!(horizon_port_pack::jar::read(&jar).unwrap().minecraft, "1.18.2", "the guess this works around");
+        let mc = crate::meta::pack_minecraft(&jar).unwrap();
+        assert_eq!(mc, "1.21");
+        let copy = t.0.join("copy.jar");
+        super::detect_copy(&jar, &copy, &mc).unwrap();
+        assert_eq!(horizon_port_pack::jar::read(&copy).unwrap().minecraft, "1.21");
+        let mut zc = crate::archive::open(&copy).unwrap();
+        assert!(crate::archive::read(&mut zc, "data/fall/function/load.mcfunction", &mut horizon_port_pack::entry::Budget::archive(), 1 << 20).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod namespace_tests {
+    #[test]
+    fn every_other_data_namespace_is_claimed() {
+        let t = super::Scratch::new("datans").unwrap();
+        for f in ["data/fall/function/a.mcfunction", "data/minecraft/tags/function/load.json", "data/c/tags/item/x.json", "data/mr_fall/x.json"] {
+            std::fs::create_dir_all(t.0.join(f).parent().unwrap()).unwrap();
+            std::fs::write(t.0.join(f), "x").unwrap();
+        }
+        std::fs::create_dir_all(t.0.join("data/empty")).unwrap();
+        assert_eq!(super::data_namespaces(&t.0, &["mr_fall"]), ["fall"]);
     }
 }
 
