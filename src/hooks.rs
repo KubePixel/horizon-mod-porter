@@ -27,12 +27,9 @@ pub struct Hook {
 }
 
 impl Hook {
-    pub fn doc_url(&self) -> String {
-        format!(
-            "https://github.com/KubePixel/kuberizon/blob/{}/crates/horizon-mod-vocab/src/hooks/{}",
-            rev(),
-            self.file
-        )
+    /// Its declaration at `rev`: the commit the crate pins (a local checkout's HEAD), not always [`rev`].
+    pub fn doc_url(&self, rev: &str) -> String {
+        format!("https://github.com/KubePixel/kuberizon/blob/{rev}/crates/horizon-mod-vocab/src/hooks/{}", self.file)
     }
 }
 

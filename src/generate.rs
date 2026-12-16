@@ -495,7 +495,7 @@ fn gate_of(name: &str) -> Option<&'static str> {
     None
 }
 
-fn stub(hook: &Hook, from: &[String]) -> String {
+fn stub(hook: &Hook, from: &[String], rev: &str) -> String {
     let side = if hook.side.is_empty() {
         String::new()
     } else {
@@ -506,7 +506,7 @@ fn stub(hook: &Hook, from: &[String]) -> String {
     format!(
         "    // Ported from {}.{side}\n    // Hook docs: <{}>\n    // TODO(port): move the Java listener's logic here, then remove the `//~ ` prefix.\n    //~ {}\n",
         from.join(", "),
-        hook.doc_url(),
+        hook.doc_url(rev),
         hook.signature
     )
 }
@@ -594,7 +594,7 @@ pub fn lib_rs(plan: &Plan) -> String {
     }
     for (hook, from) in stubs.values().filter(|(h, _)| h.owner == "Hooks") {
         out += "\n";
-        out += &stub(hook, from);
+        out += &stub(hook, from, plan.rev());
     }
     out += "}\n";
     let mut parts: BTreeMap<&str, Vec<&(Hook, Vec<String>)>> = BTreeMap::new();
@@ -613,7 +613,7 @@ pub fn lib_rs(plan: &Plan) -> String {
             if i > 0 {
                 out += "\n";
             }
-            out += &stub(hook, from);
+            out += &stub(hook, from, plan.rev());
         }
         out += "}\n";
     }
@@ -675,6 +675,9 @@ mod tests {
         p.horizon_rev = "1".repeat(40);
         assert!(cargo_toml(&p).contains(&format!("rev = \"{}\"", p.horizon_rev)), "{}", cargo_toml(&p));
         assert!(manifest(&p).contains(&format!("horizon = \"{}\"", p.horizon_rev)) && !manifest(&p).contains(hooks::rev()));
+        // the stubs' hook links point at the pinned commit too
+        let lib = lib_rs(&p);
+        assert!(lib.contains(&format!("blob/{}/crates/horizon-mod-vocab", p.horizon_rev)) && !lib.contains(hooks::rev()), "{lib}");
         // a commit no remote has (a fresh repository) is not pinned: cargo could not fetch it
         let t = crate::convert::Scratch::new("ckrev").unwrap();
         let git = |a: &[&str]| std::process::Command::new("git").arg("-C").arg(&t.0).args(a).output().map(|o| o.status.success()).unwrap_or(false);
