@@ -146,8 +146,234 @@ fn unquote(s: &str) -> String {
     s.trim().trim_matches('"').to_owned()
 }
 
+/// 26.3 serverbound play packet ids (horizon-protocol `ids::play::serverbound`) the bot actions send through `--raw`.
+const USE_ITEM_ON: i32 = 66;
+const CUSTOM_CLICK_ACTION: i32 = 68;
+/// Ticks after joining of the first queued bot action, and between two of them.
+const FIRST_ACTION: u64 = 60;
+const ACTION_GAP: u64 = 20;
+
+fn varint(out: &mut Vec<u8>, v: i32) {
+    let mut v = v as u32;
+    loop {
+        let b = (v & 0x7f) as u8;
+        v >>= 7;
+        out.push(if v == 0 { b } else { b | 0x80 });
+        if v == 0 {
+            return;
+        }
+    }
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// `@use X Y Z FACE [TICK]`: `ServerboundUseItemOnPacket` (main hand, the face's centre, sequence `seq`) as a `--raw` part.
+fn use_on(arg: &str, seq: i32, tick: u64) -> Option<String> {
+    let t: Vec<&str> = arg.split_whitespace().collect();
+    let [x, y, z, face, rest @ ..] = &t[..] else { return None };
+    let (x, y, z): (i64, i64, i64) = (x.parse().ok()?, y.parse().ok()?, z.parse().ok()?);
+    let f = ["down", "up", "north", "south", "west", "east"].iter().position(|n| n == face)?;
+    let tick = match rest { [] => tick, [t] => t.parse().ok()?, _ => return None };
+    let cursor: [f32; 3] = [[0.5, 0.0, 0.5], [0.5, 1.0, 0.5], [0.5, 0.5, 0.0], [0.5, 0.5, 1.0], [0.0, 0.5, 0.5], [1.0, 0.5, 0.5]][f];
+    let mut b = vec![];
+    varint(&mut b, 0);
+    b.extend((((x & 0x3FF_FFFF) << 38) | ((z & 0x3FF_FFFF) << 12) | (y & 0xFFF)).to_be_bytes());
+    varint(&mut b, f as i32);
+    for c in cursor {
+        b.extend(c.to_be_bytes());
+    }
+    b.extend([0, 0]); // inside, world border
+    varint(&mut b, seq);
+    Some(format!("{tick}:{USE_ITEM_ON}:{}", hex(&b)))
+}
+
+/// `@click-action ID SNBT [TICK]`: `ServerboundCustomClickActionPacket` (a dialog or text click's custom action) as a `--raw` part.
+fn click_action(arg: &str, tick: u64) -> Result<String, String> {
+    let (id, rest) = arg.split_once(char::is_whitespace).ok_or("@click-action needs ID SNBT [TICK]")?;
+    let rest = rest.trim();
+    // a trailing number after the SNBT is the tick
+    let (snbt, tick) = match rest.rsplit_once(char::is_whitespace) {
+        Some((s, t)) if t.parse::<u64>().is_ok() && !s.trim().is_empty() => (s.trim(), t.parse().unwrap()),
+        _ => (rest, tick),
+    };
+    let mut p = Snbt { s: snbt.as_bytes(), i: 0 };
+    let (ty, payload) = p.value()?;
+    p.ws();
+    if p.i != p.s.len() {
+        return Err(format!("@click-action: unexpected text after the SNBT at {:?}", &snbt[p.i..]));
+    }
+    let id = if id.contains(':') { id.to_owned() } else { format!("minecraft:{id}") };
+    let (mut b, mut nbt) = (vec![], vec![ty]);
+    nbt.extend(payload);
+    varint(&mut b, id.len() as i32);
+    b.extend(id.as_bytes());
+    varint(&mut b, nbt.len() as i32);
+    b.extend(nbt);
+    Ok(format!("{tick}:{CUSTOM_CLICK_ACTION}:{}", hex(&b)))
+}
+
+/// A small SNBT reader that writes network NBT: compounds, lists, `[B;..]`/`[I;..]`/`[L;..]`, quoted or bare
+/// strings, numbers with `b s l f d` suffixes, `true`/`false`.
+struct Snbt<'a> {
+    s: &'a [u8],
+    i: usize,
+}
+
+impl Snbt<'_> {
+    fn ws(&mut self) {
+        while self.s.get(self.i).is_some_and(u8::is_ascii_whitespace) {
+            self.i += 1;
+        }
+    }
+    fn eat(&mut self, c: u8) -> bool {
+        self.ws();
+        let hit = self.s.get(self.i) == Some(&c);
+        self.i += usize::from(hit);
+        hit
+    }
+    /// A quoted string or a bare word (`:` only in a value: `minecraft:stone`, never in a key).
+    fn word(&mut self, key: bool) -> Result<String, String> {
+        self.ws();
+        if let Some(&q @ (b'"' | b'\'')) = self.s.get(self.i) {
+            self.i += 1;
+            let mut out = vec![];
+            while let Some(&c) = self.s.get(self.i) {
+                self.i += 1;
+                match c {
+                    b'\\' => out.push(*self.s.get(self.i).ok_or("SNBT: a string ends in \\")?),
+                    c if c == q => return String::from_utf8(out).map_err(|e| e.to_string()),
+                    c => {
+                        out.push(c);
+                        continue;
+                    }
+                }
+                self.i += 1;
+            }
+            return Err("SNBT: an unclosed string".into());
+        }
+        let start = self.i;
+        while self.s.get(self.i).is_some_and(|c| c.is_ascii_alphanumeric() || b"_-.+".contains(c) || (!key && *c == b':')) {
+            self.i += 1;
+        }
+        if start == self.i {
+            return Err(format!("SNBT: a value expected at {:?}", String::from_utf8_lossy(&self.s[start..])));
+        }
+        Ok(String::from_utf8_lossy(&self.s[start..self.i]).into_owned())
+    }
+    fn str_payload(s: &str) -> Vec<u8> {
+        let mut b = (s.len() as u16).to_be_bytes().to_vec();
+        b.extend(s.as_bytes());
+        b
+    }
+    /// (tag type, payload).
+    fn value(&mut self) -> Result<(u8, Vec<u8>), String> {
+        if self.eat(b'{') {
+            let mut b = vec![];
+            if !self.eat(b'}') {
+                loop {
+                    let k = self.word(true)?;
+                    if !self.eat(b':') {
+                        return Err(format!("SNBT: `:` expected after {k}"));
+                    }
+                    let (t, p) = self.value()?;
+                    b.push(t);
+                    b.extend(Self::str_payload(&k));
+                    b.extend(p);
+                    if self.eat(b'}') {
+                        break;
+                    }
+                    if !self.eat(b',') {
+                        return Err("SNBT: `,` or `}` expected".into());
+                    }
+                }
+            }
+            b.push(0);
+            return Ok((10, b));
+        }
+        if self.eat(b'[') {
+            let typed = [(b'B', 7u8, 1u8), (b'I', 11, 3), (b'L', 12, 4)].into_iter().find(|(c, ..)| self.s.get(self.i) == Some(c) && self.s.get(self.i + 1) == Some(&b';'));
+            if typed.is_some() {
+                self.i += 2;
+            }
+            let mut items: Vec<(u8, Vec<u8>)> = vec![];
+            if !self.eat(b']') {
+                loop {
+                    items.push(self.value()?);
+                    if self.eat(b']') {
+                        break;
+                    }
+                    if !self.eat(b',') {
+                        return Err("SNBT: `,` or `]` expected".into());
+                    }
+                }
+            }
+            let mut b = vec![];
+            let (ty, elem) = match typed {
+                Some((_, ty, elem)) => (ty, elem),
+                None => (9, items.first().map_or(0, |x| x.0)),
+            };
+            if ty == 9 {
+                b.push(elem);
+            }
+            b.extend((items.len() as i32).to_be_bytes());
+            for (t, p) in items {
+                // numbers in a typed array or a list take the element type (`[I;1,2]`, `[1b,2b]`)
+                let p = if t == elem { p } else { Self::widen(t, &p, elem).ok_or("SNBT: mixed types in a list")? };
+                b.extend(p);
+            }
+            return Ok((ty, b));
+        }
+        self.ws();
+        let quoted = matches!(self.s.get(self.i), Some(b'"' | b'\''));
+        let w = self.word(false)?;
+        if quoted {
+            return Ok((8, Self::str_payload(&w)));
+        }
+        Ok(match w.as_str() {
+            "true" => (1, vec![1]),
+            "false" => (1, vec![0]),
+            _ => Self::number(&w).unwrap_or_else(|| (8, Self::str_payload(&w))),
+        })
+    }
+    fn number(w: &str) -> Option<(u8, Vec<u8>)> {
+        let (body, suf) = match w.chars().last()?.to_ascii_lowercase() {
+            c @ ('b' | 's' | 'l' | 'f' | 'd') => (&w[..w.len() - 1], Some(c)),
+            _ => (w, None),
+        };
+        Some(match suf {
+            Some('b') => (1, vec![body.parse::<i8>().ok()? as u8]),
+            Some('s') => (2, body.parse::<i16>().ok()?.to_be_bytes().to_vec()),
+            Some('l') => (4, body.parse::<i64>().ok()?.to_be_bytes().to_vec()),
+            Some('f') => (5, body.parse::<f32>().ok()?.to_be_bytes().to_vec()),
+            Some('d') => (6, body.parse::<f64>().ok()?.to_be_bytes().to_vec()),
+            _ if body.contains(['.', 'e', 'E']) => (6, body.parse::<f64>().ok()?.to_be_bytes().to_vec()),
+            _ => (3, body.parse::<i32>().ok()?.to_be_bytes().to_vec()),
+        })
+    }
+    /// An integer payload of type `from` as type `to` (1 byte, 3 int, 4 long).
+    fn widen(from: u8, p: &[u8], to: u8) -> Option<Vec<u8>> {
+        let v: i64 = match from {
+            1 => p[0] as i8 as i64,
+            2 => i16::from_be_bytes(p.try_into().ok()?) as i64,
+            3 => i32::from_be_bytes(p.try_into().ok()?) as i64,
+            4 => i64::from_be_bytes(p.try_into().ok()?),
+            _ => return None,
+        };
+        match to {
+            1 => Some(vec![i8::try_from(v).ok()? as u8]),
+            3 => Some(i32::try_from(v).ok()?.to_be_bytes().to_vec()),
+            4 => Some(v.to_be_bytes().to_vec()),
+            _ => None,
+        }
+    }
+}
+
 pub fn parse(text: &str) -> Result<Vec<Step>, String> {
     let mut steps = Vec::new();
+    // `@use` / `@click-action` before a `@bots`: `--raw` packets those bots send after joining.
+    let mut actions: Vec<String> = vec![];
     for (n, raw) in text.lines().enumerate() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with('#') {
@@ -160,6 +386,19 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
         };
         let (word, arg) = d.split_once(char::is_whitespace).unwrap_or((d, ""));
         let arg = arg.trim();
+        let tick = FIRST_ACTION + ACTION_GAP * actions.len() as u64;
+        match word {
+            "use" => {
+                actions.push(use_on(arg, actions.len() as i32 + 1, tick).ok_or_else(|| at("@use needs X Y Z FACE [TICK] (FACE: down up north south west east)"))?);
+                continue;
+            }
+            "click-action" => {
+                actions.push(click_action(arg, tick).map_err(|e| at(&e))?);
+                continue;
+            }
+            "interact" => return Err(at("@interact is not supported yet: horizon-bots has no way to right-click an entity (it needs an `--interact UUID` option)")),
+            _ => {}
+        }
         steps.push(match word {
             "wait" => Step::Wait(
                 arg.parse::<f64>()
@@ -204,7 +443,11 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "bots" => {
                 let mut t = arg.split_whitespace();
                 let n = t.next().and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=64).contains(n)).ok_or_else(|| at("@bots needs a count 1..64, then optional horizon-bots flags (--goto X,Y,Z, --behaviour stand|goto|...)"))?;
-                Step::Bots(n, t.map(str::to_owned).collect())
+                let mut extra: Vec<String> = t.map(str::to_owned).collect();
+                if !actions.is_empty() {
+                    extra.extend(["--raw".to_owned(), std::mem::take(&mut actions).join(",")]);
+                }
+                Step::Bots(n, extra)
             }
             "count" => parse_count(arg).ok_or_else(|| at("@count needs TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N|<=N|=N] (TYPE: minecraft:zombie or zombie)"))?,
             "click-ui" => match arg.split_whitespace().collect::<Vec<_>>()[..] {
@@ -219,6 +462,9 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "stage" => Step::Stage(arg.parse().map_err(|_| at("@stage takes an optional Y (default 200)"))?),
             other => return Err(at(&format!("unknown directive @{other}"))),
         });
+    }
+    if !actions.is_empty() {
+        return Err("@use and @click-action are done by the bots of the next @bots line: put them before one".into());
     }
     Ok(steps)
 }
@@ -475,6 +721,27 @@ mod tests {
         assert_eq!(total, 101 * 11 * 101);
         assert_eq!(cmds("fill ~ ~ ~ ~100 ~100 ~100 stone").len(), 1);
         assert!(cmds("blocks 0 0 0 99 99 99").len() > 1);
+    }
+
+    #[test]
+    fn bot_actions_become_raw_packets_of_the_next_bots() {
+        let s = parse("@use 3 -60 3 up\n@click-action deathfinder:teleport {uuid:[I;0,0,0,0],dimension:\"minecraft:overworld\",pos:[I;1,2,3]}\n@bots 1 --goto 3,-58,3\n").unwrap();
+        // the same bytes as the hand-written packet scripts ports used before (use_item_on 66, custom_click_action 68)
+        let use_on = "60:66:00000000c000003fc4013f0000003f8000003f000000000001";
+        let click = "80:68:14646561746866696e6465723a74656c65706f7274540a0b000475756964000000040000000000000000000000000000000008000964696d656e73696f6e00136d696e6563726166743a6f766572776f726c640b0003706f730000000300000001000000020000000300";
+        assert_eq!(s, vec![Step::Bots(1, vec!["--goto".into(), "3,-58,3".into(), "--raw".into(), format!("{use_on},{click}")])]);
+        assert!(parse("@use 1 2 3 sideways\n@bots 1").is_err() && parse("@use 1 2 3 up\n").is_err());
+        assert!(parse("@use 1 2 3 up 200\n@bots 1").unwrap()[0] == Step::Bots(1, vec!["--raw".into(), use_on_part(200)]));
+        assert!(parse("@interact @e[type=villager]").unwrap_err().contains("--interact"));
+        assert!(parse("@click-action a {x:1\n@bots 1").is_err());
+        // lists widen numbers to their first element's type; bare words are strings
+        let (t, p) = Snbt { s: b"[1b,2b]", i: 0 }.value().unwrap();
+        assert_eq!((t, p), (9, vec![1, 0, 0, 0, 2, 1, 2]));
+        assert_eq!(Snbt { s: b"{a:'x y',b:true}", i: 0 }.value().unwrap().1, [8, 0, 1, b'a', 0, 3, b'x', b' ', b'y', 1, 0, 1, b'b', 1, 0]);
+    }
+
+    fn use_on_part(tick: u64) -> String {
+        use_on("1 2 3 up", 1, tick).unwrap()
     }
 
     #[test]
