@@ -429,7 +429,7 @@ pub fn answer(items: &[Item], query: &str, max: usize) -> String {
         }
     }
     if hits.is_empty() {
-        return format!("nothing named `{query}`. Try a shorter word, `Owner::name`, or the NeoForge name (`addHitEffects`).\n");
+        return java_alias_answer(items, query).unwrap_or_else(|| format!("nothing named `{query}`. Try a shorter word, `Owner::name`, or the NeoForge name (`addHitEffects`).\n"));
     }
     let mut out = String::new();
     for it in hits.iter().take(max) {
@@ -454,6 +454,69 @@ pub fn answer(items: &[Item], query: &str, max: usize) -> String {
     out
 }
 
+/// A Java name (Mojang, Fabric, Architectury: `causeFoodExhaustion`, `Player.displayClientMessage`) no Horizon item
+/// is named after: the porter's own tables (`java-map*.tsv` rows, `mixin-candidates.tsv`) and the doc comments that
+/// cite it, then the Horizon items those rows call.
+fn java_alias_answer(items: &[Item], query: &str) -> Option<String> {
+    let (owner, name) = query.rsplit_once("::").or_else(|| query.rsplit_once('.')).map_or((None, query), |(o, n)| (Some(o.rsplit(['.', ':']).next().unwrap_or(o)), n));
+    let owner_ok = |o: &str| owner.is_none_or(|w| w.eq_ignore_ascii_case(o));
+    let mut lines = vec![];
+    let mut calls: Vec<String> = vec![];
+    let mut add_calls = |text: &str| {
+        // `host.player_tell(` and `$0.add_exhaustion(`: the Horizon methods a row calls
+        for (i, _) in text.match_indices('(') {
+            let id: String = text[..i].chars().rev().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<Vec<_>>().into_iter().rev().collect();
+            let dotted = text[..i - id.len()].ends_with('.');
+            const STD: &[&str] = &["to_string", "unwrap", "unwrap_or", "unwrap_or_default", "ok", "clone", "cloned", "into", "as_str", "iter", "map", "then_some", "is_some_and", "is_some", "is_none", "expect", "len", "get", "contains", "format"];
+            if dotted && id.contains('_') && !STD.contains(&id.as_str()) && !calls.contains(&id) {
+                calls.push(id);
+            }
+        }
+    };
+    for (o, r, verified) in crate::translate::map::JavaMap::load(&[]).rows_named(name) {
+        if owner_ok(&o) {
+            let note = if r.note.is_empty() { String::new() } else { format!("   // {}", r.note.chars().take(160).collect::<String>()) };
+            lines.push(format!("  {o}.{name} ({} args) -> {}{note}   [{}]", r.arity.map_or("any".into(), |a| a.to_string()), r.template, if verified { "java-map" } else { "unverified hint" }));
+            add_calls(&r.template);
+        }
+    }
+    let mut cands: Vec<_> = crate::extras::candidate_rows().iter().filter(|(k, _)| k.split_once('#').is_some_and(|(o, m)| m == name && owner_ok(o))).collect();
+    cands.sort();
+    for (k, places) in cands {
+        lines.push(format!("  {} -> {places}   [mixin-candidates]", k.replace('#', ".")));
+        for p in places.split(';') {
+            if let Some(f) = p.trim().rsplit(" fn ").next().filter(|_| p.contains(" fn ")) {
+                if !calls.contains(&f.to_owned()) {
+                    calls.push(f.to_owned());
+                }
+            }
+        }
+    }
+    let cited: Vec<&Item> = items.iter().filter(|it| !it.generated && it.doc.contains(name)).take(8).collect();
+    if lines.is_empty() && cited.is_empty() {
+        return None;
+    }
+    let mut out = format!("`{query}` names no Horizon item; it is a Java name the porter's tables answer:\n");
+    out += &lines.join("\n");
+    out += "\n\n";
+    for c in &calls {
+        let a = answer(items, c, 2);
+        if a.starts_with("== ") {
+            out += &a;
+        }
+    }
+    for it in cited {
+        if !calls.contains(&it.name) {
+            out += &format!("== {} {}{}   [{}:{}]   (its doc cites `{name}`)\n", it.kind, it.owner.as_ref().map(|o| format!("{o}::")).unwrap_or_default(), it.name, it.file, it.line);
+            for l in it.doc.lines() {
+                out += &format!("   /// {l}\n");
+            }
+            out += &format!("{}\n\n", it.text);
+        }
+    }
+    Some(out)
+}
+
 /// Prints the answer for `query` from the checkout at `src`.
 pub fn run(src: &Path, query: &str) -> Result<String, String> {
     run_in(src, query, &[])
@@ -463,7 +526,7 @@ pub fn run(src: &Path, query: &str) -> Result<String, String> {
 pub fn run_in(src: &Path, query: &str, extra: &[PathBuf]) -> Result<String, String> {
     let mut items = load_in(src, extra)?;
     if find(&items, query).is_empty() && !answer(&items, query, 1).starts_with("== ") {
-        items = load_core(src);
+        items.extend(load_core(src));
     }
     let rev = fs::read_to_string(src.join(".git/HEAD")).ok().and_then(|h| {
         let h = h.trim();
@@ -561,6 +624,19 @@ fn free() {}
         let items = scan_source(src, "hooks/fishing_line.rs", false);
         let a = answer(&items, "FishingLineEvent", 5);
         assert!(a.contains("fn fishing_line(hook_end"), "{a}");
+    }
+
+    #[test]
+    fn java_names_answer_through_the_porters_tables() {
+        let src = "pub trait PlayersHost {\n    /// Chat line.\n    fn player_tell(&mut self, player: PlayerRef, line: Text) -> bool;\n    /// Hotbar line.\n    fn player_action_bar(&mut self, player: PlayerRef, line: Text) -> bool;\n    /// `Player.causeFoodExhaustion`: adds exhaustion.\n    fn player_add_exhaustion(&mut self, player: PlayerRef, amount: f32) -> bool;\n}\n";
+        let items = scan_source(src, "host/players.rs", false);
+        let a = answer(&items, "displayClientMessage", 20);
+        assert!(a.contains("Player.displayClientMessage (2 args)") && a.contains("== fn PlayersHost::player_action_bar") && a.contains("== fn PlayersHost::player_tell"), "{a}");
+        let a = answer(&items, "Player.causeFoodExhaustion", 20);
+        assert!(a.contains("== fn PlayersHost::player_add_exhaustion"), "{a}");
+        // Architectury's name: the row's note is the answer (no call)
+        assert!(answer(&items, "canPlayerReceive", 20).contains("NetworkManager.canPlayerReceive (2 args) -> true"));
+        assert!(answer(&items, "Other.displayClientMessage", 20).starts_with("nothing named"));
     }
 
     #[test]

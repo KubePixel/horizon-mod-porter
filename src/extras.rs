@@ -386,7 +386,7 @@ fn parse_shared(text: &str) -> std::collections::HashMap<String, String> {
 }
 
 /// `docs/porting/mixin-candidates.tsv` (a copy of the fork's generated index) keyed by `Class#member`.
-fn candidate_rows() -> &'static std::collections::HashMap<String, String> {
+pub fn candidate_rows() -> &'static std::collections::HashMap<String, String> {
     static T: std::sync::OnceLock<std::collections::HashMap<String, String>> = std::sync::OnceLock::new();
     T.get_or_init(|| {
         let mut m = std::collections::HashMap::new();

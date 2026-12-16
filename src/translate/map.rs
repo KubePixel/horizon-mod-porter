@@ -136,6 +136,13 @@ impl JavaMap {
         }
     }
 
+    /// Every `call` row of method `name` (owner, row, verified), verified rows first: `api`'s Java-name aliases.
+    pub fn rows_named(&self, name: &str) -> Vec<(String, Row, bool)> {
+        let mut v: Vec<(String, Row, bool)> = self.by_name.get(name).into_iter().flatten().map(|(o, r)| (o.clone(), r.clone(), true)).collect();
+        v.extend(self.hints.iter().filter(|((_, n), _)| n == name).flat_map(|((o, _), rows)| rows.iter().map(|r| (o.clone(), r.clone(), false))));
+        v
+    }
+
     pub fn has_type(&self, name: &str) -> bool {
         self.types.contains_key(name)
     }

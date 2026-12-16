@@ -224,7 +224,10 @@ call	BlockPos	below	0	[$0[0], $0[1] - 1, $0[2]]	BlockPos
 call	BlockPos	immutable	0	$0	BlockPos
 # --- Minecraft: items, players, entities
 call	Player	isCreative	0	$0.is_creative(host)	boolean
-call	Player	causeFoodExhaustion	1	$0.add_exhaustion(host, $1)
+call	Player	causeFoodExhaustion	1	host.player_add_exhaustion($0, $1)	void	server side; at most 40, as vanilla
+call	Player	displayClientMessage	2	if $2 { host.player_action_bar($0, $1) } else { host.player_tell($0, $1) }	void	overlay true: the action bar; false: a chat line (server side)
+call	NetworkManager	canPlayerReceive	2	true	boolean	Architectury: Horizon negotiates a mod's declared payload channels; a client without the mod is never sent them
+call	ServerPlayNetworking	canSend	2	true	boolean	Fabric: Horizon negotiates a mod's declared payload channels; a client without the mod is never sent them
 call	Entity	position	0	$0.position(host)	Vec3
 call	Entity	getDeltaMovement	0	$0.velocity(host)	Vec3
 call	Entity	setDeltaMovement	1	$0.set_velocity(host, $1)
