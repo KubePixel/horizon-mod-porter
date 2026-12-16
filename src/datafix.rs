@@ -92,7 +92,16 @@ pub fn fix_tags(data: &Path) -> Vec<String> {
             let Some(values) = tag["values"].as_array().cloned() else { continue };
             let mut new: Vec<Value> = vec![];
             let mut notes = vec![];
-            for e in values {
+            let mut bare = 0;
+            for mut e in values {
+                // `"stone"` / `"#logs"`: the game reads no default namespace in a tag entry.
+                if let Some(full) = entry_id(&e).filter(|i| !i.is_empty() && !i.contains(':')).map(|i| match i.strip_prefix('#') {
+                    Some(t) => format!("#minecraft:{t}"),
+                    None => format!("minecraft:{i}"),
+                }) {
+                    if e.is_string() { e = json!(full) } else { e["id"] = json!(full) }
+                    bare += 1;
+                }
                 let id = entry_id(&e).map(str::to_owned);
                 let rule = id.as_deref().and_then(|i| SPLIT.iter().find(|(k, old, _)| (*k == kind || kind.starts_with(&format!("{k}/"))) && *old == i));
                 match rule {
@@ -108,6 +117,9 @@ pub fn fix_tags(data: &Path) -> Vec<String> {
                     }
                     None => new.push(e),
                 }
+            }
+            if bare > 0 {
+                notes.push(format!("{bare} entries without a namespace given `minecraft:`"));
             }
             let mut renamed = Value::Array(new);
             let mut tagv = json!({"values": renamed.clone()});
@@ -170,5 +182,14 @@ mod tests {
         let v = read_json(&t.0.join("t/tags/entity_type/x.json")).unwrap();
         assert_eq!(v["values"], json!(["minecraft:splash_potion", "minecraft:lingering_potion", {"id": "minecraft:splash_potion", "required": false}, {"id": "minecraft:lingering_potion", "required": false}, "minecraft:pig"]));
         assert_eq!(read_json(&t.0.join("t/tags/item/y.json")).unwrap()["values"], json!(["minecraft:potion"]));
+    }
+
+    #[test]
+    fn tag_entries_without_a_namespace_get_minecraft() {
+        let t = crate::convert::Scratch::new("datafix4").unwrap();
+        put(&t.0, "fall/tags/block/stone_family.json", r##"{"values":["stone","#logs",{"id":"andesite","required":false},"fall:x"]}"##);
+        assert_eq!(fix_tags(&t.0).len(), 1);
+        let v = read_json(&t.0.join("fall/tags/block/stone_family.json")).unwrap();
+        assert_eq!(v["values"], json!(["minecraft:stone", "#minecraft:logs", {"id": "minecraft:andesite", "required": false}, "fall:x"]));
     }
 }
