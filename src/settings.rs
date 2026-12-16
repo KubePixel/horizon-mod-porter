@@ -149,10 +149,13 @@ impl Settings {
         if let Some(c) = &self.horizon_bots {
             return if c.is_file() { Ok(c.clone()) } else { Err(format!("{} is not a file", c.display())) };
         }
-        let mut candidates: Vec<PathBuf> = vec![];
-        for profile in ["debug", "fast", "release"] {
-            candidates.push(self.target_dir.join(profile).join(format!("porter-bots{sfx}")));
+        let newest = |c: Vec<PathBuf>| c.into_iter().filter_map(|c| Some((c.metadata().ok()?.modified().ok()?, c))).max_by_key(|(t, _)| *t).map(|(_, c)| c);
+        // The runner's `porter-bots` is built from the very Horizon the runner links: a server refuses bots of an older
+        // build ("older Horizon build"), so any other horizon-bots, however new its file, only stands in when there is none.
+        if let Some(c) = newest(["debug", "fast", "release"].iter().map(|p| self.target_dir.join(p).join(format!("porter-bots{sfx}"))).collect()) {
+            return Ok(c);
         }
+        let mut candidates: Vec<PathBuf> = vec![];
         if let Some(src) = &self.horizon_src {
             for profile in ["debug", "fast", "release"] {
                 candidates.push(src.join("target").join(profile).join(format!("horizon-bots{sfx}")));
@@ -162,11 +165,7 @@ impl Settings {
             candidates.extend(std::env::split_paths(&path).map(|d| d.join(format!("horizon-bots{sfx}"))));
         }
         // The newest build wins (a stale debug one must not hide a fresh release one).
-        candidates
-            .into_iter()
-            .filter_map(|c| Some((c.metadata().ok()?.modified().ok()?, c)))
-            .max_by_key(|(t, _)| *t)
-            .map(|(_, c)| c)
+        newest(candidates)
             .ok_or_else(|| "horizon-bots not found: `horizon-mod-porter build <crate>` builds it (porter-bots in the shared target folder) when a Horizon checkout is used; or pass --horizon-bots <exe> / set HORIZON_BOTS".into())
     }
 }
@@ -256,7 +255,10 @@ mod tests {
         let in_target = t.0.join(".target/debug").join(format!("porter-bots{sfx}"));
         std::fs::create_dir_all(in_target.parent().unwrap()).unwrap();
         std::fs::write(&in_target, "x").unwrap();
-        assert_eq!(s.bots().unwrap(), in_target, "the newest build wins");
+        assert_eq!(s.bots().unwrap(), in_target);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        std::fs::write(&in_src, "newer, but maybe another rev").unwrap();
+        assert_eq!(s.bots().unwrap(), in_target, "the runner's own bots win over a newer checkout build");
         s.horizon_bots = Some(t.0.join("nope"));
         assert!(s.bots().unwrap_err().contains("not a file"));
     }
