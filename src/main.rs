@@ -54,6 +54,9 @@ OPTIONS:
 fn translate(dir: &std::path::Path, opts: &horizon_mod_porter::translate::Opts, maps: &[PathBuf]) -> Result<(), String> {
     let t = std::time::Instant::now();
     let s = horizon_mod_porter::translate::run_with(dir, opts, maps)?;
+    for b in horizon_mod_porter::convert::drop_same_backups(dir) {
+        eprintln!("{}: same as what replaced it, not kept", b.display());
+    }
     horizon_mod_porter::convert::stamp_src(dir)?;
     println!(
         "{}: {} classes ({} skipped, {} todo! left out), {} methods ({} mechanical), {} statements ({} mechanical), {} mapped calls, {} todo!, {:.1}s -> src/ported/, TRANSLATION.md",

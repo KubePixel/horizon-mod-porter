@@ -184,8 +184,30 @@ fn prepare(dir: &Path, force: bool) -> Result<(), String> {
 const SRC_STAMP: &str = ".porter-src";
 
 fn src_digest(dir: &Path) -> String {
+    tree_digest(&dir.join("src"))
+}
+
+/// Backups a `--force` made (`src.orig-N`, `src/ported.orig-N`) that hold exactly what replaced them hold
+/// nothing of the user's: removed, and listed.
+pub fn drop_same_backups(dir: &Path) -> Vec<PathBuf> {
+    let mut gone = vec![];
+    for (parent, current, prefix) in [(dir.join("src"), dir.join("src/ported"), "ported.orig-"), (dir.to_owned(), dir.join("src"), "src.orig-")] {
+        if !current.is_dir() {
+            continue;
+        }
+        let now = tree_digest(&current);
+        for e in fs::read_dir(&parent).into_iter().flatten().flatten() {
+            let p = e.path();
+            if e.file_name().to_string_lossy().starts_with(prefix) && p.is_dir() && tree_digest(&p) == now && fs::remove_dir_all(&p).is_ok() {
+                gone.push(p);
+            }
+        }
+    }
+    gone
+}
+
+fn tree_digest(src: &Path) -> String {
     use sha1::Digest;
-    let src = dir.join("src");
     let mut files = Vec::new();
     files_under(&src, &src, &mut files);
     files.sort();
@@ -802,6 +824,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         .filter(|a| !matches!(a.coverage, "missing" | "no hook"))
         .count()
         + plan.fabric.values().filter(|(h, other)| !h.is_empty() || !other.is_empty()).count();
+    drop_same_backups(&dir);
     stamp_src(&dir)?;
     Ok(Row {
         id,
@@ -833,6 +856,18 @@ mod src_stamp_tests {
         fs::write(dir.join("src/lib.rs"), "edited").unwrap();
         prepare(&dir, true).unwrap();
         assert!(dir.join("src.orig-1/lib.rs").exists());
+        // a backup no edit survived in (the user undid it, or a crate older than the stamp) is dropped
+        fs::write(dir.join("src/lib.rs"), "edited").unwrap();
+        fs::create_dir_all(dir.join("src/ported.orig-1")).unwrap();
+        fs::create_dir_all(dir.join("src/ported")).unwrap();
+        fs::write(dir.join("src/ported.orig-1/a.rs"), "x").unwrap();
+        fs::write(dir.join("src/ported/a.rs"), "x").unwrap();
+        fs::create_dir_all(dir.join("src.orig-2/ported")).unwrap();
+        fs::write(dir.join("src.orig-2/lib.rs"), "edited").unwrap();
+        fs::write(dir.join("src.orig-2/ported/a.rs"), "x").unwrap();
+        assert_eq!(drop_same_backups(&dir).len(), 2);
+        assert!(!dir.join("src/ported.orig-1").exists() && !dir.join("src.orig-2").exists());
+        assert!(dir.join("src.orig-1/lib.rs").exists(), "an edited backup stays");
         fs::remove_dir_all(&dir).unwrap();
     }
 }
