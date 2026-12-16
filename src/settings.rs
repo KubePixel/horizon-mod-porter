@@ -137,7 +137,7 @@ impl Settings {
         {
             return Ok(c);
         }
-        Err("horizon-ctl not found: build it (`cargo build --release -p horizon-client --bin horizon-ctl` in the Horizon checkout), or pass --horizon-ctl <exe> / set HORIZON_CTL".into())
+        Err("horizon-ctl not found: build it (`cargo build --release -p horizon-client-lib --bin horizon-ctl` in the Horizon checkout), or pass --horizon-ctl <exe> / set HORIZON_CTL".into())
     }
 }
 

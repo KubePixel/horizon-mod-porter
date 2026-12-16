@@ -122,11 +122,11 @@ pub fn cargo_build_runner(p: &Project, s: &Settings, profile: Profile) -> Result
         .env("CARGO_TARGET_DIR", target);
     eprintln!("building the runner ({} profile) in {} (first build ~6-15 min, later 20-45 s); log: {}", profile.dir(), target.display(), p.test().join("build-runner.log").display());
     run_logged(c, &p.test().join("build-runner.log"), Duration::from_secs(7200))?;
-    // `client` needs horizon-ctl: a bin of horizon-client, already compiled here, so this costs one link.
+    // `client` needs horizon-ctl: a bin of horizon-client-lib, already compiled here, so this costs one link.
     if s.ctl().is_err() && matches!(s.horizon(), kit::Horizon::Path(_)) {
         let mut c = Command::new("cargo");
         c.arg("build").args(profile.args()).arg("--manifest-path").arg(kit::kit_dir(&p.dir).join("runner/Cargo.toml"));
-        c.args(["-p", "horizon-client", "--bin", "horizon-ctl"]).env("CARGO_TARGET_DIR", target);
+        c.args(["-p", "horizon-client-lib", "--bin", "horizon-ctl"]).env("CARGO_TARGET_DIR", target);
         run_logged(c, &p.test().join("build-ctl.log"), Duration::from_secs(3600))?;
     }
     let exe = target.join(profile.dir()).join(format!("{}-runner{}", p.id, std::env::consts::EXE_SUFFIX));
