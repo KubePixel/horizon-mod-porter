@@ -109,6 +109,11 @@ impl BlockEntityPart for Lantern {
 - Many ticking entities in one network: tick the network once per game tick from `server_tick` (or the first entity to tick)
   instead of per entity.
 
+**Testing a comparator output in a scenario.** `setblock` the comparator first (its `facing` pointing at the container), then fill the container
+(`item replace block ...` or `data merge block`): a comparator placed by `setblock` next to an already filled container reads 0 until the container
+changes, then `data get block <comparator> OutputSignal`. In a `.client` script, `place X Y Z` right after `tp` needs a `wait 20` between them (the
+chunk and the player's position arrive a few ticks late, and the place misses).
+
 ## Menus and screens
 
 Menu type (declaration) `data/<modid>/horizon/menu/<name>.json`:
