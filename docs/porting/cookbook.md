@@ -221,6 +221,20 @@ and again in `config_reloading` (check `event.config.mod_id`). Write the parse a
 ranges and defaults: out-of-range or malformed value falls back **per key** to its default. Keep `DEFAULT_TOML` with the
 Java's option names and comments. Typed client settings with an Options page: `register_setting`.
 
+**Config libraries of Fabric mods** (they recur in every mod of one author; no library port needed, a few lines each):
+
+- **Puzzles Lib (Fuzs) TOML** (`<modid>-server.toml`, `-common`, `-client`; Forge Config API Port format): the same `register_configs` route as
+  above with `ConfigKind` from the file's suffix. The file is `#comment` lines then `key = value`, sections `[a.b]` for nested `@Config` classes;
+  the key is the Java field's `@Config(name = ..)`, else the field name. Parse each line and keep the default for any key that does not parse
+  (the library corrects it the same way). Name Tag Upgrade: 7 booleans, `default_toml()` + `parse_config(text)` as pure functions.
+- **JamLib (Jamalam) json5** (`config/<modid>.json5`, written by Jankson): no `register_configs`; read it with `host.config_files().read(&ConfigPath::new("<modid>.json5")?)`
+  once (a `Mutex<Option<Config>>`), write the defaults when it is missing or unreadable (`files.write(..)`). Jankson writes `// comment` lines
+  and trailing commas: strip comments outside strings and commas before `}`/`]`, then `serde_json`. Keep field names as the Java's (camelCase).
+  DuskConfig (`cyclepaintings.json5`) is the same file shape.
+- **Puzzles Lib payload names**: a Puzzles mod's play messages are `<modid>:main/<n>`, `n` counting from 0 in the order the mod registers them
+  (`registerServerbound`/`registerClientbound` calls in one list). Register each with that `PayloadId` (and `.optional()`, so a vanilla client or a
+  bot without the mod can still join) to stay wire-compatible with the original client.
+
 ## Particles and `animate_tick`
 
 `BlockPart::animate_tick` (client, per random display pick) with `host.add_particle(&ParticleOptions::simple(key), pos, vel)`.

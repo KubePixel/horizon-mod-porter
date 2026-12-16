@@ -23,6 +23,8 @@ A row is edited only by `library-porter` (or a worker that widens a `partial` su
 | Architectury | - | - | not ported | check first: loader abstraction is probably unnecessary on Horizon | |
 | Balm | - | - | not ported | same as Architectury | |
 | Cloth Config | - | - | not ported | check first: `register_setting` / config files may cover it | |
+| Puzzles Lib (Fuzs) | v21.11.x | - | not ported | not needed: its TOML configs, built-in packs (merged by `convert`) and `<mod>:main/<n>` payload names are recipes in cookbook.md "Config files" | |
+| JamLib (Jamalam) | - | - | not ported | not needed: its json5 config is a recipe in cookbook.md "Config files" | |
 | Registrate | - | - | not ported | seen packed inside Create; registration is declarative data on Horizon | |
 | Ponder / Catnip | 1.0.82 (helpers only) | - | not ported | only helper math was converted by hand in the Create port | |
 | Flywheel | - | - | not ported | seen packed inside Create; instanced rendering | |
