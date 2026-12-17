@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `8e68f5e407c0253e49959e3305c1d9513bbf2fef` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `80c1f43d026d1cc1cc20a477c97348d06c09f288` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1014 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1015 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -848,6 +848,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla BonemealableBlock.performBonemeal; NeoForge adds no event or extension for it)` | `perform_bonemeal` | server | block | `BonemealableBlock.performBonemeal` for a block that answered `is_valid_bonemeal_target` and whose `is_bonemeal_success` said yes: |
 | `none (vanilla BucketItem.emptyContents; NeoForge has no matching event)` | `bucket_empty` | server | global | A server player empties a bucket at `pos` (`fluid`: |
 | `none (vanilla CampfireBlock.isSmokeSource; NeoForge adds no event or extension for it)` | `smoke_source` | server | block | On an authoritative server, `CampfireBlock.isSmokeSource` for the block `state` under a campfire, as the campfire is placed or the block under it changes: |
+| `none (vanilla ClientPacketListener.handleExplosion; NeoForge adds no event for it)` | `client_explosion` | client | global | The client is about to draw an explosion (vanilla's `ClientPacketListener.handleExplosion`, which Fabric mods such as Explosive Enhancement patch with Mixin): |
 | `none (vanilla command suggestions; NeoForge adds no event)` | `chat_suggestion_applied` | client | global | `chat_suggestion_applied(original, start, end, suggestion, input)` reports a chat completion after Tab or a click. |
 | `none (vanilla Container.canPlaceItem; NeoForge's IItemHandler.isItemValid is the capability counterpart)` | `can_place_item` | server | block_entity | Whether `stack` may be placed into `slot` of the mod container block entity `entity` at `pos` (vanilla's `Container.canPlaceItem`), checked by every shared container insertion path: |
 | `none (vanilla ContainerOpenersCounter; NeoForge adds no event or extension for it); PlayerContainerEvent.Open and Close fire per player` | `mod_container_viewers` | server | global | The number of players with the mod container at `pos` of `dimension` open went from `previous` to `viewers` (vanilla's `ContainerOpenersCounter`, as a barrel keeps it): |

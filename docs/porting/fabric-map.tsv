@@ -111,8 +111,8 @@ ClientLifecycleEvents.CLIENT_STARTED	covered	hook:client_started
 ClientLifecycleEvents.CLIENT_STOPPING	covered	hook:game_shutting_down
 ClientTickEvents.START_CLIENT_TICK	covered	hook:client_tick_pre
 ClientTickEvents.END_CLIENT_TICK	covered	hook:client_tick_post
-ClientTickEvents.START_LEVEL_TICK	covered	hook:level_tick_pre	both sides
-ClientTickEvents.END_LEVEL_TICK	covered	hook:level_tick_post	both sides
+ClientTickEvents.START_LEVEL_TICK	covered	hook:level_tick_pre	fires on the client level too (ClientLevel.tickEntities HEAD): the listener matches `HostSide::Client(host)` for a `ClientHost`; not client_tick_*, which also run in menus and while paused
+ClientTickEvents.END_LEVEL_TICK	covered	hook:level_tick_post	fires on the client level too (ClientLevel.tick RETURN): the listener matches `HostSide::Client(host)` for a `ClientHost`; not client_tick_*, which also run in menus and while paused
 # loot-api-v3
 LootTableEvents.REPLACE	covered	hook:loot_table_load
 LootTableEvents.MODIFY	covered	hook:loot_table_load

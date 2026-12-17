@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `8e68f5e407c0253e49959e3305c1d9513bbf2fef` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `80c1f43d026d1cc1cc20a477c97348d06c09f288` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -200,6 +200,9 @@ Generated from Horizon `8e68f5e407c0253e49959e3305c1d9513bbf2fef` by `python too
 | `set_crosshair_block` | client | Replaces this client tick's crosshair block (`Minecraft.hitResult`) with one the mod traced itself, as a mod handing `GameRenderer.pick` its own `BlockHitResult` does (a block only the mod knows, such as an overlay drawn |
 | `destroy_delay` | client | `MultiPlayerGameMode.destroyDelay`: |
 | `set_destroy_delay` | client | Sets `MultiPlayerGameMode.destroyDelay`, as a mod breaking its own crosshair block from a held attack does: |
+| `use_delay` | client | `Minecraft.rightClickDelay`: |
+| `set_use_delay` | client | Sets `Minecraft.rightClickDelay`, as a mod that places for the player does after its own placement (Bridging Mod's `delayPostBridging`). |
+| `set_use_target_block` | client | Replaces `Minecraft.hitResult` for the use key alone, as a mod's Mixin on `startUseItem` turning a miss into its own block hit does (Bridging Mod's assisted placement): |
 
 ## config
 
@@ -383,6 +386,7 @@ Generated from Horizon `8e68f5e407c0253e49959e3305c1d9513bbf2fef` by `python too
 | `particle_count` | client | The particles alive in the client's level (`ParticleEngine.countParticles`): |
 | `clear_particles` | client | `ParticleEngine.clearParticles`: |
 | `add_particle` | client | ClientLevel.addParticle: |
+| `add_particle_with` | client | `ClientLevel.addParticle(options, overrideLimiter, alwaysShow, x, y, z, ...)`: |
 | `create_fireworks` | client | `ClientLevel.createFireworks`: |
 | `sound_events` |  | Every sound event the client's resources have (`SoundManager.getAvailableSounds`). |
 | `audio_devices` | client | The output devices sound can play on (`SoundEngine.getAvailableSoundDevices`). |
@@ -1100,6 +1104,8 @@ Generated from Horizon `8e68f5e407c0253e49959e3305c1d9513bbf2fef` by `python too
 | `team_join` | server | `Scoreboard.addPlayerToTeam`, as `/team join`: |
 | `team_leave` | server | `Scoreboard.removePlayerFromTeam`, as `/team leave`: |
 | `team_remove` | server | `Scoreboard.removePlayerTeam`, as `/team remove`: |
+| `holder_team` | server | `Scoreboard.getPlayersTeam` (`Entity.getTeam`): |
+| `team_info` | server | The team's name, colour, options and members (`PlayerTeam`), as `/team list` and `/team modify` show and set them. |
 
 ## screens
 

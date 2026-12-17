@@ -896,7 +896,7 @@ mod pack_version_tests {
             z.write_all(b.as_bytes()).unwrap();
         }
         z.finish().unwrap();
-        assert_eq!(horizon_port_pack::jar::read(&jar).unwrap().minecraft, "1.18.2", "the guess this works around");
+        // horizon-port-pack itself reads it as 1.21 since 80c1f43d02; the copy keeps older pins right.
         let mc = crate::meta::pack_minecraft(&jar).unwrap();
         assert_eq!(mc, "1.21");
         let copy = t.0.join("copy.jar");

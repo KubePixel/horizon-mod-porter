@@ -550,9 +550,11 @@ net/minecraft/client/multiplayer/ClientChunkCache$Storage	chunks	Ljava/util/conc
 net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterX	I	net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterX	same	
 net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterZ	I	net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterZ	same	
 net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/ClientLevel	addBreakingBlockEffect	missing	member absent in the canonical mappings
+net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/ClientLevel	addParticle	missing	`addParticle` absent in V's mappings
 net/minecraft/client/multiplayer/ClientLevel	*		net/minecraft/client/multiplayer/ClientLevel	*	same	
 net/minecraft/client/multiplayer/ClientLevel	<init>	(Lnet/minecraft/client/multiplayer/ClientPacketListener;Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/Holder;IILnet/minecraft/client/renderer/LevelRenderer;ZJI)V	net/minecraft/client/multiplayer/ClientLevel	<init>	same	
 net/minecraft/client/multiplayer/ClientLevel	addEntity	(Lnet/minecraft/world/entity/Entity;)V	net/minecraft/client/multiplayer/ClientLevel	addEntity	same	
+net/minecraft/client/multiplayer/ClientLevel	addParticle	(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V	net/minecraft/client/multiplayer/ClientLevel	addParticle	same	
 net/minecraft/client/multiplayer/ClientLevel	doAnimateTick	(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos$MutableBlockPos;)V	net/minecraft/client/multiplayer/ClientLevel	doAnimateTick	same	
 net/minecraft/client/multiplayer/ClientLevel	entityStorage	Lnet/minecraft/world/level/entity/TransientEntitySectionManager;	net/minecraft/client/multiplayer/ClientLevel	entityStorage	same	
 net/minecraft/client/multiplayer/ClientLevel	getEntities	()Lnet/minecraft/world/level/entity/LevelEntityGetter;	net/minecraft/client/multiplayer/ClientLevel	getEntities	same	
@@ -562,8 +564,10 @@ net/minecraft/client/multiplayer/ClientLevel	tickNonPassenger	(Lnet/minecraft/wo
 net/minecraft/client/multiplayer/ClientPacketListener			net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	missing	`recipeManager` absent in V's mappings
 net/minecraft/client/multiplayer/ClientPacketListener	*		net/minecraft/client/multiplayer/ClientPacketListener	*	same	
 net/minecraft/client/multiplayer/ClientPacketListener	<init>	(Lnet/minecraft/client/Minecraft;Lnet/minecraft/network/Connection;Lnet/minecraft/client/multiplayer/CommonListenerCookie;)V	net/minecraft/client/multiplayer/ClientPacketListener	<init>	same	
+net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion	(Lnet/minecraft/network/protocol/game/ClientboundExplodePacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	(Lnet/minecraft/network/protocol/game/ClientboundLoginPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn	(Lnet/minecraft/network/protocol/game/ClientboundRespawnPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn	same	
+net/minecraft/client/multiplayer/ClientPacketListener	handleUpdateTags	(Lnet/minecraft/network/protocol/common/ClientboundUpdateTagsPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleUpdateTags	same	
 net/minecraft/client/multiplayer/ClientPacketListener	level	Lnet/minecraft/client/multiplayer/ClientLevel;	net/minecraft/client/multiplayer/ClientPacketListener	level	same	
 net/minecraft/client/multiplayer/ClientPacketListener	sendChat	(Ljava/lang/String;)V	net/minecraft/client/multiplayer/ClientPacketListener	sendChat	same	
 net/minecraft/client/multiplayer/ClientPacketListener	sendUnsignedCommand	(Ljava/lang/String;)Z	net/minecraft/client/multiplayer/ClientPacketListener	sendUnsignedCommand	same	
@@ -1103,6 +1107,8 @@ net/minecraft/server/players/PlayerList	*		net/minecraft/server/players/PlayerLi
 net/minecraft/server/players/PlayerList	broadcast	(Lnet/minecraft/world/entity/player/Player;DDDDLnet/minecraft/resources/ResourceKey;Lnet/minecraft/network/protocol/Packet;)V	net/minecraft/server/players/PlayerList	broadcast	same	
 net/minecraft/server/players/PlayerList	maxPlayers	I	net/minecraft/server/players/PlayerList	maxPlayers	same	
 net/minecraft/server/players/PlayerList	placeNewPlayer	(Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/network/CommonListenerCookie;)V	net/minecraft/server/players/PlayerList	placeNewPlayer	same	
+net/minecraft/tags/TagEntry			net/minecraft/tags/TagEntry	parse	missing	member absent in the canonical mappings
+net/minecraft/tags/TagEntry	*		net/minecraft/tags/TagEntry	*	same	
 net/minecraft/tags/TagLoader	*		net/minecraft/tags/TagLoader	*	same	
 net/minecraft/tags/TagLoader	build	(Ljava/util/Map;)Ljava/util/Map;	net/minecraft/tags/TagLoader	build	same	
 net/minecraft/tags/TagLoader	directory	Ljava/lang/String;	net/minecraft/tags/TagLoader	directory	same	
@@ -1157,6 +1163,8 @@ net/minecraft/world/entity/Entity	getOnPos	()Lnet/minecraft/core/BlockPos;	net/m
 net/minecraft/world/entity/Entity	getOnPos	(F)Lnet/minecraft/core/BlockPos;	net/minecraft/world/entity/Entity	getOnPos	same	
 net/minecraft/world/entity/Entity	getPassengers	()Ljava/util/List;	net/minecraft/world/entity/Entity	getPassengers	same	
 net/minecraft/world/entity/Entity	getPose	()Lnet/minecraft/world/entity/Pose;	net/minecraft/world/entity/Entity	getPose	same	
+net/minecraft/world/entity/Entity	getRopeHoldPosition	(F)Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	getRopeHoldPosition	same	
+net/minecraft/world/entity/Entity	getTeam	()Lnet/minecraft/world/scores/PlayerTeam;	net/minecraft/world/entity/Entity	getTeam	same	
 net/minecraft/world/entity/Entity	getTeamColor	()I	net/minecraft/world/entity/Entity	getTeamColor	same	
 net/minecraft/world/entity/Entity	getType	()Lnet/minecraft/world/entity/EntityType;	net/minecraft/world/entity/Entity	getType	same	
 net/minecraft/world/entity/Entity	getX	()D	net/minecraft/world/entity/Entity	getX	same	
@@ -1170,6 +1178,8 @@ net/minecraft/world/entity/Entity	isInWater	()Z	net/minecraft/world/entity/Entit
 net/minecraft/world/entity/Entity	level	()Lnet/minecraft/world/level/Level;	net/minecraft/world/entity/Entity	level	same	
 net/minecraft/world/entity/Entity	level	Lnet/minecraft/world/level/Level;	net/minecraft/world/entity/Entity	level	same	
 net/minecraft/world/entity/Entity	move	(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V	net/minecraft/world/entity/Entity	move	same	
+net/minecraft/world/entity/Entity	onGround	()Z	net/minecraft/world/entity/Entity	onGround	same	
+net/minecraft/world/entity/Entity	onGround	Z	net/minecraft/world/entity/Entity	onGround	same	
 net/minecraft/world/entity/Entity	playStepSound	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V	net/minecraft/world/entity/Entity	playStepSound	same	
 net/minecraft/world/entity/Entity	position	()Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	position	same	
 net/minecraft/world/entity/Entity	position	Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	position	same	
@@ -1203,6 +1213,10 @@ net/minecraft/world/entity/ExperienceOrb	playerTouch	(Lnet/minecraft/world/entit
 net/minecraft/world/entity/ExperienceOrb	readAdditionalSaveData	(Lnet/minecraft/nbt/CompoundTag;)V	net/minecraft/world/entity/ExperienceOrb	readAdditionalSaveData	same	
 net/minecraft/world/entity/ExperienceOrb	repairPlayerItems	(Lnet/minecraft/server/level/ServerPlayer;I)I	net/minecraft/world/entity/ExperienceOrb	repairPlayerItems	same	
 net/minecraft/world/entity/ExperienceOrb	tryMergeToExisting	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;I)Z	net/minecraft/world/entity/ExperienceOrb	tryMergeToExisting	same	
+net/minecraft/world/entity/Leashable			net/minecraft/world/entity/Leashable	getLeashOffset	missing	member absent in the canonical mappings
+net/minecraft/world/entity/Leashable	*		net/minecraft/world/entity/Leashable	*	same	
+net/minecraft/world/entity/Leashable	getLeashHolder	()Lnet/minecraft/world/entity/Entity;	net/minecraft/world/entity/Leashable	getLeashHolder	same	
+net/minecraft/world/entity/Leashable	getLeashHolder	(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/entity/Entity;	net/minecraft/world/entity/Leashable	getLeashHolder	same	
 net/minecraft/world/entity/LightningBolt	*		net/minecraft/world/entity/LightningBolt	*	same	
 net/minecraft/world/entity/LightningBolt	getStrikePosition	()Lnet/minecraft/core/BlockPos;	net/minecraft/world/entity/LightningBolt	getStrikePosition	same	
 net/minecraft/world/entity/LightningBolt	powerLightningRod	()V	net/minecraft/world/entity/LightningBolt	powerLightningRod	same	
@@ -1995,3 +2009,5 @@ net/minecraft/world/phys/shapes/BitSetDiscreteVoxelShape	*		net/minecraft/world/
 net/minecraft/world/phys/shapes/BitSetDiscreteVoxelShape	storage	Ljava/util/BitSet;	net/minecraft/world/phys/shapes/BitSetDiscreteVoxelShape	storage	same	
 net/minecraft/world/phys/shapes/VoxelShape	*		net/minecraft/world/phys/shapes/VoxelShape	*	same	
 net/minecraft/world/phys/shapes/VoxelShape	shape	Lnet/minecraft/world/phys/shapes/DiscreteVoxelShape;	net/minecraft/world/phys/shapes/VoxelShape	shape	same	
+net/minecraft/world/scores/PlayerTeam	*		net/minecraft/world/scores/PlayerTeam	*	same	
+net/minecraft/world/scores/PlayerTeam	getDeathMessageVisibility	()Lnet/minecraft/world/scores/Team$Visibility;	net/minecraft/world/scores/PlayerTeam	getDeathMessageVisibility	same	

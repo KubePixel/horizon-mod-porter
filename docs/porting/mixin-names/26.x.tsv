@@ -433,6 +433,7 @@ net/minecraft/client/multiplayer/ClientLevel	*		net/minecraft/client/multiplayer
 net/minecraft/client/multiplayer/ClientLevel	<init>		net/minecraft/client/multiplayer/ClientLevel	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	addBreakingBlockEffect		net/minecraft/client/multiplayer/ClientLevel	addBreakingBlockEffect	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	addEntity		net/minecraft/client/multiplayer/ClientLevel	addEntity	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/multiplayer/ClientLevel	addParticle		net/minecraft/client/multiplayer/ClientLevel	addParticle	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	doAnimateTick		net/minecraft/client/multiplayer/ClientLevel	doAnimateTick	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	entityStorage		net/minecraft/client/multiplayer/ClientLevel	entityStorage	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	getEntities		net/minecraft/client/multiplayer/ClientLevel	getEntities	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -440,8 +441,10 @@ net/minecraft/client/multiplayer/ClientLevel	playLocalSound		net/minecraft/clien
 net/minecraft/client/multiplayer/ClientLevel	tickNonPassenger		net/minecraft/client/multiplayer/ClientLevel	tickNonPassenger	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	*		net/minecraft/client/multiplayer/ClientPacketListener	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	<init>		net/minecraft/client/multiplayer/ClientPacketListener	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion		net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	handleLogin		net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn		net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/multiplayer/ClientPacketListener	handleUpdateTags		net/minecraft/client/multiplayer/ClientPacketListener	handleUpdateTags	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	level		net/minecraft/client/multiplayer/ClientPacketListener	level	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	recipeManager		net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	sendChat		net/minecraft/client/multiplayer/ClientPacketListener	sendChat	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1020,6 +1023,8 @@ net/minecraft/server/players/PlayerList	*		net/minecraft/server/players/PlayerLi
 net/minecraft/server/players/PlayerList	broadcast		net/minecraft/server/players/PlayerList	broadcast	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/players/PlayerList	maxPlayers		net/minecraft/server/players/PlayerList	maxPlayers	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/server/players/PlayerList	placeNewPlayer		net/minecraft/server/players/PlayerList	placeNewPlayer	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/tags/TagEntry	*		net/minecraft/tags/TagEntry	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/tags/TagEntry	parse		net/minecraft/tags/TagEntry	parse	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/tags/TagLoader	*		net/minecraft/tags/TagLoader	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/tags/TagLoader	build		net/minecraft/tags/TagLoader	build	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/tags/TagLoader	directory		net/minecraft/tags/TagLoader	directory	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1069,6 +1074,8 @@ net/minecraft/world/entity/Entity	getEncodeId		net/minecraft/world/entity/Entity
 net/minecraft/world/entity/Entity	getOnPos		net/minecraft/world/entity/Entity	getOnPos	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	getPassengers		net/minecraft/world/entity/Entity	getPassengers	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	getPose		net/minecraft/world/entity/Entity	getPose	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/Entity	getRopeHoldPosition		net/minecraft/world/entity/Entity	getRopeHoldPosition	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/Entity	getTeam		net/minecraft/world/entity/Entity	getTeam	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	getTeamColor		net/minecraft/world/entity/Entity	getTeamColor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	getType		net/minecraft/world/entity/Entity	getType	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	getX		net/minecraft/world/entity/Entity	getX	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1078,6 +1085,7 @@ net/minecraft/world/entity/Entity	isInRain		net/minecraft/world/entity/Entity	is
 net/minecraft/world/entity/Entity	isInWater		net/minecraft/world/entity/Entity	isInWater	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	level		net/minecraft/world/entity/Entity	level	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	move		net/minecraft/world/entity/Entity	move	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/Entity	onGround		net/minecraft/world/entity/Entity	onGround	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	playStepSound		net/minecraft/world/entity/Entity	playStepSound	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	position		net/minecraft/world/entity/Entity	position	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	positionRider		net/minecraft/world/entity/Entity	positionRider	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1106,6 +1114,9 @@ net/minecraft/world/entity/ExperienceOrb	playerTouch		net/minecraft/world/entity
 net/minecraft/world/entity/ExperienceOrb	readAdditionalSaveData		net/minecraft/world/entity/ExperienceOrb	readAdditionalSaveData	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ExperienceOrb	repairPlayerItems		net/minecraft/world/entity/ExperienceOrb	repairPlayerItems	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/ExperienceOrb	tryMergeToExisting		net/minecraft/world/entity/ExperienceOrb	tryMergeToExisting	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/Leashable	*		net/minecraft/world/entity/Leashable	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/Leashable	getLeashHolder		net/minecraft/world/entity/Leashable	getLeashHolder	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/Leashable	getLeashOffset		net/minecraft/world/entity/Leashable	getLeashOffset	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LightningBolt	*		net/minecraft/world/entity/LightningBolt	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LightningBolt	getStrikePosition		net/minecraft/world/entity/LightningBolt	getStrikePosition	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/LightningBolt	powerLightningRod		net/minecraft/world/entity/LightningBolt	powerLightningRod	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1848,3 +1859,5 @@ net/minecraft/world/phys/shapes/BitSetDiscreteVoxelShape	*		net/minecraft/world/
 net/minecraft/world/phys/shapes/BitSetDiscreteVoxelShape	storage		net/minecraft/world/phys/shapes/BitSetDiscreteVoxelShape	storage	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/phys/shapes/VoxelShape	*		net/minecraft/world/phys/shapes/VoxelShape	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/phys/shapes/VoxelShape	shape		net/minecraft/world/phys/shapes/VoxelShape	shape	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/scores/PlayerTeam	*		net/minecraft/world/scores/PlayerTeam	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/scores/PlayerTeam	getDeathMessageVisibility		net/minecraft/world/scores/PlayerTeam	getDeathMessageVisibility	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
