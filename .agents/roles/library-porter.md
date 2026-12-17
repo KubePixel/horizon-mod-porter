@@ -10,7 +10,7 @@ The library jar (and the user's source of it), the dependent mod's `PORTING.md` 
 ## Steps
 1. **Is it needed, and does it already exist?** Read `docs/porting/libraries.md` first: status `ported` means depend on it, do not re-port. Then ask whether Horizon
    already covers what the dependents use (a built-in: registration helpers, `c:` tags, capabilities, config files, animation, curios-style slots; grep api-map.md and the
-   Horizon book). Only the API surface the dependents actually call needs porting: list those calls from the dependents' source first (the **used surface**), port that,
+   Horizon book). Only the API surface the dependents actually call needs porting: list those calls from the dependents' source first (the **used surface**: `horizon-mod-porter surface <library package> out/<dependent>...` prints each class, call, field and `EVENT.register` per dependent; `decompile <jar> --out <dir>` reads a library without touching `out/<id>`), port that,
    and note the rest as not ported.
 2. **Convert** the library like any mod (`convert`; prefer its official source: `convert <library.jar> --fetch-source` when its licence is open, else the user's `--source`, decompiling last), plan it as units (planner), and port its used surface (worker, content-fixer, client-specialist as needed). Jar-in-jar
    libraries of a mod are extracted and converted separately (`META-INF/jarjar/`).

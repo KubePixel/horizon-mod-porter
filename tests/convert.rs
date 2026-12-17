@@ -339,10 +339,10 @@ fn check_decompiled(opts: Options) {
         );
     }
     assert!(read(out.join("fixturemod/PORTING.md")).contains("## Decompiled code"));
-    // Create issue 3: the jar-in-jar library is decompiled into its own subfolder.
-    assert!(dir.join("nestedlib-1_0/com/example/fixturemod/FixtureMod.java").is_file());
-    assert!(!dir.join("clothlib-2_0").exists(), "a packed mod is a dependency, not decompiled");
-    assert!(read(out.join("fixturemod/PORTING.md")).contains("`decompiled/<library>/`"));
+    // Create issue 3: every packed jar, library or bundled mod, is decompiled into its own `_jars/` subfolder.
+    assert!(dir.join("_jars/nestedlib-1_0/com/example/fixturemod/FixtureMod.java").is_file());
+    assert!(dir.join("_jars/clothlib-2_0").is_dir(), "a packed mod is decompiled for reading too");
+    assert!(read(out.join("fixturemod/PORTING.md")).contains("`decompiled/_jars/<library>/`"));
 }
 
 #[test]

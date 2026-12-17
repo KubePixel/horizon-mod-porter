@@ -205,3 +205,65 @@ mod tests {
         assert!(!super::verified(b"not vineflower"));
     }
 }
+
+/// The folder name of a packed jar (`META-INF/jars/fabric-api-base-0.4.jar` -> `fabric-api-base-0_4`).
+pub fn nested_folder(entry: &str) -> String {
+    let stem = entry.rsplit('/').next().unwrap_or(entry).trim_end_matches(".jar");
+    stem.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '_' }).collect()
+}
+
+/// Every jar packed inside `jar` (`META-INF/jars/`, `META-INF/jarjar/`; libraries and bundled mods alike),
+/// decompiled into `<to>/_jars/<name>/` (`translate` skips that folder); the folders written.
+pub fn decompile_nested(jar: &Path, to: &Path, vineflower: &Path) -> Result<Vec<PathBuf>, String> {
+    let names = crate::archive::names(&crate::archive::open(jar)?)?;
+    let nested = crate::extras::nested_jars(&names);
+    if nested.is_empty() {
+        return Ok(vec![]);
+    }
+    let tmp = crate::convert::Scratch::new("nested")?;
+    let mut zip = crate::archive::open(jar)?;
+    let mut budget = horizon_port_pack::entry::Budget::archive();
+    let mut out = vec![];
+    for n in nested {
+        let bytes = crate::archive::read(&mut zip, &n, &mut budget, crate::archive::MAX_JAR)?;
+        let folder = nested_folder(&n);
+        let file = tmp.0.join(format!("{folder}.jar"));
+        fs::write(&file, bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+        let dest = to.join("_jars").join(&folder);
+        let _ = fs::remove_dir_all(&dest);
+        decompile(&file, &dest, vineflower)?;
+        out.push(dest);
+    }
+    Ok(out)
+}
+
+/// `decompile <jar> --out <dir>`: the jar (remapped to Mojang names first when it needs it) and its packed jars into
+/// `dir`, nothing else written: no crate, no `out/<id>/`. For reading a library or a dependency's code.
+pub fn run(jar: &Path, out: &Path, vineflower: Option<&Path>) -> Result<String, String> {
+    let info = horizon_port_pack::jar::read(jar)?;
+    let vineflower = self::vineflower(vineflower)?;
+    let tmp = crate::convert::Scratch::new("decompile")?;
+    let mut input = jar.to_owned();
+    let mut note = String::new();
+    if let Some(kind) = crate::remap::needed(&info.loader, &info.minecraft) {
+        match crate::remap::remap(jar, &tmp.0.join("remapped.jar"), kind, &info.minecraft) {
+            Ok(r) => {
+                note = format!(" ({})", r.note);
+                input = r.jar;
+            }
+            Err(e) => note = format!(" (remapping failed, original {kind:?} names: {e})"),
+        }
+    }
+    eprintln!("NOTICE: {}", notice(&info.name, &info.license, ""));
+    decompile(&input, out, &vineflower)?;
+    let nested = decompile_nested(&input, out, &vineflower)?;
+    Ok(format!("{}: decompiled into {}{note}; {} packed jars in {}", jar.display(), out.display(), nested.len(), out.join("_jars").display()))
+}
+
+#[cfg(test)]
+mod nested_tests {
+    #[test]
+    fn packed_jar_folders_are_plain_names() {
+        assert_eq!(super::nested_folder("META-INF/jars/Fabric API_base-0.4.jar"), "fabric_api_base-0_4");
+    }
+}

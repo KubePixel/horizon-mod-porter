@@ -225,7 +225,7 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         &f.mixins,
     );
     if !f.nested_mods.is_empty() {
-        o += "\n## Dependencies packed in the jar\n\nSeparate mods or libraries (each has its own mod metadata), not this mod's code: they are not decompiled or translated. \
+        o += "\n## Dependencies packed in the jar\n\nSeparate mods or libraries (each has its own mod metadata), not this mod's code: never translated (with `--decompile` their Java is in `decompiled/_jars/<name>/`, to read the calls this mod makes). \
               Port each once on its own (see `docs/porting/libraries.md` for ported ones) and depend on it; never copy it into this crate.\n\n";
         for n in &f.nested_mods {
             o += &format!("- {n}\n");
@@ -237,9 +237,9 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
             o += &format!("- `{n}`\n");
         }
         o += &if f.nested_decompiled {
-            "\nDecompiled with the mod into `decompiled/<library>/`, one subfolder each.\n".to_owned()
+            "\nDecompiled with the mod into `decompiled/_jars/<library>/`, one subfolder each (`translate` skips them).\n".to_owned()
         } else {
-            "\nNot decompiled: run `convert --decompile` to get them in `decompiled/<library>/`.\n".to_owned()
+            "\nNot decompiled: run `convert --decompile` to get them in `decompiled/_jars/<library>/`.\n".to_owned()
         };
     }
     o += &format!(

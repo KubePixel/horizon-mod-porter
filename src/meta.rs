@@ -17,6 +17,8 @@ pub struct Meta {
     pub minecraft: String,
     /// `fabric.mod.json` names entrypoints or Mixin configs: the mod runs code, whatever its classes look like.
     pub entrypoints: bool,
+    /// The metadata calls it a library (Mod Menu's `library` badge in `fabric.mod.json`).
+    pub library: bool,
 }
 
 fn filled(s: &str) -> Option<String> {
@@ -107,6 +109,7 @@ pub fn mods_toml(text: &str) -> Meta {
             .unwrap_or_default(),
         minecraft: minecraft_range(&doc).unwrap_or_default(),
         entrypoints: false,
+        library: false,
     }
 }
 
@@ -129,6 +132,7 @@ pub fn fabric(text: &str) -> Meta {
             .unwrap_or_default(),
         issues: s(&contact["issues"]).unwrap_or_default(),
         sources: s(&contact["sources"]).unwrap_or_default(),
+        library: v["custom"]["modmenu"]["badges"].as_array().is_some_and(|b| b.iter().any(|x| x == "library")),
         entrypoints: v["entrypoints"].as_object().is_some_and(|e| e.values().any(|l| l.as_array().is_some_and(|l| !l.is_empty())))
             || v["mixins"].as_array().is_some_and(|m| !m.is_empty()),
         minecraft: s(&v["depends"]["minecraft"])
@@ -159,6 +163,12 @@ fn minecraft_range(doc: &toml::Table) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_mod_menu_library_badge_marks_a_library() {
+        assert!(super::fabric(r#"{"id":"l","custom":{"modmenu":{"badges":["library"]}}}"#).library);
+        assert!(!super::fabric(r#"{"id":"m"}"#).library);
+    }
+
     #[test]
     fn reads_both_loaders() {
         let m = super::mods_toml(

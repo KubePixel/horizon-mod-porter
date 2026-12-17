@@ -479,12 +479,15 @@ impl Ctx<'_> {
 /// The mod's own package root: the most common three-segment package prefix.
 fn own_root(parsed: &[Parsed]) -> String {
     let mut n: HashMap<String, usize> = HashMap::new();
-    for p in parsed {
+    for p in parsed.iter().filter(|p| !p.path.starts_with(PACKED)) {
         let seg: Vec<&str> = p.file.package.split('.').collect();
         *n.entry(seg[..seg.len().min(3)].join(".")).or_default() += 1;
     }
     n.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0))).map(|x| x.0).unwrap_or_default()
 }
+
+/// Where `convert --decompile` puts the jars packed inside the mod (relative to `decompiled/`).
+const PACKED: &str = "_jars/";
 
 /// Imports that are part of the platform and say nothing about a third-party library.
 const PLATFORM_ROOTS: &[&str] = &["net.minecraft.", "net.neoforged.", "net.minecraftforge.", "net.fabricmc.", "java.", "javax.", "com.mojang.", "org.slf4j.", "org.apache.", "com.google.", "it.unimi.", "io.netty.", "org.jetbrains.", "org.lwjgl.", "org.joml.", "com.electronwill.", "org.jspecify."];
@@ -887,7 +890,11 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
             continue;
         }
         let c0 = &index.classes[first[pi]];
-        let r = skip_reason(&parsed[pi].file, &own_root, c0.superclass.as_deref(), &c0.ifaces, &skip_extra, other_loaders);
+        let r = if parsed[pi].path.starts_with(PACKED) {
+            Some("packed jar (`decompiled/_jars/`: a library or bundled mod, ported on its own)".to_owned())
+        } else {
+            skip_reason(&parsed[pi].file, &own_root, c0.superclass.as_deref(), &c0.ifaces, &skip_extra, other_loaders)
+        };
         for k in 0..decls.len() {
             reasons[first[pi] + k] = r.clone();
         }

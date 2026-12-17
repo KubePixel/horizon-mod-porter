@@ -180,6 +180,14 @@ fn prepare(dir: &Path, force: bool) -> Result<(), String> {
     fs::create_dir_all(dir.join("src")).map_err(|e| format!("{}: {e}", dir.display()))
 }
 
+/// A mod id or name that says "library" (`puzzleslib`, `Collective Lib`, `fzzy_config_api`): converted alone, such a
+/// jar still gets the library shape when it has no blocks or items.
+fn library_named(id: &str, name: &str) -> bool {
+    let id = id.to_ascii_lowercase();
+    let words: Vec<String> = name.split(|c: char| !c.is_alphanumeric()).map(|w| w.to_ascii_lowercase()).collect();
+    ["lib", "library", "api"].iter().any(|s| id.ends_with(s)) || words.iter().any(|w| matches!(w.as_str(), "lib" | "library" | "api"))
+}
+
 /// The file that records `src/` as the porter wrote it (`convert`, `translate`).
 const SRC_STAMP: &str = ".porter-src";
 
@@ -568,8 +576,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     own_ns.sort();
     own_ns.dedup();
     // Packed jars with their own mod metadata (`fabric.mod.json`, `mods.toml`) are separate mods or libraries: dependencies,
-    // listed in PORTING.md, never decompiled or translated as this mod's code. The rest are extracted for decompiling.
-    let mut nested_libs: Vec<PathBuf> = vec![];
+    // listed in PORTING.md, never translated as this mod's code. All of them are decompiled into `decompiled/_jars/`.
     let mut nested_code = false;
     {
         let mut zip = archive::open(jar)?;
@@ -582,10 +589,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             nested_code |= archive::open(&tmp).and_then(|z| archive::names(&z)).is_ok_and(|n| n.iter().any(|f| f.ends_with(".class")));
             match jar::read(&tmp) {
                 Ok(i) if !i.loader.is_empty() && !i.mod_id.is_empty() => findings.nested_mods.push(format!("`{}` {} (`{nested}`)", i.mod_id, i.version)),
-                _ => {
-                    findings.nested.push(nested);
-                    nested_libs.push(tmp);
-                }
+                _ => findings.nested.push(nested),
             }
         }
     }
@@ -653,19 +657,13 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             eprintln!("{id}: {note}: {} methods, {} parameters renamed, {} javadoc blocks", s.methods, s.params, s.javadoc);
             notes.push(format!("{note}, applied to the decompiled code: {} methods, {} parameter names, {} javadoc blocks (matched by method name and parameter types; ambiguous ones left alone).", s.methods, s.params, s.javadoc));
         }
-        // Libraries packed inside (jar-in-jar) go to their own subfolder each.
-        for tmp in &nested_libs {
-            let stem = tmp.file_stem().and_then(|s| s.to_str()).unwrap_or("lib").trim_start_matches("nested-");
-            let folder: String = stem
-                .chars()
-                .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c.to_ascii_lowercase() } else { '_' })
-                .collect();
-            decompile::decompile(tmp, &to.join(&folder), &vineflower)?;
+        // Jars packed inside (jar-in-jar, libraries and bundled mods) go to `_jars/<name>/` each.
+        for folder in decompile::decompile_nested(jar, &to, &vineflower)? {
+            findings.nested_decompiled = true;
             if let Some((idx, _)) = &parchment {
-                crate::parchment::apply_dir(idx, &to.join(&folder))?;
+                crate::parchment::apply_dir(idx, &folder)?;
             }
         }
-        findings.nested_decompiled = !findings.nested.is_empty();
         java_root = Some(to.clone());
         logic.from = "`decompiled/` (Vineflower output; see the notice above)".into();
         logic.files = sorted_files(&to, ".java")
@@ -744,8 +742,12 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     });
 
     let content = Content::read(&dir, &id);
-    // A pure library: code, no blocks or items, and another mod of the input needs it.
-    let library = opts.library || (opts.depended_on.contains(&id) && content.blocks.is_empty() && content.items.is_empty() && !refs.classes.is_empty());
+    // A pure library: code, no blocks or items, and another mod of the input needs it, or its metadata or name says so.
+    let library = opts.library
+        || ((opts.depended_on.contains(&id) || meta.library || library_named(&id, &info.name))
+            && content.blocks.is_empty()
+            && content.items.is_empty()
+            && !refs.classes.is_empty());
     let mut plan = Plan {
         horizon_rev: String::new(),
         library,
@@ -797,7 +799,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         .map_err(|e| format!("generated manifest: {e}"))?;
     write(&dir.join("horizon-mod.toml"), &manifest)?;
     write(&dir.join("src/lib.rs"), &generate::lib_rs(&plan))?;
-    write(&dir.join("src/content.rs"), &generate::content_rs(&plan))?;
+    if plan.has_content() {
+        write(&dir.join("src/content.rs"), &generate::content_rs(&plan))?;
+    }
     if let Some(c) = &plan.config {
         write(
             &dir.join("src/config.rs"),
@@ -846,6 +850,12 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
 #[cfg(test)]
 mod src_stamp_tests {
     use super::*;
+
+    #[test]
+    fn library_names_are_recognised() {
+        assert!(library_named("puzzleslib", "Puzzles Lib") && library_named("x", "Cloth Config API") && library_named("jamlib", "JamLib"));
+        assert!(!library_named("collective", "Collective") && !library_named("glib_glow", "Glowing Blocks"));
+    }
 
     #[test]
     fn force_keeps_a_backup_only_of_an_edited_src() {

@@ -8,6 +8,8 @@ USAGE:
     horizon-mod-porter report  <mod.jar|mods.zip|pack.mrpack> [--fetch]
     horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--include-client] [--check] [--map <java-map.tsv>]
     horizon-mod-porter api <query> [--horizon-src <dir>]
+    horizon-mod-porter decompile <mod.jar> --out <dir> [--vineflower <jar>]
+    horizon-mod-porter surface <library package> <crate>... [--out <file.tsv>]
     horizon-mod-porter mixin-census <jars-dir> --out <file-prefix>
     horizon-mod-porter mixin-names --canonical 1.21.1 --versions <v,v,...> --out <dir>
 
@@ -150,6 +152,43 @@ fn run() -> Result<(), String> {
         }
         let out = out.ok_or("--out <dir> is required")?;
         println!("{}", horizon_mod_porter::mixin_names::run(&canonical, &versions, &out)?);
+        return Ok(());
+    }
+    if command == "decompile" {
+        let (mut jar, mut out, mut vineflower) = (None, None, None);
+        while let Some(a) = args.next() {
+            match a.as_str() {
+                "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a folder")?)),
+                "--vineflower" => vineflower = Some(PathBuf::from(args.next().ok_or("--vineflower needs a jar")?)),
+                f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
+                _ if jar.is_none() => jar = Some(PathBuf::from(a)),
+                _ => return Err(format!("unexpected argument {a} (see --help)")),
+            }
+        }
+        let jar = jar.ok_or("which jar? (decompile <mod.jar> --out <dir>)")?;
+        let out = out.ok_or("--out <dir> is required")?;
+        println!("{}", horizon_mod_porter::decompile::run(&jar, &out, vineflower.as_deref())?);
+        return Ok(());
+    }
+    if command == "surface" {
+        let (mut package, mut crates, mut out) = (None, vec![], None);
+        while let Some(a) = args.next() {
+            match a.as_str() {
+                "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a file")?)),
+                f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
+                _ if package.is_none() => package = Some(a),
+                _ => crates.push(PathBuf::from(a)),
+            }
+        }
+        let package = package.ok_or("which library package? (surface fuzs.puzzleslib out/<dependent>...)")?;
+        if crates.is_empty() {
+            return Err("which dependents? (surface <package> out/<dependent>...)".into());
+        }
+        let table = horizon_mod_porter::surface::run(&package, &crates)?;
+        match out {
+            Some(f) => std::fs::write(&f, &table).map_err(|e| format!("{}: {e}", f.display()))?,
+            None => print!("{table}"),
+        }
         return Ok(());
     }
     if command == "mixin-census" {
