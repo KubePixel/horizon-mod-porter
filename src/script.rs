@@ -401,6 +401,10 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
         }
         let at = |m: &str| format!("script line {}: {m}", n + 1);
         let Some(d) = line.strip_prefix('@') else {
+            // 26.x has no `time query daytime` (an unknown command that only fails in the log, long after)
+            if line.trim_start_matches('/').split_whitespace().take(3).eq(["time", "query", "daytime"]) {
+                return Err(at("`time query daytime` is gone in 26.x: `time query day` answers \"Timeline minecraft:day is at N tick(s)\" (the time of day), `time query day repetition` the day count, `time query gametime` the game time"));
+            }
             steps.extend(expand_region(line).into_iter().map(Step::Cmd));
             continue;
         };
@@ -712,6 +716,9 @@ mod tests {
         let s = parse("@expect[90] \"Located \\\"x\\\" at\"\n").unwrap();
         assert_eq!(s, vec![Step::Expect("Located \"x\" at".into(), Some(90.0))]);
         assert!(parse("@expect[x] a\n").is_err());
+        let e = parse("say a\n/time query daytime\n").unwrap_err();
+        assert!(e.contains("line 2") && e.contains("time query day"), "{e}");
+        assert_eq!(parse("time query day\n").unwrap(), vec![Step::Cmd("time query day".into())]);
         assert_eq!(expect_wait(Some("locate structure mvs:x")), 120.0);
         assert_eq!(expect_wait(Some("execute in minecraft:the_end run place structure a:b 0 60 0")), 120.0);
         assert_eq!(expect_wait(Some("say hi")), 10.0);

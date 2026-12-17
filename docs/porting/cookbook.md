@@ -236,6 +236,12 @@ Java's option names and comments. Typed client settings with an Options page: `r
   once (a `Mutex<Option<Config>>`), write the defaults when it is missing or unreadable (`files.write(..)`). Jankson writes `// comment` lines
   and trailing commas: strip comments outside strings and commas before `}`/`]`, then `serde_json`. Keep field names as the Java's (camelCase).
   DuskConfig (`cyclepaintings.json5`) is the same file shape.
+- **Expected files from the library itself** (format check): when a config library's code does not import Minecraft (Jankson, a
+  JamLib/DuskConfig/Collective config class, a plain TOML writer), run its own jar to write the file the port must read and write: a
+  throwaway `Main.java` that calls the library's save on the mod's config class, compiled with `javac -cp <library jar>;<mod jar>` and run
+  with `java -cp ...` (no game needed; it fails at once with `NoClassDefFoundError: net/minecraft/...` if the code does touch Minecraft, then
+  fall back to the format notes above). Keep the written file out of the repository when it holds the mod's text, compare it with
+  `default_toml()`/the port's output in a unit test by shape (keys, comments, order), and put a copy for scenarios in `scenarios/config/`.
 - **Puzzles Lib payload names**: a Puzzles mod's play messages are `<modid>:main/<n>`, `n` counting from 0 in the order the mod registers them
   (`registerServerbound`/`registerClientbound` calls in one list). Register each with that `PayloadId` (and `.optional()`, so a vanilla client or a
   bot without the mod can still join) to stay wire-compatible with the original client.
