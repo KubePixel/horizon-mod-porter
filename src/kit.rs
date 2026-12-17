@@ -150,6 +150,58 @@ pub fn write_runner(dir: &Path, id: &str, version: &str, horizon: &Horizon) -> R
     write(&r.join("build.rs"), RUNNER_BUILD_RS)
 }
 
+/// `manifest` with its `[native]` table pinned to `horizon` and `mixins`: every `horizon =` / `mixins =` line of the table is
+/// replaced by one of each (a second run changes nothing; a doubled line from an older rewrite is dropped).
+pub fn pin_native(manifest: &str, horizon: &str, mixins: &str) -> String {
+    let (mut out, mut in_native, mut done) = (String::new(), false, false);
+    for l in manifest.lines() {
+        let t = l.trim_start();
+        if t.starts_with('[') {
+            in_native = t.starts_with("[native]");
+        }
+        let key = t.split('=').next().unwrap_or("").trim();
+        if in_native && (key == "horizon" || key == "mixins") {
+            if !done {
+                out += &format!("horizon = \"{horizon}\"\nmixins = \"{mixins}\"\n");
+                done = true;
+            }
+            continue;
+        }
+        out += l;
+        out.push('\n');
+    }
+    if !done {
+        if !manifest.lines().any(|l| l.trim_start().starts_with("[native]")) {
+            out += "\n[native]\ngame = \"26.3\"\n";
+        }
+        // no pin lines yet: add them at the end of the [native] table
+        let at = out.find("[native]").map(|i| out[i..].find("\n[").map_or(out.len(), |j| i + j + 1)).unwrap_or(out.len());
+        out.insert_str(at, &format!("horizon = \"{horizon}\"\nmixins = \"{mixins}\"\n"));
+    }
+    out
+}
+
+/// The `horizon-mod-api` git rev the crate's `Cargo.toml` pins, if any.
+pub fn cargo_rev(cargo: &str) -> Option<String> {
+    let l = cargo.lines().find(|l| l.trim_start().starts_with("horizon-mod-api") && l.contains("rev"))?;
+    let r = l.split("rev").nth(1)?.split('"').nth(1)?;
+    (r.len() == 40 && r.bytes().all(|b| b.is_ascii_hexdigit())).then(|| r.to_owned())
+}
+
+/// The crate's `horizon-mod.toml` `[native]` pins made to follow its `Cargo.toml` (the Horizon commit the code is built
+/// against) and the porter's Mixin tool; rewritten only when they differ.
+pub fn sync_native_pins(dir: &Path) -> Result<(), String> {
+    let f = dir.join("horizon-mod.toml");
+    let (Ok(m), Some(rev)) = (fs::read_to_string(&f), fs::read_to_string(dir.join("Cargo.toml")).ok().as_deref().and_then(cargo_rev)) else {
+        return Ok(());
+    };
+    let pinned = pin_native(&m, &rev, horizon_mod_package::mixins_tool::REV);
+    if pinned != m {
+        fs::write(&f, pinned).map_err(|e| format!("{}: {e}", f.display()))?;
+    }
+    Ok(())
+}
+
 /// The crate's manifest with the `[native]` pins replaced by dummies: the runner links the mod,
 /// so no launcher compiles it.
 pub fn package_manifest(manifest: &str) -> String {
@@ -289,6 +341,19 @@ pub fn manifest_field(manifest: &str, key: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_pins_follow_cargo_toml_once() {
+        let doubled = "id = \"x\"\n\n[native]\ngame = \"26.3\"\nhorizon = \"old\"\nmixins = \"m1\"\nmixins = \"m2\"\n\n[dependencies]\ny = \"1\"\n";
+        let once = pin_native(doubled, "new", "mx");
+        assert_eq!(once, "id = \"x\"\n\n[native]\ngame = \"26.3\"\nhorizon = \"new\"\nmixins = \"mx\"\n\n[dependencies]\ny = \"1\"\n");
+        assert_eq!(pin_native(&once, "new", "mx"), once);
+        let bare = pin_native("id = \"x\"\n\n[native]\ngame = \"26.3\"\n\n[dependencies]\n", "r", "m");
+        assert!(bare.contains("[native]\ngame = \"26.3\"\n\nhorizon = \"r\"\nmixins = \"m\"\n[dependencies]"), "{bare}");
+        let rev = "1".repeat(40);
+        assert_eq!(cargo_rev(&format!("horizon-mod-api = {{ git = \"u\", rev = \"{rev}\" }}\n")), Some(rev));
+        assert_eq!(cargo_rev("# horizon-mod-api = { path = \"../x\" }\n"), None);
+    }
 
     #[test]
     fn manifest_pins_are_dummies_and_the_rest_kept() {

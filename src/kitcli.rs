@@ -438,6 +438,7 @@ pub fn pack(p: &Project, pin: Option<&str>) -> Result<PathBuf, String> {
     // package reader never trips over files that are not the mod's.
     let stage = p.dir.join("target/horizon-mod/pack-stage");
     let _ = fs::remove_dir_all(&stage);
+    crate::kit::sync_native_pins(&p.dir)?;
     stage_for_package(&p.dir, &stage)?;
     let packed = pack_from(p, &stage, pin);
     let _ = fs::remove_dir_all(&stage);
@@ -455,7 +456,7 @@ fn pack_from(p: &Project, root: &std::path::Path, pin: Option<&str>) -> Result<P
             return Err(format!("--pin needs a 40-character lowercase commit, got {pin:?}"));
         }
         // The `[native] horizon` line, whatever commit convert pinned (the compiled-in one or a checkout's HEAD).
-        text = text.lines().map(|l| if l.starts_with("horizon = \"") { format!("horizon = \"{pin}\"") } else { l.to_owned() }).collect::<Vec<_>>().join("\n") + "\n";
+        text = crate::kit::pin_native(&text, pin, horizon_mod_package::mixins_tool::REV);
     }
     // The launcher builds an installed mod against the SDK it downloads and refuses a git
     // dependency (`E_SDK_SOURCE`), so the packed copy points horizon-mod-api at the SDK.

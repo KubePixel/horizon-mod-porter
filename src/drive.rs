@@ -150,6 +150,7 @@ pub fn warm(p: &Project, s: &Settings, profile: Profile) -> Result<(), String> {
 
 /// Runner plus package under `<crate>/run/`.
 pub fn build(p: &Project, s: &Settings, profile: Profile) -> Result<(), String> {
+    kit::sync_native_pins(&p.dir)?;
     let exe = build_runner(p, s, profile)?;
     kit::assemble(&p.dir, &p.run(), &p.id, &p.name, &exe, s.resources.as_deref())
 }
