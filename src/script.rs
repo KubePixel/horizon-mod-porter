@@ -14,6 +14,9 @@ pub enum Step {
     Expect(String, Option<f64>),
     /// Server: TEXT must not appear in the log so far.
     Reject(String),
+    /// Server and client: an error or warning log line containing TEXT is expected (the scenario provokes it); the log
+    /// check does not report it.
+    AllowError(String),
     /// Server: TEXT must not appear in the output since the previous command.
     RejectSince(String),
     /// Server setup: `normal` or `flat` world type.
@@ -151,6 +154,12 @@ fn unquote(s: &str) -> String {
         Some(x) => x.replace("\\\\", "\u{0}").replace("\\\"", "\"").replace('\u{0}', "\\"),
         None => s.trim_matches('"').to_owned(),
     }
+}
+
+/// The log check's ignore list for a run of `steps`: `ignore` plus the texts of its `@allow-error` lines.
+pub fn ignore_with(steps: &[Step], ignore: &[String]) -> Vec<String> {
+    let allowed = steps.iter().filter_map(|s| if let Step::AllowError(t) = s { Some(t.clone()) } else { None });
+    ignore.iter().cloned().chain(allowed).collect()
 }
 
 /// How long `@expect` waits for its text after `command` by default: commands whose answer comes late (a structure
@@ -457,6 +466,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             }
             "shot" | "screenshot" => return Err(at("@shot needs a name of letters, digits, _ - .")),
             "expect" if !arg.is_empty() => Step::Expect(unquote(arg), expect_secs),
+            "allow-error" if !arg.is_empty() => Step::AllowError(unquote(arg)),
             "expect" => return Err(at("@expect needs text")),
             "reject" if !arg.is_empty() => Step::Reject(unquote(arg)),
             "reject" => return Err(at("@reject needs text")),
@@ -656,7 +666,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
                 out += &format!("look-at {cx} {cy} {cz}\nwait 3\nlook-at {cx} {cy} {cz}\nwait 2\nlooking-at\n");
             }
             Step::Key(k) => out += &format!("key {k} tap\n"),
-            Step::Stage(_) => {}
+            Step::Stage(_) | Step::AllowError(_) => {}
             Step::World(w) if w == "flat" || w == "normal" => {}
             // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
             Step::Bots(..) => return Err("@bots must be handled by the client run, not in a ctl script".into()),
@@ -716,6 +726,8 @@ mod tests {
         let s = parse("@expect[90] \"Located \\\"x\\\" at\"\n").unwrap();
         assert_eq!(s, vec![Step::Expect("Located \"x\" at".into(), Some(90.0))]);
         assert!(parse("@expect[x] a\n").is_err());
+        let s = parse("@allow-error \"Bad config value\"\n").unwrap();
+        assert_eq!(ignore_with(&s, &["x".into()]), ["x", "Bad config value"]);
         let e = parse("say a\n/time query daytime\n").unwrap_err();
         assert!(e.contains("line 2") && e.contains("time query day"), "{e}");
         assert_eq!(parse("time query day\n").unwrap(), vec![Step::Cmd("time query day".into())]);

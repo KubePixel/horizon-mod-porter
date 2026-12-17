@@ -48,6 +48,7 @@ setblock 3 -60 3 mymod:lantern     # a console command
 @expect[120] "Located"             # server: the same, waiting up to 120 s for it
 time query day                     # 26.x: "Timeline minecraft:day is at N tick(s)" (`time query daytime` is gone: refused when parsed)
 @reject "ERROR"                    # server: this text must not appear anywhere in the log so far
+@allow-error "Bad value for"       # server and client: a flagged log line containing this text is expected (the scenario provokes it), not a failure
 @reject-since "ERROR"              # server: this text must not appear in the output since the previous command
 @restart                           # server: stop (no save-all) and start again, to test persistence
 @shot lantern                      # client (also @screenshot): <shots dir>/lantern.png; the name is letters, digits, _ - .

@@ -206,7 +206,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
                 eprintln!("FAIL: {f}");
                 bad += 1;
             }
-            bad += report_findings(logscan::scan_for(&run.log, &ids, &a.verify.ignore, in_pack));
+            bad += report_findings(logscan::scan_for(&run.log, &ids, &script::ignore_with(&st, &a.verify.ignore), in_pack));
             if !run.clean_exit || !run.crash_reports.is_empty() {
                 eprintln!("FAIL: the server did not stop cleanly (crash reports: {:?})", run.crash_reports);
                 bad += 1;
@@ -233,7 +233,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
                     bad += 1;
                 }
             }
-            bad += report_findings(logscan::scan_for(&run.log, &ids, &a.verify.ignore, in_pack));
+            bad += report_findings(logscan::scan_for(&run.log, &ids, &script::ignore_with(&st, &a.verify.ignore), in_pack));
             println!("client: boot {:.1}s, total {:.1}s, log {}", run.boot.as_secs_f64(), run.total.as_secs_f64(), p.test().join("client.log").display());
             Ok(i32::from(bad > 0))
         }
@@ -362,7 +362,7 @@ fn verify_pack(a: Args, started: Instant) -> Result<i32, String> {
             })
         };
         match result {
-            Ok(log) => fails.extend(logscan::scan_for(&log, &ids, &a.verify.ignore, true).into_iter().filter(|f| f.kind != logscan::Kind::Warning).map(|f| f.line)),
+            Ok(log) => fails.extend(logscan::scan_for(&log, &ids, &script::ignore_with(&st, &a.verify.ignore), true).into_iter().filter(|f| f.kind != logscan::Kind::Warning).map(|f| f.line)),
             Err(e) => fails.push(e),
         }
         let status = if fails.is_empty() { "PASS" } else { "FAIL" };

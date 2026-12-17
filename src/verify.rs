@@ -286,7 +286,7 @@ fn user_scenarios(p: &Project, s: &Settings, ns: &[String], o: &Options) -> Vec<
                 Err(e) => (false, e),
                 Ok(run) => {
                     let mut bad = run.failures.clone();
-                    bad.extend(logscan::scan(&run.log, ns, &o.ignore).iter().map(|f| format!("[{}] {}", f.kind.word(), f.line)));
+                    bad.extend(logscan::scan(&run.log, ns, &script::ignore_with(&steps, &o.ignore)).iter().map(|f| format!("[{}] {}", f.kind.word(), f.line)));
                     if !run.clean_exit || !run.crash_reports.is_empty() {
                         bad.push("the server did not stop cleanly".into());
                     }
@@ -308,7 +308,7 @@ fn user_scenarios(p: &Project, s: &Settings, ns: &[String], o: &Options) -> Vec<
                             bad.push(format!("missing texture in {}", shot.display()));
                         }
                     }
-                    bad.extend(logscan::scan(&run.log, ns, &o.ignore).iter().map(|f| format!("[{}] {}", f.kind.word(), f.line)));
+                    bad.extend(logscan::scan(&run.log, ns, &script::ignore_with(&steps, &o.ignore)).iter().map(|f| format!("[{}] {}", f.kind.word(), f.line)));
                     // The replies are evidence too (a `menu` JSON, a count): keep them as the server scenarios keep their answers.
                     let mods = drive::mod_lines(&run.log);
                     let mods = if mods.is_empty() { String::new() } else { format!("\nmod log (`target/kit/test/client-mod.log`):\n{}", some(&mods, 50)) };
