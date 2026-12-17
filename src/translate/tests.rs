@@ -535,3 +535,28 @@ public class Near {
     assert!(rs.contains("world.entities_in(host, ") && !rs.contains("host.level_entities_in"), "{rs}");
     assert!(rs.contains("[x as f64, 0 as f64, 0 as f64]"), "{rs}");
 }
+
+#[test]
+fn force_reconvert_keeps_an_unedited_translation_in_place() {
+    let t = crate::convert::Scratch::new("adopt").unwrap();
+    let (dir, backup) = (t.0.join("m"), t.0.join("m/src.orig-1"));
+    fs::create_dir_all(dir.join("src")).unwrap();
+    fs::create_dir_all(backup.join("ported")).unwrap();
+    fs::write(dir.join("Cargo.toml"), "[package]\nname = \"m\"\n\n[workspace]\n").unwrap();
+    for d in [dir.join("src"), backup.clone()] {
+        fs::write(d.join("content.rs"), "pub struct Keys;\n").unwrap();
+    }
+    fs::write(dir.join("src/lib.rs"), "fn hook() {}\n").unwrap();
+    let translated = "fn hook() {}\n    //~ >>> translated candidate for `x`\n    //~ y();\n    //~ <<< end candidate\n\n#[cfg(feature = \"ported\")]\nmod ported;\n";
+    fs::write(backup.join("lib.rs"), translated).unwrap();
+    fs::write(backup.join("ported/a.rs"), "edited by hand\n").unwrap();
+    // another difference: the backup stays
+    fs::write(backup.join("content.rs"), "changed\n").unwrap();
+    assert!(!adopt_translation(&dir, &backup).unwrap() && backup.is_dir());
+    fs::write(backup.join("content.rs"), "pub struct Keys;\n").unwrap();
+    assert!(adopt_translation(&dir, &backup).unwrap());
+    assert!(!backup.exists());
+    assert_eq!(fs::read_to_string(dir.join("src/ported/a.rs")).unwrap(), "edited by hand\n");
+    assert_eq!(fs::read_to_string(dir.join("src/lib.rs")).unwrap(), translated);
+    assert!(fs::read_to_string(dir.join("Cargo.toml")).unwrap().contains("ported = []"));
+}

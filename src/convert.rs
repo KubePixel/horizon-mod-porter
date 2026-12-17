@@ -148,7 +148,7 @@ impl Drop for Scratch {
 /// Makes `dir` ready for a generated crate: refused when it holds files, unless `force`. With
 /// `force` the generated files are rewritten, `assets/`, `data/` and `outside/` replaced, an
 /// existing `src/` kept as `src.orig-N/`, and everything else (`decompiled/`, your files) kept.
-fn prepare(dir: &Path, force: bool) -> Result<(), String> {
+fn prepare(dir: &Path, force: bool) -> Result<Option<PathBuf>, String> {
     let occupied = fs::read_dir(dir).is_ok_and(|mut d| d.next().is_some());
     if occupied && !force {
         return Err(format!(
@@ -174,10 +174,12 @@ fn prepare(dir: &Path, force: bool) -> Result<(), String> {
                 .find(|p| !p.exists())
                 .unwrap();
             fs::rename(&src, &backup).map_err(|e| format!("{}: {e}", src.display()))?;
-            eprintln!("kept the previous src/ as {}", backup.display());
+            fs::create_dir_all(dir.join("src")).map_err(|e| format!("{}: {e}", dir.display()))?;
+            return Ok(Some(backup));
         }
     }
-    fs::create_dir_all(dir.join("src")).map_err(|e| format!("{}: {e}", dir.display()))
+    fs::create_dir_all(dir.join("src")).map_err(|e| format!("{}: {e}", dir.display()))?;
+    Ok(None)
 }
 
 /// A mod id or name that says "library" (`puzzleslib`, `Collective Lib`, `fzzy_config_api`): converted alone, such a
@@ -494,7 +496,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     if let Some((short, all)) = decompile::obfuscated(&jar_names) {
         notes.push(format!("The jar looks obfuscated (ProGuard-style short class names: {short} of {all} classes): names in decompiled code are meaningless (a, b, method_1...); it is decompiled anyway."));
     }
-    prepare(&dir, opts.force)?;
+    let backup = prepare(&dir, opts.force)?;
     let other_loaders = if multi_loader { other_loader_packages(&jar_names, &info.loader) } else { Vec::new() };
     if !other_loaders.is_empty() {
         let text = format!("# Packages of the jar's other loaders (generated: a multi-loader jar read as {}); not translated.
@@ -834,7 +836,14 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         .filter(|a| !matches!(a.coverage, "missing" | "no hook"))
         .count()
         + plan.fabric.values().filter(|(h, other)| !h.is_empty() || !other.is_empty()).count();
+    // An unstamped src/ that was this output plus an untouched-looking translation keeps its src/ported/ in place.
+    if let Some(b) = backup.as_deref().filter(|b| b.is_dir()) {
+        crate::translate::adopt_translation(&dir, b)?;
+    }
     drop_same_backups(&dir);
+    if let Some(b) = backup.filter(|b| b.is_dir()) {
+        eprintln!("kept the previous src/ as {} (it differs from the new output)", b.display());
+    }
     stamp_src(&dir)?;
     Ok(Row {
         id,

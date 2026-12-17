@@ -1162,6 +1162,45 @@ fn place_candidates(dir: &Path, reports: &[ClassReport]) -> Result<(usize, usize
     Ok((placed, loose.len()))
 }
 
+/// `convert --force` on a crate whose old `src/` (now `backup`) is the new output plus a translation (`src/ported/`, the
+/// candidate blocks and `mod ported;` in `lib.rs`, the rest byte-identical): the translation is moved back into `src/`
+/// (nothing of it is lost) and the backup removed. Whether it was.
+pub fn adopt_translation(dir: &Path, backup: &Path) -> Result<bool, String> {
+    let src = dir.join("src");
+    if !backup.join("ported").is_dir() || src.join("ported").exists() {
+        return Ok(false);
+    }
+    let old_lib = fs::read_to_string(backup.join("lib.rs")).unwrap_or_default();
+    let bare = strip_candidates(&old_lib).replace("\n#[cfg(feature = \"ported\")]\nmod ported;\n", "");
+    if bare.trim_end() != strip_candidates(&fs::read_to_string(src.join("lib.rs")).unwrap_or_default()).trim_end() {
+        return Ok(false);
+    }
+    let rest = |root: &Path| {
+        let mut files = vec![];
+        let mut stack = vec![root.to_owned()];
+        while let Some(d) = stack.pop() {
+            for e in fs::read_dir(&d).into_iter().flatten().flatten() {
+                let p = e.path();
+                let rel = p.strip_prefix(root).map(|r| r.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+                if rel == "ported" || rel == "lib.rs" {
+                    continue;
+                }
+                if p.is_dir() { stack.push(p) } else { files.push((rel, fs::read(&p).unwrap_or_default())) }
+            }
+        }
+        files.sort();
+        files
+    };
+    if rest(backup) != rest(&src) {
+        return Ok(false);
+    }
+    fs::rename(backup.join("ported"), src.join("ported")).map_err(|e| format!("{}: {e}", backup.display()))?;
+    fs::write(src.join("lib.rs"), old_lib).map_err(|e| format!("{}: {e}", src.display()))?;
+    wire(dir)?;
+    fs::remove_dir_all(backup).map_err(|e| format!("{}: {e}", backup.display()))?;
+    Ok(true)
+}
+
 /// `[features] ported = []` in Cargo.toml and `mod ported;` behind it in src/lib.rs.
 fn wire(dir: &Path) -> Result<(), String> {
     let cargo = dir.join("Cargo.toml");
