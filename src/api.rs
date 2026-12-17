@@ -356,12 +356,87 @@ fn generated_files(targets: &[PathBuf], name: &str) -> Vec<(SystemTime, PathBuf)
     files.into_iter().filter_map(|f| Some((mtime(&f)?, f))).collect()
 }
 
+/// Items already scanned, per file (absolute path and label) with the file's size and modification time: `api` reads
+/// some 2000 source files, which took minutes on a disk busy with builds; a cached file is only stat'ed.
+#[derive(Default)]
+pub struct ScanCache {
+    file: Option<PathBuf>,
+    entries: serde_json::Map<String, serde_json::Value>,
+    dirty: bool,
+}
+
+const KINDS: [&str; 8] = ["fn", "struct", "enum", "trait", "type", "const", "static", "union"];
+
+impl ScanCache {
+    /// The cache in `file` (none: nothing is kept).
+    pub fn open(file: Option<PathBuf>) -> ScanCache {
+        let entries = file.as_ref().and_then(|f| fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        ScanCache { file, entries, dirty: false }
+    }
+
+    /// The default one, in the user cache folder.
+    pub fn user() -> ScanCache {
+        ScanCache::open(crate::decompile::cache_dir().map(|d| d.join("api-index.json")))
+    }
+
+    /// [`scan_source`] of `path` under the name `label`, from the cache when the file is unchanged.
+    pub fn scan(&mut self, path: &Path, label: &str, generated: bool) -> Option<Vec<Item>> {
+        let meta = fs::metadata(path).ok()?;
+        let stamp = format!("{}:{}", meta.len(), meta.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+        let key = format!("{}|{label}|{generated}", path.display());
+        if let Some(e) = self.entries.get(&key).filter(|e| e["stamp"] == stamp.as_str()) {
+            let items = e["items"].as_array()?.iter().map(|i| {
+                let s = |k: &str| i[k].as_str().unwrap_or_default().to_owned();
+                Some(Item {
+                    kind: KINDS.iter().find(|k| i["kind"] == **k)?,
+                    name: s("name"),
+                    owner: i["owner"].as_str().map(str::to_owned),
+                    file: s("file"),
+                    line: i["line"].as_u64()? as usize,
+                    doc: s("doc"),
+                    attr: s("attr"),
+                    text: s("text"),
+                    generated,
+                })
+            });
+            if let Some(v) = items.collect::<Option<Vec<Item>>>() {
+                return Some(v);
+            }
+        }
+        let items = scan_source(&fs::read_to_string(path).ok()?, label, generated);
+        let json: Vec<serde_json::Value> = items
+            .iter()
+            .map(|i| serde_json::json!({"kind": i.kind, "name": i.name, "owner": i.owner, "file": i.file, "line": i.line, "doc": i.doc, "attr": i.attr, "text": i.text}))
+            .collect();
+        self.entries.insert(key, serde_json::json!({"stamp": stamp, "items": json}));
+        self.dirty = true;
+        Some(items)
+    }
+
+    /// Writes the cache when something changed (best effort: a cache that cannot be written is only slower).
+    pub fn save(&mut self) {
+        if let (Some(f), true) = (&self.file, self.dirty) {
+            let _ = fs::create_dir_all(f.parent().unwrap_or(Path::new(".")));
+            let tmp = f.with_extension(format!("tmp{}", std::process::id()));
+            if fs::write(&tmp, serde_json::Value::Object(self.entries.clone()).to_string()).is_ok() && fs::rename(&tmp, f).is_err() {
+                let _ = fs::remove_file(&tmp);
+            }
+            self.dirty = false;
+        }
+    }
+}
+
 pub fn load(src: &Path) -> Result<Vec<Item>, String> {
     load_in(src, &[])
 }
 
 /// [`load`], also looking for the compiled API in the `extra` target folders (the kit's shared one).
 pub fn load_in(src: &Path, extra: &[PathBuf]) -> Result<Vec<Item>, String> {
+    load_cached(src, extra, &mut ScanCache::default())
+}
+
+/// [`load_in`] through `cache`.
+pub fn load_cached(src: &Path, extra: &[PathBuf], cache: &mut ScanCache) -> Result<Vec<Item>, String> {
     let vocab_dir = src.join("crates/horizon-mod-vocab/src");
     if !vocab_dir.is_dir() {
         return Err(format!("{} is not a Horizon checkout (no crates/horizon-mod-vocab/src); set HORIZON_SRC or --horizon-src", src.display()));
@@ -380,20 +455,18 @@ pub fn load_in(src: &Path, extra: &[PathBuf]) -> Result<Vec<Item>, String> {
                 None => continue,
             },
         };
-        let text = fs::read_to_string(&g).map_err(|e| format!("{}: {e}", g.display()))?;
-        items.extend(scan_source(&text, &format!("{} ({label}; {})", g.file_name().unwrap().to_string_lossy(), g.display()), true));
+        let name = format!("{} ({label}; {})", g.file_name().unwrap().to_string_lossy(), g.display());
+        items.extend(cache.scan(&g, &name, true).ok_or_else(|| format!("{}: cannot be read", g.display()))?);
     }
     for f in &files {
-        if let Ok(text) = fs::read_to_string(f) {
-            let rel = f.strip_prefix(src).unwrap_or(f).to_string_lossy().replace('\\', "/");
-            items.extend(scan_source(&text, &rel, false));
-        }
+        let rel = f.strip_prefix(src).unwrap_or(f).to_string_lossy().replace('\\', "/");
+        items.extend(cache.scan(f, &rel, false).unwrap_or_default());
     }
     Ok(items)
 }
 
 /// Types such as `BlockPos` or `Direction` live in the core crates the vocabulary re-exports.
-fn load_core(src: &Path) -> Vec<Item> {
+fn load_core(src: &Path, cache: &mut ScanCache) -> Vec<Item> {
     let mut files = vec![];
     for c in ["horizon-core", "horizon-mod-api"] {
         rs_files(&src.join("crates").join(c).join("src"), &mut files);
@@ -403,7 +476,7 @@ fn load_core(src: &Path) -> Vec<Item> {
         .iter()
         .filter_map(|f| {
             let rel = f.strip_prefix(src).unwrap_or(f).to_string_lossy().replace('\\', "/");
-            Some(scan_source(&fs::read_to_string(f).ok()?, &rel, false))
+            cache.scan(f, &rel, false)
         })
         .flatten()
         .collect()
@@ -611,10 +684,12 @@ pub fn run(src: &Path, query: &str) -> Result<String, String> {
 
 /// [`run`] with extra cargo target folders to find the compiled API in.
 pub fn run_in(src: &Path, query: &str, extra: &[PathBuf]) -> Result<String, String> {
-    let mut items = load_in(src, extra)?;
+    let mut cache = ScanCache::user();
+    let mut items = load_cached(src, extra, &mut cache)?;
     if find(&items, query).is_empty() && !answer(&items, query, 1).starts_with("== ") {
-        items.extend(load_core(src));
+        items.extend(load_core(src, &mut cache));
     }
+    cache.save();
     let rev = fs::read_to_string(src.join(".git/HEAD")).ok().and_then(|h| {
         let h = h.trim();
         match h.strip_prefix("ref: ") {
@@ -654,6 +729,22 @@ impl LevelRef {
 }
 fn free() {}
 "#;
+
+    #[test]
+    fn scan_cache_answers_unchanged_files_and_rescans_changed_ones() {
+        let t = crate::convert::Scratch::new("apicache").unwrap();
+        let (f, idx) = (t.0.join("a.rs"), t.0.join("idx.json"));
+        fs::write(&f, SRC).unwrap();
+        let mut c = ScanCache::open(Some(idx.clone()));
+        let first = c.scan(&f, "a.rs", false).unwrap();
+        c.save();
+        let mut again = ScanCache::open(Some(idx.clone()));
+        assert_eq!(again.scan(&f, "a.rs", false).unwrap(), first);
+        assert!(!again.dirty, "answered from the cache");
+        fs::write(&f, "pub fn other_thing() {}\n").unwrap();
+        let changed = again.scan(&f, "a.rs", false).unwrap();
+        assert!(again.dirty && changed.iter().any(|i| i.name == "other_thing"));
+    }
 
     #[test]
     fn finds_hooks_types_and_methods_with_docs() {
