@@ -569,6 +569,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     namespaces.sort();
     namespaces.dedup();
     findings.fixes.extend(unported);
+    findings.dropped_processors = crate::structfix::dropped_processors(jar, &work.0);
     findings.fixes.extend(crate::depdup::notes(&dedup));
     let mut own_ns = namespaces.clone();
     own_ns.push(id.clone());

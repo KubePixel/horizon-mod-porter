@@ -269,3 +269,84 @@ mod tests {
         assert!(vanilla_structures(&crate_dir, "bv", None).unwrap()[0].contains("HORIZON_RESOURCES"));
     }
 }
+
+/// Structure processors horizon-port-pack took out of their lists (types written in Java with no data form: the
+/// carry's `carry-report.json` under `work`), each with the processor lists of the jar that name it and the template
+/// pools that use those lists or name it inline: a type no pool reaches changes nothing.
+pub fn dropped_processors(jar: &Path, work: &Path) -> Vec<String> {
+    let mut reports = vec![];
+    files(work, "carry-report.json", work, &mut reports);
+    let mut dropped: BTreeMap<String, u64> = BTreeMap::new();
+    for r in reports {
+        let v: Value = fs::read(work.join(format!("{r}carry-report.json"))).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        for (t, n) in v["worldgen_types"]["processors_dropped"].as_object().into_iter().flatten() {
+            *dropped.entry(t.clone()).or_default() += n.as_u64().unwrap_or(0);
+        }
+    }
+    if dropped.is_empty() {
+        return vec![];
+    }
+    let (mut lists, mut pools): (Vec<(String, String)>, Vec<(String, String)>) = (vec![], vec![]);
+    if let Ok(mut zip) = crate::archive::open(jar) {
+        let mut budget = horizon_port_pack::entry::Budget::archive();
+        for name in crate::archive::names(&zip).unwrap_or_default() {
+            let Some((ns, rest)) = name.strip_prefix("data/").and_then(|r| r.split_once('/')) else { continue };
+            let (kind, path) = match rest.strip_suffix(".json").and_then(|r| r.strip_prefix("worldgen/")).and_then(|r| r.split_once('/')) {
+                Some(x) => x,
+                None => continue,
+            };
+            if kind != "processor_list" && kind != "template_pool" {
+                continue;
+            }
+            let Ok(bytes) = crate::archive::read(&mut zip, &name, &mut budget, 1 << 24) else { continue };
+            let entry = (format!("{ns}:{path}"), String::from_utf8_lossy(&bytes).into_owned());
+            if kind == "processor_list" { lists.push(entry) } else { pools.push(entry) }
+        }
+    }
+    let quoted = |text: &str, id: &str| text.contains(&format!("\"{id}\"")) || id.strip_prefix("minecraft:").is_some_and(|b| text.contains(&format!("\"{b}\"")));
+    dropped
+        .into_iter()
+        .map(|(t, n)| {
+            let in_lists: Vec<&str> = lists.iter().filter(|(_, x)| quoted(x, &t)).map(|(id, _)| id.as_str()).collect();
+            let users: BTreeSet<&str> = pools
+                .iter()
+                .filter(|(_, x)| quoted(x, &t) || in_lists.iter().any(|l| quoted(x, l)))
+                .map(|(id, _)| id.as_str())
+                .collect();
+            let lists = if in_lists.is_empty() { String::new() } else { format!(" in `{}`", in_lists.join("`, `")) };
+            let used = if users.is_empty() {
+                "no template pool of this jar uses it: structures generate as in Java".to_owned()
+            } else {
+                format!("used by {} template pools (`{}`): those structures generate without it", users.len(), users.into_iter().collect::<Vec<_>>().join("`, `"))
+            };
+            format!("`{t}` ({n} dropped{lists}): {used}")
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod dropped_tests {
+    use std::io::Write;
+
+    #[test]
+    fn dropped_processor_types_name_their_lists_and_pools() {
+        let t = crate::convert::Scratch::new("dropped").unwrap();
+        std::fs::create_dir_all(t.0.join("carry/x")).unwrap();
+        std::fs::write(t.0.join("carry/x/carry-report.json"), r#"{"worldgen_types":{"processors_dropped":{"m:pillar":2,"m:armor":1}}}"#).unwrap();
+        let jar = t.0.join("a.jar");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&jar).unwrap());
+        for (n, b) in [
+            ("data/a/worldgen/processor_list/pillars.json", r#"{"processors":[{"processor_type":"m:pillar"}]}"#),
+            ("data/a/worldgen/processor_list/stands.json", r#"{"processors":[{"processor_type":"m:armor"}]}"#),
+            ("data/a/worldgen/template_pool/town/start.json", r#"{"elements":[{"element":{"processors":"a:pillars"}}]}"#),
+        ] {
+            z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b.as_bytes()).unwrap();
+        }
+        z.finish().unwrap();
+        let got = super::dropped_processors(&jar, &t.0);
+        assert_eq!(got.len(), 2);
+        assert!(got[0].starts_with("`m:armor` (1 dropped in `a:stands`): no template pool"), "{got:?}");
+        assert!(got[1].contains("used by 1 template pools (`a:town/start`)"), "{got:?}");
+    }
+}

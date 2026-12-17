@@ -323,6 +323,9 @@ pub fn mixin_route_in(mc: &str, target: &str, method: &str, at: &str) -> MixinRo
     };
     let (target, method) = (target.as_str(), method.as_str());
     let class = target.rsplit('/').next().unwrap_or(target);
+    if let Some(r) = porter_route(class, method, at.contains("HEAD")) {
+        return r;
+    }
     let built_in = built_in_mixin_hooks(class, method, at.contains("HEAD"));
     if !built_in.is_empty() {
         return MixinRoute::Hooks(built_in);
@@ -498,6 +501,22 @@ fn mixin_table() -> &'static MixinTable {
         }
         m
     })
+}
+
+/// Routes ports proved better than the table's row (the fork's row says otherwise; kept here so a table refresh does not undo them).
+fn porter_route(class: &str, method: &str, head: bool) -> Option<MixinRoute> {
+    match (class, method) {
+        // Cancelling vanilla's HUD to draw an own one: a BelowAll layer that cancels the others, not render_gui_pre/post
+        // (cancelling render_gui_pre hides mod layers and silences render_gui_post). Pitfalls 91.
+        ("Gui", "render") if head => Some(MixinRoute::Hooks(vec!["register_gui_layers", "gui_layer_draw", "gui_layer_pre"])),
+        // A mod adding packs to the server's repository: data_pack_files pushes the files into each load (partial: data only,
+        // no pack entry in /datapack, no resource packs); add_pack_finders is NeoForge's event name, not this route.
+        ("ServerPacksSource", "createPackRepository") => Some(MixinRoute::Hooks(vec!["data_pack_files"])),
+        ("AbstractContainerScreen", "renderFloatingItem") => Some(MixinRoute::Gap(
+            "no hook draws the stack a container screen carries under the cursor or animates back to a slot; `gui_draw_item_with` only draws a stack where the mod asks".into(),
+        )),
+        _ => None,
+    }
 }
 
 fn built_in_mixin_hooks(class: &str, method: &str, head: bool) -> Vec<&'static str> {
@@ -964,6 +983,9 @@ mod mixin_table_tests {
 
     #[test]
     fn minecraft_tick_at_head_is_client_tick_pre_and_at_tail_post() {
+        assert_eq!(mixin_route("net/minecraft/client/gui/Gui", "render", "HEAD"), MixinRoute::Hooks(vec!["register_gui_layers", "gui_layer_draw", "gui_layer_pre"]));
+        assert_eq!(mixin_route("net/minecraft/server/packs/repository/ServerPacksSource", "createPackRepository", "RETURN"), MixinRoute::Hooks(vec!["data_pack_files"]));
+        assert!(matches!(mixin_route("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "renderFloatingItem", "HEAD"), MixinRoute::Gap(_)));
         assert_eq!(mixin_route(MINECRAFT, "tick", "HEAD"), MixinRoute::Hooks(vec!["client_tick_pre"]));
         assert_eq!(mixin_route(MINECRAFT, "tick", "TAIL"), MixinRoute::Hooks(vec!["client_tick_post"]));
         // The jar's injection target carries its descriptor.

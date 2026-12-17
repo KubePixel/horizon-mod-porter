@@ -47,6 +47,8 @@ pub struct Findings {
     pub nested_decompiled: bool,
     /// Packed jars with their own mod metadata: `` `id` version (`path`) `` each.
     pub nested_mods: Vec<String>,
+    /// Structure processor types horizon-port-pack dropped, with the lists and pools that use them.
+    pub dropped_processors: Vec<String>,
     /// Built-in data/resource packs (`extras::builtin_packs`): merged or left, one line each.
     pub builtin_packs: Vec<String>,
     /// Config file names the Java uses that Horizon's `ConfigPath` refuses for the mod.
@@ -64,6 +66,15 @@ fn section(o: &mut String, title: &str, intro: &str, lines: &[String]) {
     for l in lines {
         *o += &format!("- {}\n", l.replace(char::is_control, " "));
     }
+}
+
+/// The note of the `libraries.md` row whose Horizon mod id is `id` and whose status is `built-in` (horizon-port-pack or
+/// the engine already handles that library: Moog's Structure Lib).
+pub fn built_in_library(id: &str) -> Option<String> {
+    include_str!("../docs/porting/libraries.md").lines().find_map(|l| {
+        let f: Vec<&str> = l.split('|').map(str::trim).collect();
+        (f.len() > 5 && f[3] == format!("`{id}`") && f[4] == "built-in").then(|| f[5].to_owned())
+    })
 }
 
 pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String], f: &Findings) -> String {
@@ -101,7 +112,7 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
             },
         ),
         ("Authors", &plan.authors.join(", ")),
-        ("Requires", &check.depends.join(", ")),
+        ("Requires", &check.depends.iter().map(|d| if built_in_library(d).is_some() { format!("{d} (built-in: no crate or `[dependencies]` entry)") } else { d.clone() }).collect::<Vec<_>>().join(", ")),
         ("Source / home page", &plan.url),
         ("Description", &plan.description),
     ] {
@@ -114,9 +125,14 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         check.verdict.label(),
         cell(&check.summary)
     );
-    if plan.library {
+    if let Some(how) = built_in_library(&plan.original_id).or_else(|| built_in_library(&plan.id)) {
+        o += &format!(
+            "\n**Built-in library.** Horizon already runs this library (`docs/porting/libraries.md`, status `built-in`): {}\n\nNothing to port for what that covers, and its dependents need no crate or `[dependencies]` entry; the classes listed below are the Java behind it. Port only what the row lists as not ported, if a dependent needs it.\n",
+            cell(&how)
+        );
+    } else if plan.library {
         o += "
-**Library.** This mod has no blocks or items and other mods depend on it, so \"nothing to port\" is the wrong verdict: **port the surface its dependents use.** Grep the dependents' imports of its packages for the calls they make, port only those (record the row in `docs/porting/libraries.md`), and keep the rest listed as not ported. The crate is in library shape: `standalone` is a default feature gating the `#[horizon_mod]` entry point, so a dependent uses it with `default-features = false` and the entry point is not linked twice (pitfalls entry 55).
+**Library.** This mod has no blocks or items and other mods depend on it, so \"nothing to port\" is the wrong verdict: **port the surface its dependents use.** List the calls the dependents make (`horizon-mod-porter surface <its package> out/<dependent>...`), port only those (record the row in `docs/porting/libraries.md`), and keep the rest listed as not ported. The crate is in library shape: `standalone` is a default feature gating the `#[horizon_mod]` entry point, so a dependent uses it with `default-features = false` and the entry point is not linked twice (pitfalls entry 55).
 ";
     }
     if let Some(notice) = &logic.decompile_notice {
@@ -224,6 +240,13 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         "Targets and injections from the jar's `@Mixin` annotations:",
         &f.mixins,
     );
+    if !f.dropped_processors.is_empty() {
+        o += "\n## Structure processors dropped\n\nProcessor types written in Java with no data form in Horizon: horizon-port-pack took them out of their lists (the game refuses a list with a type it does not know, and every pool naming it). \
+              A type a pool uses leaves those structures undecorated (no pillars, spawners or block swaps it would make); a type no pool uses changes nothing.\n\n";
+        for d in &f.dropped_processors {
+            o += &format!("- {d}\n");
+        }
+    }
     if !f.nested_mods.is_empty() {
         o += "\n## Dependencies packed in the jar\n\nSeparate mods or libraries (each has its own mod metadata), not this mod's code: never translated (with `--decompile` their Java is in `decompiled/_jars/<name>/`, to read the calls this mod makes). \
               Port each once on its own (see `docs/porting/libraries.md` for ported ones) and depend on it; never copy it into this crate.\n\n";
@@ -396,4 +419,13 @@ pub fn summary_md(
         }
     }
     o
+}
+
+#[cfg(test)]
+mod built_in_tests {
+    #[test]
+    fn built_in_libraries_come_from_libraries_md() {
+        assert!(super::built_in_library("moogs_structures").is_some_and(|n| n.contains("horizon-port-pack")));
+        assert!(super::built_in_library("mcjtylib").is_none() && super::built_in_library("nothing").is_none());
+    }
 }
