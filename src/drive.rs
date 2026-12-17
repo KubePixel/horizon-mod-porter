@@ -627,8 +627,10 @@ fn start_bots(p: &Project, s: &Settings, live: &mut Live, log: &mut Vec<String>,
 
 /// Mod config files a scenario needs live in the crate (`scenarios/config/`), so a fresh kit has them too:
 /// copied into the game folder's `config/` of every server and client run; `scenarios/gamedir/**` goes to the
-/// game folder's root (any other file a mod reads beside `config/`).
+/// game folder's root (any other file a mod reads beside `config/`). `config/` starts empty each run, so a file an
+/// earlier run wrote (defaults, a `.bak` of a corrected file) never changes the next one.
 fn scenario_config(p: &Project, game_dir: &Path) -> Result<(), String> {
+    let _ = fs::remove_dir_all(game_dir.join("config"));
     let cfg = p.dir.join("scenarios/config");
     if cfg.is_dir() {
         crate::decompile::copy_tree(&cfg, &game_dir.join("config"))?;
@@ -1049,8 +1051,11 @@ mod boot_timeout_tests {
         let p = Project { dir: t.0.clone(), id: "m".into(), name: "M".into(), version: "1".into() };
         fs::create_dir_all(t.0.join("scenarios/gamedir/mods-data")).unwrap();
         fs::write(t.0.join("scenarios/gamedir/mods-data/a.txt"), "x").unwrap();
+        fs::create_dir_all(t.0.join("target/kit/test/client/config")).unwrap();
+        fs::write(t.0.join("target/kit/test/client/config/m-test.json.bak"), "stale").unwrap();
         scenario_config(&p, &t.0.join("target/kit/test/client")).unwrap();
         assert!(t.0.join("target/kit/test/client/config/m-test.json").is_file());
+        assert!(!t.0.join("target/kit/test/client/config/m-test.json.bak").exists(), "an earlier run's file is gone");
         assert!(t.0.join("target/kit/test/client/mods-data/a.txt").is_file());
     }
 
