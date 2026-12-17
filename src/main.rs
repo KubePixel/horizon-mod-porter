@@ -206,7 +206,7 @@ fn run() -> Result<(), String> {
         println!("{}", horizon_mod_porter::mixin_census::run(&dir, &out)?);
         return Ok(());
     }
-    if matches!(command.as_str(), "build" | "server" | "client" | "verify" | "package" | "warm" | "build-pack" | "pack-check" | "server-pack" | "client-pack") {
+    if matches!(command.as_str(), "build" | "server" | "client" | "verify" | "package" | "warm" | "build-pack" | "pack-check" | "verify-pack" | "server-pack" | "client-pack") {
         return match horizon_mod_porter::kitcli::run(&command, args.collect())? {
             0 => Ok(()),
             n => std::process::exit(n),

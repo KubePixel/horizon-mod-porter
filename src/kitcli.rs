@@ -22,6 +22,9 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
                                                               runs pack-check first, packages each crate, unpacks it to <DIR>/target/kit/run/horizon-native-mods/<id>/
     horizon-mod-porter pack-check <crate>...                  conflicts before building: same recipe type/serializer, block/item/entity id, data file, packer-refused names;
                                                               shared namespaces as information (no game needed; exit 1 on conflicts)
+    horizon-mod-porter verify-pack <library> <dependent>... [--out DIR] [--no-client] [--release|--fast]   a library with its dependents:
+                                                              build-pack into DIR (default <library>/target/kit/with-dependents), then every
+                                                              scenarios/*.server and *.client of each listed crate on that pack; writes DIR/VERIFY.md
     horizon-mod-porter server-pack <DIR> [script] [--bots N]  `server` over a built pack (log in <DIR>/target/kit/test/server.log)
     horizon-mod-porter client-pack <DIR> [script] [--shots dir]   `client` over a built pack
     horizon-mod-porter package <crate> [--pin COMMIT]         the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated;
@@ -156,6 +159,9 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
     let mut a = parse(args)?;
     if matches!(command, "build-pack" | "pack-check") {
         return run_pack(command, a, Instant::now());
+    }
+    if command == "verify-pack" {
+        return verify_pack(a, Instant::now());
     }
     if let Some(x) = a.rest.first() {
         return Err(format!("unexpected argument {}", x.display()));
@@ -299,6 +305,88 @@ fn run_pack(command: &str, a: Args, started: Instant) -> Result<i32, String> {
     Ok(0)
 }
 
+/// The scenarios of `crates` in the order given, `(crate id, scenario file)`, servers before clients per crate.
+fn pack_scenarios(crates: &[PathBuf], client: bool) -> Vec<(String, PathBuf)> {
+    let mut out = vec![];
+    for c in crates {
+        let id = c.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        for ext in ["server", "client"].into_iter().filter(|e| client || *e == "server") {
+            let mut v: Vec<PathBuf> = fs::read_dir(c.join("scenarios")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == ext)).collect();
+            v.sort();
+            out.extend(v.into_iter().map(|p| (id.clone(), p)));
+        }
+    }
+    out
+}
+
+/// `verify-pack <library> <dependent>...`: one pack of the listed crates, then each crate's own scenarios on it.
+fn verify_pack(a: Args, started: Instant) -> Result<i32, String> {
+    let crates: Vec<PathBuf> = a.dir.into_iter().chain(a.script).chain(a.rest).collect();
+    let first = crates.first().ok_or("which crates? (verify-pack <library> <dependent>...)")?;
+    let out = a.out.unwrap_or_else(|| first.join("target/kit/with-dependents"));
+    let s = Settings::resolve(&out, &a.over);
+    crate::pack::build(&crates, &out, &s, a.profile.unwrap_or(Profile::Debug), a.force)?;
+    let p = crate::pack::project(&out);
+    let ids = crate::pack::ids(&p);
+    // Every crate's scenario config and game-folder files, in list order (a later crate's file wins).
+    let staged = out.join("scenarios");
+    let _ = fs::remove_dir_all(&staged);
+    for c in &crates {
+        for sub in ["config", "gamedir"] {
+            if c.join("scenarios").join(sub).is_dir() {
+                crate::decompile::copy_tree(&c.join("scenarios").join(sub), &staged.join(sub))?;
+            }
+        }
+    }
+    let mut rows = vec![];
+    for (id, file) in pack_scenarios(&crates, !a.verify.no_client) {
+        let t = Instant::now();
+        let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let mut st = script::parse(&fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?)?;
+        let mut fails: Vec<String> = vec![];
+        let result = if name.ends_with(".server") {
+            script::default_property(&mut st, "pause-when-empty-seconds", "-1");
+            drive::run_server(&p, &s, &st, drive::boot_timeout(&p.dir, a.verify.boot_timeout)).map(|run| {
+                fails.extend(run.failures.iter().cloned());
+                if !run.clean_exit || !run.crash_reports.is_empty() {
+                    fails.push(format!("the server did not stop cleanly (crash reports: {:?})", run.crash_reports));
+                }
+                run.log
+            })
+        } else {
+            let shots = out.join("verify/screenshots").join(format!("{id}-{}", name.trim_end_matches(".client")));
+            drive::run_client(&p, &s, &st, &shots).map(|run| {
+                fails.extend(run.replies.iter().filter(|l| verify::looks_failed(l)).cloned());
+                fails.extend(run.shots.iter().filter(|f| png_region(f).is_ok_and(|r| r.flagged)).map(|f| format!("missing texture in {}", f.display())));
+                run.log
+            })
+        };
+        match result {
+            Ok(log) => fails.extend(logscan::scan_for(&log, &ids, &a.verify.ignore, true).into_iter().filter(|f| f.kind != logscan::Kind::Warning).map(|f| f.line)),
+            Err(e) => fails.push(e),
+        }
+        let status = if fails.is_empty() { "PASS" } else { "FAIL" };
+        println!("{status:5} {id}/{name} {:.0}s", t.elapsed().as_secs_f64());
+        fails.iter().take(5).for_each(|f| eprintln!("  {f}"));
+        rows.push(format!("| {id} | `{name}` | {status} | {:.0} s | {} |", t.elapsed().as_secs_f64(), fails.first().map_or(String::new(), |f| f.replace('|', "\\|").chars().take(300).collect())));
+    }
+    let failed = rows.iter().filter(|r| r.contains("| FAIL |")).count();
+    let md = format!(
+        "# verify-pack\n\nverify-pack: {} ({} of {} scenarios failed), {:.0} s. Pack of {} in `{}`.\n\n| crate | scenario | status | time | first failure |\n|---|---|---|---|---|\n{}\n",
+        if failed == 0 { "PASS" } else { "FAIL" },
+        failed,
+        rows.len(),
+        started.elapsed().as_secs_f64(),
+        crates.iter().map(|c| format!("`{}`", c.display())).collect::<Vec<_>>().join(", "),
+        out.display(),
+        rows.join("\n")
+    );
+    let f = out.join("VERIFY.md");
+    fs::write(&f, md).map_err(|e| format!("{}: {e}", f.display()))?;
+    println!("written {}", f.display());
+    Ok(i32::from(failed > 0 || rows.is_empty()))
+}
+
 /// The first converted crate (a folder with `horizon-mod.toml`) under `out`, for `warm` without an argument.
 fn first_crate(out: &std::path::Path) -> Option<PathBuf> {
     let mut v: Vec<PathBuf> = fs::read_dir(out).ok()?.flatten().map(|e| e.path()).filter(|p| p.join("horizon-mod.toml").is_file()).collect();
@@ -425,6 +513,20 @@ fn sdk_api_dependency(cargo: &str) -> String {
 #[cfg(test)]
 mod kit_tests {
     use super::*;
+
+    #[test]
+    fn verify_pack_runs_each_crates_scenarios_in_list_order() {
+        let t = crate::convert::Scratch::new("vpack").unwrap();
+        for (c, files) in [("lib", vec!["b.server", "a.client", "a.server"]), ("dep", vec!["x.server", "notes.md"])] {
+            fs::create_dir_all(t.0.join(c).join("scenarios")).unwrap();
+            for f in files {
+                fs::write(t.0.join(c).join("scenarios").join(f), "").unwrap();
+            }
+        }
+        let names = |client| pack_scenarios(&[t.0.join("lib"), t.0.join("dep")], client).into_iter().map(|(c, f)| format!("{c}/{}", f.file_name().unwrap().to_string_lossy())).collect::<Vec<_>>();
+        assert_eq!(names(true), ["lib/a.server", "lib/b.server", "lib/a.client", "dep/x.server"]);
+        assert_eq!(names(false), ["lib/a.server", "lib/b.server", "dep/x.server"]);
+    }
 
     #[test]
     fn staging_leaves_out_the_kit_folders() {

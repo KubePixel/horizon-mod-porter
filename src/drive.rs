@@ -214,12 +214,51 @@ fn client_lock() -> Result<fs::File, String> {
     match f.try_lock() {
         Ok(()) => {}
         Err(fs::TryLockError::WouldBlock) => {
-            eprintln!("another game client is running on this machine: waiting for it to end ({})", path.display());
-            f.lock().map_err(|e| format!("{}: {e}", path.display()))?;
+            // A ticket per waiter (its start time, rewritten each minute so a killed waiter's ticket goes stale) gives the queue.
+            let me = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+            let ticket = dir.join(format!("client-wait-{}.ticket", std::process::id()));
+            let started = Instant::now();
+            let mut said = None;
+            loop {
+                if said.is_none_or(|t: Instant| t.elapsed() >= Duration::from_secs(60)) {
+                    let _ = fs::write(&ticket, me.to_string());
+                    let (pos, n) = queue_position(&dir, me);
+                    eprintln!(
+                        "another game client is running on this machine: queue position {pos} of {n} waiting, {:.0} min waited so far ({})",
+                        started.elapsed().as_secs_f64() / 60.0,
+                        path.display()
+                    );
+                    said = Some(Instant::now());
+                }
+                match f.try_lock() {
+                    Ok(()) => break,
+                    Err(fs::TryLockError::WouldBlock) => std::thread::sleep(Duration::from_secs(2)),
+                    Err(fs::TryLockError::Error(e)) => {
+                        let _ = fs::remove_file(&ticket);
+                        return Err(format!("{}: {e}", path.display()));
+                    }
+                }
+            }
+            let _ = fs::remove_file(&ticket);
+            eprintln!("the game client is free after {:.0} s of waiting", started.elapsed().as_secs_f64());
         }
         Err(fs::TryLockError::Error(e)) => return Err(format!("{}: {e}", path.display())),
     }
     Ok(f)
+}
+
+/// The place of the waiter that started at `me` (ms since the epoch) among the fresh `client-wait-*.ticket` files in
+/// `dir` (written in the last 3 minutes), and how many there are.
+fn queue_position(dir: &Path, me: u128) -> (usize, usize) {
+    let fresh = |e: &fs::DirEntry| e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|a| a < Duration::from_secs(180)));
+    let starts: Vec<u128> = fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with("client-wait-") && fresh(e))
+        .filter_map(|e| fs::read_to_string(e.path()).ok()?.trim().parse().ok())
+        .collect();
+    (starts.iter().filter(|s| **s <= me).count().max(1), starts.len().max(1))
 }
 
 /// A port no one listens on now (the OS picks it). shortcut: another process may take it before the server binds, rare enough for test runs.
@@ -586,11 +625,16 @@ fn start_bots(p: &Project, s: &Settings, live: &mut Live, log: &mut Vec<String>,
 }
 
 /// Mod config files a scenario needs live in the crate (`scenarios/config/`), so a fresh kit has them too:
-/// copied into the game folder's `config/` of every server and client run.
+/// copied into the game folder's `config/` of every server and client run; `scenarios/gamedir/**` goes to the
+/// game folder's root (any other file a mod reads beside `config/`).
 fn scenario_config(p: &Project, game_dir: &Path) -> Result<(), String> {
     let cfg = p.dir.join("scenarios/config");
     if cfg.is_dir() {
         crate::decompile::copy_tree(&cfg, &game_dir.join("config"))?;
+    }
+    let root = p.dir.join("scenarios/gamedir");
+    if root.is_dir() {
+        crate::decompile::copy_tree(&root, game_dir)?;
     }
     Ok(())
 }
@@ -646,7 +690,16 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
             Step::Wait(sec) => {
                 drain(&live.rx, &mut run.log, Duration::from_secs_f64(*sec), |_| false);
             }
-            Step::Expect(text) => {
+            Step::Expect(text, secs) => {
+                // a late answer (a mod's log line, /locate, place structure) is waited for, up to the line's or the command's time
+                if !run.log[window.min(run.log.len())..].iter().any(|l| l.contains(text.as_str())) {
+                    let from = run.log.len();
+                    let limit = secs.unwrap_or_else(|| script::expect_wait(after.as_deref()));
+                    drain(&live.rx, &mut run.log, Duration::from_secs_f64(limit), |l| l.contains(text.as_str()));
+                    if let Some(last) = run.results.last_mut().filter(|r| Some(&r.cmd) == after.as_ref()) {
+                        last.lines.extend(run.log[from..].iter().filter(|l| !l.contains("@@done")).cloned());
+                    }
+                }
                 run.failures.extend(expect_failure(&run.log, window, after.as_deref(), text));
             }
             Step::RejectSince(text) => {
@@ -977,13 +1030,27 @@ mod boot_timeout_tests {
     }
 
     #[test]
+    fn client_queue_position_counts_older_fresh_tickets() {
+        let t = crate::convert::Scratch::new("queue").unwrap();
+        for (pid, start) in [(1, 100u128), (2, 200), (3, 300)] {
+            fs::write(t.0.join(format!("client-wait-{pid}.ticket")), start.to_string()).unwrap();
+        }
+        fs::write(t.0.join("other.txt"), "5").unwrap();
+        assert_eq!(queue_position(&t.0, 200), (2, 3));
+        assert_eq!(queue_position(&t.0, 50), (1, 3));
+    }
+
+    #[test]
     fn scenario_config_reaches_any_game_folder() {
         let t = crate::convert::Scratch::new("scfg").unwrap();
         fs::create_dir_all(t.0.join("scenarios/config")).unwrap();
         fs::write(t.0.join("scenarios/config/m-test.json"), "{}").unwrap();
         let p = Project { dir: t.0.clone(), id: "m".into(), name: "M".into(), version: "1".into() };
+        fs::create_dir_all(t.0.join("scenarios/gamedir/mods-data")).unwrap();
+        fs::write(t.0.join("scenarios/gamedir/mods-data/a.txt"), "x").unwrap();
         scenario_config(&p, &t.0.join("target/kit/test/client")).unwrap();
         assert!(t.0.join("target/kit/test/client/config/m-test.json").is_file());
+        assert!(t.0.join("target/kit/test/client/mods-data/a.txt").is_file());
     }
 
     #[test]

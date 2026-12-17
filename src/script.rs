@@ -9,8 +9,9 @@ use std::path::Path;
 pub enum Step {
     Wait(f64),
     Shot(String),
-    /// Server: TEXT must have appeared in the log since the previous `@expect` (or the start).
-    Expect(String),
+    /// Server: TEXT must be in the output since the previous command; waits for it up to the seconds given
+    /// (`@expect[120] "..."`), else [`expect_wait`] of that command.
+    Expect(String, Option<f64>),
     /// Server: TEXT must not appear in the log so far.
     Reject(String),
     /// Server: TEXT must not appear in the output since the previous command.
@@ -142,8 +143,22 @@ pub fn parse_count_answer(lines: &[String]) -> Option<u64> {
     })
 }
 
+/// The text of `@expect "..."`: one pair of outer quotes off, `\"` and `\\` unescaped (a bare word stays as written).
 fn unquote(s: &str) -> String {
-    s.trim().trim_matches('"').to_owned()
+    let s = s.trim();
+    let inner = s.strip_prefix('"').and_then(|x| x.strip_suffix('"')).filter(|_| s.len() >= 2);
+    match inner {
+        Some(x) => x.replace("\\\\", "\u{0}").replace("\\\"", "\"").replace('\u{0}', "\\"),
+        None => s.trim_matches('"').to_owned(),
+    }
+}
+
+/// How long `@expect` waits for its text after `command` by default: commands whose answer comes late (a structure
+/// search or placement: 30-90 s) get 120 s, everything else 10 s (a mod's own log lines arrive through its log file).
+pub fn expect_wait(command: Option<&str>) -> f64 {
+    let c = command.unwrap_or("").trim_start_matches('/');
+    let slow = ["locate", "place", "worldgen"].iter().any(|w| c.starts_with(w)) || (c.starts_with("execute ") && (c.contains(" run locate") || c.contains(" run place")));
+    if slow { 120.0 } else { 10.0 }
 }
 
 /// 26.3 serverbound play packet ids (horizon-protocol `ids::play::serverbound`) the bot actions send through `--raw`.
@@ -391,6 +406,11 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
         };
         let (word, arg) = d.split_once(char::is_whitespace).unwrap_or((d, ""));
         let arg = arg.trim();
+        // `@expect[120] "text"`: the seconds to wait for it
+        let (word, expect_secs) = match word.strip_prefix("expect[").and_then(|w| w.strip_suffix(']')) {
+            Some(n) => ("expect", Some(n.parse::<f64>().ok().filter(|s| (0.0..=3600.0).contains(s)).ok_or_else(|| at("@expect[N] needs seconds (0..3600)"))?)),
+            None => (word, None),
+        };
         let tick = FIRST_ACTION + ACTION_GAP * actions.len() as u64;
         match word {
             "use" => {
@@ -432,7 +452,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 Step::Shot(arg.to_owned())
             }
             "shot" | "screenshot" => return Err(at("@shot needs a name of letters, digits, _ - .")),
-            "expect" if !arg.is_empty() => Step::Expect(unquote(arg)),
+            "expect" if !arg.is_empty() => Step::Expect(unquote(arg), expect_secs),
             "expect" => return Err(at("@expect needs text")),
             "reject" if !arg.is_empty() => Step::Reject(unquote(arg)),
             "reject" => return Err(at("@reject needs text")),
@@ -636,7 +656,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
             Step::World(w) if w == "flat" || w == "normal" => {}
             // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
             Step::Bots(..) => return Err("@bots must be handled by the client run, not in a ctl script".into()),
-            Step::Expect(_) | Step::Reject(_) | Step::RejectSince(_) | Step::Restart | Step::Count(_) => {
+            Step::Expect(..) | Step::Reject(_) | Step::RejectSince(_) | Step::Restart | Step::Count(_) => {
                 return Err("@expect, @reject, @reject-since, @restart and @count are for server scripts".into());
             }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => {
@@ -685,9 +705,16 @@ mod tests {
                 Step::Cmd("say x".into()),
                 Step::Wait(2.5),
                 Step::Shot("a_1".into()),
-                Step::Expect("Changed".into())
+                Step::Expect("Changed".into(), None)
             ]
         );
+        // a per-line wait, and quotes inside the text
+        let s = parse("@expect[90] \"Located \\\"x\\\" at\"\n").unwrap();
+        assert_eq!(s, vec![Step::Expect("Located \"x\" at".into(), Some(90.0))]);
+        assert!(parse("@expect[x] a\n").is_err());
+        assert_eq!(expect_wait(Some("locate structure mvs:x")), 120.0);
+        assert_eq!(expect_wait(Some("execute in minecraft:the_end run place structure a:b 0 60 0")), 120.0);
+        assert_eq!(expect_wait(Some("say hi")), 10.0);
     }
 
     #[test]
@@ -710,7 +737,7 @@ mod tests {
 @expect hi
 ").unwrap();
         let (setup, rest) = split_setup(&steps);
-        assert_eq!(rest, vec![Step::Cmd("say hi".into()), Step::Expect("hi".into())]);
+        assert_eq!(rest, vec![Step::Cmd("say hi".into()), Step::Expect("hi".into(), None)]);
         assert!(setup.props.contains(&("level-type".into(), "minecraft\\:normal".into())));
         assert!(setup.props.contains(&("difficulty".into(), "hard".into())));
         assert!(setup.props.contains(&("level-seed".into(), "7".into())));

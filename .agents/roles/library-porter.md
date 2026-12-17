@@ -17,7 +17,7 @@ The library jar (and the user's source of it), the dependent mod's `PORTING.md` 
 3. **Shape of the port.** A normal Horizon mod with its own id (`<libid>`), exposing its API as a Rust crate other ports depend on by path or git
    (`[dependencies] <libid> = { path = "../<libid>" }`) and declared in the dependents' `horizon-mod.toml` `[dependencies]`. Keep the Java's public names (types, methods,
    NBT keys, registry ids, data formats) so dependents port mechanically. A library whose API cannot be a crate (pure data format, reload listeners) ships as data and docs.
-4. **Verify** as any mod (`verify`), plus one tiny consumer: a scenario or unit test that uses the API the way a dependent does. A library without a consumer test is not done.
+4. **Verify** as any mod (`verify`), plus one tiny consumer: a scenario or unit test that uses the API the way a dependent does. With ported dependents, `horizon-mod-porter verify-pack out/<library> out/<dependent>...` runs every listed crate's scenarios on one pack of them (`VERIFY.md` in `<library>/target/kit/with-dependents/`). A library without a consumer test is not done.
 5. **Record** in `docs/porting/libraries.md`: library, version (of the Java mod), Horizon mod id, status (`not ported` | `partial` | `ported` | `built-in`), the used
    surface that is ported, API notes (how a dependent calls it in Rust, differences, gaps with their GAPS.md ids), where the port lives (path and commit).
 6. Gaps: through `gap-reporter` and `gap-implementer` as usual; a library's gap blocks many mods, so say so in the entry ("needed by: ...").
