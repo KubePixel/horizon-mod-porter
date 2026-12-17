@@ -68,11 +68,39 @@ pub fn fabric_hooks(class: &str) -> Vec<Hook> {
 
 /// The fork's Fabric maps (copies, refreshed like the Mixin table) and our table of the other API classes.
 // Ours first: a row of `fabric-classes.tsv` replaces the fork maps' row of the same name.
-const FABRIC_MAPS: [&str; 3] = [
+const FABRIC_MAPS: [&str; 4] = [
     include_str!("../docs/porting/fabric-classes.tsv"),
+    LIBRARY_MAP,
     include_str!("../docs/porting/fabric-map.tsv"),
     include_str!("../docs/porting/fabric-injected-map.tsv"),
 ];
+
+/// Libraries answered like the Fabric API (Architectury, Puzzles Lib, Collective): events and calls, ours.
+const LIBRARY_MAP: &str = include_str!("../docs/porting/library-map.tsv");
+
+/// Whether `class` (a simple name) is a class of a library `library-map.tsv` answers and no Fabric API class
+/// (Puzzles Lib's `ClientTickEvents` shares the Fabric API's name: that one is labelled Fabric API).
+pub fn is_library(class: &str) -> bool {
+    let named = |t: &str| t.lines().skip(1).any(|l| l.split(['\t', '.']).next() == Some(class));
+    named(LIBRARY_MAP) && !FABRIC_MAPS.iter().filter(|t| **t != LIBRARY_MAP).any(|t| named(t))
+}
+
+/// The map rows (library and Fabric maps) for `Class.member` or, without an owner, any `*.member`, as
+/// `name -> route   // note` lines; and the hooks they route to.
+pub fn map_lines(owner: Option<&str>, member: &str) -> (Vec<String>, Vec<String>) {
+    let (mut lines, mut hooks) = (vec![], vec![]);
+    for l in FABRIC_MAPS.iter().flat_map(|t| t.lines().skip(1)).filter(|l| !l.starts_with('#')) {
+        let f: Vec<&str> = l.trim_end_matches('\r').split('\t').collect();
+        let Some((o, m)) = f[0].split_once('.') else { continue };
+        if m != member || owner.is_some_and(|w| !w.eq_ignore_ascii_case(o)) || lines.iter().any(|x: &String| x.starts_with(&format!("  {} ", f[0]))) {
+            continue;
+        }
+        let (route, note) = (f.get(2).copied().unwrap_or(""), f.get(3).copied().unwrap_or(""));
+        lines.push(format!("  {} -> {}{}   [{}]", f[0], if route.is_empty() { f.get(1).copied().unwrap_or("") } else { route }, if note.is_empty() { String::new() } else { format!("   // {note}") }, if LIBRARY_MAP.contains(l) { "library-map" } else { "fabric map" }));
+        hooks.extend(route.split([',', ';']).filter_map(|p| p.trim().strip_prefix("hook:")).map(str::to_owned));
+    }
+    (lines, hooks)
+}
 
 /// `(name, status, route)` rows of the Fabric maps.
 fn fabric_rows() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
@@ -115,7 +143,13 @@ fn fabric_map_rows(name: &str) -> Vec<(&'static str, &'static str, &'static str)
             continue;
         }
         if let Some(i) = inner {
-            let fields = names_26(&upper_snake(i));
+            let exact: Vec<_> = rows.iter().filter(|(n, _, _)| *n == format!("{o}.{i}")).copied().collect();
+            if !exact.is_empty() {
+                return exact;
+            }
+            // `USE_ENTITY` is already a field name; `EndWorldTick` is a callback type
+            let field = if i.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_') { i.to_owned() } else { upper_snake(i) };
+            let fields = names_26(&field);
             let hit: Vec<_> = rows.iter().filter(|(n, _, _)| fields.iter().any(|f| n.ends_with(&format!(".{f}")))).copied().collect();
             if !hit.is_empty() {
                 return hit;
@@ -138,6 +172,10 @@ fn fabric_map_rows(name: &str) -> Vec<(&'static str, &'static str, &'static str)
             }
             if near.len() == 1 {
                 return near;
+            }
+            if is_library(&o) {
+                // a library member the map does not name: no guess from the class's other rows
+                return vec![];
             }
         }
         return rows;
@@ -304,6 +342,10 @@ pub fn fabric_event(class: &str, field: &str) -> Option<String> {
         .find(|h| h.fabric.split(',').any(|f| f == full))
         .map(|h| h.name.to_owned())
         .or_else(|| event_rows("fabric").find(|(c, m, _)| *c == class && *m == field).map(|(_, _, h)| h.to_owned()))
+        .or_else(|| {
+            // the Fabric and library maps: the first hook a row routes to
+            fabric_rows().find(|(n, _, _)| *n == full).and_then(|(_, _, r)| r.split([',', ';']).find_map(|p| p.trim().strip_prefix("hook:")).map(str::to_owned))
+        })
 }
 
 /// The hook of a NeoForge event class written `ClientTickEvent.Post` or `Post`, from the event table (unique answer only).
@@ -339,6 +381,24 @@ pub fn registrations(body: &str) -> Vec<(String, String)> {
 #[cfg(test)]
 mod event_tests {
     use super::*;
+
+    #[test]
+    fn library_events_and_calls_resolve_through_the_library_map() {
+        let r = registrations("PlayerInteractEvents.USE_ENTITY.register(this::use); CollectiveBlockEvents.BLOCK_RIGHT_CLICK.register((a, b) -> true); InteractionEvent.RIGHT_CLICK_BLOCK.register(x);");
+        assert_eq!(r.iter().map(|(e, h)| format!("{e}={h}")).collect::<Vec<_>>(), ["PlayerInteractEvents.USE_ENTITY=entity_interact", "CollectiveBlockEvents.BLOCK_RIGHT_CLICK=right_click_block"]);
+        assert_eq!(fabric_event("InteractionEvent", "RIGHT_CLICK_BLOCK").as_deref(), Some("right_click_block"));
+        assert_eq!(fabric("PlayerInteractEvents.USE_ENTITY").0.iter().map(|h| h.name).collect::<Vec<_>>(), ["entity_interact"]);
+        assert_eq!(fabric("Platform.getConfigFolder").1, "host:config_files");
+        assert!(is_library("EventResult") && !is_library("ServerTickEvents"));
+        let (lines, hooks) = map_lines(None, "USE_ENTITY");
+        assert!(lines[0].contains("PlayerInteractEvents.USE_ENTITY -> hook:entity_interact") && hooks == ["entity_interact"], "{lines:?}");
+        // every hook the library map names exists
+        for l in LIBRARY_MAP.lines().skip(1).filter(|l| !l.starts_with('#')) {
+            for h in l.split('\t').nth(2).unwrap_or("").split(", ").filter_map(|p| p.strip_prefix("hook:")) {
+                assert!(get(h).is_some(), "library-map.tsv: no hook {h}");
+            }
+        }
+    }
 
     #[test]
     fn fabric_registrations_find_hooks() {

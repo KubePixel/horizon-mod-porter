@@ -559,6 +559,14 @@ fn java_alias_answer(items: &[Item], query: &str) -> Option<String> {
             add_calls(&r.template);
         }
     }
+    // Fabric API and library events and calls (`PlayerInteractEvents.USE_ENTITY`, `Platform.getConfigFolder`)
+    let (map, hooks) = crate::hooks::map_lines(owner, name);
+    lines.extend(map);
+    for h in hooks {
+        if !calls.contains(&h) {
+            calls.push(h);
+        }
+    }
     let mut cands: Vec<_> = crate::extras::candidate_rows().iter().filter(|(k, _)| k.split_once('#').is_some_and(|(o, m)| m == name && owner_ok(o))).collect();
     cands.sort();
     for (k, places) in cands {
@@ -716,6 +724,12 @@ fn free() {}
         // Architectury's name: the row's note is the answer (no call)
         assert!(answer(&items, "canPlayerReceive", 20).contains("NetworkManager.canPlayerReceive (2 args) -> true"));
         assert!(answer(&items, "Other.displayClientMessage", 20).starts_with("nothing named"));
+        // library events and calls: the library map's route, and the hook's own declaration
+        let hooks = scan_source("pub trait Hooks {\n    /// Right-click on an entity.\n    fn entity_interact(&self);\n}\n", "hooks/entity_interact.rs", false);
+        let a = answer(&hooks, "PlayerInteractEvents.USE_ENTITY", 20);
+        assert!(a.contains("PlayerInteractEvents.USE_ENTITY -> hook:entity_interact") && a.contains("== fn Hooks::entity_interact"), "{a}");
+        assert!(answer(&items, "Platform.getConfigFolder", 20).contains("-> host.config_files()"));
+        assert!(answer(&items, "EventResult.pass", 20).contains("Flow::Continue"));
     }
 
     #[test]

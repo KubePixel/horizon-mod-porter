@@ -1,0 +1,87 @@
+name	status	route	note
+# Libraries the porter answers like the Fabric API (docs/porting/libraries.md rows "not needed"): Architectury (dev.architectury), Puzzles Lib (fuzs.puzzleslib), Collective (com.natamus.collective). Ours, by hand, read like fabric-map.tsv by `hooks::fabric` (PORTING.md), `hooks::fabric_event` (`translate`: `X.EVENT.register(lambda)` -> `//~ horizon: hook`) and `api`. A name is `Class.FIELD` (an event) or `Class.method` (a call); the call rows' templates are in java-map.tsv.
+InteractionEvent.RIGHT_CLICK_BLOCK	covered	hook:right_click_block	Architectury; both sides, `event.click`; `EventResult.pass()` = Flow::Continue, `interruptTrue()` = Flow::Cancel + `*event.cancellation_result = InteractionResult::Success`, `interruptFalse()` = cancel with Fail
+InteractionEvent.INTERACT_ENTITY	covered	hook:entity_interact	Architectury; return `Some(InteractionResult)` to answer, `None` to pass
+InteractionEvent.RIGHT_CLICK_ITEM	covered	hook:right_click_item	Architectury
+InteractionEvent.LEFT_CLICK_BLOCK	covered	hook:left_click_block	Architectury
+PlayerEvent.PLAYER_JOIN	covered	hook:player_logged_in	Architectury
+PlayerEvent.PLAYER_QUIT	covered	hook:player_logged_out	Architectury
+PlayerEvent.PLAYER_RESPAWN	covered	hook:player_respawned	Architectury
+PlayerEvent.PLAYER_CLONE	covered	hook:player_clone	Architectury
+PlayerEvent.CHANGE_DIMENSION	covered	hook:player_changed_dimension	Architectury
+EntityEvent.ADD	covered	hook:entity_join_level, hook:client_entity_join	Architectury; server: entity_join_level (cancellable), client: client_entity_join
+EntityEvent.LIVING_DEATH	covered	hook:living_death	Architectury
+ClientGuiEvent.INIT_POST	covered	hook:screen_init_post	Architectury; `ScreenAccess` = `event.screen`, push widgets to `event.buttons`
+ClientTickEvent.CLIENT_PRE	covered	hook:client_tick_pre	Architectury
+ClientTickEvent.CLIENT_POST	covered	hook:client_tick_post	Architectury
+ClientTickEvent.CLIENT_LEVEL_PRE	covered	hook:level_tick_pre	Architectury; on the client host
+ClientTickEvent.CLIENT_LEVEL_POST	covered	hook:level_tick_post	Architectury; on the client host
+TickEvent.SERVER_PRE	covered	hook:server_tick	Architectury; the ServerTickStart phase
+TickEvent.SERVER_POST	covered	hook:server_tick	Architectury; the ServerTickEnd phase
+ClientPlayerEvent.CLIENT_PLAYER_QUIT	covered	hook:client_player_logging_out	Architectury
+CommandRegistrationEvent.EVENT	covered	hook:register_commands	Architectury
+LootEvent.MODIFY_LOOT_TABLE	covered	hook:loot_table_load	Architectury; push to `table["pools"]`; no `builtin` flag
+Platform.getConfigFolder	covered	host:config_files	Architectury; the same file names, through `host.config_files()`
+Platform.isModLoaded	covered	RegistrationContext::mods	Architectury; `cx.mods().get(id).is_some()` in `register`
+Platform.getEnv	covered	host:dist	Architectury; the hook's side or `host.dist()`
+Platform.isDevelopmentEnvironment	covered	false	Architectury; always false
+EventResult.pass	covered	Flow::Continue	Architectury; `None` in a replace hook
+EventResult.interruptTrue	covered	Flow::Cancel	Architectury; plus `*event.cancellation_result = InteractionResult::Success` (`Some(Success)` in a replace hook)
+EventResult.interruptFalse	covered	Flow::Cancel	Architectury; plus `*event.cancellation_result = InteractionResult::Fail`
+NetworkManager.registerReceiver	covered	Registrar::payload_handlers	Architectury; `r.payload_handlers().registrar(v).optional().play_to_client_typed` / `play_to_server_typed` in `register`
+NetworkManager.registerS2CPayloadType	covered	Registrar::payload_handlers	Architectury; `play_to_client_typed` in `register`
+NetworkManager.canPlayerReceive	covered	true	Architectury; Horizon negotiates a mod's declared payload channels
+NetworkManager.canServerReceive	covered	true	Architectury; Horizon negotiates a mod's declared payload channels
+NetworkManager.Side.S2C	covered	Registrar::payload_handlers	Architectury; `play_to_client_typed`
+NetworkManager.Side.C2S	covered	Registrar::payload_handlers	Architectury; `play_to_server_typed`
+Platform.getEnvironment	covered	host:dist	Architectury; the hook's side or `host.dist()`
+Env.CLIENT	covered	host:dist	Architectury; `mod_api::Dist::Client`
+Env.SERVER	covered	host:dist	Architectury; `mod_api::Dist::DedicatedServer`
+EventFactory	n/a		Architectury; Horizon calls hooks instead: nothing to create
+NetworkManager.sendToPlayer	covered	PlayerRef::send_payload	Architectury; or the typed handle's `send(host, player, &payload)`
+NetworkManager.sendToServer	covered	Registrar::payload_handlers	Architectury; the typed handle's send to the server
+DeferredRegister	covered	data:content	Architectury; the converter's content data + `content::Keys::request(r)`
+CreativeTabRegistry.create	covered	data:creative_tab	Architectury; `data/<mod>/horizon/creative_tab/<name>.json`
+PlayerInteractEvents.USE_BLOCK	covered	hook:right_click_block	Puzzles Lib; `EventResultHolder.pass()` = None / Flow::Continue, `interrupt(r)` = cancel with `r`; an interrupting PASS ends the click: answer Consume
+PlayerInteractEvents.USE_ITEM	covered	hook:right_click_item	Puzzles Lib
+PlayerInteractEvents.USE_ENTITY	covered	hook:entity_interact	Puzzles Lib; return `Some(InteractionResult)` to answer
+PlayerInteractEvents.ATTACK_BLOCK	covered	hook:left_click_block	Puzzles Lib
+PlayerInteractEvents.ATTACK_ENTITY	covered	hook:attack_entity	Puzzles Lib
+LivingDeathCallback.EVENT	covered	hook:living_death	Puzzles Lib
+LivingDropsCallback.EVENT	covered	hook:living_drops	Puzzles Lib; push `ItemDrop`s
+LivingEquipmentChangeCallback.EVENT	covered	hook:living_equipment_change	Puzzles Lib
+EntityRidingEvents.START	covered	hook:entity_mount	Puzzles Lib; `event.mounting`; server only
+EntityRidingEvents.STOP	covered	hook:entity_mount	Puzzles Lib; `!event.mounting`; server only
+RefreshEntityDimensionsCallback.EVENT	covered	hook:entity_size	Puzzles Lib
+CalculateBlockBreakSpeedCallback.EVENT	covered	hook:player_break_speed	Puzzles Lib
+ServerEntityLevelEvents.LOAD	covered	hook:entity_join_level	Puzzles Lib
+ServerChunkEvents.LOAD	covered	hook:chunk_load	Puzzles Lib
+BlockEvents.BREAK	covered	hook:break_block	Puzzles Lib
+TagsUpdatedCallback.EVENT	covered	hook:tags_updated	Puzzles Lib
+SyncDataPackContentsCallback.EVENT	covered	hook:datapack_sync	Puzzles Lib
+PlayerNetworkEvents.JOIN	covered	hook:player_logged_in	Puzzles Lib
+PlayerCopyEvents.RESPAWN	covered	hook:player_clone	Puzzles Lib
+AfterChangeDimensionCallback.EVENT	covered	hook:player_changed_dimension	Puzzles Lib
+ContainerEvents.OPEN	covered	hook:player_container_open	Puzzles Lib
+AddBlockEntityTypeBlocksCallback.EVENT	covered	Registrar::block_entity_type	Puzzles Lib; `r.block_entity_type(..).blocks(&[..])` in `register`
+ClientTickEvents.START	covered	hook:client_tick_pre	Puzzles Lib
+ClientTickEvents.END	covered	hook:client_tick_post	Puzzles Lib
+ScreenOpeningCallback.EVENT	covered	hook:screen_opening	Puzzles Lib
+ItemTooltipCallback.EVENT	covered	hook:tooltip	Puzzles Lib (and Fabric API)
+RenderTooltipCallback.EVENT	covered	hook:render_tooltip_pre	Puzzles Lib
+RenderContainerScreenContentsCallback.EVENT	covered	hook:screen_render_foreground	Puzzles Lib
+ExtractRenderStateCallback.EVENT	covered	hook:extract_entity_render_state	Puzzles Lib; `RenderStateExtraData.set/get` = `RenderData::set`, read in the same frame's draw
+SubmitLivingEntityEvents.BEFORE	covered	hook:render_living_pre	Puzzles Lib
+PlaySoundEvents.AT_ENTITY	covered	hook:play_sound	Puzzles Lib; client
+ClientPlayerNetworkEvents.LEAVE	covered	hook:client_player_logging_out	Puzzles Lib
+ModConstructor.construct	covered	Hooks::register	Puzzles Lib; `#[horizon_mod] impl Hooks` (`server_started` when a host is needed)
+ModLoaderEnvironment.isModLoaded	covered	RegistrationContext::mods	Puzzles Lib; `cx.mods().get(id).is_some()` in `register`
+ModLoaderEnvironment.isDevelopmentEnvironment	covered	false	Puzzles Lib; always false
+ConfigHolder.builder	covered	hook:register_configs, hook:config_loading	Puzzles Lib; a `forgeconfigapiport::Builder` spec, `spec.register(id, ConfigKind::.., None)` in `register_configs`, `load_config` in `config_loading`
+RegistrationContext.registerRegistry	covered	Registrar::declare_datapack_registry	Puzzles Lib
+CollectiveBlockEvents.BLOCK_RIGHT_CLICK	covered	hook:right_click_block	Collective; both sides, `false` = Flow::Cancel
+RegisterMod.register	n/a		Collective; an online update check that only logs: nothing to port
+ShouldLoadCheck.shouldLoad	covered	true	Collective; always true
+DuskConfig.init	covered	host:config_files	Collective; `config/<mod>.json5` read once and written back (cookbook "Config files")
+EntityFunctions.setPaintingVariant	covered	EntityRef::set_painting_variant	Collective
+TaskFunctions.enqueueCollectiveServerTask	covered	hook:server_tick	Collective; run once the tick count reaches now + delay, checked at the ServerTickStart phase

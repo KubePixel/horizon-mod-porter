@@ -1492,9 +1492,10 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     if let (false, Some(b)) = (is_ctor, body) {
                         for (ev, h) in crate::hooks::registrations(t(b)) {
                             let sig = crate::hooks::get(&h).map_or(String::new(), |k| format!(" ({}): {}", k.side, k.signature));
+                            let kind = if crate::hooks::is_library(ev.split('.').next().unwrap_or("")) { "Library event" } else { "Fabric event" };
                             note = Some(match note {
-                                Some(n) => format!("{n}; Fabric event `{ev}` -> hook `{h}`{sig}"),
-                                None => format!("Fabric event `{ev}` -> hook `{h}`{sig}"),
+                                Some(n) => format!("{n}; {kind} `{ev}` -> hook `{h}`{sig}"),
+                                None => format!("{kind} `{ev}` -> hook `{h}`{sig}"),
                             });
                             if !hnames.contains(&h) {
                                 hnames.push(h);

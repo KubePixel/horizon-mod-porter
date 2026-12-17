@@ -4,6 +4,7 @@ Shared library mods are ported once, as their own Horizon mods (role `library-po
 and **depends on a ported library instead of re-porting it**. Dependents declare it in `horizon-mod.toml` `[dependencies]` and in `Cargo.toml`.
 
 Status: `not ported` | `partial` (only the used surface, listed) | `ported` | `built-in` (Horizon already provides it; the note says where).
+The call-by-call mappings of the `not needed` loader abstractions (Architectury, Puzzles Lib, Collective) are also rows the converter reads: `library-map.tsv` (events and calls) and `java-map.tsv` (call templates); a mapping added to a row here goes there too.
 A row is edited only by `library-porter` (or a worker that widens a `partial` surface, with the dependent named in the note).
 
 | Library | Java version | Horizon mod id | Status | Ported surface / API notes | Port location |

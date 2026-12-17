@@ -284,7 +284,8 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
                 )
             };
             o += &format!(
-                "| Fabric API `{class}` | {coverage} | {} | {stub} |\n",
+                "| {} `{class}` | {coverage} | {} | {stub} |\n",
+                if crate::hooks::is_library(class.split('.').next().unwrap_or(class)) { "Library" } else { "Fabric API" },
                 match (hooks.is_empty(), other.is_empty()) {
                     (true, true) => "look it up by behaviour".to_owned(),
                     (_, false) => format!("`{other}`"),

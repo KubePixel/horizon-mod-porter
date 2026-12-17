@@ -233,6 +233,27 @@ call	Player	isCreative	0	$0.is_creative(host)	boolean
 call	Player	causeFoodExhaustion	1	host.player_add_exhaustion($0, $1)	void	server side; at most 40, as vanilla
 call	Player	displayClientMessage	2	if $2 { host.player_action_bar($0, $1) } else { host.player_tell($0, $1) }	void	overlay true: the action bar; false: a chat line (server side)
 call	NetworkManager	canPlayerReceive	2	true	boolean	Architectury: Horizon negotiates a mod's declared payload channels; a client without the mod is never sent them
+# --- Libraries answered by Horizon calls (docs/porting/libraries.md: Architectury, Puzzles Lib, Collective); their events are in library-map.tsv
+type	EventResult			mod_api::Flow
+call	EventResult	pass	0	mod_api::Flow::Continue	EventResult	Architectury: `None` in a replace hook
+call	EventResult	interruptTrue	0	mod_api::Flow::Cancel	EventResult	Architectury: also `*event.cancellation_result = InteractionResult::Success` (`Some(Success)` in a replace hook)
+call	EventResult	interruptFalse	0	mod_api::Flow::Cancel	EventResult	Architectury: also `*event.cancellation_result = InteractionResult::Fail`
+call	EventResult	interruptDefault	0	mod_api::Flow::Cancel	EventResult	Architectury: cancel, vanilla's answer stays
+call	EventResult	interrupt	1	mod_api::Flow::Cancel	EventResult	Architectury: true = Success, false = Fail in `*event.cancellation_result`
+field	EventResult	PASS		mod_api::Flow::Continue	Puzzles Lib
+field	EventResult	INTERRUPT		mod_api::Flow::Cancel	Puzzles Lib
+call	EventResultHolder	pass	0	None	EventResultHolder	Puzzles Lib: a replace hook's `None`
+call	EventResultHolder	interrupt	1	Some($1)	EventResultHolder	Puzzles Lib: a replace hook's answer (or `*event.cancellation_result = r` + Flow::Cancel)
+call	Platform	getConfigFolder	0	host.config_files()	ConfigFiles	Architectury: the same file names under `config/` (`resolve(name)` -> read/write that name)
+call	Platform	isModLoaded	1	cx.mods().get(&$1).is_some()	boolean	Architectury: in `register` (`cx` is its RegistrationContext)
+call	Platform	isDevelopmentEnvironment	0	false	boolean	Architectury
+call	Platform	getEnv	0	host.dist()	Env	Architectury: or the hook's side
+call	ModLoaderEnvironment	isModLoaded	1	cx.mods().get(&$1).is_some()	boolean	Puzzles Lib: in `register`
+call	ModLoaderEnvironment	isDevelopmentEnvironment	0	false	boolean	Puzzles Lib
+call	ModLoaderEnvironment	isClient	0	matches!(host.dist(), mod_api::Dist::Client)	boolean	Puzzles Lib: or the hook's side
+call	ShouldLoadCheck	shouldLoad	1	true	boolean	Collective: false only for a disabled jar-in-jar bundle
+call	RegisterMod	register		()	void	Collective: an online update check that only logs; a port makes no network calls
+call	EntityFunctions	setPaintingVariant	2	$1.set_painting_variant(host, $2)	void	Collective
 call	ServerPlayNetworking	canSend	2	true	boolean	Fabric: Horizon negotiates a mod's declared payload channels; a client without the mod is never sent them
 call	Entity	position	0	$0.position(host)	Vec3
 call	Entity	getDeltaMovement	0	$0.velocity(host)	Vec3

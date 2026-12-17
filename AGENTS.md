@@ -238,7 +238,7 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
   there): `extras::mixin_route_in` falls back to it after the table and the Hopper map, as a `candidate` route. Refresh it the same way.
 - Fabric API answers: `docs/porting/fabric-map.tsv` (events) and `fabric-injected-map.tsv` (injected interfaces) are copies of the fork's
   `docs/` files of the same names (refresh with `cp`, like the Mixin table); `docs/porting/fabric-classes.tsv` (the other API classes:
-  registries, networking, renderers) is ours, by hand. `hooks::fabric` reads all three: a 1.21.x name is also tried in its 26.3 spelling
+  registries, networking, renderers) is ours, by hand. `docs/porting/library-map.tsv` (ours, by hand) answers the loader-abstraction libraries the same way (Architectury, Puzzles Lib, Collective: their events to hooks, their calls to Horizon calls; the call templates are `java-map.tsv` rows): `scan` lists every member of `dev.architectury`, `fuzs.puzzleslib` and `com.natamus.collective` a jar references, so PORTING.md shows them as `Library` rows. `hooks::fabric` reads all four: a 1.21.x name is also tried in its 26.3 spelling
   (`World` to `Level`) and a callback type (`ClientTickEvents.EndWorldTick`) picks its event field.
 - Block class tags: `docs/porting/block-classes.tsv` (vanilla block class TAB `horizon:class/*` tag, read by `translate` for `instanceof`) is the
   table of the fork's `docs/modding/src/how-to/world/block-class-tags.md`, columns swapped; refresh it from that table after the fork adds classes.

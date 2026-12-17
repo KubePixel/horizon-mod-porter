@@ -99,6 +99,8 @@ pub struct ClassFile {
     pub annotations: Vec<Annotation>,
     /// Every Utf8 entry of the constant pool (names, descriptors, string constants).
     pub utf8: BTreeSet<String>,
+    /// The fields and methods the constant pool names, as (owner class, member name).
+    pub members: BTreeSet<(String, String)>,
 }
 
 struct R<'a> {
@@ -129,6 +131,10 @@ enum Entry {
     None,
     Utf8(String),
     Class(u16),
+    /// A field or method reference: class index, name-and-type index.
+    Member(u16, u16),
+    /// A name and type: name index.
+    NameType(u16),
 }
 
 fn value(r: &mut R, cp: &[Entry], depth: u8) -> Option<Value> {
@@ -196,7 +202,12 @@ pub fn parse(bytes: &[u8]) -> Option<ClassFile> {
                 cp.push(Entry::Utf8(String::from_utf8_lossy(r.take(n)?).into_owned()));
             }
             7 => cp.push(Entry::Class(r.u2()?)),
-            3 | 4 | 9 | 10 | 11 | 12 | 17 | 18 => {
+            9..=11 => cp.push(Entry::Member(r.u2()?, r.u2()?)),
+            12 => {
+                cp.push(Entry::NameType(r.u2()?));
+                r.u2()?;
+            }
+            3 | 4 | 17 | 18 => {
                 r.take(4)?;
                 cp.push(Entry::None);
             }
@@ -285,6 +296,16 @@ pub fn parse(bytes: &[u8]) -> Option<ClassFile> {
             anns.extend(annotations(body, &cp).unwrap_or_default());
         }
     }
+    let members = cp
+        .iter()
+        .filter_map(|e| match e {
+            Entry::Member(c, nt) => match cp.get(*nt as usize) {
+                Some(Entry::NameType(n)) => Some((class(*c)?, utf8(*n)?)),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
     let utf8 = cp
         .into_iter()
         .filter_map(|e| match e {
@@ -301,5 +322,6 @@ pub fn parse(bytes: &[u8]) -> Option<ClassFile> {
         methods,
         annotations: anns,
         utf8,
+        members,
     })
 }
