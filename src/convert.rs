@@ -378,6 +378,27 @@ fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str
     Ok((namespaces.into_iter().collect(), notes))
 }
 
+/// The text files under the mod's own asset namespaces outside vanilla's folders (`assets/<ns>/config/*.json`,
+/// AmbientSounds' `basic/`): what its Java reads through `ResourceManager`, embedded in `src/data.rs`.
+fn read_resources(dir: &Path, own: &[String]) -> Vec<String> {
+    let mut v = Vec::new();
+    for ns in own {
+        let mut f = vec![];
+        files_under(&dir.join("assets").join(ns), &dir.join("assets"), &mut f);
+        v.extend(
+            f.into_iter()
+                .filter(|p| p.split('/').nth(1).is_some_and(|top| p.matches('/').count() > 1 && !VANILLA_ASSET_DIRS.contains(&top)))
+                .filter(|p| [".json", ".json5", ".txt", ".properties", ".toml", ".cfg", ".csv", ".yml", ".yaml"].iter().any(|e| p.ends_with(e)))
+                // include_str! takes UTF-8 text only; a file over 4 MiB is left to `host.resource`.
+                .filter(|p| fs::read(dir.join("assets").join(p)).is_ok_and(|b| b.len() <= 4 << 20 && std::str::from_utf8(&b).is_ok()))
+                .map(|p| format!("assets/{p}")),
+        );
+    }
+    v.sort();
+    v.dedup();
+    v
+}
+
 fn data_namespaces(dir: &Path, own: &[&str]) -> Vec<String> {
     let mut v: Vec<String> = fs::read_dir(dir.join("data"))
         .into_iter()
@@ -888,6 +909,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             .filter(|c| !refs.fabric.iter().any(|o| o.starts_with(&format!("{c}."))))
             .map(|c| (c.clone(), hooks::fabric(c)))
             .collect(),
+        data_files: if java_texts.iter().any(|t| t.contains("ResourceManager") || t.contains("getResource(")) { read_resources(&dir, &own_ns) } else { vec![] },
     };
 
     let settings = crate::settings::Settings::resolve(&dir, &Default::default());
@@ -908,6 +930,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     }
     if generate::has_java_compat(&plan) {
         write(&dir.join("src/java_compat.rs"), generate::JAVA_COMPAT)?;
+    }
+    if !plan.data_files.is_empty() {
+        write(&dir.join("src/data.rs"), &generate::data_rs(&plan))?;
     }
     if let Some(c) = &plan.config {
         write(
@@ -1094,6 +1119,16 @@ mod namespace_tests {
         assert!(t.0.join("assets/pfmono/sounds/a.ogg").is_file() && t.0.join("assets/pf/config/blockmaps/entity/cow.json").is_file());
         assert!(!t.0.join("outside/assets/pfmono").exists() && !t.0.join("outside/assets/minecraft/config").exists());
         assert_eq!(notes.len(), 2, "{notes:?}");
+    }
+
+    #[test]
+    fn resources_outside_vanilla_folders_are_read_ones() {
+        let t = super::Scratch::new("readres").unwrap();
+        for f in ["assets/pf/config/blockmap.json", "assets/pf/lang/en_us.json", "assets/pf/sounds.json", "assets/pf/config/x.ogg", "assets/other/config/y.json"] {
+            std::fs::create_dir_all(t.0.join(f).parent().unwrap()).unwrap();
+            std::fs::write(t.0.join(f), "{}").unwrap();
+        }
+        assert_eq!(super::read_resources(&t.0, &["pf".into()]), ["assets/pf/config/blockmap.json"]);
     }
 }
 
