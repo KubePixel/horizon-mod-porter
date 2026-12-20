@@ -48,6 +48,8 @@ OPTIONS:
                          <out>/<mod id>/source/ and port from it (preferred over --decompile); never without this flag
     --allow-licence      with --fetch-source: also fetch under a licence that is unknown or custom (never
                          All Rights Reserved); read the licence first
+    --decompile-only     only (re)write <out>/<mod id>/decompiled/ (as --decompile makes it); src/ and the rest of
+                         an existing crate stay untouched (no --force needed)
     --translate          after --decompile: pre-translate the Java into <out>/<mod id>/src/ported/ (see `translate`)
     --fetch              download jars a modpack lists but does not contain (Modrinth, by hash)
     -h, --help           this text
@@ -255,7 +257,7 @@ fn run() -> Result<(), String> {
         }
         return translate(&dir, &opts, &maps);
     }
-    let mut translate_after = false;
+    let (mut translate_after, mut decompile_only) = (false, false);
     let mut opts = Options {
         out: PathBuf::from("out"),
         ..Options::default()
@@ -273,6 +275,7 @@ fn run() -> Result<(), String> {
             "--vineflower" => opts.vineflower = Some(value("--vineflower")?),
             "--force" => opts.force = true,
             "--decompile" => opts.decompile = true,
+            "--decompile-only" => decompile_only = true,
             "--fetch" => opts.fetch = true,
             "--translate" => translate_after = true,
             "--fetch-source" => opts.fetch_source = true,
@@ -294,6 +297,12 @@ fn run() -> Result<(), String> {
     gate()?;
     eprintln!("{DISCLAIMER}");
     match command.as_str() {
+        "convert" if decompile_only => {
+            for d in input::decompile_only(&input, &opts)? {
+                println!("decompiled -> {}", d.display());
+            }
+            Ok(())
+        }
         "convert" => {
             let done = input::convert(&input, &opts)?;
             for r in &done.rows {

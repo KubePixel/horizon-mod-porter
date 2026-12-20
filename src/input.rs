@@ -127,6 +127,28 @@ fn source_of(source: Option<&Path>, id: &str) -> Option<PathBuf> {
     source.map(|s| s.join(id)).filter(|p| p.is_dir())
 }
 
+/// `convert --decompile-only`: the same conversion with `--decompile` into a scratch folder, of which only each
+/// mod's `decompiled/` is kept, replacing `<out>/<id>/decompiled/`; the crate's `src/` and other files stay as they are.
+/// Returns the folders written.
+pub fn decompile_only(input: &Path, opts: &Options) -> Result<Vec<PathBuf>, String> {
+    let scratch = Scratch::new("decompile-only")?;
+    let o = Options { out: scratch.0.clone(), force: true, decompile: true, source: None, fetch_source: false, ..opts.clone() };
+    let mut written = Vec::new();
+    for r in convert(input, &o)?.rows {
+        let from = o.out.join(&r.id).join("decompiled");
+        if !from.is_dir() {
+            continue;
+        }
+        let to = opts.out.join(&r.id).join("decompiled");
+        if to.exists() {
+            fs::remove_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+        crate::decompile::copy_tree(&from, &to)?;
+        written.push(to);
+    }
+    Ok(written)
+}
+
 pub fn convert(input: &Path, opts: &Options) -> Result<Converted, String> {
     let zip = archive::open(input)?;
     let names = archive::names(&zip)?;

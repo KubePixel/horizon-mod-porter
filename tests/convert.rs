@@ -606,3 +606,26 @@ fn parse_errors_help_and_version_never_reach_the_share() {
         assert!(trapped(&o), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
     }
 }
+
+/// `convert --decompile-only` writes `decompiled/` into an existing crate and leaves its `src/` alone.
+#[test]
+fn decompile_only_keeps_the_crate() {
+    let Some(vineflower) = cached_vineflower() else {
+        return eprintln!("SKIPPED: no cached Vineflower; run the ignored decompile test once to download it");
+    };
+    let tmp = Scratch::new("test").unwrap();
+    let Some(jar) = fixture_jar(&tmp.0) else {
+        return;
+    };
+    let out = tmp.0.join("out");
+    convert(&jar, &out, Options::default());
+    let dir = out.join("fixturemod");
+    let lib = dir.join("src/lib.rs");
+    fs::write(&lib, read(&lib) + "\n// ported by hand\n").unwrap();
+    let opts = Options { out: out.clone(), vineflower: Some(vineflower), ..Options::default() };
+    let written = input::decompile_only(&jar, &opts).unwrap();
+    assert_eq!(written, vec![dir.join("decompiled")]);
+    assert!(dir.join("decompiled/com/example/fixturemod/FixtureMod.java").is_file());
+    assert!(read(&lib).ends_with("// ported by hand\n"), "src/ is untouched");
+    assert!(!dir.join("src.orig-1").exists());
+}
