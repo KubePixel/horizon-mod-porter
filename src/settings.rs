@@ -188,7 +188,8 @@ impl Project {
             name: crate::kit::manifest_field(&text, "name").unwrap_or_else(|| id.clone()),
             version: crate::kit::manifest_field(&text, "version").unwrap_or_else(|| "0.0.0".into()),
             id,
-            dir: dir.to_owned(),
+            // Absolute: client runs start horizon-ctl in the client folder, where `out/<id>/target/kit/...` would resolve wrong.
+            dir: std::path::absolute(dir).unwrap_or_else(|_| dir.to_owned()),
         })
     }
     pub fn run(&self) -> PathBuf {
@@ -205,6 +206,18 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_project_opened_by_a_relative_path_has_an_absolute_folder() {
+        // relative to the test's working folder (the package root); `target/` is git-ignored
+        let rel = PathBuf::from(format!("target/porter-proj-test-{}", std::process::id()));
+        std::fs::create_dir_all(&rel).unwrap();
+        std::fs::write(rel.join("horizon-mod.toml"), "id = \"m\"\n").unwrap();
+        let p = Project::open(&rel);
+        let _ = std::fs::remove_dir_all(&rel);
+        let p = p.unwrap();
+        assert!(p.dir.is_absolute() && p.test().is_absolute() && p.dir.ends_with(&rel), "{}", p.dir.display());
+    }
 
     #[test]
     fn overrides_win_and_missing_resources_error_clearly() {

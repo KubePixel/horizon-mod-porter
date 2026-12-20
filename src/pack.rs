@@ -100,7 +100,7 @@ pub fn optional_features(dir: &Path, staged: &[&str]) -> Vec<String> {
 
 /// The synthetic project of a pack folder: id `pack`, so `<out>/target/kit/run/pack-runner.exe`.
 pub fn project(out: &Path) -> Project {
-    Project { dir: out.to_owned(), id: "pack".into(), name: "Pack".into(), version: "0.0.0".into() }
+    Project { dir: std::path::absolute(out).unwrap_or_else(|_| out.to_owned()), id: "pack".into(), name: "Pack".into(), version: "0.0.0".into() }
 }
 
 /// The mod ids in a built pack (its `horizon-native-mods/` folders).
