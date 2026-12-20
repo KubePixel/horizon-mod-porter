@@ -516,6 +516,10 @@ fn porter_route(class: &str, method: &str, at: &str) -> Option<MixinRoute> {
             Some(hooks(&["play_sound", "client_tick_post"]))
         }
         (_, _) if matches!(invoked, "playLocalSound" | "playSound") => Some(hooks(&["play_sound"])),
+        // What vanilla does when everyone slept (`setDayTime`, `wakeUpAllPlayers`, `resetWeatherCycle` in `ServerLevel.tick`):
+        // that moment is `sleep_finished_time` (the time it sets; waking the players and the weather reset are not up to a mod yet:
+        // seamlesssleep GAPS G1, G2), not `level_tick_post`.
+        ("ServerLevel", "tick") if matches!(invoked, "setDayTime" | "wakeUpAllPlayers" | "resetWeatherCycle") => Some(hooks(&["sleep_finished_time"])),
         // The local player's tick: the client tick around it (the player has moved by `client_tick_post`).
         ("LocalPlayer", "tick") => Some(hooks(&[if head { "client_tick_pre" } else { "client_tick_post" }])),
         ("MinecraftServer" | "DedicatedServer" | "IntegratedServer", "isDedicatedServer") => Some(MixinRoute::Host {
@@ -1091,6 +1095,10 @@ mod mixin_table_tests {
             other => panic!("expected hooks, got {other:?}"),
         };
         assert_eq!(hooks(mixin_route("net/minecraft/world/entity/LightningBolt", "tick", "INVOKE Level.playLocalSound")), ["play_sound"]);
+        for invoked in ["setDayTime", "wakeUpAllPlayers", "resetWeatherCycle"] {
+            assert_eq!(hooks(mixin_route("net/minecraft/server/level/ServerLevel", "tick(Ljava/util/function/BooleanSupplier;)V", &format!("INVOKE ServerLevel.{invoked}"))), ["sleep_finished_time"]);
+        }
+        assert_eq!(hooks(mixin_route("net/minecraft/server/level/ServerLevel", "tick", "TAIL")), ["level_tick_post"]);
         assert_eq!(hooks(mixin_route("net/minecraft/client/renderer/WeatherEffectRenderer", "tickRainParticles", "INVOKE ClientLevel.playLocalSound")), ["play_sound", "client_tick_post"]);
         assert_eq!(hooks(mixin_route("net/minecraft/client/player/LocalPlayer", "tick", "RETURN")), ["client_tick_post"]);
         assert_eq!(hooks(mixin_route("net/minecraft/client/player/LocalPlayer", "tick", "TAIL")), ["client_tick_post"]);
