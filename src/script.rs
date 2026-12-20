@@ -592,6 +592,34 @@ pub fn default_property(steps: &mut Vec<Step>, key: &str, value: &str) {
 /// argument (inside `{}` or `[]`) are escaped; quotes outside them keep their shell meaning (`say "a b"`).
 /// A `#` is text, never a comment (`type #ff0000`, `command execute if block ~ ~ ~ #minecraft:logs`): horizon-ctl
 /// would end the line at a word starting with `#`, so it is escaped outside quotes too.
+/// A short key name (`alt`, `ctrl`, `shift`, `space`, `enter`, `esc`, `tab`, `f1`..`f12`, a letter or digit) as the game's
+/// own name (`key.keyboard.left.alt`), which `horizon-ctl key` always knows; any other name is passed through.
+pub fn key_name(k: &str) -> String {
+    let low = k.to_ascii_lowercase();
+    let short = match low.as_str() {
+        "alt" | "lalt" => "left.alt",
+        "ralt" => "right.alt",
+        "ctrl" | "control" | "lctrl" => "left.control",
+        "shift" | "lshift" => "left.shift",
+        "esc" | "escape" => "escape",
+        "enter" | "return" => "enter",
+        "space" | "tab" => low.as_str(),
+        f if f.strip_prefix('f').and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| (1..=12).contains(&n)) => f,
+        c if c.len() == 1 && c.chars().all(|c| c.is_ascii_alphanumeric()) => c,
+        _ => return k.to_owned(),
+    };
+    format!("key.keyboard.{short}")
+}
+
+/// A `key KEY ...` or `hold KEY ...` line with its key name mapped by [`key_name`].
+fn map_key_line(c: &str) -> String {
+    let mut w = c.splitn(3, ' ');
+    match (w.next(), w.next(), w.next()) {
+        (Some(cmd @ ("key" | "hold")), Some(k), rest) => [cmd.to_owned(), key_name(k)].into_iter().chain(rest.map(str::to_owned)).collect::<Vec<_>>().join(" "),
+        _ => c.to_owned(),
+    }
+}
+
 fn protect_snbt(c: &str) -> String {
     let (mut depth, mut quote, mut out) = (0u32, None::<char>, String::new());
     for ch in c.chars() {
@@ -666,7 +694,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
                     "wait" if c.split_whitespace().nth(1).and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| n >= 12) => fresh_give = false,
                     _ => {}
                 }
-                out += &format!("{}\n", protect_snbt(c))
+                out += &format!("{}\n", protect_snbt(&map_key_line(c)))
             }
             Step::Click(x, y) => out += &format!("click-at {x} {y}\n"),
             Step::ClickUi(x, y) => out += &format!("click-at {} {}\n", gui_pixel(x, scale), gui_pixel(y, scale)),
@@ -674,7 +702,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
                 let (cx, cy, cz) = (*x as f64 + 0.5, *y as f64 + 0.5, *z as f64 + 0.5);
                 out += &format!("look-at {cx} {cy} {cz}\nwait 3\nlook-at {cx} {cy} {cz}\nwait 2\nlooking-at\n");
             }
-            Step::Key(k) => out += &format!("key {k} tap\n"),
+            Step::Key(k) => out += &format!("key {} tap\n", key_name(k)),
             Step::Stage(_) | Step::AllowError(_) => {}
             Step::World(w) if w == "flat" || w == "normal" => {}
             // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
@@ -711,6 +739,15 @@ mod tests {
         assert_eq!(protect_snbt(r#"type "a #b" '#c'"#), r#"type "a #b" '#c'"#);
         let out = ctl_script(&parse(r#"data merge {Items:[{id:"minecraft:stone"}]}"#).unwrap(), Path::new("s")).unwrap();
         assert_eq!(out, "data merge {Items:[{id:\\\"minecraft:stone\\\"}]}\n");
+    }
+
+    #[test]
+    fn short_key_names_become_the_games_names() {
+        let out = ctl_script(&parse("@key alt\nkey alt down\nhold ctrl 1.5\nkey F5 tap\nkey key.keyboard.left.alt up\nkey comma tap\n@key e").unwrap(), Path::new("s")).unwrap();
+        assert_eq!(out, "key key.keyboard.left.alt tap\nkey key.keyboard.left.alt down\nhold key.keyboard.left.control 1.5\nkey key.keyboard.f5 tap\nkey key.keyboard.left.alt up\nkey comma tap\nkey key.keyboard.e tap\n");
+        assert_eq!(key_name("f13"), "f13");
+        assert_eq!(key_name("esc"), "key.keyboard.escape");
+        assert_eq!(key_name("7"), "key.keyboard.7");
     }
 
     #[test]
