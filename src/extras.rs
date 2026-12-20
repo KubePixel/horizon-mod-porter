@@ -120,14 +120,15 @@ fn snake(s: &str) -> String {
     out
 }
 
-/// Writes `data/<id>/horizon/creative_tab/<name>.json` when the jar registers a tab or the lang
-/// names one; returns a PORTING.md line.
+/// Writes `data/<id>/horizon/creative_tab/<name>.json` when the jar registers a tab (its classes name `CreativeModeTab`), titled
+/// by the lang's `itemGroup.<id>[.<name>]` key when there is one; returns a PORTING.md line. A lang key alone is no tab: the
+/// Java may add its items to vanilla tabs (seamlesssleep's `itemGroup.seamlesssleep.general` names none).
 pub fn creative_tab(dir: &Path, id: &str, title: &str, lang: &[String], a: &Analysis) -> Option<String> {
-    let prefix = format!("itemGroup.{id}");
-    let key = lang.iter().find(|k| *k == &prefix || k.starts_with(&format!("{prefix}.")));
-    if !a.creative_tab && key.is_none() {
+    if !a.creative_tab {
         return None;
     }
+    let prefix = format!("itemGroup.{id}");
+    let key = lang.iter().find(|k| *k == &prefix || k.starts_with(&format!("{prefix}.")));
     let (name, title_key) = match key.and_then(|k| k.strip_prefix(&format!("{prefix}."))) {
         Some(n) if !n.contains('.') => (n.to_owned(), format!("{prefix}.{n}")),
         _ if key.is_some() => (id.to_owned(), prefix.clone()),
@@ -927,6 +928,21 @@ fn merge_tree(from: &Path, to: &Path) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lang_key_alone_makes_no_creative_tab() {
+        let t = crate::convert::Scratch::new("tab").unwrap();
+        let decl = t.0.join("data/m/horizon/block/barrier.json");
+        fs::create_dir_all(decl.parent().unwrap()).unwrap();
+        fs::write(&decl, "{}").unwrap();
+        let lang = vec!["itemGroup.m.general".to_owned()];
+        let mut a = Analysis::default();
+        assert_eq!(creative_tab(&t.0, "m", "M", &lang, &a), None);
+        assert!(!t.0.join("data/m/horizon/creative_tab").exists());
+        a.creative_tab = true;
+        assert!(creative_tab(&t.0, "m", "M", &lang, &a).is_some());
+        assert!(t.0.join("data/m/horizon/creative_tab/general.json").is_file());
+    }
 
     #[test]
     fn access_transformer_lines_become_mixin_rows() {
