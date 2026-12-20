@@ -89,7 +89,7 @@ Natural-spawn recipe: `@world normal`, `@difficulty hard`, `@gamerule doMobSpawn
 | screens | `open-inventory`, `click-slot SLOT [right] [shift]`, `close`, `click ID` (a widget of `ui`), `click-button LABEL`, `click-at X Y`, `drag-at`, `scroll-at X Y N`, `set ID VALUE`, `type TEXT`, `options-get`, `options-set KEY VALUE`, `pause`, `resume`, `respawn` |
 | diagnostics | `status`, `hello`, `logs [--lines N]`, `stats`, `bench SECONDS`, `memory` |
 
-Replies are JSON on stdout of `horizon-ctl`; the kit prints them and fails the step when a reply looks like a failure (`"ok":false`, `error`, `unknown`...). There is no `@expect` on a client script: assert by reading the printed replies (`entities 32 zombie` prints the entities as JSON), or run the same check on a server script.
+Replies are JSON on stdout of `horizon-ctl`; the kit prints them and fails the step when a reply looks like a failure (`"ok":false`, `error`, `unknown`...). The kit's own chat is no failure: `@stage`'s air fill answers "No blocks were filled" when the space is empty, and `messages`/`chat-log` replay it (a scenario's own fill that fills nothing is not flagged either). There is no `@expect` on a client script: assert by reading the printed replies (`entities 32 zombie` prints the entities as JSON), or run the same check on a server script.
 
 **Bots in a server scenario.** A natural spawn, a siege, a menu or anything else that needs a player on a `server` scenario uses Horizon's own bots (`horizon-bots`):
 

@@ -66,15 +66,27 @@ pub fn looks_failed(line: &str) -> bool {
     // answered as chat). `options-get` echoes keys such as `key.keyboard.unknown`, which are no failure.
     if let Ok(serde_json::Value::Object(o)) = serde_json::from_str::<serde_json::Value>(line.trim()) {
         if let Some(ok) = o.get("ok").and_then(|v| v.as_bool()) {
-            let chat = o.get("chat").map(|c| c.to_string()).unwrap_or_default();
-            return !ok || (!chat.is_empty() && keyword_failed(&chat));
+            let mut chat = String::new();
+            if let Some(c) = o.get("chat") {
+                strings(c, &mut chat);
+            }
+            return !ok || keyword_failed(&without_kit_chat(&chat));
         }
         // No `ok`: only the values speak (`status` has a `decode_errors` key, which is no failure).
         let mut text = String::new();
         strings(&serde_json::Value::Object(o), &mut text);
-        return keyword_failed(&text);
+        return keyword_failed(&without_kit_chat(&text));
     }
     keyword_failed(line)
+}
+
+/// Chat the kit itself causes: `@stage`'s air fill answers "No blocks were filled" (`commands.fill.failed`) when
+/// the space is already empty, and `messages` replays it with the scenario's own chat.
+const KIT_CHAT: &[&str] = &["No blocks were filled", "commands.fill.failed"];
+
+/// `text` (one string per line) without the kit's own chat lines.
+fn without_kit_chat(text: &str) -> String {
+    text.lines().filter(|l| !KIT_CHAT.contains(&l.trim())).collect::<Vec<_>>().join("\n")
 }
 
 /// Every string value in `v`, one per line.
@@ -381,6 +393,9 @@ mod tests {
         // options-get echoes `key.keyboard.unknown`; a chat error behind ok:true is still a failure
         assert!(!looks_failed(r#"{"ok":true,"options":{"key_x":{"value":"key.keyboard.unknown"}}}"#));
         assert!(looks_failed(r#"{"chat":["Expected literal ,"],"ok":true}"#));
+        // `messages` replays the @stage fill's own "No blocks were filled": not the scenario's failure
+        assert!(!looks_failed(r#"{"actionbar":"x","chat":["Teleported P","No blocks were filled"],"styled":[{"extra":[{"color":"red","translate":"commands.fill.failed"}],"text":""}]}"#));
+        assert!(looks_failed(r#"{"chat":["No blocks were filled","Unknown item 'x:y'"]}"#));
         let h = hotbar(1280, 720);
         assert!(h.y >= 630 && h.x == 320);
         assert_eq!(world_view(1280, 720).h, 630);
