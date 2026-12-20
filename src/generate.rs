@@ -295,10 +295,13 @@ pub fn manifest(plan: &Plan) -> String {
     if link(&plan.issues) {
         out += &format!("issues = {}\n", quote(&plan.issues));
     }
-    out += &format!(
-        "api = {}\nside = \"both\"\n# registries: \"May add blocks, items, mob effects and entity types to your worlds\".\ncapabilities = [\"registries\"]\n",
-        quote(horizon_mod_package::manifest::API)
-    );
+    out += &format!("api = {}\nside = \"both\"\n", quote(horizon_mod_package::manifest::API));
+    // A mod with no content of its own (a client-only listener) leaves the capability out: Horizon accepts that since 6330da5817.
+    if plan.content.blocks.is_empty() && plan.content.items.is_empty() && plan.recipe_types.is_empty() {
+        out += "# No content found: add `capabilities = [\"registries\"]` if the port registers blocks, items, mob effects or entity types.\n";
+    } else {
+        out += "# registries: \"May add blocks, items, mob effects and entity types to your worlds\".\ncapabilities = [\"registries\"]\n";
+    }
     if !plan.namespaces.is_empty() {
         out += &format!("namespaces = [{}]\n", list(&plan.namespaces));
     }
@@ -806,7 +809,12 @@ mod tests {
     fn manifest_is_one_horizon_accepts() {
         let m = manifest(&plan());
         horizon_mod_package::manifest::Manifest::parse(&m).unwrap();
-        assert!(m.contains("ported_from = { id = \"ruby\""));
+        assert!(m.contains("ported_from = { id = \"ruby\""));        assert!(m.contains("capabilities = [\"registries\"]"));
+        // A client-only mod with no blocks, items or recipe types declares no capability.
+        let mut p = plan();
+        p.content = Content::default();
+        let m = manifest(&p);
+        assert!(horizon_mod_package::manifest::Manifest::parse(&m).unwrap().capabilities.is_empty() && !m.lines().any(|l| l.starts_with("capabilities")), "{m}");
     }
 
     #[test]
