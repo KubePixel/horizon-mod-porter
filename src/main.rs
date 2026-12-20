@@ -9,7 +9,7 @@ USAGE:
     horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--include-client] [--check] [--map <java-map.tsv>]
     horizon-mod-porter api <query> [--horizon-src <dir>]
     horizon-mod-porter decompile <mod.jar> --out <dir> [--vineflower <jar>]
-    horizon-mod-porter surface <library package> <crate>... [--out <file.tsv>]
+    horizon-mod-porter surface <library package> <crate or jar>... [--out <file.tsv>]
     horizon-mod-porter mixin-census <jars-dir> --out <file-prefix>
     horizon-mod-porter mixin-names --canonical 1.21.1 --versions <v,v,...> --out <dir>
 

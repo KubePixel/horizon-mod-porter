@@ -4,7 +4,7 @@
 //! `Class.FIELD` reads and `Class.EVENT.register()` registrations (occurrences), then `crate:count` per dependent.
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn java_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     for e in fs::read_dir(dir).into_iter().flatten().flatten() {
@@ -66,15 +66,44 @@ pub fn uses(java: &str, package: &str) -> BTreeMap<String, usize> {
     out
 }
 
-/// The surface table: one line per name, `name<TAB>crate:n crate:n`, names sorted.
+/// Where a dependent's Java is: `Ok(dir)` (a crate's `decompiled/`, `source/` or `java-source/`) or `Err(jar)` to
+/// decompile (the input itself, or the crate's remapped jar `convert` left in `<out>/.remapped/<id>.jar`).
+fn java_of(input: &Path) -> Result<Result<PathBuf, PathBuf>, String> {
+    if input.is_file() {
+        return Ok(Err(input.to_owned()));
+    }
+    if let Some(dir) = ["decompiled", "source", "java-source"].iter().map(|s| input.join(s)).find(|p| p.is_dir()) {
+        return Ok(Ok(dir));
+    }
+    let id = input.file_name().unwrap_or_default();
+    let jar = input.parent().unwrap_or(Path::new(".")).join(".remapped").join(id).with_extension("jar");
+    if jar.is_file() {
+        return Ok(Err(jar));
+    }
+    Err(format!("{}: no decompiled/, source/ or java-source/, and no {}: give the mod's jar instead", input.display(), jar.display()))
+}
+
+/// The surface table: one line per name, `name<TAB>crate:n crate:n`, names sorted. A dependent is a crate or a jar;
+/// a jar, or a crate without Java, is decompiled into a temporary folder first (library names need no remapping).
 pub fn run(package: &str, crates: &[std::path::PathBuf]) -> Result<String, String> {
     let package = package.replace('/', ".").trim_end_matches('.').to_owned();
     let mut table: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
-    for dir in crates {
-        let id = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let java = ["decompiled", "source", "java-source"].iter().map(|s| dir.join(s)).find(|p| p.is_dir()).ok_or_else(|| {
-            format!("{}: no decompiled/, source/ or java-source/ (convert it with --decompile)", dir.display())
-        })?;
+    let tmp = crate::convert::Scratch::new("surface")?;
+    for (i, dir) in crates.iter().enumerate() {
+        let (id, java) = match java_of(dir)? {
+            Ok(java) => (dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), java),
+            Err(jar) => {
+                // A crate keeps its folder name; a jar is named by its mod id.
+                let id = match dir.is_dir() {
+                    true => dir.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+                    false => crate::convert::mod_id(&jar).unwrap_or_else(|_| jar.file_stem().unwrap_or_default().to_string_lossy().into_owned()),
+                };
+                let to = tmp.0.join(i.to_string());
+                eprintln!("decompiling {} for its surface...", jar.display());
+                crate::decompile::decompile(&jar, &to, &crate::decompile::vineflower(None)?)?;
+                (id, to)
+            }
+        };
         let mut files = vec![];
         java_files(&java, &mut files);
         for f in files {
@@ -92,6 +121,20 @@ pub fn run(package: &str, crates: &[std::path::PathBuf]) -> Result<String, Strin
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_jar_or_a_crate_without_java_is_decompiled() {
+        let t = crate::convert::Scratch::new("surface-in").unwrap();
+        let (krate, jar) = (t.0.join("out/m"), t.0.join("out/.remapped/m.jar"));
+        std::fs::create_dir_all(&krate).unwrap();
+        assert!(super::java_of(&krate).unwrap_err().contains("give the mod's jar"));
+        std::fs::create_dir_all(jar.parent().unwrap()).unwrap();
+        std::fs::write(&jar, b"PK").unwrap();
+        assert_eq!(super::java_of(&krate).unwrap(), Err(jar.clone()), "the remapped jar convert left");
+        assert_eq!(super::java_of(&jar).unwrap(), Err(jar.clone()), "a jar given directly");
+        std::fs::create_dir_all(krate.join("decompiled")).unwrap();
+        assert_eq!(super::java_of(&krate).unwrap(), Ok(krate.join("decompiled")));
+    }
+
     #[test]
     fn classes_calls_fields_and_registrations_are_counted() {
         let java = "package a;\nimport fuzs.puzzleslib.api.event.v1.entity.player.PlayerInteractEvents;\nimport fuzs.puzzleslib.api.core.v1.ModLoaderEnvironment;\nimport fuzs.puzzleslib.api.core.v1.utility.*;\nimport java.util.List;\n\
