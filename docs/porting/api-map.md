@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `dd9068b4bac781f6735dc7d22d28fb493a5a65f9` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `6330da5817d0e23f2c5045403cb1c385c9c00886` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1020 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1025 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -851,6 +851,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla BonemealableBlock.performBonemeal; NeoForge adds no event or extension for it)` | `perform_bonemeal` | server | block | `BonemealableBlock.performBonemeal` for a block that answered `is_valid_bonemeal_target` and whose `is_bonemeal_success` said yes: |
 | `none (vanilla BucketItem.emptyContents; NeoForge has no matching event)` | `bucket_empty` | server | global | A server player empties a bucket at `pos` (`fluid`: |
 | `none (vanilla CampfireBlock.isSmokeSource; NeoForge adds no event or extension for it)` | `smoke_source` | server | block | On an authoritative server, `CampfireBlock.isSmokeSource` for the block `state` under a campfire, as the campfire is placed or the block under it changes: |
+| `none (vanilla ClientLevel.blockEvent / BlockState.triggerEvent on the client; NeoForge adds no event for it)` | `client_block_triggered` | client | global | The client ran a block event the server sent (`ClientboundBlockEventPacket` reaching `ClientLevel.blockEvent`, which runs `BlockState.triggerEvent` on the client's copy): |
 | `none (vanilla ClientPacketListener.handleExplosion; NeoForge adds no event for it)` | `client_explosion` | client | global | The client is about to draw an explosion (vanilla's `ClientPacketListener.handleExplosion`, which Fabric mods such as Explosive Enhancement patch with Mixin): |
 | `none (vanilla ClientPacketListener.handleTakeItemEntity)` | `take_item_entity` | client | global | The client saw an entity picked up (`ClientPacketListener.handleTakeItemEntity`, as pickup notifiers such as Loot Journal hook it): |
 | `none (vanilla command suggestions; NeoForge adds no event)` | `chat_suggestion_applied` | client | global | `chat_suggestion_applied(original, start, end, suggestion, input)` reports a chat completion after Tab or a click. |
@@ -878,6 +879,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla hanging entity breaking; NeoForge adds no event or extension for it); AttackEntityEvent fires for players only` | `hanging_break` | server | global | An item frame (`minecraft:item_frame`, `minecraft:glow_item_frame`) or a painting (`minecraft:painting`), `kind` its entity type and `pos` the block it hangs in of the level `dimension` (a `&str`), is about to break: |
 | `none (vanilla HangingEntityItem.useOn; NeoForge adds no event or extension for it); PlayerInteractEvent.RightClickBlock fires before it` | `hanging_place` | server | global | A server player places a hanging entity: |
 | `none (vanilla Hud.extractItemHotbar reads LocalPlayer.getAttackStrengthScale)` | `hotbar_attack_indicator_progress` | client | global | Change the hotbar attack indicator's progress for this frame. |
+| `none (vanilla InventoryChangeTrigger; NeoForge adds no event)` | `inventory_change_trigger` | server | global | `InventoryChangeTrigger.trigger(player, inventory, stack)` is about to test the `inventory_changed` criteria for slot `slot` of the server player `player` (UUID), in `Inventory` numbering: |
 | `none (vanilla InventoryChangeTrigger; NeoForge adds no event)` | `player_inventory_changed` | server | global | `player_inventory_changed(player, stacks)`: |
 | `none (vanilla Item.getUseAnimation; NeoForge adds no event or extension for it)` | `use_animation` | client | item | `Item.getUseAnimation` of `stack` in use, for first- and third-person rendering. |
 | `none (vanilla Item.getUseDuration; NeoForge adds no event or extension for it); LivingEntityUseItemEvent.Start can set a use's duration` | `use_duration` | both | item | `Item.getUseDuration` of `stack`, in ticks: |
@@ -885,8 +887,10 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla Item.inventoryTick; NeoForge adds no event or extension for it); PlayerTickEvent ticks the player` | `inventory_tick` | server | item | A server tick of `stack`, the stack a player carries in `slot`: |
 | `none (vanilla Item.isBarVisible/getBarWidth/getBarColor; RegisterItemDecorationsEvent registers decorators` | `item_bar` | client | item | The small bar `GuiGraphicsExtractor.itemDecorations` draws under an item, wherever the game shows one: |
 | `none (vanilla ItemModel.update of a type RegisterItemModelsEvent registers; NeoForge adds no event for it)` | `item_model_update` | client | global | A node of a type a mod registered (`register_item_models`, vanilla's `ItemModel.update`) is resolved for a stack, in hand, in a screen or on the ground: |
+| `none (vanilla KeyBindsScreen / KeyBindsList; Controlling replaces the screen with a Mixin)` | `keybinds_list_filter` | client | global | The game's Key Binds screen (`KeyBindsScreen`, Options > Controls > Key Binds) is about to list its rows: |
 | `none (vanilla LeavesBlock.makeFallingLeavesParticles; NeoForge adds no event or extension for it)` | `leaf_particle_chance` | client | global | The chance that the leaves `state` at `pos` drop a falling-leaf particle on this display tick pick (vanilla's `LeavesBlock.makeFallingLeavesParticles`, in 26.3 `FallingParticlesLeavesBlock`; Fabric mods such as Falling L |
 | `none (vanilla Level.removeBlock; no NeoForge event covers this call)` | `remove_block` | server | block | Choose the state left by removing your block. |
+| `none (vanilla LevelRenderer.renderBlockDestroyAnimation` | `block_overlay_pose` | client | global | The pose the breaking crack (`destroy_stage_0`..`9`, ours and the other players') and the hit outline of the block at `pos` are drawn under this frame, the block's state `state`: |
 | `none (vanilla LightTexture.updateLightTexture; NeoForge adds no event for it)` | `lightmap_colors` | client | global | The lightmap was just built (vanilla's `LightTexture.updateLightTexture`, in 26.3 `Lightmap.render`, which Fabric mods such as Polytone and Wakes patch with Mixin): |
 | `none (vanilla LivingEntity.getFlyingSpeed; NeoForge adds no event or extension for it)` | `living_flying_speed` | both | global | A living entity's airborne acceleration (`LivingEntity.getFlyingSpeed`) is about to be used by its travel. |
 | `none (vanilla LivingEntity.getJumpPower; not LivingEvent.LivingJumpEvent)` | `living_jump_power` | both | global |  |
@@ -904,6 +908,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla MobEffect.shouldApplyEffectTickThisTick; NeoForge adds no event or extension for it)` | `should_apply_effect_tick_this_tick` | server | global | `MobEffect.shouldApplyEffectTickThisTick` for a content mod's effect `effect` (an `EffectKey` for `ruby:bleeding`), each tick a player or a mob has it, in `MobEffectInstance.tickServer` before it counts down: |
 | `none (vanilla OldMinecartBehavior.tick reads Level.getBlockState)` | `minecart_rail_state` | server | global | The minecart `cart` reads the block `state` at `pos` for its rail logic: |
 | `none (vanilla ParticleEngine.createParticle; NeoForge adds no event for it)` | `particle_created` | client | global | A particle was just made (vanilla's `ParticleEngine.createParticle`, the `makeParticle` that Fabric mods such as Polytone and Particle Effects patch with Mixin): |
+| `none (vanilla ParticleEngine.tick; NeoForge adds no event)` | `particles_tick_post` | client | global | The end of the client's particle tick (`ParticleEngine.tick` TAIL): |
 | `none (vanilla Player.canEat; NeoForge adds no event or extension for it)` | `can_eat` | both | global | `Player.canEat` for `stack`, from `Consumable.canConsume` when eating starts and block interaction eligibility for cake and candle cake. |
 | `none (vanilla Player.isStayingOnGroundSurface; NeoForge adds no event or extension for it)` | `player_stays_on_ground_surface` | both | global |  |
 | `none (vanilla Player.updatePlayerPose)` | `player_pose` | both | global | The pose a player takes at the end of its tick (`Player.updatePlayerPose`): |
@@ -1065,6 +1070,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `RenderGuiLayerEvent.Pre` | `toast_render_pre` | client | global | Side: client. The toasts of family `kind` are about to draw this frame (Horizon's per-frame cancel of `ToastManager.extractRenderState`, which mods wrap per toast). |
 | `RenderHandEvent` | `hand_drawn` | client | global | The first-person hand is drawn (see [`HandDrawn`]), on every frame [`world_drawn`] runs, with no hand too. |
 | `RenderHandEvent` | `render_hand` | client | global | Before one first-person hand of this window's player is drawn (`RenderHandEvent`, client): |
+| `renderHitOutline)` | `block_overlay_pose` | client | global | The pose the breaking crack (`destroy_stage_0`..`9`, ours and the other players') and the hit outline of the block at `pos` are drawn under this frame, the block's state `state`: |
 | `RenderItemInFrameEvent` | `render_item_in_frame` | client | global |  |
 | `RenderLevelStageEvent.AfterLevel` | `world_drawn` | client | global | The world is drawn (see [`WorldDrawn`]). |
 | `RenderLevelStageEvent.AfterSky / .AfterOpaqueBlocks / .AfterOpaqueFeatures / .AfterTranslucentFeatures / .AfterTranslucentBlocks / .AfterTranslucentParticles / .OitTranslucent / .AfterWeather` | `render_level_stage` | client | global |  |

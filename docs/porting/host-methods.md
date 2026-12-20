@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `dd9068b4bac781f6735dc7d22d28fb493a5a65f9` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `6330da5817d0e23f2c5045403cb1c385c9c00886` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -77,6 +77,7 @@ Generated from Horizon `dd9068b4bac781f6735dc7d22d28fb493a5a65f9` by `python too
 | `pointer_grabbed` | client | `MouseHandler.isMouseGrabbed` (the `mouseGrabbed` field Fabric mods read through an accessor): |
 | `mapping` | client | A vanilla mapping (`key.forward`, `key.jump`, `key.attack`…): |
 | `all_keybinds` | client | Every registered key mapping across Minecraft vanilla controls, Horizon built-ins, and loaded mods, with translated labels, current/default keys, modifiers, and conflict scenes. |
+| `input_keys` | client | Every input key the game knows (`InputConstants.Key.NAME_MAP`): |
 | `set_keybind` | client | Rebinds a mapping (`owner == ""` for Vanilla/Horizon id like `"key.forward"`; non-empty `owner` for a mod's registration id), saves settings, and syncs live bindings. |
 | `set_mapping_down` | client | Holds the vanilla gameplay mapping `key` down or lets it go (`KeyMapping.setDown`): |
 | `click_mapping` | client | Adds one click to the vanilla gameplay mapping `key` (`KeyMapping.click`), as a press of its key does: |
@@ -107,6 +108,7 @@ Generated from Horizon `dd9068b4bac781f6735dc7d22d28fb493a5a65f9` by `python too
 | `controller_input_glyph` | client | The glyph for a physical button on this player's controller, using the selected artwork family. |
 | `fullbright` | client | Whether fullbright is on as the player sees it: |
 | `set_fullbright` | client | Turns fullbright on or off, saved with the rest of the settings as the Video settings' switch does; the next frame draws it. |
+| `set_render_distance` | client | Sets the Render Distance option to `chunks` (`Options.renderDistance().set`), applied at once as the Video Settings slider applies it: |
 
 ## client_render
 
@@ -198,6 +200,7 @@ Generated from Horizon `dd9068b4bac781f6735dc7d22d28fb493a5a65f9` by `python too
 | `frustum_contains_box` | client | Whether the world-space box `min`..`max` (block coordinates, `min` below `max` on each axis) touches the camera's view frustum of the last drawn frame (`Frustum.isVisible(AABB)` on `LevelRenderer.cullingFrustum`, or `cap |
 | `set_screen_post_effect` | client | Has the world drawn through the post chain `effect` (`post_effect/<path>.json` of a resource pack, as the server's `ClientboundPostEffects` and a spectated creeper name theirs; `GameRenderer.postEffect` with `effectActiv |
 | `screen_post_effect` | client | The chain `set_screen_post_effect` set (`GameRenderer.postEffect`), None when none is set. |
+| `set_screen_post_effect_uniforms` | client | Writes the uniform block `block` of the post chains drawn from the next frame on, as a Java mod writes a `PostPass`'s `customUniforms` buffer every frame (Kairos Vibrance's sliders): |
 | `map_colors` | client | The colour bytes of map `id` as this client has them (`MapItemSavedData.colors`, what `MapRenderer.MapInstance.data` holds): |
 | `advancement_progress` | client | How far the local player is through advancement `id`, as the client knows it (`ClientAdvancements.progress`, from the server's `ClientboundUpdateAdvancements`; the player's own state in single player): |
 | `set_crosshair_block` | client | Replaces this client tick's crosshair block (`Minecraft.hitResult`) with one the mod traced itself, as a mod handing `GameRenderer.pick` its own `BlockHitResult` does (a block only the mod knows, such as an overlay drawn |
@@ -297,6 +300,7 @@ Generated from Horizon `dd9068b4bac781f6735dc7d22d28fb493a5a65f9` by `python too
 | `fill_gradient` |  | `GuiGraphics.fillGradient`: |
 | `sprite` |  | Part `src` (`[x, y, w, h]` in the sprite's own pixels) of sprite `name` (vanilla's `gui/...`, or a content mod's GUI texture `mymod:gui/...`), drawn stretched into `dst` (`[x, y, w, h]` in GUI pixels), every texel multip |
 | `item` |  | Item `item`'s icon (`mymod:machine`) with its top left at `at`, `size` GUI pixels square (16 in a slot); false for an unknown item. |
+| `texture` |  | `GuiGraphics.blit(RenderPipelines.GUI_TEXTURED, id, ...)` of a whole texture, not a GUI atlas sprite: |
 | `text` |  | A line of text at `(x, y)` in GUI pixels, in `argb` as vanilla's `GuiGraphics` takes it (`0xFFFFFFFF` is opaque white). |
 | `item_stack` |  | Stack drawing does not enforce resident count or damage maxima. |
 | `gui_paint` |  | Paint GUI extraction calls through this window's atlas, including player faces. |
@@ -721,7 +725,7 @@ Generated from Horizon `dd9068b4bac781f6735dc7d22d28fb493a5a65f9` by `python too
 | `living_add_attribute_modifier` | server | Adds an attribute modifier (`AttributeInstance.addTransientModifier` or `addPermanentModifier`). |
 | `living_replace_attribute_modifier` | server | Adds an attribute modifier in place of the one with the same id, if any (`addOrUpdateTransientModifier`, `addOrReplacePermanentModifier`): |
 | `living_remove_attribute_modifier` | server | Removes the modifier with id `id` from the attribute (`AttributeInstance.removeModifier`), whatever its lifetime. |
-| `living_set_attribute_base` | server | Sets the attribute's base value (`AttributeInstance.setBaseValue`); the value stays within the attribute's range. |
+| `living_set_attribute_base` | both | Sets the attribute's base value (`AttributeInstance.setBaseValue`); the value stays within the attribute's range. |
 | `living_set_equipment` | server | Puts `stack` in `slot` (`LivingEntity.setItemSlot`); None, air or a zero count empties it. |
 | `living_set_hand_item` | server | Puts `stack` in hand `hand` (`LivingEntity.setItemInHand`): |
 | `living_hurt_and_break` | server | Damage an equipped stack without an equip/unequip notification. |
