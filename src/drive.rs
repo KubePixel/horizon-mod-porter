@@ -879,6 +879,11 @@ fn ctl(ctl_exe: &Path, socket: &Path, cwd: &Path, home: &Path, args: &[&str], ti
     Ok(read_lines_lossy(&log))
 }
 
+/// The `"online"` count of the last progress line horizon-bots printed (`{"attacks":0,...,"online":1,...}`).
+fn bots_online(lines: &[String]) -> usize {
+    lines.iter().rev().find_map(|l| l.split("\"online\":").nth(1)?.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()).unwrap_or(0)
+}
+
 /// Starts `n` bots against the client's LAN port and waits until its log shows them joined (45 s).
 #[allow(clippy::too_many_arguments)]
 fn start_client_bots(s: &Settings, p: &Project, ctl_exe: &Path, socket: &Path, cwd: &Path, home: &Path, port: &str, n: u32, extra: &[String]) -> Result<Child, String> {
@@ -896,7 +901,8 @@ fn start_client_bots(s: &Settings, p: &Project, ctl_exe: &Path, socket: &Path, c
     let end = Instant::now() + Duration::from_secs(45);
     while Instant::now() < end {
         std::thread::sleep(Duration::from_secs(1));
-        if joined() >= before + n as usize {
+        // the bots' own report counts too: the client's log can miss a join line (comicsbubbleschat: "online":1, no line)
+        if joined() >= before + n as usize || bots_online(&read_lines_lossy(&out)) >= n as usize {
             return Ok(child);
         }
         if let Ok(Some(st)) = child.try_wait() {
@@ -977,7 +983,9 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         }
         if matches!(next, Some(Step::Bots(..))) && lan.is_none() {
             let port = free_port()?;
-            ctl_script += &format!("command publish false {port}\nwait 20\n");
+            // the stage's fills (first in part 0) must be done before the world opens to LAN, or the bots' join can be missed
+            let staged = i == 0 && steps.iter().any(|x| matches!(x, Step::Stage(_)) || matches!(x, Step::World(w) if w == "flat"));
+            ctl_script += &format!("{}command publish false {port}\nwait 20\n", if staged { "wait 20\n" } else { "" });
             lan = Some(port);
         }
         fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
@@ -1313,6 +1321,13 @@ mod tests {
         assert!(!is_mod_line("[01:34:34] [Server thread/INFO]: Done (3.1s)! For help, type \"help\""));
         assert!(!is_mod_line("[01:34:34] [Server thread/INFO]: <Bot0> [mod_x] chat"));
         assert!(!is_mod_line("[mod_x] no header"));
+    }
+
+    #[test]
+    fn the_bots_online_count_is_read_from_their_last_progress_line() {
+        let l = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(bots_online(&l(&["starting", r#"{"attacks":0,"online":0,"t":1}"#, r#"{"attacks":0,"chunks":473,"online":1,"pulled_back":0}"#])), 1);
+        assert_eq!(bots_online(&l(&["starting"])), 0);
     }
 
     #[test]
