@@ -15,6 +15,21 @@ impl std::fmt::Display for JavaType {
     }
 }
 
+/// The cell of a Java static field that is assigned (one per thread: a client mod's statics live on
+/// the render thread, a server's on the server thread; a static both sides share needs a real lock).
+pub type JavaStatic<T> = std::cell::OnceCell<&'static std::cell::RefCell<T>>;
+
+/// The value in `key`, created by `init` on first use. Panics when the static is still borrowed: a
+/// statement that uses the same object static twice (`X().a = f(X().a)`) must read it into a `let` first.
+#[track_caller]
+pub fn java_static<T: 'static>(key: &'static std::thread::LocalKey<JavaStatic<T>>, init: impl FnOnce() -> T) -> std::cell::RefMut<'static, T> {
+    let cell = key.with(|c| *c.get_or_init(|| Box::leak(Box::new(std::cell::RefCell::new(init())))));
+    match cell.try_borrow_mut() {
+        Ok(v) => v,
+        Err(_) => panic!("a Java static is used twice in one statement: read it into a `let` first"),
+    }
+}
+
 /// Every translated interface is a trait with this supertrait, so `instanceof` can downcast through
 /// `Box<dyn Trait>` (`x.as_ref().as_any().downcast_ref::<T>()`; a plain struct: `x.as_any()...`).
 pub trait AsAny: std::any::Any {

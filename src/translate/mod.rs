@@ -539,18 +539,7 @@ fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[
     if has(&["compat", "integration", "jei", "emi", "rei", "kubejs"]) && imports().any(|i| foreign(i)) {
         return Some("compat module for another mod".into());
     }
-    if has(&["client"]) || imports().any(|i| CLIENT_ROOTS.iter().any(|r| i.starts_with(r))) {
-        return Some(CLIENT_REASON.into());
-    }
     None
-}
-
-/// The jar's `fabric.mod.json` (carried into `decompiled/`) says `"environment": "client"`.
-fn client_only(dec: &Path) -> bool {
-    fs::read_to_string(dec.join("fabric.mod.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .is_some_and(|v| v["environment"] == "client")
 }
 
 /// Import roots of the loaders a crate was not converted from, read from the loader its `src/lib.rs` header names.
@@ -567,10 +556,23 @@ fn other_loader_roots(lib_rs: &str) -> &'static [&'static str] {
 
 /// The skip reason of Mixin classes.
 const MIXIN_REASON: &str = "mixin: route with mixin-porter (PORTING.md lists each injection)";
-/// Imports that make a class client code (drawing, screens, keybinds).
-const CLIENT_ROOTS: &[&str] = &["net.minecraft.client.", "com.mojang.blaze3d.", "net.neoforged.neoforge.client.", "net.fabricmc.fabric.api.client."];
-/// The skip reason of client classes: they are listed for the client-specialist, not translated by default.
-const CLIENT_REASON: &str = "client: port by hand with client-specialist";
+
+/// A Java static field that is assigned: its value lives in a per-thread cell (`java_static` in the
+/// prelude), created from `init` on first use. A primitive or `String` getter returns a copy; any other
+/// type's returns the cell's `RefMut`, so `X().field = v` and `X().method()` change the one value.
+fn is_value_type(rty: &str) -> bool {
+    matches!(rty, "i8" | "i16" | "i32" | "i64" | "f32" | "f64" | "bool" | "char" | "String")
+}
+
+fn static_cell(rn: &str, rty: &str, init: &str) -> String {
+    let value = is_value_type(rty);
+    let cell = format!("{{ thread_local!(static C: JavaStatic<{rty}> = const {{ JavaStatic::new() }}); java_static(&C, || {init}) }}");
+    if value {
+        format!("    #[track_caller]\n    fn {rn}_cell() -> std::cell::RefMut<'static, {rty}> {cell}\n    #[track_caller]\n    pub fn {rn}() -> {rty} {{ Self::{rn}_cell().clone() }}\n    #[track_caller]\n    pub fn set_{rn}(v: {rty}) {{ *Self::{rn}_cell() = v; }}\n")
+    } else {
+        format!("    #[track_caller]\n    pub fn {rn}() -> std::cell::RefMut<'static, {rty}> {cell}\n    #[track_caller]\n    pub fn set_{rn}(v: {rty}) {{ *Self::{rn}() = v; }}\n")
+    }
+}
 
 /// What kind of Horizon thing a class is, from its root superclass and interfaces.
 fn route(ci: &ClassInfo, has_subscribe: bool, is_mixin: bool) -> &'static str {
@@ -721,8 +723,6 @@ pub struct Opts {
     pub include_skipped: bool,
     /// Run `cargo check --features ported` and quarantine what does not type-check (see `check.rs`).
     pub check: bool,
-    /// Translate the client classes too (drawing, screens): by default they are only listed in TRANSLATION.md.
-    pub include_client: bool,
 }
 
 pub fn run_with(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary, String> {
@@ -899,14 +899,6 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
             reasons[first[pi] + k] = r.clone();
         }
     }
-    // A client-only mod is all client code: skipping it would leave nothing to translate.
-    if opts.include_client || client_only(&dec) {
-        for r in reasons.iter_mut() {
-            if r.as_deref() == Some(CLIENT_REASON) {
-                *r = None;
-            }
-        }
-    }
     let mut skipped_list: Vec<(String, String, usize)> = vec![];
     for (pi, decls) in all_decls.iter().enumerate() {
         let Some(reason) = decls.first().and_then(|_| reasons[first[pi]].clone()) else { continue };
@@ -1044,11 +1036,18 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     wire(dir)?;
     (summary.candidates_placed, summary.candidates_unplaced) = place_candidates(dir, &reports)?;
     if opts.check {
-        summary.check = Some(check::run(dir)?);
+        let c = check::run(dir).inspect_err(|_| {
+            let _ = unwire(dir);
+        })?;
         // `--check` turned statements into `todo!("quarantined: ...")`: count them per class.
         for r in &mut reports {
             r.quarantined = fs::read_to_string(&r.file).map_or(0, |t| t.matches("todo!(\"quarantined").count());
         }
+        if c.remaining > 0 {
+            // a translation that still does not type-check is no starting point: the crate gets none
+            unwire(dir)?;
+        }
+        summary.check = Some(c);
     }
     fs::write(dir.join("TRANSLATION.md"), report_md(&summary, &reports, &map, &skipped_list, opts.include_skipped)).map_err(|e| e.to_string())?;
     Ok(summary)
@@ -1223,6 +1222,21 @@ fn wire(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Leaves the translation out of the crate: `src/ported/` and the `mod ported;` lines of `src/lib.rs`.
+fn unwire(dir: &Path) -> Result<(), String> {
+    let p = dir.join("src/ported");
+    if p.exists() {
+        fs::remove_dir_all(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
+    let lib = dir.join("src/lib.rs");
+    let l = fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    let t = l.replace("\n#[cfg(feature = \"ported\")]\nmod ported;\n", "").replace("#[cfg(feature = \"ported\")]\nmod ported;\n", "");
+    if t != l {
+        fs::write(&lib, t).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn pct(a: usize, b: usize) -> String {
     if b == 0 { "n/a".into() } else { format!("{:.0}%", a as f64 * 100.0 / b as f64) }
 }
@@ -1281,6 +1295,9 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
             "\n## Type-check (`--check`)\n\n`cargo check --features ported` reported {} errors on the translation itself. {} rounds of quarantining (a statement with an error becomes `todo!(\"quarantined: rustc ...\")`, a method with a signature error is commented out as `//~ quarantined`): {} statements and {} methods; errors left: {}.\nSearch `quarantined` in `src/ported/` for them; the `//~ java:` lines above each hold the original.\n\n",
             c.errors_before, c.rounds, c.quarantined_statements, c.quarantined_methods, c.remaining
         ));
+        if c.remaining > 0 {
+            o.push_str("**`src/ported/` was left out** (and the `mod ported;` line of `src/lib.rs`): errors were left after the last round. Port from `decompiled/`, or run `translate --force` without `--check` to get the unchecked translation back.\n\n");
+        }
         if !c.by_code.is_empty() {
             o.push_str("| rustc error | count (first round) |\n|---|---|\n");
             let mut v: Vec<_> = c.by_code.iter().collect();
@@ -1288,16 +1305,6 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
             for (k, n) in v {
                 o.push_str(&format!("| `{k}` | {n} |\n"));
             }
-        }
-    }
-    let client: Vec<&(String, String, usize)> = skipped.iter().filter(|x| x.1 == CLIENT_REASON).collect();
-    if !client.is_empty() && !included {
-        o.push_str(&format!(
-            "\n## Client classes: port by hand with client-specialist\n\nThese {} classes draw, open screens or read keys. Horizon draws differently (no `RenderSystem` or `BufferBuilder`; see `api-map.md`, the `client-specialist` role and `cookbook.md`), so a mechanical translation would be mostly `todo!`s: they are **not** translated unless you pass `--include-client`. Hand them to the `client-specialist` with their Java.\n\n| class | `todo!`s a translation would hold |\n|---|---|\n",
-            client.len()
-        ));
-        for (fqn, _, todos) in &client {
-            o.push_str(&format!("| `{fqn}` | {todos} |\n"));
         }
     }
     if !skipped.is_empty() {
@@ -1449,13 +1456,17 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                                 }
                                 stats.merge(&Stats { mapped: st.mapped, todo: st.todo, ..Default::default() });
                                 let java: String = t(dc).lines().map(|l| format!("    //~ java: {}\n", l.trim())).collect();
-                                statics.push_str(&format!("{java}    pub fn {rn}() -> {rty} {{ {e} }}\n"));
-                                statics.push_str(&format!("    pub fn set_{rn}(_v: {rty}) {{ todo!(\"java: static field {rn} is assigned: keep its value in a cell (thread_local or OnceLock)\") }}\n"));
+                                statics.push_str(&java);
+                                let collection = ["Vec<", "std::collections::"].iter().any(|p| rty.starts_with(p));
+                                if has_word(md, "final") && !collection {
+                                    // never assigned again (a constant, a codec, a default): a plain getter gives the same value;
+                                    // shortcut: a final static whose object is changed through it (not a collection) is a fresh value per read
+                                    statics.push_str(&format!("    pub fn {rn}() -> {rty} {{ {e} }}\n"));
+                                } else {
+                                    statics.push_str(&static_cell(&rn, &rty, &e));
+                                }
                             }
-                            (None, _) => {
-                                statics.push_str(&format!("    pub fn {rn}() -> {rty} {{ Default::default() }}\n"));
-                                statics.push_str(&format!("    pub fn set_{rn}(_v: {rty}) {{ todo!(\"java: static field {rn} is assigned: keep its value in a cell (thread_local or OnceLock)\") }}\n"));
-                            }
+                            (None, _) => statics.push_str(&static_cell(&rn, &rty, "Default::default()")),
                         }
                     } else {
                         fields.push_str(&format!("    pub {}: {rty},\n", rust_ident(&snake(nm))));

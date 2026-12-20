@@ -351,19 +351,56 @@ fn check_handles_impl_headers_recursive_structs_and_lambda_blocks() {
 }
 
 #[test]
-fn client_classes_are_listed_not_translated_unless_asked() {
+fn client_classes_are_translated_like_the_rest() {
     let own = "package a.b;\npublic class Own { void f() { } }\n";
     let screen = "package a.b.client;\nimport net.minecraft.client.gui.screens.Screen;\npublic class MyScreen { void render() { } }\n";
     let imports = "package a.b;\nimport com.mojang.blaze3d.vertex.BufferBuilder;\npublic class Draw { void f() { } }\n";
     let (_, md, dir) = translate(&[("a/b/Own.java", own), ("a/b/client/MyScreen.java", screen), ("a/b/Draw.java", imports)], None);
-    assert!(dir.join("src/ported/a/b/own.rs").exists());
-    assert!(!dir.join("src/ported/a/b/client/my_screen.rs").exists() && !dir.join("src/ported/a/b/draw.rs").exists());
-    assert!(md.contains("## Client classes: port by hand with client-specialist") && md.contains("`a.b.client.MyScreen`") && md.contains("`a.b.Draw`"), "{md}");
-    assert!(!md.contains("`a.b.Own` | 0"), "{md}");
-    fs::remove_dir_all(dir.join("src/ported")).unwrap();
-    let s = run_with(&dir, &Opts { include_client: true, ..Default::default() }, &[]).unwrap();
-    assert!(dir.join("src/ported/a/b/client/my_screen.rs").exists() && s.skipped == 0);
-    assert!(!fs::read_to_string(dir.join("TRANSLATION.md")).unwrap().contains("## Client classes"));
+    assert!(dir.join("src/ported/a/b/own.rs").exists() && dir.join("src/ported/a/b/client/my_screen.rs").exists() && dir.join("src/ported/a/b/draw.rs").exists());
+    assert!(!md.contains("## Client classes") && !md.contains("Skipped classes"), "{md}");
+}
+
+#[test]
+fn assigned_statics_live_in_a_cell_and_are_written_through_their_setter() {
+    let java = r#"package a;
+public class Cfg {
+    public static Cfg INSTANCE = new Cfg();
+    public static int count;
+    public static String name = "x";
+    public float speed = 0.5F;
+    static void bump(float s) {
+        INSTANCE = new Cfg();
+        INSTANCE.speed = s;
+        count++;
+        count += 2;
+        count = count * 3;
+        name += "y";
+    }
+}
+"#;
+    let (rs, _, _) = translate(&[("a/Cfg.java", java)], None);
+    assert!(rs.contains("pub fn INSTANCE() -> std::cell::RefMut<'static, Cfg> { thread_local!(static C: JavaStatic<Cfg> = const { JavaStatic::new() }); java_static(&C, || Cfg::new()) }"), "{rs}");
+    assert!(rs.contains("pub fn count() -> i32 { Self::count_cell().clone() }") && rs.contains("pub fn set_count(v: i32) { *Self::count_cell() = v; }"), "{rs}");
+    assert!(rs.contains("Self::set_INSTANCE(Cfg::new());") && rs.contains("Self::INSTANCE().speed = s;"), "{rs}");
+    assert!(rs.contains("Self::set_count(Self::count().wrapping_add(1));"), "{rs}");
+    assert!(rs.contains("Self::set_count(Self::count().wrapping_add(2_i32));"), "{rs}");
+    assert!(rs.contains("Self::set_count(Self::count().wrapping_mul(3_i32));"), "{rs}");
+    assert!(rs.contains("Self::set_name(Self::name() + &(\"y\"));"), "{rs}");
+    assert!(!rs.contains("keep its value in a cell"), "{rs}");
+}
+
+#[test]
+fn a_mapped_static_call_keeps_the_precedence_of_its_argument_and_equals_is_eq() {
+    let java = r#"package a;
+import net.minecraft.world.phys.Vec3;
+public class M {
+    float f(float a, float b) { return Math.abs(a - b); }
+    boolean z(Vec3 v) { return v.equals(Vec3.ZERO); }
+}
+"#;
+    let (rs, _, _) = translate(&[("a/M.java", java)], None);
+    assert!(rs.contains("return (a - b).abs();"), "{rs}");
+    assert!(rs.contains("return v == mod_api::Vec3::ZERO;"), "{rs}");
 }
 
 #[test]
@@ -468,9 +505,13 @@ fn a_client_only_mod_is_translated_and_an_all_skipped_one_runs_to_the_end() {
         dir
     };
     let both = crate_with("*");
-    assert!(!both.join("src/ported/a/b/hud.rs").exists(), "a client class is skipped by default");
-    assert!(both.join("src/ported/types.rs").exists(), "translate runs to the end even when every class is skipped");
+    assert!(both.join("src/ported/a/b/hud.rs").exists(), "a client class is translated in a mod for both sides");
     assert!(crate_with("client").join("src/ported/a/b/hud.rs").exists(), "a client-only mod's classes are translated");
+    let mixin = crate_with("mixin-only");
+    fs::remove_dir_all(mixin.join("src/ported")).unwrap();
+    fs::write(mixin.join("decompiled/a/b/Hud.java"), "package a.b;\nimport org.spongepowered.asm.mixin.Mixin;\npublic class Hud { void f() { } }\n").unwrap();
+    run(&mixin, false, &[]).unwrap();
+    assert!(!mixin.join("src/ported/a/b/hud.rs").exists() && mixin.join("src/ported/types.rs").exists(), "translate runs to the end even when every class is skipped");
 }
 
 #[test]
@@ -559,4 +600,14 @@ fn force_reconvert_keeps_an_unedited_translation_in_place() {
     assert_eq!(fs::read_to_string(dir.join("src/ported/a.rs")).unwrap(), "edited by hand\n");
     assert_eq!(fs::read_to_string(dir.join("src/lib.rs")).unwrap(), translated);
     assert!(fs::read_to_string(dir.join("Cargo.toml")).unwrap().contains("ported = []"));
+}
+
+#[test]
+fn a_translation_that_fails_its_check_is_left_out_of_the_crate() {
+    let (_, _, dir) = translate(&[("a/Own.java", "package a;\npublic class Own { void f() { } }\n")], None);
+    let lib = fs::read_to_string(dir.join("src/lib.rs")).unwrap();
+    assert!(lib.contains("mod ported;") && dir.join("src/ported").is_dir());
+    unwire(&dir).unwrap();
+    assert!(!dir.join("src/ported").exists());
+    assert_eq!(fs::read_to_string(dir.join("src/lib.rs")).unwrap(), "//! t\n");
 }

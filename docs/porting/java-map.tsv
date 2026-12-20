@@ -43,6 +43,12 @@ type	Consumer		1	Box<dyn Fn($1)>
 type	BiConsumer		2	Box<dyn Fn($1, $2)>
 type	Predicate		1	Box<dyn Fn($1) -> bool>
 type	Runnable			Box<dyn Fn()>
+# --- payload codecs: mod_api::PayloadCodec is a trait (not object safe), so these types have no Rust form; a payload is a struct with #[derive(PayloadCodec)]
+type	StreamCodec			JavaType
+type	ByteBufCodecs			JavaType
+type	FriendlyByteBuf			JavaType
+type	RegistryFriendlyByteBuf			JavaType
+type	CustomPacketPayload			JavaType
 # --- Minecraft value types with a Horizon form
 type	BlockPos			[i32; 3]
 type	ResourceLocation			String

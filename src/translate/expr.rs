@@ -17,6 +17,17 @@ pub struct Ex {
     pub is_str_lit: bool,
     /// An `instanceof` binding that could not be a `let` condition: (name, Option-valued downcast).
     pub bind: Option<(String, String)>,
+    /// A static field that is not a constant (`Owner::X()`): written through `Owner::set_X(..)`.
+    pub stat: bool,
+}
+
+/// `Owner::X()` -> `Owner::set_X`.
+fn setter(getter: &str) -> String {
+    let base = getter.trim_end_matches("()");
+    match base.rsplit_once("::") {
+        Some((o, n)) => format!("{o}::set_{n}"),
+        None => format!("set_{base}"),
+    }
 }
 
 #[derive(Default, Clone)]
@@ -93,7 +104,7 @@ pub fn rstr(s: &str) -> String {
 }
 
 /// Wraps code in parentheses unless it is a single postfix chain.
-fn atom(code: &str) -> String {
+pub(crate) fn atom(code: &str) -> String {
     let mut depth = 0i32;
     let mut in_str = false;
     let mut prev = ' ';
@@ -581,7 +592,7 @@ impl<'a> Ctx<'a> {
     fn static_field_ex(&mut self, owner: usize, name: &str, f: &super::FieldInfo) -> Ex {
         self.used.borrow_mut().insert(owner);
         let code = format!("{}::{}{}", self.owner_path(owner), name_const(name, f.konst), if f.konst { "" } else { "()" });
-        Ex { code, ty: f.ty.clone(), ..Default::default() }
+        Ex { code, ty: f.ty.clone(), stat: !f.konst, ..Default::default() }
     }
 
     /// A bare name that is a field or enum constant of this class, its superclasses and interfaces,
@@ -1042,6 +1053,10 @@ impl<'a> Ctx<'a> {
     /// `x++` / `x--` as a statement: wrapping on a known integer type.
     fn incr(&self, e: &Ex, plus: bool) -> String {
         let int_t = e.ty.dims == 0 && matches!(e.ty.name.as_str(), "int" | "long" | "short" | "byte" | "Integer" | "Long" | "Short" | "Byte");
+        if e.stat {
+            let v = if int_t { format!("{}.wrapping_{}(1)", e.code, if plus { "add" } else { "sub" }) } else { format!("{} {} 1", e.code, if plus { "+" } else { "-" }) };
+            return format!("{}({v});", setter(&e.code));
+        }
         if int_t {
             format!("{0} = {0}.wrapping_{1}(1);", e.code, if plus { "add" } else { "sub" })
         } else {
@@ -1103,18 +1118,28 @@ impl<'a> Ctx<'a> {
         {
             let lt = self.rt(&l.ty);
             let rhs = if e.ty.name == l.ty.name || (e.ty.name == "int" && l.ty.name == "Integer") || (e.ty.name == "long" && l.ty.name == "Long") { e.code } else { format!("({}) as {lt}", e.code) };
+            if l.stat {
+                return format!("{}({rhs});", setter(&l.code));
+            }
             return format!("{} = {rhs};", l.code);
         }
         if let (Some(a), Some(b)) = (l.ty.rank(), r.ty.rank()) {
             if a != b && a > b {
                 r.code = format!("({}) as {}", r.code, self.rt(&l.ty));
             } else if a < b && op != "=" {
+                if l.stat {
+                    return format!("{}((({} as {}) {} {}) as {});", setter(&l.code), l.code, self.rt(&r.ty), op.trim_end_matches('='), r.code, self.rt(&l.ty));
+                }
                 return format!("{} = (({} as {}) {} {}) as {};", l.code, l.code, self.rt(&r.ty), op.trim_end_matches('='), r.code, self.rt(&l.ty));
             }
         }
-        if op == "=" && l.code.starts_with("Self::") && l.code.ends_with("()") {
-            // a static that is not a constant: it has no place to assign to yet
-            return format!("{}(/* static: give it a cell or a setter */ {});", l.code.trim_end_matches("()").replacen("Self::", "Self::set_", 1), r.code);
+        if l.stat {
+            // a static that is not a constant lives in a cell (see the class's `set_X`); the getter's borrow ends before the setter's
+            return match op {
+                "=" => format!("{}({});", setter(&l.code), r.code),
+                "+=" if l.ty.is_string() => format!("{}({} + &({}));", setter(&l.code), l.code, r.code.trim_end_matches(".to_string()")),
+                _ => format!("{}({} {} {});", setter(&l.code), atom(&l.code), op.trim_end_matches('='), atom(&r.code)),
+            };
         }
         if op == ">>>=" {
             return format!("{0} = (({0} as u32) >> {1}) as i32;", l.code, r.code);

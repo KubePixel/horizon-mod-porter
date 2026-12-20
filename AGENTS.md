@@ -60,7 +60,7 @@ cargo run -- convert mod.jar --fetch-source --out out                # opt-in: o
 cargo run -- convert mod.jar --decompile [--no-parchment] [--no-remap]   # Mojang names first (SRG/intermediary jars are remapped), Parchment names in decompiled/
 cargo run -- report mod.jar [--no-remap]                             # just the report, on stdout
 cargo run -- convert mod.jar --decompile --translate --out out     # plus the annotated pre-translation: out/<modid>/src/ported/ + TRANSLATION.md
-cargo run -- translate out/<modid> [--force] [--include-skipped] [--include-client] [--check] [--map extra.tsv]  # (re)translate decompiled/ (--force keeps the old src/ported as src.orig-N; --check type-checks and quarantines)
+cargo run -- translate out/<modid> [--force] [--include-skipped] [--check] [--map extra.tsv]  # (re)translate decompiled/ (--force keeps the old src/ported as src.orig-N; --check type-checks and quarantines)
 cargo run -- build out/<modid>                                       # build the crate (also: server, client, verify; see docs/porting/cli-contract.md)
 cargo run -- verify out/<modid>                                      # build + scenarios -> out/<modid>/VERIFY.md, non-zero exit on failure
 ```

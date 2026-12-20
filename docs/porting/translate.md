@@ -12,7 +12,7 @@ static imports). Everything below resolves through that index, so it points at t
 
 | Java | Rust |
 |---|---|
-| class | `struct` + `impl Default` + `impl` (instance and static members; non-final statics are getter/setter functions) |
+| class | `struct` + `impl Default` + `impl` (instance and static members; a static that is not a constant lives in a per-thread cell: `X()` reads it (a primitive or `String` as a copy, any other type as the cell's `RefMut`, so `X().field = v` and `X().method()` change the one value), `set_X(v)` writes it, `x++`/`x += n` go through both; a `final` static that is not a collection is a plain getter. Using the same object static twice in one statement panics ("used twice in one statement"): read it into a `let` first) |
 | `extends Base` (translated) | **struct embedding**: `pub super_: Base`. An inherited field is `self.super_.field`, an inherited method `self.super_.m()`, `super.m()` the same, `super(args)` in a constructor `this.super_ = Base::new(args)`. A call the subclass overrides still reaches the parent's version when the *parent's* code makes it (no virtual dispatch); say so in a port. |
 | `extends Vanilla` (not translated) | no field; `super.m()` as a statement is a comment ("the vanilla default runs unless the hook overrides it"), `super.m()` as a value and inherited fields/methods are `todo!`s keyed `Vanilla.name` in the gap list |
 | `interface` | `trait X: AsAny` (abstract methods have a `todo!` default body, so a missing implementation still compiles) + `XStatics` for statics |
@@ -64,7 +64,7 @@ types): Ponder scenes (package `ponder`, or an import of `SceneBuilder`/`SceneBu
 the platform and the mod itself. `TRANSLATION.md` lists them ("Skipped classes") with the `todo!`s they would hold.
 `translate-skip.txt` in the crate adds package prefixes (one per line); `--include-skipped` translates everything.
 
-**Client classes** (a package segment `client`, or imports of `net.minecraft.client`, `com.mojang.blaze3d`, `net.neoforged.neoforge.client`) are a skip route too: Horizon draws with its own model, so their mechanical Rust (render calls) was never reused in practice. They are listed in TRANSLATION.md ("Client classes: port by hand with client-specialist") and left out; `--include-client` translates them anyway.
+**Client classes** (renderers, screens, keybinds, client-only mods) are translated like the rest since 2026-12-20: skipping them left the five client mods of a batch with nothing to start from (their config, commands, state and maths are plain Rust; the render calls become `todo!`s). `--include-client` is still accepted and does nothing.
 
 **Candidates in `src/lib.rs`.** Every translated override or event listener that answers a hook is also written, commented (`//~ `), into that hook's stub in `src/lib.rs` between `//~ >>> translated candidate ...` and `//~ <<< end candidate` markers, with its reuse estimate (statements mechanical / all). The `//~ java:` lines are left out (lib.rs is the mod's own source); a hook without a stub gets its block at the end of the file. `translate --force` replaces the blocks. The per-class table in TRANSLATION.md has a `reuse estimate` column (usable statements / all, todo, quarantined).
 
@@ -78,4 +78,4 @@ in `src/ported/`. Needs `cargo` and the crate's dependencies. `HMP_CHECK_LOG=1` 
 generated line, to find the next translation fix. `--check-only` runs just the check loop on a crate that is already
 translated. rustc reports in phases (resolution and item errors first, then bodies), so a big crate shows its errors in
 waves: the first-round count is a lower bound of what quarantining ends up replacing, and the `Type-check` section counts
-every statement replaced in all rounds.
+every statement replaced in all rounds. When errors are still left after the last round, **`src/ported/` and the `mod ported;` line of `src/lib.rs` are left out** (TRANSLATION.md says so): a translation that does not type-check is no starting point. Port from `decompiled/`, or run `translate --force` without `--check` for the unchecked translation.

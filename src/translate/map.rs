@@ -160,6 +160,10 @@ impl JavaMap {
             }
             v.push(s.clone());
         }
+        // every class is an Object: `Vec3.equals` is Object's `$0 == $1`
+        if !owner.is_empty() && !v.iter().any(|o| o == "Object") {
+            v.push("Object".into());
+        }
         v
     }
 
@@ -267,7 +271,12 @@ pub fn fill(template: &str, args: &[String]) -> String {
                 Some(d) if d.is_ascii_digit() => {
                     let i = d.to_digit(10).unwrap() as usize;
                     it.next();
-                    out.push_str(args.get(i).map_or("", |a| a.as_str()));
+                    let a = args.get(i).map_or("", |a| a.as_str());
+                    // an argument that is not alone between `(`/`,` and `)`/`,` keeps its own precedence: `Math.abs(a - b)` is `(a - b).abs()`
+                    let before = out.trim_end().chars().last();
+                    let after = it.clone().find(|c| *c != ' ');
+                    let alone = matches!(before, None | Some('(' | ',' | '[' | '{')) && matches!(after, None | Some(')' | ',' | ']' | '}'));
+                    out.push_str(&if alone { a.to_string() } else { super::expr::atom(a) });
                     continue;
                 }
                 _ => {}
@@ -308,6 +317,9 @@ mod tests {
         assert_eq!(m.call("ArrayList", "size", 0).unwrap().template, "$0.len() as i32");
         assert_eq!(fill("$0.insert($1, $2)", &["m".into(), "k".into(), "v".into()]), "m.insert(k, v)");
         assert_eq!(fill("format!($*)", &["".into(), "a".into(), "b".into()]), "format!(a, b)");
+        assert_eq!(fill("$1.abs()", &["".into(), "a - b".into()]), "(a - b).abs()");
+        assert_eq!(fill("($1 as f64).powf($2 as f64)", &["".into(), "1.0 - s".into(), "p".into()]), "((1.0 - s) as f64).powf(p as f64)");
+        assert_eq!(fill("$1.max($2)", &["".into(), "x".into(), "y + 1".into()]), "x.max(y + 1)");
     }
 
     #[test]
