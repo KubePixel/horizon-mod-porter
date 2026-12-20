@@ -1,6 +1,7 @@
 //! `surface <library package> <crate>...`: what each dependent uses of a library, read from its Java
 //! (`decompiled/`, else `source/` or `java-source/`; packed jars in `decompiled/_jars/` are left out).
-//! One line per name: a class the dependent imports (files importing it), `Class.method()` calls,
+//! One line per name: a class the dependent imports (files importing it), `Class.method()` static calls,
+//! `Class#method()` instance calls (on a field, local or parameter declared with the library type),
 //! `Class.FIELD` reads and `Class.EVENT.register()` registrations (occurrences), then `crate:count` per dependent.
 use std::collections::BTreeMap;
 use std::fs;
@@ -61,6 +62,49 @@ pub fn uses(java: &str, package: &str) -> BTreeMap<String, usize> {
                 continue;
             };
             *out.entry(key).or_default() += 1;
+        }
+    }
+    // Instance calls: a field, local or parameter declared with a library type (`ConfigInstance cfg`,
+    // `Supplier<X> s` does not count), then `cfg.method(` anywhere in the file.
+    let mut vars: BTreeMap<String, String> = BTreeMap::new();
+    for c in &classes {
+        for (at, _) in body.match_indices(c.as_str()) {
+            if body[..at].chars().next_back().is_some_and(|p| ident(p) || p == '.') {
+                continue;
+            }
+            let mut rest = &body[at + c.len()..];
+            if rest.starts_with('<') {
+                // `Holder<T> name`: skip the type arguments
+                let mut depth = 0;
+                let end = rest.char_indices().find(|&(_, ch)| {
+                    depth += match ch { '<' => 1, '>' => -1, _ => 0 };
+                    depth == 0
+                });
+                let Some((e, _)) = end else { continue };
+                rest = &rest[e + 1..];
+            }
+            if !rest.starts_with(char::is_whitespace) {
+                continue;
+            }
+            let rest = rest.trim_start();
+            let name: String = rest.chars().take_while(|&ch| ident(ch)).collect();
+            let after = rest[name.len()..].trim_start();
+            if !name.is_empty() && name.chars().next().is_some_and(char::is_lowercase) && after.starts_with(['=', ';', ',', ')']) {
+                vars.insert(name, c.clone());
+            }
+        }
+    }
+    for (var, c) in &vars {
+        let pat = format!("{var}.");
+        for (at, _) in body.match_indices(&pat) {
+            if body[..at].chars().next_back().is_some_and(|p| ident(p) || p == '.') {
+                continue;
+            }
+            let rest = &body[at + pat.len()..];
+            let method: String = rest.chars().take_while(|&ch| ident(ch)).collect();
+            if !method.is_empty() && rest[method.len()..].starts_with('(') {
+                *out.entry(format!("{c}#{method}()")).or_default() += 1;
+            }
         }
     }
     out
@@ -164,6 +208,15 @@ mod tests {
         let u = super::uses(java, "fuzs.puzzleslib");
         let got: Vec<String> = u.iter().map(|(k, v)| format!("{k}={v}")).collect();
         assert_eq!(got, ["ModLoaderEnvironment=1", "ModLoaderEnvironment.INSTANCE=1", "ModLoaderEnvironment.check()=2", "PlayerInteractEvents=1", "PlayerInteractEvents.USE_ENTITY.register()=1"]);
+    }
+
+    #[test]
+    fn instance_calls_on_library_typed_values_are_counted() {
+        let java = "import io.gitlab.jfronny.libjf.config.api.v2.ConfigInstance;\nimport io.gitlab.jfronny.libjf.config.api.v2.dsl.DSL;\n\
+            class A {\n   private final ConfigInstance config;\n   void f(ConfigInstance other, DSL.Defaulted d) {\n      config.write();\n      other.load();\n      other.load();\n      notConfig.write();\n      DSL.create(\"x\");\n   }\n}\n";
+        let u = super::uses(java, "io.gitlab.jfronny.libjf");
+        let got: Vec<String> = u.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        assert_eq!(got, ["ConfigInstance=1", "ConfigInstance#load()=2", "ConfigInstance#write()=1", "DSL=1", "DSL.create()=1"]);
     }
 
     #[test]
