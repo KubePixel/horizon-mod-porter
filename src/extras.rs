@@ -834,9 +834,14 @@ pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
     };
     for src in java {
         let pieces: Vec<&str> = src.split('"').collect();
+        // `configDir.resolve("<id>")` in the file: its other `.resolve("x.json")` calls are inside the mod's own folder.
+        let own_folder = src.contains(&format!("resolve(\"{mod_id}\")"));
         for (i, lit) in pieces.iter().enumerate().skip(1).step_by(2) {
             if !EXT.iter().any(|e| lit.ends_with(e)) || lit.contains(':') || lit.starts_with("assets/") || lit.starts_with("data/") || names_a_resource(pieces[i - 1]) {
                 continue; // a URL, a namespaced id or a resource path (`id("config/blockmap.json")`), not a config file
+            }
+            if own_folder && pieces[i - 1].ends_with(".resolve(") {
+                continue;
             }
             let lit = lit.trim_start_matches("config/");
             if !lit.starts_with('.') {
@@ -983,6 +988,9 @@ not an at line
         ];
         assert_eq!(refused_config_names(&java, "fallingleaves"), ["`fallingleaves2.json` (`new GsonConfigHelper(\"fallingleaves2\")` + `.json` in the Java): Horizon's ConfigPath refuses it for `fallingleaves`; use `fallingleaves-2.json`"]);
         // presencefootsteps: resource ids and a URL are no config files
+        let java = vec!["Path dir = getConfigDir().resolve(\"presencefootsteps\"); c = new C(dir.resolve(\"userconfig.json\"));".to_owned()];
+        assert!(refused_config_names(&java, "presencefootsteps").is_empty());
+        assert_eq!(refused_config_names(&["x.resolve(\"userconfig.json\")".to_owned()], "presencefootsteps").len(), 1);
         let java = vec![
             "static final Identifier MAP = PresenceFootsteps.id(\"config/blockmap.json\"); String U = \"https://x.org/latest.json\"; a = ResourceLocation.fromNamespaceAndPath(ID,\n \"acoustics.json\"); c(\"pf.toml\");".to_owned(),
         ];
