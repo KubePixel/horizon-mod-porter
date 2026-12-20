@@ -233,7 +233,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
                 "client boots and runs the scenario",
                 failed.is_empty() && run.shots.len() == sc.shots.len(),
                 if failed.is_empty() && run.shots.len() == sc.shots.len() {
-                    format!("world ready after {:.1}s; {} screenshots in `verify/screenshots/`; every command answered", run.boot.as_secs_f64(), run.shots.len())
+                    format!("world ready after {:.1}s; {}; every command answered", run.boot.as_secs_f64(), smoke_shots(run.shots.len()))
                 } else {
                     format!("{} of {} screenshots; failed replies:\n{}", run.shots.len(), sc.shots.len(), some(&failed, 20))
                 },
@@ -255,7 +255,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
             checks.push(check(
                 "no missing textures in screenshots",
                 bad.is_empty(),
-                if bad.is_empty() { format!("{} screenshots checked for the magenta/black checkerboard", sc.shots.len()) } else { some(&bad, 25) },
+                if bad.is_empty() { format!("{} checked for the magenta/black checkerboard", smoke_shots(sc.shots.len())) } else { some(&bad, 25) },
                 t,
             ));
             let finds = logscan::scan(&run.log, &ns, &o.ignore);
@@ -270,6 +270,15 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
     }
     checks.extend(user_scenarios(p, s, &ns, o));
     Ok(checks)
+}
+
+/// The smoke run's screenshots (one per block and item it shows), told apart from the scenarios' own, which
+/// their checks count: "0 screenshots" read as if the scenarios had taken none.
+fn smoke_shots(n: usize) -> String {
+    match n {
+        0 => "the smoke run takes no screenshots (no blocks or items to show; the scenarios' own are counted under each)".into(),
+        n => format!("{n} smoke-run screenshots in `verify/screenshots/` (the scenarios' own are counted under each)"),
+    }
 }
 
 /// Every `<crate>/scenarios/*.server` and `*.client` the porters wrote, one check each.
@@ -399,6 +408,12 @@ mod tests {
         let h = hotbar(1280, 720);
         assert!(h.y >= 630 && h.x == 320);
         assert_eq!(world_view(1280, 720).h, 630);
+    }
+
+    #[test]
+    fn the_smoke_runs_screenshots_are_not_the_scenarios() {
+        assert!(!smoke_shots(0).starts_with('0') && smoke_shots(0).contains("scenarios' own"));
+        assert!(smoke_shots(3).starts_with("3 smoke-run screenshots"));
     }
 
     #[test]
