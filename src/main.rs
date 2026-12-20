@@ -51,6 +51,7 @@ OPTIONS:
     --translate          after --decompile: pre-translate the Java into <out>/<mod id>/src/ported/ (see `translate`)
     --fetch              download jars a modpack lists but does not contain (Modrinth, by hash)
     -h, --help           this text
+    -V, --version        the porter's version and the Horizon commit it was built for
 ";
 
 fn translate(dir: &std::path::Path, opts: &horizon_mod_porter::translate::Opts, maps: &[PathBuf]) -> Result<(), String> {
@@ -111,22 +112,35 @@ fn main() {
     }
 }
 
+fn all_args_have(flags: &[&str]) -> bool {
+    std::env::args().skip(1).any(|a| flags.contains(&a.as_str()))
+}
+
 fn run() -> Result<(), String> {
     let all: Vec<String> = std::env::args().skip(1).collect();
     let accept = all.iter().any(|a| a == "--accept-terms");
     let mut args = all.into_iter().filter(|a| a != "--accept-terms");
     let command = args.next().unwrap_or_default();
-    if matches!(command.as_str(), "" | "-h" | "--help" | "help") {
+    // Help and version before anything else: neither reads the terms nor touches the network.
+    if command.is_empty() || command == "help" || all_args_have(&["-h", "--help"]) {
         print!("{HELP}{}\n{DISCLAIMER}\n", horizon_mod_porter::kitcli::HELP);
+        return Ok(());
+    }
+    if all_args_have(&["-V", "--version"]) {
+        println!("horizon-mod-porter {} (Horizon {})", env!("CARGO_PKG_VERSION"), include_str!("horizon_rev.txt").trim());
         return Ok(());
     }
     if command == "api" {
         return api(args.collect());
     }
-    horizon_mod_porter::terms::ensure(accept)?;
-    if command != "mixin-share" {
-        horizon_mod_porter::mixin_share::pending(&horizon_mod_porter::mixin_share::table())?;
-    }
+    // The terms, then the required Mixin share: only once a command's arguments parsed, never on a parse error.
+    let gate = || -> Result<(), String> {
+        horizon_mod_porter::terms::ensure(accept)?;
+        if command != "mixin-share" {
+            horizon_mod_porter::mixin_share::pending(&horizon_mod_porter::mixin_share::table())?;
+        }
+        Ok(())
+    };
     if command == "mixin-share" {
         let (mut table, mut out, mut send) = (horizon_mod_porter::mixin_share::table(), PathBuf::from("mixin-share.tsv"), false);
         while let Some(a) = args.next() {
@@ -137,6 +151,7 @@ fn run() -> Result<(), String> {
                 f => return Err(format!("unknown option {f} (see --help)")),
             }
         }
+        gate()?;
         println!("{}", horizon_mod_porter::mixin_share::run(&table, &out, send)?);
         return Ok(());
     }
@@ -151,6 +166,7 @@ fn run() -> Result<(), String> {
             }
         }
         let out = out.ok_or("--out <dir> is required")?;
+        gate()?;
         println!("{}", horizon_mod_porter::mixin_names::run(&canonical, &versions, &out)?);
         return Ok(());
     }
@@ -167,6 +183,7 @@ fn run() -> Result<(), String> {
         }
         let jar = jar.ok_or("which jar? (decompile <mod.jar> --out <dir>)")?;
         let out = out.ok_or("--out <dir> is required")?;
+        gate()?;
         println!("{}", horizon_mod_porter::decompile::run(&jar, &out, vineflower.as_deref())?);
         return Ok(());
     }
@@ -184,6 +201,7 @@ fn run() -> Result<(), String> {
         if crates.is_empty() {
             return Err("which dependents? (surface <package> out/<dependent>...)".into());
         }
+        gate()?;
         let table = horizon_mod_porter::surface::run(&package, &crates)?;
         match out {
             Some(f) => std::fs::write(&f, &table).map_err(|e| format!("{}: {e}", f.display()))?,
@@ -203,11 +221,12 @@ fn run() -> Result<(), String> {
         }
         let dir = dir.ok_or("which folder of jars? (mixin-census <jars-dir> --out <prefix>)")?;
         let out = out.ok_or("--out <file-prefix> is required")?;
+        gate()?;
         println!("{}", horizon_mod_porter::mixin_census::run(&dir, &out)?);
         return Ok(());
     }
     if matches!(command.as_str(), "build" | "server" | "client" | "verify" | "package" | "warm" | "build-pack" | "pack-check" | "verify-pack" | "server-pack" | "client-pack") {
-        return match horizon_mod_porter::kitcli::run(&command, args.collect())? {
+        return match horizon_mod_porter::kitcli::run(&command, args.collect(), &gate)? {
             0 => Ok(()),
             n => std::process::exit(n),
         };
@@ -227,6 +246,7 @@ fn run() -> Result<(), String> {
             }
         }
         let dir = dir.ok_or("which crate? (translate <out/modid>)")?;
+        gate()?;
         if check_only {
             // the check loop on a crate that is already translated (the tool's own, or an older one's)
             let c = horizon_mod_porter::translate::check::run(&dir)?;
@@ -267,7 +287,11 @@ fn run() -> Result<(), String> {
             _ => return Err(format!("unexpected argument {a} (see --help)")),
         }
     }
+    if !matches!(command.as_str(), "convert" | "report") {
+        return Err(format!("unknown command {command} (see --help)"));
+    }
     let input = input.ok_or("which mod? (see --help)")?;
+    gate()?;
     eprintln!("{DISCLAIMER}");
     match command.as_str() {
         "convert" => {

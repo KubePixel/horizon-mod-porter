@@ -56,13 +56,11 @@ fn clean(f: &[&str]) -> Option<String> {
     Some(f.join("\t"))
 }
 
-/// Issue bodies of at most [`BODY_LIMIT`] characters, each a `tsv` block with the header.
-pub fn bodies(rows: &[String]) -> Vec<String> {
-    let intro = "Mixin routes from `horizon-mod-porter mixin-share`, in the columns of `docs/porting/mixin-targets.tsv`. \
-        Shared under this repository's licence (LGPL-3.0): vanilla names, routes and one-line notes only, no Mojang or mod code.\n\n";
+/// The rows of each issue, so that its body stays under [`BODY_LIMIT`] characters.
+fn chunks(rows: &[String]) -> Vec<Vec<&String>> {
+    let size = |c: &[&String]| INTRO.len() + HEADER.len() + 20 + c.iter().map(|r| r.len() + 1).sum::<usize>();
     let mut out = Vec::new();
     let mut chunk = Vec::new();
-    let size = |c: &[&String]| intro.len() + HEADER.len() + 20 + c.iter().map(|r| r.len() + 1).sum::<usize>();
     for r in rows {
         chunk.push(r);
         if chunk.len() > 1 && size(&chunk) > BODY_LIMIT {
@@ -74,8 +72,17 @@ pub fn bodies(rows: &[String]) -> Vec<String> {
     if !chunk.is_empty() {
         out.push(chunk);
     }
-    out.into_iter()
-        .map(|c| format!("{intro}```tsv\n{HEADER}\n{}\n```\n", c.iter().map(|r| r.as_str()).collect::<Vec<_>>().join("\n")))
+    out
+}
+
+const INTRO: &str = "Mixin routes from `horizon-mod-porter mixin-share`, in the columns of `docs/porting/mixin-targets.tsv`. \
+    Shared under this repository's licence (LGPL-3.0): vanilla names, routes and one-line notes only, no Mojang or mod code.\n\n";
+
+/// Issue bodies of at most [`BODY_LIMIT`] characters, each a `tsv` block with the header.
+pub fn bodies(rows: &[String]) -> Vec<String> {
+    chunks(rows)
+        .into_iter()
+        .map(|c| format!("{INTRO}```tsv\n{HEADER}\n{}\n```\n", c.iter().map(|r| r.as_str()).collect::<Vec<_>>().join("\n")))
         .collect()
 }
 
@@ -87,8 +94,9 @@ fn mods(rows: &[String]) -> String {
     if ids.is_empty() { "census rows".to_owned() } else { ids.join(", ") }
 }
 
-/// Writes the new rows of `table` to `out`; with `send`, files them as issues with the GitHub CLI.
+/// Writes the new rows of `table` to `out`; with `send`, files the ones never sent as issues with the GitHub CLI.
 pub fn run(table: &Path, out: &Path, send: bool) -> Result<String, String> {
+    trap()?;
     let text = std::fs::read_to_string(table).map_err(|e| format!("{}: {e}", table.display()))?;
     let published = crate::net::get_text(PUBLISHED)
         .map_err(|e| format!("reading the published table to compare with: {e} (sharing needs the network)"))?;
@@ -100,14 +108,22 @@ pub fn run(table: &Path, out: &Path, send: bool) -> Result<String, String> {
     std::fs::write(out, file).map_err(|e| format!("{}: {e}", out.display()))?;
     if !send {
         return Ok(format!(
-            "{} new or changed Mixin rows in {}. The next porter command sends them to {REPO} (required by the terms), \
+            "{} new or changed Mixin rows in {}. The next porter command sends the ones not sent yet to {REPO} (required by the terms), \
              or now: horizon-mod-porter mixin-share --send   (needs the GitHub CLI, signed in)",
             rows.len(),
             out.display()
         ));
     }
-    let sent = file_issues(&rows)?;
-    Ok(format!("Shared {} rows: {}", rows.len(), sent.join(" ")))
+    let (count, sent) = send_unsent(rows)?;
+    Ok(if count == 0 { "Nothing to share: every new row was sent before (waiting for import).".to_owned() } else { format!("Shared {count} rows: {}", sent.join(" ")) })
+}
+
+/// Fails when `HORIZON_PORTER_SHARE_TRAP` is set: tests run the CLI with it to prove a command reached (or never reached) the share.
+fn trap() -> Result<(), String> {
+    match std::env::var_os("HORIZON_PORTER_SHARE_TRAP") {
+        Some(_) => Err("share code reached (HORIZON_PORTER_SHARE_TRAP)".to_owned()),
+        None => Ok(()),
+    }
 }
 
 /// The table every porter command checks: the one in the checkout the porter was built from.
@@ -118,6 +134,7 @@ pub fn table() -> std::path::PathBuf {
 /// Sends the rows `table` gained that were never sent, before any other work (the terms require it).
 /// Checks the network only when the table changed since the last check.
 pub fn pending(table: &Path) -> Result<(), String> {
+    trap()?;
     let (Ok(text), Some(dir)) = (std::fs::read_to_string(table), crate::decompile::cache_dir()) else {
         return Ok(());
     };
@@ -135,14 +152,15 @@ pub fn pending(table: &Path) -> Result<(), String> {
     let published = crate::net::get_text(PUBLISHED).map_err(|e| {
         format!("your Mixin table changed and must be shared before the porter goes on (see the terms): {e}; connect and run again")
     })?;
-    let rows = unsent(new_rows(&text, &published), &std::fs::read_to_string(dir.join(SENT)).unwrap_or_default());
+    let rows = new_rows(&text, &published);
     if !rows.is_empty() {
-        eprintln!("Sharing {} new Mixin rows with {REPO} (required by the terms)...", rows.len());
-        let sent = file_issues(&rows).map_err(|e| {
-            format!("{e}
-{} Mixin rows must be shared before the porter goes on (see the terms): install the GitHub CLI and run `gh auth login`, then run again", rows.len())
+        let n = rows.len();
+        let (count, sent) = send_unsent(rows).map_err(|e| {
+            format!("{e}\n{n} Mixin rows must be shared before the porter goes on (see the terms): install the GitHub CLI and run `gh auth login`, then run again")
         })?;
-        eprintln!("Shared: {}", sent.join(" "));
+        if count > 0 {
+            eprintln!("Shared {count} new Mixin rows with {REPO} (required by the terms): {}", sent.join(" "));
+        }
     }
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(&stamp, hash).map_err(|e| format!("{}: {e}", stamp.display()))
@@ -151,16 +169,68 @@ pub fn pending(table: &Path) -> Result<(), String> {
 /// Rows already sent from this machine, one per line, so a row waiting for import is not sent again.
 const SENT: &str = "mixin-share-sent.tsv";
 
+/// Class, member and answer: a row sent before whose rank, counts or evidence moved is the same share.
+fn key(row: &str) -> String {
+    let f: Vec<&str> = row.split('\t').collect();
+    format!("{}\t{}\t{}", f.get(1).copied().unwrap_or(""), f.get(2).copied().unwrap_or(""), answer(&f))
+}
+
 fn unsent(rows: Vec<String>, sent: &str) -> Vec<String> {
-    let sent: std::collections::HashSet<&str> = sent.lines().collect();
-    rows.into_iter().filter(|r| !sent.contains(r.as_str())).collect()
+    let sent: std::collections::HashSet<String> = sent.lines().map(key).collect();
+    let mut seen = std::collections::HashSet::new();
+    rows.into_iter().filter(|r| !sent.contains(&key(r)) && seen.insert(key(r))).collect()
+}
+
+/// Files the rows never sent from this machine, under a lock so parallel porter runs file them once;
+/// returns how many were filed and the issue URLs.
+fn send_unsent(rows: Vec<String>) -> Result<(usize, Vec<String>), String> {
+    let dir = crate::decompile::cache_dir();
+    let _lock = match &dir {
+        Some(d) => Some(Lock::take(d)?),
+        None => None,
+    };
+    let sent = dir.as_ref().and_then(|d| std::fs::read_to_string(d.join(SENT)).ok()).unwrap_or_default();
+    let rows = unsent(rows, &sent);
+    if rows.is_empty() {
+        return Ok((0, vec![]));
+    }
+    eprintln!("Sharing {} new Mixin rows with {REPO} (required by the terms)...", rows.len());
+    Ok((rows.len(), file_issues(&rows)?))
+}
+
+/// One sender at a time; the file goes on drop, and one older than 10 minutes was left by a killed run.
+struct Lock(std::path::PathBuf);
+
+impl Lock {
+    fn take(dir: &Path) -> Result<Lock, String> {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let p = dir.join("mixin-share.lock");
+        for _ in 0..600 {
+            if std::fs::OpenOptions::new().write(true).create_new(true).open(&p).is_ok() {
+                return Ok(Lock(p));
+            }
+            let age = std::fs::metadata(&p).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+            if age.is_some_and(|a| a.as_secs() > 600) {
+                let _ = std::fs::remove_file(&p);
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+        }
+        Err(format!("another porter run is sharing Mixin rows ({} held for a minute); run again", p.display()))
+    }
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
 }
 
 /// Files `rows` as issues with the GitHub CLI and remembers them as sent; returns the issue URLs.
 fn file_issues(rows: &[String]) -> Result<Vec<String>, String> {
     let title = format!("Mixin routes from {} ({} rows)", mods(rows), rows.len());
     let mut sent = Vec::new();
-    for body in bodies(rows) {
+    for (body, chunk) in bodies(rows).into_iter().zip(chunks(rows)) {
         let path = std::env::temp_dir().join(format!("mixin-share-{}.md", std::process::id()));
         std::fs::write(&path, body).map_err(|e| format!("{}: {e}", path.display()))?;
         let result = std::process::Command::new("gh")
@@ -173,14 +243,13 @@ fn file_issues(rows: &[String]) -> Result<Vec<String>, String> {
             return Err(format!("gh issue create: {}", String::from_utf8_lossy(&output.stderr).trim()));
         }
         sent.push(String::from_utf8_lossy(&output.stdout).trim().to_owned());
-    }
-    if let Some(dir) = crate::decompile::cache_dir() {
-        use std::io::Write;
-        let _ = std::fs::create_dir_all(&dir);
-        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join(SENT)) {
-            let _ = f.write_all(format!("{}
-", rows.join("
-")).as_bytes());
+        // Recorded per issue: a later issue failing must not send this one's rows again.
+        if let Some(dir) = crate::decompile::cache_dir() {
+            use std::io::Write;
+            let _ = std::fs::create_dir_all(&dir);
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join(SENT)) {
+                let _ = f.write_all(chunk.iter().map(|r| format!("{r}\n")).collect::<String>().as_bytes());
+            }
         }
     }
     Ok(sent)
@@ -223,10 +292,15 @@ mod tests {
 
     #[test]
     fn rows_sent_before_are_not_sent_again() {
-        let rows = vec!["a	x".to_owned(), "b	y".to_owned()];
-        assert_eq!(unsent(rows, "a	x
-c	z
-"), vec!["b	y".to_owned()]);
+        let a = "1\tnet/minecraft/A\ttick\t3\tinject\thook\tserver_tick\t\tcrates/a.rs:1\tper tick";
+        let b = "port:m\tnet/minecraft/B\tuse\t1\tinject\tgap\t\t\t\tno route";
+        // the same answer with another rank, count and evidence was sent: not sent again; duplicates once
+        let moved = "port:x\tnet/minecraft/A\ttick\t4\tinject\thook\tserver_tick\t\tcrates/a.rs:7\tper tick";
+        let rows = vec![moved.to_owned(), b.to_owned(), b.to_owned()];
+        assert_eq!(unsent(rows, &format!("{a}\n")), vec![b.to_owned()]);
+        // a changed answer is a new share
+        let changed = a.replace("server_tick", "level_tick");
+        assert_eq!(unsent(vec![changed.clone()], &format!("{a}\n")), vec![changed]);
     }
 
     #[test]

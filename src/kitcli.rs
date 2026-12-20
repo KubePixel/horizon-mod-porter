@@ -157,13 +157,15 @@ fn steps(a: &Args, crate_dir: &std::path::Path, default: &str) -> Result<Vec<scr
     Ok(v)
 }
 
-/// Runs a kit command; Ok(exit code).
-pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
+/// Runs a kit command; Ok(exit code). `gate` (the terms and the Mixin share) runs once the arguments parsed.
+pub fn run(command: &str, args: Vec<String>, gate: &dyn Fn() -> Result<(), String>) -> Result<i32, String> {
     let mut a = parse(args)?;
     if matches!(command, "build-pack" | "pack-check") {
+        gate()?;
         return run_pack(command, a, Instant::now());
     }
     if command == "verify-pack" {
+        gate()?;
         return verify_pack(a, Instant::now());
     }
     if let Some(x) = a.rest.first() {
@@ -177,6 +179,7 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
         None if command == "warm" => first_crate(std::path::Path::new("out")).ok_or("which crate? give any folder `convert` wrote (out/<mod id>); none found under out/")?,
         None => return Err("which crate? give the folder `convert` wrote (out/<mod id>)".into()),
     };
+    gate()?;
     let p = if in_pack { crate::pack::project(&dir) } else { Project::open(&dir)? };
     let ids = if in_pack { crate::pack::ids(&p) } else { vec![p.id.clone()] };
     let s = Settings::resolve(&dir, &a.over);

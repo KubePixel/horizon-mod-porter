@@ -559,6 +559,50 @@ fn verify_runs_end_to_end_on_the_fixture() {
     convert(&jar, &out, Options::default());
     let dir = out.join("fixturemod");
     let args = vec![dir.display().to_string(), "--skip-tests".into()];
-    let code = horizon_mod_porter::kitcli::run("verify", args).unwrap();
+    let code = horizon_mod_porter::kitcli::run("verify", args, &|| Ok(())).unwrap();
     assert_eq!(code, 0, "{}", read(dir.join("VERIFY.md")));
+}
+
+/// The CLI with the share trapped (`HORIZON_PORTER_SHARE_TRAP`: the share code fails at once) and an empty cache folder.
+fn porter_trapped(cache: &Path, args: &[&str]) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_horizon-mod-porter"))
+        .args(args)
+        .env("HORIZON_PORTER_SHARE_TRAP", "1")
+        .env("HORIZON_PORTER_ACCEPT_TERMS", "1")
+        .env("LOCALAPPDATA", cache)
+        .env("XDG_CACHE_HOME", cache)
+        .env("HOME", cache)
+        .output()
+        .unwrap()
+}
+
+/// Issue #15: `--version` (then an unknown flag) filed the Mixin share before failing on its arguments.
+#[test]
+fn parse_errors_help_and_version_never_reach_the_share() {
+    let tmp = Scratch::new("test").unwrap();
+    let trapped = |o: &std::process::Output| String::from_utf8_lossy(&o.stderr).contains("share code reached");
+    for args in [&["--version"][..], &["-V"], &["--help"], &["convert", "--help"], &["build", "out/x", "--version"]] {
+        let o = porter_trapped(&tmp.0, args);
+        assert!(o.status.success() && !trapped(&o), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+    }
+    assert!(String::from_utf8_lossy(&porter_trapped(&tmp.0, &["--version"]).stdout).starts_with("horizon-mod-porter "));
+    for args in [
+        &["convert", "--bogus"][..],
+        &["convert"],
+        &["frobnicate", "x.jar"],
+        &["build", "--bogus"],
+        &["build"],
+        &["translate", "--bogus"],
+        &["decompile", "x.jar"],
+        &["mixin-share", "--bogus"],
+        &["surface", "fuzs.puzzleslib"],
+    ] {
+        let o = porter_trapped(&tmp.0, args);
+        assert!(!o.status.success() && !trapped(&o), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+    }
+    // The control: a command whose arguments parse does reach it (so the trap works).
+    for args in [&["decompile", "x.jar", "--out", "y"][..], &["mixin-share", "--out", "y.tsv"]] {
+        let o = porter_trapped(&tmp.0, args);
+        assert!(trapped(&o), "{args:?}: {}", String::from_utf8_lossy(&o.stderr));
+    }
 }
