@@ -64,6 +64,31 @@ pub fn pack_minecraft(jar: &Path) -> Option<String> {
     }
 }
 
+/// The Minecraft version the other dependencies of a `fabric.mod.json` were built for, from their build suffixes
+/// (`>=3.8.2+1.21.11-fabric`): for a jar that declares `"minecraft": "*"`. Only text after a `+` counts, so a
+/// library's own `1.2.0` is never taken for Minecraft.
+pub fn dep_minecraft(fabric_json: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(&horizon_port_pack::jar::escape_string_controls(fabric_json)).ok()?;
+    let mut text = String::new();
+    for (id, range) in v["depends"].as_object().into_iter().chain(v["recommends"].as_object()).flatten() {
+        if id == "minecraft" {
+            continue;
+        }
+        for r in range.as_str().into_iter().chain(range.as_array().into_iter().flatten().filter_map(|x| x.as_str())) {
+            r.split('+').skip(1).for_each(|s| text += &format!(" {s}"));
+        }
+    }
+    crate::convert::version_hint(&text, "*")
+}
+
+/// [`dep_minecraft`] of a jar's `fabric.mod.json` (or `quilt.mod.json`).
+pub fn jar_dep_minecraft(jar: &Path) -> Option<String> {
+    let mut zip = archive::open(jar).ok()?;
+    let mut budget = Budget::archive();
+    let mut text = |name: &str| archive::read(&mut zip, name, &mut budget, MAX_TEXT).ok().and_then(|b| String::from_utf8(b).ok());
+    dep_minecraft(&text("fabric.mod.json").or_else(|| text("quilt.mod.json"))?)
+}
+
 /// The oldest data pack format a `pack.mcmeta` names: `pack_format`, else `min_format` (a number or
 /// `[major, minor]`), else `supported_formats` (a number, `[min, max]` or `{"min_inclusive": ..}`).
 pub fn pack_min_format(text: &str) -> Option<u32> {
@@ -189,6 +214,9 @@ mod tests {
         assert_eq!(f.url, "https://s");
         assert_eq!(f.sources, "https://s");
         assert_eq!(f.minecraft, "~1.20.1");
+        let any = r#"{"depends":{"minecraft":"*","fabricloader":">=0.16.5","somelib":">=1.2.0","yet_another_config_lib_v3":">=3.8.2+1.21.11-fabric","fabric-api":"*"}}"#;
+        assert_eq!(super::dep_minecraft(any).as_deref(), Some("1.21.11"));
+        assert_eq!(super::dep_minecraft(r#"{"depends":{"minecraft":"*","somelib":">=1.2.0"}}"#), None, "a library's own version is no Minecraft");
     }
 
     #[test]

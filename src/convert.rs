@@ -417,10 +417,13 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     if let Some(v) = &pack_version {
         info.minecraft = v.clone();
     }
-    let hinted = opts.pack_minecraft.clone().or_else(|| {
-        let name = jar_in.file_name().unwrap_or_default().to_string_lossy();
-        version_hint(&format!("{name} {}", info.version), &declared)
-    });
+    let name_hint = || version_hint(&format!("{} {}", jar_in.file_name().unwrap_or_default().to_string_lossy(), info.version), &declared);
+    // `"minecraft": "*"` names no version: the dependencies' build suffixes, the jar name, then the pack's majority.
+    let hinted = if declared.trim() == "*" {
+        meta::jar_dep_minecraft(jar_in).or_else(name_hint).or_else(|| opts.pack_minecraft.clone())
+    } else {
+        opts.pack_minecraft.clone().or_else(name_hint)
+    };
     if let Some(v) = &hinted
         && info.minecraft != *v
         && admits(&declared, v)
