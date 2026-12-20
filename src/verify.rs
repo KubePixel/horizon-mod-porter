@@ -72,6 +72,10 @@ pub fn looks_failed(line: &str) -> bool {
             }
             return !ok || keyword_failed(&without_kit_chat(&chat));
         }
+        // `logs` answers the log's tail (`path`, `text`): error-like words in it are the log's, not the command's.
+        if o.len() == 2 && o.contains_key("path") && o.get("text").is_some_and(|t| t.is_string()) {
+            return false;
+        }
         // No `ok`: only the values speak (`status` has a `decode_errors` key, which is no failure).
         let mut text = String::new();
         strings(&serde_json::Value::Object(o), &mut text);
@@ -397,6 +401,7 @@ mod tests {
     fn failure_words_and_regions() {
         assert!(looks_failed("Unknown block type 'tm:x'"));
         assert!(looks_failed("{\"ok\":false}"));
+        assert!(!looks_failed(r#"{"path":"C:/x/logs/latest.log","text":"[ERROR] Unknown block type\nfailed to load\n"}"#), "a `logs` reply");
         assert!(!looks_failed("{\"decode_errors\":0,\"state\":\"in game\"}"), "a key name is no failure");
         assert!(looks_failed("{\"state\":\"Unknown screen\"}"));
         assert!(!looks_failed("Changed the block at -11, -60, -11"));
