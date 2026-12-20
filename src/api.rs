@@ -397,6 +397,34 @@ pub struct ScanCache {
 
 const KINDS: [&str; 9] = ["fn", "struct", "enum", "trait", "type", "const", "static", "union", "field"];
 
+fn items_json(items: &[Item]) -> serde_json::Value {
+    items
+        .iter()
+        .map(|i| serde_json::json!({"kind": i.kind, "name": i.name, "owner": i.owner, "file": i.file, "line": i.line, "doc": i.doc, "attr": i.attr, "text": i.text, "generated": i.generated}))
+        .collect()
+}
+
+/// The items [`items_json`] wrote; `generated` overrides the stored flag (older cache entries lack it).
+fn items_from_json(v: &serde_json::Value, generated: Option<bool>) -> Option<Vec<Item>> {
+    v.as_array()?
+        .iter()
+        .map(|i| {
+            let s = |k: &str| i[k].as_str().unwrap_or_default().to_owned();
+            Some(Item {
+                kind: KINDS.iter().find(|k| i["kind"] == **k)?,
+                name: s("name"),
+                owner: i["owner"].as_str().map(str::to_owned),
+                file: s("file"),
+                line: i["line"].as_u64()? as usize,
+                doc: s("doc"),
+                attr: s("attr"),
+                text: s("text"),
+                generated: generated.or_else(|| i["generated"].as_bool())?,
+            })
+        })
+        .collect()
+}
+
 impl ScanCache {
     /// The cache in `file` (none: nothing is kept).
     pub fn open(file: Option<PathBuf>) -> ScanCache {
@@ -416,30 +444,12 @@ impl ScanCache {
         let stamp = format!("v3:{}:{}", meta.len(), meta.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
         let key = format!("{}|{label}|{generated}", path.display());
         if let Some(e) = self.entries.get(&key).filter(|e| e["stamp"] == stamp.as_str()) {
-            let items = e["items"].as_array()?.iter().map(|i| {
-                let s = |k: &str| i[k].as_str().unwrap_or_default().to_owned();
-                Some(Item {
-                    kind: KINDS.iter().find(|k| i["kind"] == **k)?,
-                    name: s("name"),
-                    owner: i["owner"].as_str().map(str::to_owned),
-                    file: s("file"),
-                    line: i["line"].as_u64()? as usize,
-                    doc: s("doc"),
-                    attr: s("attr"),
-                    text: s("text"),
-                    generated,
-                })
-            });
-            if let Some(v) = items.collect::<Option<Vec<Item>>>() {
+            if let Some(v) = items_from_json(&e["items"], Some(generated)) {
                 return Some(v);
             }
         }
         let items = scan_source(&fs::read_to_string(path).ok()?, label, generated);
-        let json: Vec<serde_json::Value> = items
-            .iter()
-            .map(|i| serde_json::json!({"kind": i.kind, "name": i.name, "owner": i.owner, "file": i.file, "line": i.line, "doc": i.doc, "attr": i.attr, "text": i.text}))
-            .collect();
-        self.entries.insert(key, serde_json::json!({"stamp": stamp, "items": json}));
+        self.entries.insert(key, serde_json::json!({"stamp": stamp, "items": items_json(&items)}));
         self.dirty = true;
         Some(items)
     }
@@ -801,6 +811,63 @@ fn java_alias_answer(items: &[Item], query: &str) -> Option<String> {
     Some(out)
 }
 
+/// The checkout's commit (`git rev-parse HEAD`; worktrees too), none outside git.
+fn head_rev(src: &Path) -> Option<String> {
+    let out = std::process::Command::new("git").arg("-C").arg(src).args(["rev-parse", "HEAD"]).output().ok()?;
+    let rev = String::from_utf8(out.stdout).ok()?.trim().to_owned();
+    (out.status.success() && !rev.is_empty()).then_some(rev)
+}
+
+/// The checkout's items and its core crates' items. With a commit and a cache folder they come from one index
+/// file per checkout and commit (`<dir>/<checkout hash>-<rev>.json`), built on first use: a later call reads
+/// that file instead of stat'ing some 2000 sources (over 120 s on a disk busy with builds). A new compiled API
+/// in a target folder rebuilds it.
+/// shortcut: uncommitted edits to the vocabulary are not seen until the next commit; key on `git status` if a fork agent needs them.
+fn indexed(src: &Path, extra: &[PathBuf], rev: Option<&str>, dir: Option<&Path>) -> Result<(Vec<Item>, Vec<Item>), String> {
+    let targets: Vec<PathBuf> = std::iter::once(src.join("target")).chain(extra.iter().cloned()).collect();
+    let mut built: Vec<(SystemTime, PathBuf)> =
+        ["mod_api_generated.rs", "mod_api_generated_host.rs"].iter().flat_map(|n| generated_files(&targets, n)).collect();
+    built.sort();
+    let stamp = format!("v1 {built:?}");
+    let file = match (rev, dir) {
+        (Some(rev), Some(dir)) => {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            fs::canonicalize(src).unwrap_or_else(|_| src.to_owned()).hash(&mut h);
+            let prefix = format!("{:016x}-", h.finish());
+            Some((dir.to_owned(), prefix.clone(), dir.join(format!("{prefix}{rev}.json"))))
+        }
+        _ => None,
+    };
+    if let Some((_, _, f)) = &file {
+        let hit = fs::read(f).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).filter(|v| v["stamp"] == stamp.as_str());
+        if let Some((items, core)) = hit.and_then(|v| Some((items_from_json(&v["items"], None)?, items_from_json(&v["core"], None)?))) {
+            return Ok((items, core));
+        }
+    }
+    let mut cache = ScanCache::open(dir.map(|d| d.join("files.json")));
+    let items = load_cached(src, extra, &mut cache)?;
+    let core = load_core(src, &mut cache);
+    cache.save();
+    if let Some((dir, prefix, f)) = file {
+        let _ = fs::create_dir_all(&dir);
+        let tmp = f.with_extension(format!("tmp{}", std::process::id()));
+        let json = serde_json::json!({"stamp": stamp, "items": items_json(&items), "core": items_json(&core)});
+        if fs::write(&tmp, json.to_string()).is_ok() && fs::rename(&tmp, &f).is_ok() {
+            // Older commits of this checkout are not asked again.
+            for old in fs::read_dir(&dir).into_iter().flatten().flatten() {
+                let n = old.file_name().to_string_lossy().into_owned();
+                if n.starts_with(&prefix) && old.path() != f {
+                    let _ = fs::remove_file(old.path());
+                }
+            }
+        } else {
+            let _ = fs::remove_file(&tmp);
+        }
+    }
+    Ok((items, core))
+}
+
 /// Prints the answer for `query` from the checkout at `src`.
 pub fn run(src: &Path, query: &str) -> Result<String, String> {
     run_in(src, query, &[])
@@ -808,19 +875,12 @@ pub fn run(src: &Path, query: &str) -> Result<String, String> {
 
 /// [`run`] with extra cargo target folders to find the compiled API in.
 pub fn run_in(src: &Path, query: &str, extra: &[PathBuf]) -> Result<String, String> {
-    let mut cache = ScanCache::user();
-    let mut items = load_cached(src, extra, &mut cache)?;
+    let rev = head_rev(src);
+    let dir = crate::decompile::cache_dir().map(|d| d.join("api-index"));
+    let (mut items, core) = indexed(src, extra, rev.as_deref(), dir.as_deref())?;
     if find(&items, query).is_empty() && !answer(&items, query, 1).starts_with("== ") {
-        items.extend(load_core(src, &mut cache));
+        items.extend(core);
     }
-    cache.save();
-    let rev = fs::read_to_string(src.join(".git/HEAD")).ok().and_then(|h| {
-        let h = h.trim();
-        match h.strip_prefix("ref: ") {
-            Some(r) => fs::read_to_string(src.join(".git").join(r)).ok().map(|x| x.trim().to_owned()),
-            None => Some(h.to_owned()),
-        }
-    });
     let head = format!("# Horizon checkout {} @ {}\n\n", src.display(), rev.as_deref().map_or("unknown rev", |r| &r[..r.len().min(12)]));
     Ok(head + &answer(&items, query, 20))
 }
@@ -853,6 +913,26 @@ impl LevelRef {
 }
 fn free() {}
 "#;
+
+    #[test]
+    fn the_index_is_built_once_per_commit() {
+        let t = crate::convert::Scratch::new("apiindex").unwrap();
+        let src = t.0.join("hz");
+        let vocab = src.join("crates/horizon-mod-vocab/src");
+        fs::create_dir_all(&vocab).unwrap();
+        fs::write(vocab.join("a.rs"), "pub fn first_thing() {}\n").unwrap();
+        let dir = t.0.join("cache");
+        let (items, _) = indexed(&src, &[], Some("aaa"), Some(&dir)).unwrap();
+        assert!(items.iter().any(|i| i.name == "first_thing"));
+        // An edit without a new commit is not read again: the index answers.
+        fs::write(vocab.join("a.rs"), "pub fn second_thing() {}\n").unwrap();
+        let (items, _) = indexed(&src, &[], Some("aaa"), Some(&dir)).unwrap();
+        assert!(items.iter().any(|i| i.name == "first_thing"), "from the index");
+        let (items, _) = indexed(&src, &[], Some("bbb"), Some(&dir)).unwrap();
+        assert!(items.iter().any(|i| i.name == "second_thing"), "a new commit rebuilds it");
+        let files: Vec<String> = fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        assert!(files.iter().any(|f| f.ends_with("-bbb.json")) && !files.iter().any(|f| f.ends_with("-aaa.json")), "{files:?}");
+    }
 
     #[test]
     fn scan_cache_answers_unchanged_files_and_rescans_changed_ones() {
