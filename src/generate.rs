@@ -628,6 +628,9 @@ pub fn lib_rs(plan: &Plan) -> String {
         if hook.name == "client_setup" {
             out += "    // `client_setup` runs in the load phase: `host.config_files()` is refused here. Read the client config on the\n    // first `client_tick_pre` instead (once, behind a `std::sync::Once` or a flag).\n";
         }
+        if hook.name == "data_pack_files" {
+            out += "    // `data_pack_files` runs while the server reloads its data: `host.config_files()` is refused here. Read the\n    // config before (`register`'s `cx.config_files()`, or a world hook) and keep what this hook needs in a static.\n";
+        }
         out += &stub(hook, from, plan.rev());
     }
     out += "}\n";
@@ -724,6 +727,15 @@ mod tests {
         let at = lib.find("`host.config_files()` is refused here").expect("note");
         assert!(lib[at..].find("fn client_setup").is_some_and(|n| n < 800), "{lib}");
         assert!(lib.contains("Ported from the client config the Java reads (`getConfigDir`)"), "{lib}");
+    }
+
+    #[test]
+    fn data_pack_files_says_config_files_is_refused_there() {
+        let mut p = plan();
+        p.extra_stubs.insert("data_pack_files".into(), vec!["test".into()]);
+        let lib = lib_rs(&p);
+        let at = lib.find("`data_pack_files` runs while the server reloads its data: `host.config_files()` is refused here").expect("note");
+        assert!(lib[at..].find("fn data_pack_files").is_some_and(|n| n < 2000), "{lib}");
     }
 
     #[test]
