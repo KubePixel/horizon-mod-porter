@@ -615,17 +615,26 @@ fn java_alias_answer(items: &[Item], query: &str) -> Option<String> {
     let mut lines = vec![];
     let mut calls: Vec<String> = vec![];
     let mut add_calls = |text: &str| {
-        // `host.player_tell(` and `$0.add_exhaustion(`: the Horizon methods a row calls
+        // `host.player_tell(` and `$0.add_exhaustion(`: the Horizon methods a row calls, the last of a chain first
+        // (`host.client_session().client_server()` answers with `client_server`, then the service that reaches it)
+        let mut found: Vec<String> = vec![];
         for (i, _) in text.match_indices('(') {
             let id: String = text[..i].chars().rev().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<Vec<_>>().into_iter().rev().collect();
             let dotted = text[..i - id.len()].ends_with('.');
             const STD: &[&str] = &["to_string", "unwrap", "unwrap_or", "unwrap_or_default", "ok", "clone", "cloned", "into", "as_str", "iter", "map", "then_some", "is_some_and", "is_some", "is_none", "expect", "len", "get", "contains", "format"];
-            if dotted && id.contains('_') && !STD.contains(&id.as_str()) && !calls.contains(&id) {
-                calls.push(id);
+            if dotted && id.contains('_') && !STD.contains(&id.as_str()) && !calls.contains(&id) && !found.contains(&id) {
+                found.push(id);
             }
         }
+        calls.extend(found.into_iter().rev());
     };
-    for (o, r, verified) in crate::translate::map::JavaMap::load(&[]).rows_named(name) {
+    let rows = crate::translate::map::JavaMap::load(&[]).rows_named(name);
+    for (o, r, verified) in &rows {
+        let (o, verified) = (o.clone(), *verified);
+        // an unverified hint (its note may say "NOT FOUND in the fork") is noise once a checked row answers the same name
+        if !verified && rows.iter().any(|(o2, _, v)| *v && *o2 == o) {
+            continue;
+        }
         if owner_ok(&o) {
             let note = if r.note.is_empty() { String::new() } else { format!("   // {}", r.note.chars().take(160).collect::<String>()) };
             lines.push(format!("  {o}.{name} ({} args) -> {}{note}   [{}]", r.arity.map_or("any".into(), |a| a.to_string()), r.template, if verified { "java-map" } else { "unverified hint" }));
@@ -821,6 +830,11 @@ fn free() {}
         assert!(a.contains("PlayerInteractEvents.USE_ENTITY -> hook:entity_interact") && a.contains("== fn Hooks::entity_interact"), "{a}");
         assert!(answer(&items, "Platform.getConfigFolder", 20).contains("-> host.config_files()"));
         assert!(answer(&items, "EventResult.pass", 20).contains("Flow::Continue"));
+        // a checked row hides the stale hint ("NOT FOUND in the fork"), and the end of its chain is answered first
+        let session = scan_source("pub trait ServicesClientHost {\n    /// The service.\n    fn client_session(&self) -> &dyn ClientSession;\n}\npub trait ClientSession {\n    /// The connected server.\n    fn client_server(&self) -> Option<ClientServer>;\n}\n", "host/services.rs", false);
+        let a = answer(&session, "hasSingleplayerServer", 20);
+        assert!(a.contains("integrated_local") && !a.contains("NOT FOUND"), "{a}");
+        assert!(a.find("== fn ClientSession::client_server").unwrap() < a.find("== fn ServicesClientHost::client_session").unwrap(), "{a}");
     }
 
     #[test]
