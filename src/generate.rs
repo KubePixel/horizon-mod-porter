@@ -551,6 +551,14 @@ fn snake(trait_name: &str) -> String {
     out
 }
 
+/// `src/java_compat.rs` of a crate with Java code: Gson's null file, `Float.toString` / `Double.toString`.
+pub const JAVA_COMPAT: &str = include_str!("java_compat.rs.in");
+
+/// The crate gets `src/java_compat.rs`: it was converted from a jar with code (not a data-only mod).
+pub fn has_java_compat(plan: &Plan) -> bool {
+    !plan.loader.is_empty()
+}
+
 pub fn lib_rs(plan: &Plan) -> String {
     let mut stubs = stubs(plan);
     if plan.config.is_some() {
@@ -566,7 +574,7 @@ pub fn lib_rs(plan: &Plan) -> String {
          //! API the original references and does nothing yet: port the original's logic into it.\n\
          //! PORTING.md lists what is left. The marked `impl Hooks` must stay at the crate root.\n\
          #![allow(unused_imports)]\n{lib_attr}\
-         {content_mod}{config_mod}\
+         {content_mod}{config_mod}{compat_mod}\
          use mod_api::*;\n\
          // Styled text (chat lines, tooltips) is built from these; the glob above does not bring them.\n\
          use mod_api::text::{{TextClick, TextContent, TextStyle}};\n\n\
@@ -577,6 +585,7 @@ pub fn lib_rs(plan: &Plan) -> String {
          \x20   /// Once, at startup: request the mod's registry keys and attach its Parts.\n\
          \x20   fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {{\n{keys_set}",
         content_mod = if plan.has_content() { "mod content;\n" } else { "" },
+        compat_mod = if has_java_compat(plan) { "/// Java behaviours ports need (Gson's empty file, `Float.toString`): see the file.\nmod java_compat;\n" } else { "" },
         keys_field = if plan.has_content() { "\n    /// Every block and item the mod declares, requested in `register`.\n    keys: std::sync::OnceLock<content::Keys>,\n" } else { "" },
         keys_set = if plan.has_content() { "        let _ = self.keys.set(content::Keys::request(r));\n" } else { "        let _ = r;\n" },
         name = line(if plan.name.is_empty() {
@@ -660,6 +669,11 @@ pub fn lib_rs(plan: &Plan) -> String {
     }
     out
 }
+
+// The generated helper's own tests (outputs of a real JVM) run here too.
+#[cfg(test)]
+#[path = "java_compat.rs.in"]
+mod java_compat_rs;
 
 #[cfg(test)]
 mod tests {

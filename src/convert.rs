@@ -855,6 +855,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     if plan.has_content() {
         write(&dir.join("src/content.rs"), &generate::content_rs(&plan))?;
     }
+    if generate::has_java_compat(&plan) {
+        write(&dir.join("src/java_compat.rs"), generate::JAVA_COMPAT)?;
+    }
     if let Some(c) = &plan.config {
         write(
             &dir.join("src/config.rs"),
