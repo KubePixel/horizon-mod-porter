@@ -1037,6 +1037,11 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         )?;
     }
     write(&dir.join(".gitignore"), generate::gitignore())?;
+    let boot = dir.join("scenarios/boot.server");
+    if meta.client_only && !boot.exists() {
+        fs::create_dir_all(dir.join("scenarios")).map_err(|e| e.to_string())?;
+        fs::write(&boot, generate::BOOT_SERVER).map_err(|e| format!("{}: {e}", boot.display()))?;
+    }
     // Against a local Horizon checkout the crate itself builds against it too (not just the runner).
     if let crate::kit::Horizon::Path(src) = &horizon {
         fs::create_dir_all(dir.join(".cargo")).map_err(|e| e.to_string())?;

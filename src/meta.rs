@@ -21,6 +21,8 @@ pub struct Meta {
     pub library: bool,
     /// `fabric.mod.json` `recommends` and `suggests` ids: optional dependencies (a library it links when present).
     pub recommends: Vec<String>,
+    /// `fabric.mod.json` `"environment": "client"`: the mod runs on the client only.
+    pub client_only: bool,
 }
 
 fn filled(s: &str) -> Option<String> {
@@ -157,6 +159,7 @@ pub fn mods_toml(text: &str) -> Meta {
         entrypoints: false,
         library: false,
         recommends: vec![],
+        client_only: false,
     }
 }
 
@@ -180,6 +183,7 @@ pub fn fabric(text: &str) -> Meta {
         issues: s(&contact["issues"]).unwrap_or_default(),
         sources: s(&contact["sources"]).unwrap_or_default(),
         recommends: ["recommends", "suggests"].iter().filter_map(|k| v[*k].as_object()).flat_map(|o| o.keys().cloned()).collect(),
+        client_only: v["environment"] == "client",
         library: v["custom"]["modmenu"]["badges"].as_array().is_some_and(|b| b.iter().any(|x| x == "library")),
         entrypoints: v["entrypoints"].as_object().is_some_and(|e| e.values().any(|l| l.as_array().is_some_and(|l| !l.is_empty())))
             || v["mixins"].as_array().is_some_and(|m| !m.is_empty()),
@@ -215,6 +219,7 @@ mod tests {
     fn the_mod_menu_library_badge_marks_a_library() {
         assert!(super::fabric(r#"{"id":"l","custom":{"modmenu":{"badges":["library"]}}}"#).library);
         assert!(!super::fabric(r#"{"id":"m"}"#).library);
+        assert!(super::fabric(r#"{"id":"c","environment":"client"}"#).client_only && !super::fabric(r#"{"id":"c","environment":"*"}"#).client_only);
         assert_eq!(super::fabric(r#"{"id":"m","recommends":{"cloth-config":"*"}}"#).recommends, ["cloth-config"]);
         assert_eq!(super::fabric(r#"{"id":"m","recommends":{"a":"*"},"suggests":{"yet_another_config_lib_v3":"*"}}"#).recommends, ["a", "yet_another_config_lib_v3"]);
     }
