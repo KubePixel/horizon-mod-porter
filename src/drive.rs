@@ -801,8 +801,8 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                 }
                 run.results.push(CmdResult { cmd: format!("@count {}", c.what), lines });
             }
-            Step::Shot(_) | Step::Click(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) | Step::OpenModConfig(_) => {
-                return Err("@shot, @click, @click-ui, @key, @look-block, @stage and @open-mod-config are for client scripts".into());
+            Step::Shot(_) | Step::Click(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) | Step::OpenModConfig(_) | Step::Gamemode(_) => {
+                return Err("@shot, @click, @click-ui, @key, @look-block, @stage, @gamemode and @open-mod-config are for client scripts (a server's players: `gamemode survival Bot0`)".into());
             }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => unreachable!("split_setup took them"),
             Step::Cmd(c) => {
@@ -984,7 +984,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         if matches!(next, Some(Step::Bots(..))) && lan.is_none() {
             let port = free_port()?;
             // the stage's fills (first in part 0) must be done before the world opens to LAN, or the bots' join can be missed
-            let staged = i == 0 && steps.iter().any(|x| matches!(x, Step::Stage(_)) || matches!(x, Step::World(w) if w == "flat"));
+            let staged = part.iter().any(|x| matches!(x, Step::Stage(_)) || matches!(x, Step::World(w) if w == "flat"));
             ctl_script += &format!("{}command publish false {port}\nwait 20\n", if staged { "wait 20\n" } else { "" });
             lan = Some(port);
         }

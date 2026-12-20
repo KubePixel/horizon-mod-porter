@@ -47,6 +47,8 @@ pub enum Step {
     Stage(i32),
     /// Client: open mod MODID's config screen from Options > Mods (search, select, Config), run by `drive::run_client`.
     OpenModConfig(String),
+    /// Client: the player's game mode from here on (`survival`, `creative`, `adventure`); the world starts creative.
+    Gamemode(String),
 }
 
 /// `@count TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N|<=N|=N]`.
@@ -522,6 +524,8 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             },
             "open-mod-config" | "config-screen" if !arg.is_empty() && !arg.contains(char::is_whitespace) => Step::OpenModConfig(arg.to_owned()),
             "open-mod-config" | "config-screen" => return Err(at("@open-mod-config needs one mod id")),
+            "gamemode" if matches!(arg, "survival" | "creative" | "adventure") => Step::Gamemode(arg.to_owned()),
+            "gamemode" => return Err(at("@gamemode takes survival, creative or adventure")),
             "stage" if arg.is_empty() => Step::Stage(200),
             "stage" => Step::Stage(arg.parse().map_err(|_| at("@stage takes an optional Y (default 200)"))?),
             other => return Err(at(&format!("unknown directive @{other}"))),
@@ -703,6 +707,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
                 out += &format!("look-at {cx} {cy} {cz}\nwait 3\nlook-at {cx} {cy} {cz}\nwait 2\nlooking-at\n");
             }
             Step::Key(k) => out += &format!("key {} tap\n", key_name(k)),
+            Step::Gamemode(m) => out += &format!("command gamemode {m}\nwait 2\n"),
             Step::Stage(_) | Step::AllowError(_) => {}
             Step::World(w) if w == "flat" || w == "normal" => {}
             // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
@@ -907,5 +912,8 @@ mod tests {
         assert!(t.starts_with("command tp @p 0.5 101 0.5\n") && t.contains("command fill -16 100 -16 16 100 16 minecraft:stone") && t.ends_with("say x\n"));
         assert!(ctl_script(&parse("@world flat").unwrap(), Path::new(".")).unwrap().contains("minecraft:stone"));
         assert!(ctl_script(&parse("@bots 1").unwrap(), Path::new(".")).is_err());
+        let t = ctl_script(&parse("@stage\n@gamemode survival\nsay x").unwrap(), Path::new(".")).unwrap();
+        assert!(t.contains("minecraft:stone") && t.ends_with("command gamemode survival\nwait 2\nsay x\n"), "{t}");
+        assert!(parse("@gamemode hardcore").is_err());
     }
 }
