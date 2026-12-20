@@ -19,6 +19,23 @@ pub fn double_to_string(v: f64) -> String {
     java_fp(v.is_nan(), v.is_infinite(), v == 0.0, v.is_sign_negative(), (1e-3..1e7).contains(&v.abs()), format!("{v}"), format!("{v:e}"), |s| s.parse::<f64>().ok() == Some(v), format!("{v:.1e}"))
 }
 
+/// Vanilla's `Mth.sin`: a 65536-entry table, not `f64::sin` (animations and bobbing match vanilla only through it).
+pub fn mth_sin(radians: f64) -> f32 {
+    mth_sine_table()[((radians * MTH_SCALE) as i64 & 65535) as usize]
+}
+
+/// Vanilla's `Mth.cos`: the same table a quarter turn on.
+pub fn mth_cos(radians: f64) -> f32 {
+    mth_sine_table()[((radians * MTH_SCALE + 16384.0) as i64 & 65535) as usize]
+}
+
+const MTH_SCALE: f64 = 10430.378350470453;
+
+fn mth_sine_table() -> &'static [f32] {
+    static TABLE: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| (0..65536).map(|i| (f64::from(i) / MTH_SCALE).sin() as f32).collect())
+}
+
 /// Java prints the shortest decimal that reads back as the value (as Rust does), with at least one digit after the point,
 /// and between 10^-3 and 10^7 without an exponent, else as `d.dddE[-]n`. When the shortest has one digit Java picks
 /// the closest two-digit decimal instead if it reads back too (`Float.MIN_VALUE` is `1.4E-45`, not `1.0E-45`).
@@ -91,6 +108,18 @@ mod tests {
         ] {
             assert_eq!(double_to_string(v), java, "{v:e}");
         }
+    }
+
+    #[test]
+    fn mth_sin_and_cos_read_vanilla_table() {
+        use std::f64::consts::PI;
+        assert_eq!((mth_sin(0.0), mth_cos(0.0)), (0.0, 1.0));
+        assert_eq!((mth_sin(PI / 2.0), mth_cos(PI)), (1.0, -1.0));
+        // A step table: below one step it is still entry 0, and 1.0 reads entry 10430 (sin 0.99996), not sin(1).
+        assert_eq!(mth_sin(1e-5), 0.0);
+        assert!((mth_sin(1.0) - 0.841_451_4).abs() < 1e-6 && mth_sin(1.0) != 1f32.sin(), "{}", mth_sin(1.0));
+        assert_eq!(mth_sin(-1.0), -mth_sin(1.0));
+        assert_eq!(mth_cos(1.0), mth_sin(1.0 + PI / 2.0));
     }
 
     #[test]

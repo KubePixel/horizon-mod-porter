@@ -226,7 +226,7 @@ and again in `config_reloading` (check `event.config.mod_id`). Write the parse a
 ranges and defaults: out-of-range or malformed value falls back **per key** to its default. Keep `DEFAULT_TOML` with the
 Java's option names and comments. Typed client settings with an Options page: `register_setting`.
 
-**Java config behaviour comes generated.** Every crate converted from code has `src/java_compat.rs`: `gson_reads_null(text)` (Gson reads an empty file as `null`, so the Java falls back to its defaults), `float_to_string(f32)` / `double_to_string(f64)` (Java's `Float.toString` / `Double.toString`, which Gson writes: `0.015`, `1.0E-4`, `100.0`), with tests against JVM outputs. Use them instead of rewriting them per crate; delete the file when unused.
+**Java config behaviour comes generated.** Every crate converted from code has `src/java_compat.rs`: `gson_reads_null(text)` (Gson reads an empty file as `null`, so the Java falls back to its defaults), `float_to_string(f32)` / `double_to_string(f64)` (Java's `Float.toString` / `Double.toString`, which Gson writes: `0.015`, `1.0E-4`, `100.0`), `mth_sin(f64)` / `mth_cos(f64)` (vanilla's 65536-entry `Mth.sin`/`Mth.cos` table, which `translate` maps `Mth.sin`/`Mth.cos` to: animations drift from vanilla with `f32::sin`), with tests against JVM outputs. Use them instead of rewriting them per crate; delete the file when unused.
 
 **A client config read through `host.config_files()`** (Gson, YACL, Cloth, MidnightLib...) is read on the first `client_tick_pre`, once (a
 `std::sync::Once` or a flag), not in `client_setup`: setup runs in the load phase and refuses `config_files`. `convert` generates that

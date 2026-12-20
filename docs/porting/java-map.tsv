@@ -139,8 +139,8 @@ call	Mth	sqrt	1	($1 as f64).sqrt()	double
 call	Mth	abs	1	$1.abs()
 call	Mth	lerp	3	($2 + $1 * ($3 - $2))
 call	Mth	square	1	$1 * $1
-call	Mth	sin	1	($1 as f32).sin()	float
-call	Mth	cos	1	($1 as f32).cos()	float
+call	Mth	sin	1	crate::java_compat::mth_sin($1 as f64)	float	vanilla's 65536-entry table (src/java_compat.rs)
+call	Mth	cos	1	crate::java_compat::mth_cos($1 as f64)	float	vanilla's 65536-entry table (src/java_compat.rs)
 # --- collections
 call	Collection	size	0	$0.len() as i32	int
 call	Collection	isEmpty	0	$0.is_empty()	boolean
