@@ -69,9 +69,13 @@ pub fn runner_main_rs(mods: &[Member]) -> String {
 }
 
 pub fn runner_cargo_toml(mods: &[Member], horizon: &Horizon) -> String {
-    // Default features on: a library's `standalone` entry point is the mod registered as its own.
-    let deps: String = mods.iter().map(|m| format!("m_{} = {{ path = \"{}\", package = \"{}\" }}\n", m.id, kit::toml_path(&m.dir), m.package)).collect();
-    kit::runner_cargo_toml_with(&format!("{} ports", mods.len()), "pack-runner", horizon, &deps)
+    kit::runner_cargo_toml_with(&format!("{} ports", mods.len()), "pack-runner", horizon, &mod_deps(mods))
+}
+
+/// The runner's dependency line per mod (`m_<id>`). Default features on: a library's `standalone` entry point is the
+/// mod registered as its own.
+pub fn mod_deps(mods: &[Member]) -> String {
+    mods.iter().map(|m| format!("m_{} = {{ path = \"{}\", package = \"{}\" }}\n", m.id, kit::toml_path(&m.dir), m.package)).collect()
 }
 
 /// The synthetic project of a pack folder: id `pack`, so `<out>/target/kit/run/pack-runner.exe`.

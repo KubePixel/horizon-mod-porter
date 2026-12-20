@@ -139,8 +139,19 @@ pub fn kit_dir(dir: &Path) -> PathBuf {
 /// Writes `<crate>/target/kit/runner/` for the converted crate in `dir`.
 pub fn write_runner(dir: &Path, id: &str, version: &str, horizon: &Horizon) -> Result<(), String> {
     let r = kit_dir(dir).join("runner");
-    write(&r.join("Cargo.toml"), &runner_cargo_toml(id, horizon))?;
-    write(&r.join("src/main.rs"), &runner_main_rs(id, version))?;
+    let libs = linked_libraries(dir);
+    if libs.is_empty() {
+        write(&r.join("Cargo.toml"), &runner_cargo_toml(id, horizon))?;
+        write(&r.join("src/main.rs"), &runner_main_rs(id, version))?;
+    } else {
+        // The libraries it declares run as their own mods too, as the launcher installs them (`[dependencies]`).
+        let mut mods = libs;
+        mods.push(crate::pack::load(dir)?);
+        let mods = crate::pack::ordered(mods);
+        let what = format!("the {id} port and its libraries");
+        write(&r.join("Cargo.toml"), &runner_cargo_toml_with(&what, &format!("{id}-runner"), horizon, &crate::pack::mod_deps(&mods)))?;
+        write(&r.join("src/main.rs"), &crate::pack::runner_main_rs(&mods))?;
+    }
     let bots = r.join("src/bin/porter-bots.rs");
     if matches!(horizon, Horizon::Path(_)) {
         write(&bots, "//! The kit's bots (`@bots` in a server scenario): horizon-bots with its own command line.\nfn main() {\n    std::process::exit(horizon_bots::run(std::env::args().skip(1)));\n}\n")?;
@@ -148,6 +159,21 @@ pub fn write_runner(dir: &Path, id: &str, version: &str, horizon: &Horizon) -> R
         let _ = fs::remove_file(&bots);
     }
     write(&r.join("build.rs"), RUNNER_BUILD_RS)
+}
+
+/// The ported libraries the crate links (`path` dependencies with `default-features = false` to a converted crate):
+/// its `horizon-mod.toml` declares them, so the kit stages each as its own mod beside it.
+pub fn linked_libraries(dir: &Path) -> Vec<crate::pack::Member> {
+    let Some(cargo) = fs::read_to_string(dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok()) else {
+        return vec![];
+    };
+    let deps = cargo.get("dependencies").and_then(|d| d.as_table()).cloned().unwrap_or_default();
+    deps.values()
+        .filter(|d| d.get("default-features").and_then(|v| v.as_bool()) == Some(false))
+        .filter_map(|d| d.get("path")?.as_str().map(|p| dir.join(p)))
+        .filter(|p| p.join("horizon-mod.toml").is_file())
+        .filter_map(|p| crate::pack::load(&p).ok())
+        .collect()
 }
 
 /// `manifest` with its `[native]` table pinned to `horizon` and `mixins`: every `horizon =` / `mixins =` line of the table is
@@ -337,6 +363,22 @@ pub fn assemble(
     exe: &Path,
     resources: Option<&Path>,
 ) -> Result<(), String> {
+    stage(dir, run, id)?;
+    for lib in linked_libraries(dir) {
+        stage(&lib.dir, run, &lib.id)?;
+    }
+    let to = run.join(format!("{id}-runner{}", std::env::consts::EXE_SUFFIX));
+    fs::copy(exe, &to).map_err(|e| format!("{} -> {}: {e}", exe.display(), to.display()))?;
+    for sub in ["home", "client", "server"] {
+        fs::create_dir_all(run.join(sub)).map_err(|e| e.to_string())?;
+    }
+    write(&run.join("Jugar.bat"), &bat(id, false, resources))?;
+    write(&run.join("Servidor.bat"), &bat(id, true, resources))?;
+    write(&run.join("LEEME.txt"), &leeme(id, name))
+}
+
+/// `<run>/horizon-native-mods/<id>/` from the crate in `dir`: its assets, data and manifest (the code is in the exe).
+fn stage(dir: &Path, run: &Path, id: &str) -> Result<(), String> {
     let pkg = run.join("horizon-native-mods").join(id);
     let _ = fs::remove_dir_all(&pkg);
     for part in ["assets", "data"] {
@@ -352,15 +394,7 @@ pub fn assemble(
         &pkg.join("Cargo.toml"),
         &format!("[package]\nname = '{id}'\nversion = '{version}'\n"),
     )?;
-    write(&pkg.join("src/lib.rs"), "// Built into the executable.\n")?;
-    let to = run.join(format!("{id}-runner{}", std::env::consts::EXE_SUFFIX));
-    fs::copy(exe, &to).map_err(|e| format!("{} -> {}: {e}", exe.display(), to.display()))?;
-    for sub in ["home", "client", "server"] {
-        fs::create_dir_all(run.join(sub)).map_err(|e| e.to_string())?;
-    }
-    write(&run.join("Jugar.bat"), &bat(id, false, resources))?;
-    write(&run.join("Servidor.bat"), &bat(id, true, resources))?;
-    write(&run.join("LEEME.txt"), &leeme(id, name))
+    write(&pkg.join("src/lib.rs"), "// Built into the executable.\n")
 }
 
 /// A top-level string field of a TOML text.
@@ -446,6 +480,33 @@ mod tests {
         assert!(p.contains("horizon-bots = { path = \"/nonexistent/horizon-src/crates/horizon-bots\" }") && !g.contains("horizon-bots"));
         toml::from_str::<toml::Table>(&p).unwrap();
         assert!(runner_main_rs("tm", "1.0").contains("modcrate::Mod::default()"));
+    }
+
+    #[test]
+    fn a_declared_library_is_linked_registered_and_staged_as_its_own_mod() {
+        let t = crate::convert::Scratch::new("kitlib").unwrap();
+        let (me, lib, run) = (t.0.join("me"), t.0.join("lib"), t.0.join("run"));
+        for (d, id) in [(&me, "me"), (&lib, "lib")] {
+            fs::create_dir_all(d.join(format!("data/{id}"))).unwrap();
+            fs::write(d.join(format!("data/{id}/x.json")), "{}").unwrap();
+            fs::write(d.join("horizon-mod.toml"), format!("id = \"{id}\"\nversion = \"1.0\"\n")).unwrap();
+        }
+        fs::write(me.join("Cargo.toml"), "[package]\nname = \"mod-me\"\n[dependencies]\nlib = { path = \"../lib\", package = \"mod-lib\", default-features = false }\nserde = \"1\"\n").unwrap();
+        fs::write(lib.join("Cargo.toml"), "[package]\nname = \"mod-lib\"\n[features]\ndefault = [\"standalone\"]\nstandalone = []\n").unwrap();
+        assert_eq!(linked_libraries(&me).iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["lib"]);
+        write_runner(&me, "me", "1.0", &Horizon::Git).unwrap();
+        let r = kit_dir(&me).join("runner");
+        let cargo = fs::read_to_string(r.join("Cargo.toml")).unwrap();
+        assert!(cargo.contains("name = \"me-runner\"") && cargo.contains("m_lib = { path =") && cargo.contains("package = \"mod-me\""), "{cargo}");
+        let main = fs::read_to_string(r.join("src/main.rs")).unwrap();
+        assert!(main.find("ModEntry::new(\"lib\"").unwrap() < main.find("ModEntry::new(\"me\"").unwrap(), "{main}");
+        let exe = t.0.join("exe");
+        fs::write(&exe, b"exe").unwrap();
+        assemble(&me, &run, "me", "Me", &exe, None).unwrap();
+        for id in ["me", "lib"] {
+            assert!(run.join(format!("horizon-native-mods/{id}/data/{id}/x.json")).is_file(), "{id}");
+        }
+        assert!(linked_libraries(&lib).is_empty());
     }
 
     #[test]
