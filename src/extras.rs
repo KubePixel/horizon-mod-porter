@@ -355,10 +355,8 @@ pub fn mixin_route_in(mc: &str, target: &str, method: &str, at: &str) -> MixinRo
     if let Some(shared) = shared_rows().get(&format!("{class}#{method}")) {
         return MixinRoute::Shared(shared.clone());
     }
-    // The candidates are 26.x names: try the 1.21.1 name, then its alias.
-    let key = (class, method);
-    let alias = alias_table().get(&key).copied();
-    match [Some(key), alias].into_iter().flatten().find_map(|(c, m)| candidate_rows().get(&format!("{c}#{m}"))) {
+    // The candidates are 26.x names: try the 1.21.1 name, then its aliases.
+    match std::iter::once((class.to_owned(), method.to_owned())).chain(aliases(class, method)).find_map(|(c, m)| candidate_rows().get(&format!("{c}#{m}"))) {
         Some(places) => MixinRoute::Candidate(places.clone()),
         None => MixinRoute::Unmapped,
     }
@@ -428,9 +426,18 @@ fn candidate_hooks(places: &str) -> Vec<&'static str> {
 
 /// The Hopper map's hooks. Its names are 26.x, so a 1.21.1 name is also tried through the alias table.
 fn hopper_hooks(class: &str, method: &str) -> Vec<&'static str> {
-    let key = (class, method);
-    let found = mixin_table().get(&key).or_else(|| alias_table().get(&key).and_then(|&(c, m)| mixin_table().get(&(c, m))));
+    let found = mixin_table().get(&(class, method)).cloned().or_else(|| aliases(class, method).find_map(|(c, m)| mixin_table().get(&(c.as_str(), m.as_str())).cloned()));
     found.into_iter().flatten().filter_map(|h| hooks::get(h).map(|k| k.name)).collect()
+}
+
+/// The 26.x names a 1.21.1 (class, method) may have: its `mixin-aliases.tsv` row, then 26.x's general rename of
+/// drawing methods (`render` -> `extractRenderState`, `renderWidget` -> `extractWidgetRenderState`, `renderSlot` -> `extractSlot`).
+fn aliases(class: &str, method: &str) -> impl Iterator<Item = (String, String)> {
+    let row = alias_table().get(&(class, method)).map(|&(c, m)| (c.to_owned(), m.to_owned()));
+    let rule = method.strip_prefix("render").filter(|r| row.is_none() && (r.is_empty() || r.starts_with(char::is_uppercase))).map(|rest| {
+        [format!("extract{rest}RenderState"), format!("extract{rest}")].map(|m| (class.to_owned(), m))
+    });
+    row.into_iter().chain(rule.into_iter().flatten())
 }
 
 /// One row of `docs/porting/mixin-targets.tsv` (a copy of the fork's table, see AGENTS.md).
@@ -1150,6 +1157,16 @@ mod mixin_table_tests {
         assert_eq!(hopper_hooks("GuiGraphics", "renderItemDecorations"), ["item_decorations"]);
         assert_eq!(hopper_hooks("Camera", "setup"), ["camera_pose"]);
         assert_eq!(hopper_hooks(MINECRAFT.rsplit('/').next().unwrap(), "pickBlock"), ["interaction_key_mapping_triggered"]);
+    }
+
+    #[test]
+    fn render_methods_find_their_26_x_extract_names() {
+        let names = |c, m| aliases(c, m).map(|(c, m)| format!("{c}.{m}")).collect::<Vec<_>>();
+        assert_eq!(names("ChatScreen", "render"), ["ChatScreen.extractRenderState", "ChatScreen.extract"]);
+        assert_eq!(names("AbstractButton", "renderWidget")[0], "AbstractButton.extractWidgetRenderState");
+        assert_eq!(names("Gui", "renderSlot"), ["Hud.extractSlot"]);
+        assert!(names("Block", "renderer").is_empty());
+        assert!(matches!(mixin_route("net/minecraft/client/gui/screens/ChatScreen", "render", "INVOKE"), MixinRoute::Candidate(p) if p.contains("chat.rs")));
     }
 }
 

@@ -1,4 +1,7 @@
 # 1.21.1 names in a jar -> the 26.x names the Hopper map (mixin-map.tsv) uses. Read by src/extras.rs.
+# 26.x renamed the drawing methods; src/extras.rs tries that rule itself when a name has no row here: `render` -> `extractRenderState` then
+# `extract`, `renderX` -> `extractXRenderState` then `extractX` (ChatScreen.render, AbstractButton.renderWidget). Rows are for other renames.
+# Classes are matched by simple name, so a package move alone (GuiMessage to client/multiplayer/chat) needs no row.
 # class	method	26.x class	26.x method
 Camera	setup	Camera	update
 Minecraft	pickBlock	Minecraft	pickBlockOrEntity
