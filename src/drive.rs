@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
         mpsc::{self, Receiver, RecvTimeoutError},
     },
@@ -311,11 +311,14 @@ pub fn expect_failure(log: &[String], from: usize, after: Option<&str>, text: &s
 
 /// Forwards the lines of `r` to `tx` and, when `log` is given, appends each to that file as it arrives
 /// (so `server.log` can be read while the scenario still runs).
-fn pipe_lines<R: std::io::Read + Send + 'static>(r: R, tx: mpsc::Sender<String>, log: Option<fs::File>) {
+fn pipe_lines<R: std::io::Read + Send + 'static>(r: R, tx: mpsc::Sender<String>, log: Option<fs::File>, dup: ModDup) {
     std::thread::spawn(move || {
         let mut log = log;
         for l in BufReader::new(r).split(b'\n').map_while(Result::ok) {
             let line = String::from_utf8_lossy(&l).trim_end().to_owned();
+            if !dup.first(&line, 1) {
+                continue;
+            }
             if let Some(f) = log.as_mut() {
                 let _ = writeln!(f, "{line}");
             }
@@ -326,10 +329,30 @@ fn pipe_lines<R: std::io::Read + Send + 'static>(r: R, tx: mpsc::Sender<String>,
     });
 }
 
-/// Records of native mods (target `mod_<id>`, `log::info!`) go to `logs/latest.log` only, never to the
-/// console Horizon prints; this thread follows that file and forwards those lines like console output.
-/// Stops after one last pass once `stop` is set.
-fn tail_mod_log(path: PathBuf, tx: mpsc::Sender<String>, log: Option<fs::File>, stop: Arc<AtomicBool>, seen: Arc<AtomicBool>) {
+/// A native mod's line can come twice, from the console and from `logs/latest.log`: per line, how many
+/// more came from the console (+) than from the file (-), so each record is forwarded once whichever
+/// source sees it first, and a line the mod really logs twice still comes twice.
+#[derive(Clone, Default)]
+struct ModDup(Arc<Mutex<std::collections::HashMap<String, i64>>>);
+
+impl ModDup {
+    /// `side` is 1 for the console, -1 for the log file; false when the other side already forwarded `line`.
+    fn first(&self, line: &str, side: i64) -> bool {
+        if !is_mod_line(line) {
+            return true;
+        }
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let bal = m.entry(line.trim_end().to_owned()).or_default();
+        let dup = *bal * side < 0;
+        *bal += side;
+        !dup
+    }
+}
+
+/// Records of native mods (target `mod_<id>`, `log::info!`) go to `logs/latest.log`, and to the console
+/// only in newer Horizon builds; this thread follows that file and forwards those lines like console
+/// output (once: see [`ModDup`]). Stops after one last pass once `stop` is set.
+fn tail_mod_log(path: PathBuf, tx: mpsc::Sender<String>, log: Option<fs::File>, stop: Arc<AtomicBool>, seen: Arc<AtomicBool>, dup: ModDup) {
     std::thread::spawn(move || {
         let (mut pos, mut log) = (0u64, log);
         loop {
@@ -345,6 +368,9 @@ fn tail_mod_log(path: PathBuf, tx: mpsc::Sender<String>, log: Option<fs::File>, 
                 for l in String::from_utf8_lossy(&new[..end]).lines() {
                     if is_mod_line(l) {
                         seen.store(true, Ordering::SeqCst);
+                        if !dup.first(l, -1) {
+                            continue;
+                        }
                         if let Some(f) = log.as_mut() {
                             let _ = writeln!(f, "{l}");
                         }
@@ -455,9 +481,10 @@ fn start_server(p: &Project, resources: &Path, dir: &Path, home: &Path, boot_tim
     let (tx, rx) = mpsc::channel();
     let log_file = p.test().join("server.log");
     let (stop, mod_lines) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
-    pipe_lines(child.stdout.take().unwrap(), tx.clone(), append_file(&log_file));
-    pipe_lines(child.stderr.take().unwrap(), tx.clone(), append_file(&log_file));
-    tail_mod_log(dir.join("logs/latest.log"), tx, append_file(&log_file), stop.clone(), mod_lines.clone());
+    let dup = ModDup::default();
+    pipe_lines(child.stdout.take().unwrap(), tx.clone(), append_file(&log_file), dup.clone());
+    pipe_lines(child.stderr.take().unwrap(), tx.clone(), append_file(&log_file), dup.clone());
+    tail_mod_log(dir.join("logs/latest.log"), tx, append_file(&log_file), stop.clone(), mod_lines.clone(), dup);
     let stdin = child.stdin.take().unwrap();
     let mut live = Live { child, stdin, rx, bots: vec![], stop, mod_lines };
     let (deadline, mut crashed) = (start + boot_timeout, None::<Instant>);
@@ -1289,19 +1316,29 @@ mod tests {
     }
 
     #[test]
+    fn a_mod_line_from_the_console_and_the_log_file_is_forwarded_once() {
+        let (d, a, b) = (ModDup::default(), "[01:00:00] [Server thread/INFO]: [mod_x] a", "[01:00:00] [Server thread/INFO]: [mod_x] b");
+        // console first, then the file: once; then the mod logs it again: once more
+        assert!(d.first(a, 1) && !d.first(a, -1) && d.first(a, 1) && !d.first(a, -1));
+        // only the file (an older Horizon): every record, repeats included
+        assert!(d.first(b, -1) && d.first(b, -1) && !d.first(b, 1) && !d.first(b, 1) && d.first(b, 1));
+        assert!(d.first("[01:00:00] [Server thread/INFO]: Done", 1) && d.first("[01:00:00] [Server thread/INFO]: Done", 1));
+    }
+
+    #[test]
     fn server_log_is_written_while_lines_arrive_and_mod_lines_follow_the_log_file() {
         let t = crate::convert::Scratch::new("livelog").unwrap();
         let (log, file) = (t.0.join("server.log"), t.0.join("latest.log"));
         let (tx, rx) = mpsc::channel();
         let (stop, seen) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
-        tail_mod_log(file.clone(), tx.clone(), append_file(&log), stop.clone(), seen.clone());
+        tail_mod_log(file.clone(), tx.clone(), append_file(&log), stop.clone(), seen.clone(), ModDup::default());
         // a child process that prints a line and then waits: its line must be in the file before it ends
         let mut child = if cfg!(windows) {
             Command::new("cmd").args(["/C", "echo hello & ping -n 4 127.0.0.1 >nul"]).stdout(Stdio::piped()).spawn().unwrap()
         } else {
             Command::new("sh").args(["-c", "echo hello; sleep 3"]).stdout(Stdio::piped()).spawn().unwrap()
         };
-        pipe_lines(child.stdout.take().unwrap(), tx, append_file(&log));
+        pipe_lines(child.stdout.take().unwrap(), tx, append_file(&log), ModDup::default());
         assert!(rx.recv_timeout(Duration::from_secs(10)).unwrap().starts_with("hello"));
         std::thread::sleep(Duration::from_millis(100));
         assert!(fs::read_to_string(&log).unwrap().starts_with("hello"), "the log must be live while the child still runs");
