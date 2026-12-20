@@ -675,9 +675,10 @@ pub fn gui_pixel(screen: &str, scale: u32) -> String {
 /// The stage prelude: a stone floor at `y` with air above it, the player standing on it.
 fn stage_lines(y: i32) -> String {
     // Server commands: horizon-ctl's own `tp`/`fill` change only the client, and the server player falls through.
+    // The first `tp` loads the chunks the fills need; the player falls meanwhile, so the second puts them on the floor.
+    let tp = format!("command tp @p 0.5 {} 0.5\n", y + 1);
     format!(
-        "command tp @p 0.5 {} 0.5\nwait 10\ncommand fill -16 {y} -16 16 {y} 16 minecraft:stone\ncommand fill -16 {} -16 16 {} 16 minecraft:air\nwait 10\n",
-        y + 1,
+        "{tp}wait 10\ncommand fill -16 {y} -16 16 {y} 16 minecraft:stone\ncommand fill -16 {} -16 16 {} 16 minecraft:air\n{tp}wait 10\n",
         y + 1,
         y + 8
     )
@@ -934,6 +935,8 @@ mod tests {
         assert!(!t.contains("wait 12"));
         let t = ctl_script(&parse("say x\n@stage 100").unwrap(), Path::new(".")).unwrap();
         assert!(t.starts_with("command tp @p 0.5 101 0.5\n") && t.contains("command fill -16 100 -16 16 100 16 minecraft:stone") && t.ends_with("say x\n"));
+        // The player is teleported again after the fills: the first teleport's fall left them below the floor.
+        assert!(t.contains("minecraft:air\ncommand tp @p 0.5 101 0.5\nwait 10\n"), "{t}");
         assert!(ctl_script(&parse("@world flat").unwrap(), Path::new(".")).unwrap().contains("minecraft:stone"));
         assert!(ctl_script(&parse("@bots 1").unwrap(), Path::new(".")).is_err());
         let t = ctl_script(&parse("@stage\n@gamemode survival\nsay x").unwrap(), Path::new(".")).unwrap();
