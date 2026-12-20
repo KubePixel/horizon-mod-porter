@@ -49,6 +49,8 @@ pub enum Step {
     OpenModConfig(String),
     /// Client: the player's game mode from here on (`survival`, `creative`, `adventure`); the world starts creative.
     Gamemode(String),
+    /// Client: the sound id (or `prefix*`) is in the client's `status` `heard` map by the end of the run.
+    ExpectHeard(String),
 }
 
 /// `@count TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N|<=N|=N]`.
@@ -526,6 +528,8 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "open-mod-config" | "config-screen" => return Err(at("@open-mod-config needs one mod id")),
             "gamemode" if matches!(arg, "survival" | "creative" | "adventure") => Step::Gamemode(arg.to_owned()),
             "gamemode" => return Err(at("@gamemode takes survival, creative or adventure")),
+            "expect-heard" if !arg.is_empty() && !arg.contains(char::is_whitespace) => Step::ExpectHeard(arg.to_owned()),
+            "expect-heard" => return Err(at("@expect-heard needs one sound id (`illagerblabber:pillager.ambient_talk.04`, or a prefix ending in `*`)")),
             "stage" if arg.is_empty() => Step::Stage(200),
             "stage" => Step::Stage(arg.parse().map_err(|_| at("@stage takes an optional Y (default 200)"))?),
             other => return Err(at(&format!("unknown directive @{other}"))),
@@ -729,6 +733,8 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
             }
             Step::Key(k) => out += &format!("key {} tap\n", key_name(k)),
             Step::Gamemode(m) => out += &format!("command gamemode {m}\nwait 2\n"),
+            // the reply's `heard` map is read after the run (`heard_failures`)
+            Step::ExpectHeard(_) => out += "status\n",
             Step::Stage(_) | Step::AllowError(_) => {}
             Step::World(w) if w == "flat" || w == "normal" => {}
             // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
@@ -742,6 +748,52 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
         }
     }
     Ok(out)
+}
+
+/// The sounds the client heard: the `heard` maps of its `status` replies (counts grow over the run: the largest is kept).
+fn heard(replies: &[String]) -> std::collections::BTreeMap<String, u64> {
+    let mut out = std::collections::BTreeMap::new();
+    for r in replies {
+        let json = r.split_once(" -> ").map_or(r.as_str(), |x| x.1).trim();
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(json)
+            && let Some(m) = v["heard"].as_object()
+        {
+            for (k, n) in m {
+                let e = out.entry(k.clone()).or_insert(0);
+                *e = (*e).max(n.as_u64().unwrap_or(1));
+            }
+        }
+    }
+    out
+}
+
+/// A failure per `@expect-heard` whose sound no `status` reply of the run lists.
+pub fn heard_failures(steps: &[Step], replies: &[String]) -> Vec<String> {
+    let heard = heard(replies);
+    steps
+        .iter()
+        .filter_map(|s| match s {
+            Step::ExpectHeard(id) => {
+                let hit = match id.strip_suffix('*') {
+                    Some(prefix) => heard.keys().any(|k| k.starts_with(prefix)),
+                    None => heard.contains_key(id),
+                };
+                let some: Vec<&str> = heard.keys().take(12).map(String::as_str).collect();
+                (!hit).then(|| format!("@expect-heard {id}: the client did not hear it (heard: {})", if some.is_empty() { "nothing".into() } else { some.join(", ") }))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Vanilla's answer to a hostile `summon` in a peaceful world (`commands.summon.failed.peaceful`).
+pub const PEACEFUL_SUMMON: &str = "Monsters cannot be summoned in Peaceful difficulty";
+
+/// The failure to report when `lines` hold a summon refused under peaceful (the kit's worlds start peaceful).
+pub fn peaceful_refusal(lines: &[String]) -> Option<String> {
+    lines.iter().find(|l| l.contains(PEACEFUL_SUMMON)).map(|l| {
+        format!("a hostile `summon` was refused: the test world is peaceful (`{}`); add `@difficulty easy` (server script) or `command difficulty easy` (client script) before it", l.trim())
+    })
 }
 
 /// [`ctl_script_scaled`] at the GUI scale of a 1280 x 720 window (3).
@@ -769,6 +821,23 @@ mod tests {
         assert_eq!(protect_snbt(r#"type "a #b" '#c'"#), r#"type "a #b" '#c'"#);
         let out = ctl_script(&parse(r#"data merge {Items:[{id:"minecraft:stone"}]}"#).unwrap(), Path::new("s")).unwrap();
         assert_eq!(out, "data merge {Items:[{id:\\\"minecraft:stone\\\"}]}\n");
+    }
+
+    #[test]
+    fn expect_heard_reads_the_status_replies_and_a_peaceful_summon_says_why() {
+        let steps = parse("@expect-heard illagerblabber:pillager.ambient_talk.04\n@expect-heard illagerblabber:evoker.*\n@expect-heard m:x*\n").unwrap();
+        assert_eq!(ctl_script(&steps, Path::new("s")).unwrap(), "status\nstatus\nstatus\n");
+        let replies = vec![
+            r#"status -> {"fps":60,"heard":{"illagerblabber:pillager.ambient_talk.04":1}}"#.to_owned(),
+            r#"{"heard":{"illagerblabber:evoker.idle.01":2,"minecraft:block.trial_spawner.ambient":13}}"#.to_owned(),
+        ];
+        let f = heard_failures(&steps, &replies);
+        assert_eq!(f.len(), 1, "{f:?}");
+        assert!(f[0].starts_with("@expect-heard m:x*: the client did not hear it (heard: illagerblabber:evoker.idle.01, "), "{f:?}");
+        assert!(parse("@expect-heard").is_err());
+        let refused = vec!["[12:00:00] [Server thread/INFO]: Monsters cannot be summoned in Peaceful difficulty".to_owned()];
+        assert!(peaceful_refusal(&refused).unwrap().contains("@difficulty easy"));
+        assert_eq!(peaceful_refusal(&["Summoned new Zombie".to_owned()]), None);
     }
 
     #[test]

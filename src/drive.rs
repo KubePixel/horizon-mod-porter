@@ -808,15 +808,21 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                 }
                 run.results.push(CmdResult { cmd: format!("@count {}", c.what), lines });
             }
-            Step::Shot(_) | Step::Click(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) | Step::OpenModConfig(_) | Step::Gamemode(_) => {
-                return Err("@shot, @click, @click-ui, @key, @look-block, @stage, @gamemode and @open-mod-config are for client scripts (a server's players: `gamemode survival Bot0`)".into());
+            Step::Shot(_) | Step::Click(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) | Step::OpenModConfig(_) | Step::Gamemode(_) | Step::ExpectHeard(_) => {
+                return Err("@shot, @click, @click-ui, @key, @look-block, @stage, @gamemode, @expect-heard and @open-mod-config are for client scripts (a server's players: `gamemode survival Bot0`)".into());
             }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => unreachable!("split_setup took them"),
             Step::Cmd(c) => {
                 let from = console(&mut live, &mut run.log, &mut n, c)?;
                 (window, after) = (from, Some(c.clone()));
-                let lines = run.log[from..].iter().filter(|l| !l.contains("@@done")).cloned().collect();
+                let lines: Vec<String> = run.log[from..].iter().filter(|l| !l.contains("@@done")).cloned().collect();
+                let refused = script::peaceful_refusal(&lines);
                 run.results.push(CmdResult { cmd: c.clone(), lines });
+                // the rest of the scenario would only wait for mobs that never came
+                if let Some(r) = refused {
+                    run.failures.push(r);
+                    break;
+                }
             }
         }
     }
@@ -849,6 +855,8 @@ pub struct ClientRun {
     /// The GUI scale `@click-ui` divided by (and the window it was worked out from).
     pub gui_scale: u32,
     pub window: (u32, u32),
+    /// Failed `@expect-heard` steps, and a hostile `summon` refused under peaceful.
+    pub failures: Vec<String>,
 }
 
 /// `width` and `height` of a `screenshot` reply (`{"height":720,"ok":true,"width":1280}`).
@@ -1055,6 +1063,8 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
             }
         }
     }
+    run.failures = script::heard_failures(steps, &run.replies);
+    run.failures.extend(script::peaceful_refusal(&run.replies));
     let _ = fs::write(p.test().join("client.log"), run.log.join("\n"));
     // Kept beside the log: the replies are the run's evidence, and the mod's own `log` lines (`[mod_<id>]`) are easy to miss in it.
     let _ = fs::write(p.test().join("client-replies.txt"), run.answers.join("\n"));

@@ -62,6 +62,8 @@ script, a horizon-ctl command on a client script.
   client:  @shot NAME   @key KEY   @click X Y (GUI pixels at the current GUI scale: 1280x720 = scale 3 = 426x240 GUI px)
            @click-ui X Y (screen pixels, divided by the GUI scale)   @look-block X Y Z (aim at the block centre, re-aimed)
            @stage [Y] or @world flat (a stone stage at Y, default 200; clients cannot make a flat world)
+           @expect-heard SOUND   the client heard SOUND (`ns:id`, or a prefix ending in `*`) by the end of the run (its `status`
+                                 `heard` map); a hostile `summon` refused in the peaceful test world fails with the hint to set a difficulty
            (a `select` right after `give` waits 12 ticks), and every horizon-ctl command: give, setblock, fill, tp, look, look-at, time,
            summon, effect, enchant, container, command/chat TEXT, interact, use-item, place, break, select, drop, goto, move,
            key, mouse, click-slot, open-inventory, menu, screen, ui, click, type, entities, blocks, block, find-block,
@@ -232,7 +234,7 @@ pub fn run(command: &str, args: Vec<String>, gate: &dyn Fn() -> Result<(), Strin
             run.answers.iter().for_each(|l| println!("{l}"));
             println!("gui scale {} (window {}x{}): @click and click-at take GUI pixels, @click-ui screen pixels", run.gui_scale, run.window.0, run.window.1);
             let mut bad = 0;
-            for l in run.replies.iter().filter(|l| verify::looks_failed(l)) {
+            for l in run.replies.iter().filter(|l| verify::looks_failed(l)).chain(&run.failures) {
                 eprintln!("FAIL: {l}");
                 bad += 1;
             }
@@ -368,6 +370,7 @@ fn verify_pack(a: Args, started: Instant) -> Result<i32, String> {
             let shots = out.join("verify/screenshots").join(format!("{id}-{}", name.trim_end_matches(".client")));
             drive::run_client(&p, &s, &st, &shots).map(|run| {
                 fails.extend(run.replies.iter().filter(|l| verify::looks_failed(l)).cloned());
+                fails.extend(run.failures.iter().cloned());
                 fails.extend(run.shots.iter().filter(|f| png_region(f).is_ok_and(|r| r.flagged)).map(|f| format!("missing texture in {}", f.display())));
                 run.log
             })

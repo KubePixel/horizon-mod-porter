@@ -322,6 +322,7 @@ fn user_scenarios(p: &Project, s: &Settings, ns: &[String], o: &Options) -> Vec<
                 Err(e) => (false, e),
                 Ok(run) => {
                     let mut bad: Vec<String> = run.replies.iter().filter(|l| looks_failed(l)).cloned().collect();
+                    bad.extend(run.failures.iter().cloned());
                     for shot in &run.shots {
                         if let Ok(r) = texcheck::analyze_png(shot, None)
                             && r.flagged
