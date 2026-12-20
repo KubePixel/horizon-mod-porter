@@ -84,6 +84,11 @@ pub fn scan_for(lines: &[String], ids: &[String], ignore: &[String], pack: bool)
     v
 }
 
+/// A native mod's own INFO record (`[..] [Render thread/INFO]: [mod_x] ...`).
+fn own_info(line: &str) -> bool {
+    crate::drive::is_mod_line(line) && line.split_once("]: ").is_some_and(|(h, _)| h.ends_with("/INFO"))
+}
+
 /// Findings in `lines`; `ids` are the mod's namespaces, `ignore` substrings that excuse a line.
 pub fn scan(lines: &[String], ids: &[String], ignore: &[String]) -> Vec<Finding> {
     let mut out = Vec::new();
@@ -97,6 +102,9 @@ pub fn scan(lines: &[String], ids: &[String], ignore: &[String]) -> Vec<Finding>
             Some(Kind::Crash)
         } else if line.contains("/ERROR]") || line.starts_with("ERROR") || l.contains("] [error") {
             Some(Kind::Error)
+        } else if own_info(line) {
+            // the mod's own `log::info!` text ("render distance -> 2 (not applied: GAPS.md G1)") is the port talking, not the loader
+            None
         } else if CONTENT.iter().any(|p| l.contains(p)) || (NOISY.iter().any(|p| l.contains(p)) && names_mod) {
             Some(Kind::Content)
         } else if (l.starts_with("horizon:") && (l.contains("disabled") || l.contains("content not loaded")))
@@ -122,6 +130,13 @@ mod tests {
         let l: Vec<String> = l.iter().map(|x| x.to_string()).collect();
         let ids: Vec<String> = ids.iter().map(|x| x.to_string()).collect();
         scan(&l, &ids, &[])
+    }
+
+    #[test]
+    fn a_mods_own_info_lines_are_not_content_problems() {
+        assert!(s(&["[04:24:53] [Render thread/INFO]: [mod_smoothjoin] render distance -> 2 (not applied: GAPS.md G1)"], &["smoothjoin"]).is_empty());
+        assert_eq!(s(&["[04:24:53] [Render thread/WARN]: [mod_x] missing texture x:a"], &["x"]).len(), 1);
+        assert_eq!(s(&["[04:24:53] [Render thread/INFO]: horizon: not applied x"], &["x"]).len(), 1);
     }
 
     #[test]
