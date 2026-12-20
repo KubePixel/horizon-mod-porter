@@ -323,7 +323,7 @@ pub fn mixin_route_in(mc: &str, target: &str, method: &str, at: &str) -> MixinRo
     };
     let (target, method) = (target.as_str(), method.as_str());
     let class = target.rsplit('/').next().unwrap_or(target);
-    if let Some(r) = porter_route(class, method, at.contains("HEAD")) {
+    if let Some(r) = porter_route(class, method, at) {
         return r;
     }
     let built_in = built_in_mixin_hooks(class, method, at.contains("HEAD"));
@@ -504,8 +504,24 @@ fn mixin_table() -> &'static MixinTable {
 }
 
 /// Routes ports proved better than the table's row (the fork's row says otherwise; kept here so a table refresh does not undo them).
-fn porter_route(class: &str, method: &str, head: bool) -> Option<MixinRoute> {
+fn porter_route(class: &str, method: &str, at: &str) -> Option<MixinRoute> {
+    let head = at.contains("HEAD");
+    // the member an INVOKE (Redirect, WrapOperation...) is about: `INVOKE Level.playLocalSound` -> `playLocalSound`
+    let invoked = at.strip_prefix("INVOKE").map(|t| t.trim().rsplit('.').next().unwrap_or("")).unwrap_or("");
+    let hooks = |v: &[&'static str]| MixinRoute::Hooks(v.iter().copied().filter(|h| hooks::get(h).is_some()).collect());
     match (class, method) {
+        // A sound the vanilla code plays: `play_sound` sees (and can replace or cancel) it; `ClientHost::play_local_sound` plays the mod's own.
+        // Rain sounds are played from the client tick, so a mod's own rain sound goes in `client_tick_post`.
+        ("WeatherEffectRenderer", "tickRainParticles") if matches!(invoked, "playLocalSound" | "playSound") => {
+            Some(hooks(&["play_sound", "client_tick_post"]))
+        }
+        (_, _) if matches!(invoked, "playLocalSound" | "playSound") => Some(hooks(&["play_sound"])),
+        // The local player's tick: the client tick around it (the player has moved by `client_tick_post`).
+        ("LocalPlayer", "tick") => Some(hooks(&[if head { "client_tick_pre" } else { "client_tick_post" }])),
+        ("MinecraftServer" | "DedicatedServer" | "IntegratedServer", "isDedicatedServer") => Some(MixinRoute::Host {
+            horizon: "`server_started` event field `dedicated`".into(),
+            note: "keep it in the mod's state when the server starts".into(),
+        }),
         // Cancelling vanilla's HUD to draw an own one: a BelowAll layer that cancels the others, not render_gui_pre/post
         // (cancelling render_gui_pre hides mod layers and silences render_gui_post). Pitfalls 91.
         ("Gui", "render") if head => Some(MixinRoute::Hooks(vec!["register_gui_layers", "gui_layer_draw", "gui_layer_pre"])),
@@ -542,7 +558,8 @@ fn route_text(route: &MixinRoute, stubs: &mut BTreeMap<String, Vec<String>>, fro
             for h in hs {
                 stubs.entry(h.to_string()).or_default().push(from.to_owned());
             }
-            hs.iter().map(|h| format!("`{h}`")).collect::<Vec<_>>().join(", ")
+            let own = if hs.contains(&"play_sound") { " (the vanilla sound reaches `play_sound`; the mod's own sound is `ClientHost::play_local_sound`)" } else { "" };
+            hs.iter().map(|h| format!("`{h}`")).collect::<Vec<_>>().join(", ") + own
         }
         MixinRoute::Host { horizon, note } => format!("host method `{horizon}`{}", note_suffix(note)),
         MixinRoute::Native { target, selector, note } => {
@@ -1045,6 +1062,22 @@ mod mixin_table_tests {
             mixin_route("net/minecraft/client/Camera", "move", ""),
             MixinRoute::Hooks(vec!["camera_pose", "camera_distance"])
         );
+    }
+
+    #[test]
+    fn sound_invokes_the_local_player_tick_and_is_dedicated_server_have_porter_routes() {
+        let hooks = |r: MixinRoute| match r {
+            MixinRoute::Hooks(h) => h,
+            other => panic!("expected hooks, got {other:?}"),
+        };
+        assert_eq!(hooks(mixin_route("net/minecraft/world/entity/LightningBolt", "tick", "INVOKE Level.playLocalSound")), ["play_sound"]);
+        assert_eq!(hooks(mixin_route("net/minecraft/client/renderer/WeatherEffectRenderer", "tickRainParticles", "INVOKE ClientLevel.playLocalSound")), ["play_sound", "client_tick_post"]);
+        assert_eq!(hooks(mixin_route("net/minecraft/client/player/LocalPlayer", "tick", "RETURN")), ["client_tick_post"]);
+        assert_eq!(hooks(mixin_route("net/minecraft/client/player/LocalPlayer", "tick", "TAIL")), ["client_tick_post"]);
+        assert!(matches!(mixin_route("net/minecraft/server/MinecraftServer", "isDedicatedServer", "HEAD"), MixinRoute::Host { horizon, .. } if horizon.contains("server_started") && horizon.contains("dedicated")));
+        assert_eq!(crate::analyze::short_member("Lnet/minecraft/world/level/Level;playLocalSound(DDDLnet/minecraft/sounds/SoundEvent;)V"), "Level.playLocalSound");
+        let mut stubs = BTreeMap::new();
+        assert!(route_text(&MixinRoute::Hooks(vec!["play_sound"]), &mut stubs, "m").contains("play_local_sound"));
     }
 
     #[test]

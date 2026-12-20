@@ -268,10 +268,17 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
                         continue;
                     }
                     let kind = inj.ty.trim_end_matches(';').rsplit(['/', '$']).next().unwrap_or("");
+                    // `INVOKE Level.playLocalSound`: the value and, when given, the target's owner and name
                     let at = inj
                         .nested("at")
                         .first()
-                        .map(|at| at.strings("value").join(","))
+                        .map(|at| {
+                            let v = at.strings("value").join(",");
+                            match at.strings("target").first().map(|t| short_member(t)).filter(|t| !t.is_empty()) {
+                                Some(t) => format!("{v} {t}"),
+                                None => v,
+                            }
+                        })
                         .unwrap_or_default();
                     let mut methods = inj.strings("method");
                     if methods.is_empty() {
@@ -344,6 +351,18 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
         }
     }
     a
+}
+
+
+/// `Lnet/minecraft/world/level/Level;playLocalSound(DDD...)V` -> `Level.playLocalSound`; a field
+/// target (`Lx/Y;f:I`) -> `Y.f`; anything else as it is, without its descriptor.
+pub fn short_member(target: &str) -> String {
+    let t = target.split('(').next().unwrap_or(target);
+    let t = t.split(':').next().unwrap_or(t);
+    match t.split_once(';') {
+        Some((owner, name)) => format!("{}.{name}", owner.rsplit('/').next().unwrap_or(owner)),
+        None => t.to_owned(),
+    }
 }
 
 #[cfg(test)]
