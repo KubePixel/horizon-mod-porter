@@ -449,6 +449,11 @@ pub fn refine(dir: &Path, analysis: &Analysis) -> Vec<String> {
                 why.push("shape from its model's elements".into());
             }
         }
+        if class.is_some_and(|c| c.invisible) && !invisible {
+            properties.insert("render_shape".into(), json!("INVISIBLE"));
+            properties.insert("occludes".into(), json!(false));
+            why.push("draws nothing (its class's `getRenderShape` answers INVISIBLE)".into());
+        }
         if class.is_some_and(|c| c.animated) {
             properties.insert("render_shape".into(), json!("ENTITYBLOCK_ANIMATED"));
             properties.insert("occludes".into(), json!(false));

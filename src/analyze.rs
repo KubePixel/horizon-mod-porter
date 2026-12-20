@@ -37,6 +37,8 @@ pub struct BlockClass {
     pub air: bool,
     pub waterlogged: bool,
     pub animated: bool,
+    /// `getRenderShape` answers only `INVISIBLE` (a barrier-like block that draws nothing but keeps its item).
+    pub invisible: bool,
     pub block_entity: bool,
 }
 
@@ -203,6 +205,7 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
             } else {
                 vec![]
             };
+            let invisible = render_shapes == ["INVISIBLE"];
             if !methods.is_empty() {
                 a.overrides.insert(Override {
                     class: c.name.clone(),
@@ -221,6 +224,7 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
                         air: top == "net/minecraft/world/level/block/AirBlock",
                         waterlogged: uses("WATERLOGGED"),
                         animated: c.utf8.contains("ENTITYBLOCK_ANIMATED"),
+                        invisible,
                         block_entity: top.ends_with("BaseEntityBlock")
                             || chain.iter().any(|k| {
                                 k.interfaces

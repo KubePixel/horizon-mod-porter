@@ -660,6 +660,66 @@ pub fn walk(dir: &Path, out: &mut Vec<String>) {
 }
 
 /// Reads every `.java` file under `root` (nested library folders included).
+/// Registrations through a helper method and key constants, in one file (seamlesssleep):
+/// `X_ID = Identifier.fromNamespaceAndPath("ns", "name")`, `X_KEY = ResourceKey.create(Registries.BLOCK, X_ID)`,
+/// `block = createX(X_KEY)` and `static Block createX(ResourceKey<Block> key) { return new C(Properties.of()...); }`:
+/// a block `name` of class `C` with that chain.
+fn helper_regs(src: &str) -> Vec<Reg> {
+    let stmts = statements(src);
+    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let last_ident = |t: &str| -> String { t.trim_end().chars().rev().take_while(|&c| ident(c)).collect::<Vec<_>>().into_iter().rev().collect() };
+    // the name of the method a header statement declares (`private static Block createX(ResourceKey<Block> key)`)
+    let header = |st: &str| -> Option<String> {
+        let st = st.trim();
+        let open = st.find('(')?;
+        let head = st[..open].trim_end();
+        let name = last_ident(head);
+        let before = head[..head.len() - name.len()].trim();
+        (st.ends_with(')') && !name.is_empty() && !before.is_empty() && !before.ends_with(['=', '.', '(', ',', '>']) && !before.contains("return") && !before.contains("new "))
+            .then_some(name)
+    };
+    let mut helpers: BTreeMap<String, (Option<String>, JProps)> = BTreeMap::new();
+    for w in stmts.windows(2) {
+        if let (Some(name), Some(ret)) = (header(w[0]), w[1].trim().strip_prefix("return ")) {
+            if let Some(p) = parse_props(ret) {
+                helpers.insert(name, (first_new_class(ret), p));
+            }
+        }
+    }
+    if helpers.is_empty() {
+        return vec![];
+    }
+    // `NAME = <expr>` constants: the registry path their last literal names, or another constant's.
+    let mut consts: BTreeMap<String, String> = BTreeMap::new();
+    for _ in 0..3 {
+        for st in &stmts {
+            let Some((lhs, rhs)) = st.split_once(" = ") else { continue };
+            let name = last_ident(lhs);
+            if name.is_empty() || !name.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_') || consts.contains_key(&name) {
+                continue;
+            }
+            let key = match literals(rhs).last() {
+                Some(l) => Some(l.rsplit(':').next().unwrap_or(l).to_owned()),
+                None => rhs.split(|c: char| !ident(c)).find_map(|w| consts.get(w).cloned()),
+            };
+            if let Some(k) = key.filter(|k| !k.is_empty() && k.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "_/.-".contains(c))) {
+                consts.insert(name, k);
+            }
+        }
+    }
+    let mut out = vec![];
+    for st in stmts.iter().filter(|st| header(st).is_none()) {
+        for (name, (class, props)) in &helpers {
+            let pat = format!("{name}(");
+            let Some(at) = st.match_indices(&pat).map(|(i, _)| i).find(|&i| !st[..i].ends_with(ident)) else { continue };
+            if let Some(key) = args(st, at + name.len()).iter().find_map(|a| consts.get(a.trim()).cloned()) {
+                out.push(Reg { key: Key::Exact(key), class: class.clone(), props: Some(props.clone()), stacks_to: None, item: false, text: st.trim().to_owned() });
+            }
+        }
+    }
+    out
+}
+
 pub fn scan(root: &Path) -> Registry {
     let mut files = vec![];
     walk(root, &mut files);
@@ -679,6 +739,7 @@ pub fn scan_sources(files: &[String]) -> Registry {
             }
         }
         parse_class_file(&src, &mut reg);
+        reg.regs.extend(helper_regs(&src));
         helpers.extend(helpers_of(&src));
     }
     for r in reg.regs.iter_mut().filter(|r| r.props.is_none() && !helpers.is_empty()) {
@@ -926,6 +987,16 @@ BLOCKS.register(\"pipe\", () -> new Pipe());",
         let s = r.states("Can");
         assert_eq!(s[0], ("facing".to_owned(), Some(Prop::Enum(["north", "south", "east", "west"].map(String::from).to_vec()))));
         assert_eq!(s[1].0, "waterlogged");
+    }
+
+    #[test]
+    fn a_helper_method_called_with_a_key_constant_registers_its_block() {
+        let src = "public class ModBlocks {\n   private static final Identifier SLEEP_BARRIER_ID = Identifier.fromNamespaceAndPath(\"seamlesssleep\", \"sleep_barrier\");\n   private static final ResourceKey<Block> SLEEP_BARRIER_KEY = ResourceKey.create(Registries.BLOCK, SLEEP_BARRIER_ID);\n   private static Block sleepBarrier;\n\n   public static void register(BiConsumer<Block, Identifier> consumer) {\n      sleepBarrier = createSleepBarrier(SLEEP_BARRIER_KEY);\n      consumer.accept(sleepBarrier, SLEEP_BARRIER_ID);\n   }\n\n   private static Block createSleepBarrier(ResourceKey<Block> key) {\n      return new SleepBarrier(Properties.of().strength(-1.0F, 3600000.0F).noLootTable().noOcclusion().setId(key));\n   }\n}\n";
+        let reg = scan_sources(&[src.to_owned()]);
+        let r = reg.block("sleep_barrier").expect("registered through the helper");
+        assert_eq!(r.class.as_deref(), Some("SleepBarrier"));
+        let p = r.props.clone().unwrap();
+        assert_eq!((p.hardness, p.resistance, p.no_occlusion), (Some(-1.0), Some(3600000.0), true));
     }
 
     #[test]
