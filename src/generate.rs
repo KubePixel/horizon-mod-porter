@@ -39,6 +39,8 @@ pub struct Plan {
     pub extra_stubs: BTreeMap<String, Vec<String>>,
     /// The Horizon commit `Cargo.toml` and `[native]` pin: a local checkout's HEAD (`checkout_rev`); empty means the compiled-in rev.
     pub horizon_rev: String,
+    /// Dependencies with a ported library crate (`libraries.md`): mod id, Cargo `path` from this crate, Cargo package name.
+    pub libraries: Vec<(String, String, String)>,
 }
 
 impl Plan {
@@ -240,6 +242,15 @@ log = "0.4"
         id = plan.id,
         rev = plan.rev(),
     );
+    let mut text = text;
+    if !plan.libraries.is_empty() {
+        let deps: String = plan
+            .libraries
+            .iter()
+            .map(|(id, path, package)| format!("# {id}: a ported library (docs/porting/libraries.md); its entry point stays out (default features off).\n{id} = {{ path = {}, package = {}, default-features = false }}\n", quote(path), quote(package)))
+            .collect();
+        text = text.replace("log = \"0.4\"\n", &format!("log = \"0.4\"\n{deps}"));
+    }
     if plan.library {
         // Dependents use the crate with default features off, so its entry point is not linked twice.
         return text.replace(
@@ -298,6 +309,13 @@ pub fn manifest(plan: &Plan) -> String {
             quote(&plan.license),
             quote(&plan.url),
         );
+    }
+    if !plan.libraries.is_empty() {
+        // Before [native]: packing keeps the manifest up to that table.
+        out += "\n# Ported libraries this mod calls (Cargo.toml has their path dependencies).\n[dependencies]\n";
+        for (id, ..) in &plan.libraries {
+            out += &format!("{id} = \"*\"\n");
+        }
     }
     out += &format!(
         "\n# A native mod: Rust in src/, compiled by the launcher against the game build [native] pins.\n\
@@ -682,6 +700,19 @@ mod tests {
             neoforge,
             ..Plan::default()
         }
+    }
+
+    #[test]
+    fn ported_libraries_are_path_dependencies_and_manifest_dependencies() {
+        let mut p = plan();
+        p.libraries = vec![("timelesslib".into(), "../timelesslib".into(), "mod-timelesslib".into())];
+        let cargo = cargo_toml(&p);
+        assert!(cargo.contains("timelesslib = { path = \"../timelesslib\", package = \"mod-timelesslib\", default-features = false }"), "{cargo}");
+        toml::from_str::<toml::Table>(&cargo).unwrap();
+        let m = manifest(&p);
+        let parsed = horizon_mod_package::manifest::Manifest::parse(&m).unwrap();
+        assert!(parsed.dependencies.contains_key("timelesslib"), "{m}");
+        assert!(crate::kit::package_manifest(&m).contains("timelesslib = \"*\""), "packing keeps it");
     }
 
     #[test]

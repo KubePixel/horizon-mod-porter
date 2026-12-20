@@ -407,6 +407,11 @@ fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats, gui: &std::collecti
     out
 }
 
+/// Whether two folders are the same one (`out` given relative, the location absolute).
+fn kit_same(a: &Path, b: &Path) -> bool {
+    a == b || matches!((crate::kit::canon(a), crate::kit::canon(b)), (Ok(x), Ok(y)) if x == y)
+}
+
 pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<Row, String> {
     let mut info = jar::read(jar_in)?;
     let declared = meta::read(jar_in).minecraft;
@@ -757,7 +762,22 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             && content.blocks.is_empty()
             && content.items.is_empty()
             && !refs.classes.is_empty());
+    // Dependencies with a ported library crate: path dependencies, not re-ports.
+    let ported = crate::depdup::ported_libraries(include_str!("../docs/porting/libraries.md"));
+    let libraries = info
+        .depends
+        .iter()
+        .map(|d| d.replace('-', "_"))
+        .filter_map(|d| ported.iter().find(|(l, _)| *l == d))
+        .map(|(l, at)| {
+            let sibling = at.parent().zip(dir.parent()).is_some_and(|(a, b)| kit_same(a, b));
+            let path = if sibling { format!("../{}", at.file_name().unwrap_or_default().to_string_lossy()) } else { at.to_string_lossy().replace('\\', "/") };
+            let package = fs::read_to_string(at.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok()).and_then(|t| t.get("package")?.get("name")?.as_str().map(str::to_owned)).unwrap_or(format!("mod-{l}"));
+            (l.clone(), path, package)
+        })
+        .collect();
     let mut plan = Plan {
+        libraries,
         horizon_rev: String::new(),
         library,
         recipe_types: findings.recipe_own.keys().cloned().collect(),

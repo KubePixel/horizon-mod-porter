@@ -1,7 +1,7 @@
 # Ported libraries
 
 Shared library mods are ported once, as their own Horizon mods (role `library-porter`), and recorded here. The planner reads this file before planning a mod
-and **depends on a ported library instead of re-porting it**. Dependents declare it in `horizon-mod.toml` `[dependencies]` and in `Cargo.toml`.
+and **depends on a ported library instead of re-porting it**. Dependents declare it in `horizon-mod.toml` `[dependencies]` and in `Cargo.toml`; `convert` writes both (a Cargo `path` dependency with `default-features = false`, `<id> = "*"` in the manifest) for each dependency whose row here is `ported` or `partial` and whose Port location is an absolute path in backticks to a crate on this machine, so keep that column a path.
 
 Status: `not ported` | `partial` (only the used surface, listed) | `ported` | `built-in` (Horizon already provides it; the note says where).
 The call-by-call mappings of the `not needed` loader abstractions (Architectury, Puzzles Lib, Collective) are also rows the converter reads: `library-map.tsv` (events and calls) and `java-map.tsv` (call templates); a mapping added to a row here goes there too.

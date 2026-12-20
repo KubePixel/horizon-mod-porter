@@ -135,6 +135,24 @@ pub fn notes(o: &Outcome) -> Vec<String> {
     v
 }
 
+/// The `ported` / `partial` rows of `libraries.md` whose port location (last column, an absolute path in backticks)
+/// is a crate on this machine: (Horizon mod id, crate folder).
+pub fn ported_libraries(table: &str) -> Vec<(String, PathBuf)> {
+    table
+        .lines()
+        .filter(|l| l.starts_with('|'))
+        .filter_map(|l| {
+            // The id and status come before the notes (which may hold `\|`); the location is the last cell.
+            let cells: Vec<&str> = l.trim().trim_matches('|').split('|').map(str::trim).collect();
+            if cells.len() < 6 || !matches!(cells[3], "ported" | "partial") {
+                return None;
+            }
+            let dir = cells[cells.len() - 1].split('`').skip(1).step_by(2).map(PathBuf::from).find(|p| p.is_absolute() && p.join("horizon-mod.toml").is_file())?;
+            Some((cells[2].trim_matches('`').to_owned(), dir))
+        })
+        .collect()
+}
+
 /// Folders of ported libraries named in `libraries.md`'s last column that exist on this machine.
 pub fn library_dirs(table: &str) -> Vec<PathBuf> {
     table
@@ -155,6 +173,20 @@ mod tests {
         let f = root.join(rel);
         fs::create_dir_all(f.parent().unwrap()).unwrap();
         fs::write(f, b).unwrap();
+    }
+
+    #[test]
+    fn ported_libraries_with_a_crate_on_this_machine() {
+        let t = Scratch::new("libs").unwrap();
+        w(&t.0, "out/lib_a/horizon-mod.toml", "id = \"lib_a\"\n");
+        let at = t.0.join("out/lib_a").to_string_lossy().replace('\\', "/");
+        let table = format!(
+            "| Library | Java version | Horizon mod id | Status | Notes | Port location |\n|---|---|---|---|---|---|\n\
+             | A | 1 | `lib_a` | partial | `x\\|y` calls | `{at}` (consumer: `out/c`) |\n\
+             | B | 1 | `lib_b` | partial | none | local port, not published |\n\
+             | C | 1 | - | not needed | none | `{at}` |\n"
+        );
+        assert_eq!(ported_libraries(&table), [("lib_a".to_owned(), PathBuf::from(&at))]);
     }
 
     #[test]

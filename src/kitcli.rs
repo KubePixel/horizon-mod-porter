@@ -14,7 +14,7 @@ use std::{
 pub const HELP: &str = "
 BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     horizon-mod-porter warm   [<crate>] [--release|--fast]   pre-build Horizon (the runner's dependencies) once for every mod
-    horizon-mod-porter build  <crate> [--release|--fast]     crate tests' dependencies and the runner, package in <crate>/target/kit/run/
+    horizon-mod-porter build  <crate> [--release|--fast] [--align-deps]   crate tests' dependencies and the runner, package in <crate>/target/kit/run/
     horizon-mod-porter server <crate> [script] [--bots N]   packaged dedicated server in <crate>/target/kit/test/server, console script
                                                               (--bots N = a first `@bots N`; server.log is written live)
     horizon-mod-porter client <crate> [script] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
@@ -29,7 +29,7 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     horizon-mod-porter client-pack <DIR> [script] [--shots dir]   `client` over a built pack
     horizon-mod-porter package <crate> [--pin COMMIT]         the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated;
                                                               decompiled/, src/ported/, target/, verify/, scenarios/ are never packed
-    horizon-mod-porter verify <crate> [--release|--fast] [--no-client] [--skip-tests] [--ignore TEXT]   writes <crate>/VERIFY.md
+    horizon-mod-porter verify <crate> [--release|--fast] [--no-client] [--skip-tests] [--ignore TEXT] [--align-deps]   writes <crate>/VERIFY.md
                                                               (builds the DEBUG profile like `build`; --release is opt-in and cold ~15 min)
 
     --resources <dir>    prepared Horizon resources (or HORIZON_RESOURCES, or `resources` in horizon-porter.toml)
@@ -87,6 +87,8 @@ struct Args {
     out: Option<PathBuf>,
     /// `build-pack --force`: build despite conflicts.
     force: bool,
+    /// `build` / `verify --align-deps`: move path dependencies (ported libraries) to the crate's Horizon rev.
+    align_deps: bool,
     /// Further positional arguments (the crates of `build-pack` / `pack-check`).
     rest: Vec<PathBuf>,
 }
@@ -122,6 +124,7 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
             }
             "--out" => a.out = Some(val("--out")?.into()),
             "--force" => a.force = true,
+            "--align-deps" => a.align_deps = true,
             "--pin" => a.pin = Some(val("--pin")?),
             "--no-client" => a.verify.no_client = true,
             "--skip-tests" => a.verify.skip_tests = true,
@@ -178,6 +181,11 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
     let ids = if in_pack { crate::pack::ids(&p) } else { vec![p.id.clone()] };
     let s = Settings::resolve(&dir, &a.over);
     let started = Instant::now();
+    if matches!(command, "build" | "verify") && !in_pack {
+        for l in crate::kit::dep_revs(&p.dir, a.align_deps)? {
+            eprintln!("{l}");
+        }
+    }
     match command {
         "warm" => {
             let profile = verify_profile(a.profile);

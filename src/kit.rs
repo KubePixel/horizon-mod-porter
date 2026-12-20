@@ -202,6 +202,40 @@ pub fn sync_native_pins(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The crate's `path` dependencies (ported libraries) whose `Cargo.toml` pins another `horizon-mod-api` rev than the
+/// crate's: both are linked into one runner, and two revs do not build together. A warning each; with `align`, the
+/// dependency's rev is moved to the crate's (and its `[native]` pins follow).
+pub fn dep_revs(dir: &Path, align: bool) -> Result<Vec<String>, String> {
+    let Some(rev) = fs::read_to_string(dir.join("Cargo.toml")).ok().and_then(|c| cargo_rev(&c).map(|r| (c, r))) else {
+        return Ok(vec![]);
+    };
+    let (cargo, rev) = rev;
+    let mut out = vec![];
+    for l in cargo.lines().filter(|l| !l.trim_start().starts_with('#')) {
+        let Some(path) = l.split_once("path").and_then(|(_, r)| r.split('"').nth(1)) else { continue };
+        let dep = dir.join(path);
+        let f = dep.join("Cargo.toml");
+        let Some((text, theirs)) = fs::read_to_string(&f).ok().and_then(|t| cargo_rev(&t).map(|r| (t, r))) else { continue };
+        if theirs == rev {
+            continue;
+        }
+        if align {
+            fs::write(&f, text.replace(&theirs, &rev)).map_err(|e| format!("{}: {e}", f.display()))?;
+            sync_native_pins(&dep)?;
+            out.push(format!("aligned {}: Horizon {} -> {} (this crate's)", dep.display(), &theirs[..10], &rev[..10]));
+        } else {
+            out.push(format!(
+                "warning: the path dependency {} pins Horizon {} but this crate pins {}: the build links both and fails on two horizon-mod-api versions; \
+                 run again with --align-deps to move it to this crate's rev (edits its Cargo.toml and horizon-mod.toml), or move this crate",
+                dep.display(),
+                &theirs[..10],
+                &rev[..10]
+            ));
+        }
+    }
+    Ok(out)
+}
+
 /// The crate's manifest with the `[native]` pins replaced by dummies: the runner links the mod,
 /// so no launcher compiles it.
 pub fn package_manifest(manifest: &str) -> String {
@@ -341,6 +375,26 @@ pub fn manifest_field(manifest: &str, key: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_library_on_another_horizon_rev_is_flagged_then_aligned() {
+        let t = crate::convert::Scratch::new("deprev").unwrap();
+        let (me, lib) = (t.0.join("m"), t.0.join("lib"));
+        let (a, b) = ("a".repeat(40), "b".repeat(40));
+        let api = |r: &str| format!("horizon-mod-api = {{ git = \"u\", rev = \"{r}\" }}\n");
+        fs::create_dir_all(&me).unwrap();
+        fs::create_dir_all(&lib).unwrap();
+        fs::write(me.join("Cargo.toml"), format!("{}lib = {{ path = \"../lib\", package = \"mod-lib\", default-features = false }}\n# x = {{ path = \"../none\" }}\n", api(&a))).unwrap();
+        fs::write(lib.join("Cargo.toml"), api(&b)).unwrap();
+        fs::write(lib.join("horizon-mod.toml"), format!("id = \"lib\"\n[native]\nhorizon = \"{b}\"\n")).unwrap();
+        let w = dep_revs(&me, false).unwrap();
+        assert!(w.len() == 1 && w[0].contains("--align-deps") && w[0].contains("bbbbbbbbbb"), "{w:?}");
+        assert!(fs::read_to_string(lib.join("Cargo.toml")).unwrap().contains(&b), "a warning changes nothing");
+        assert!(dep_revs(&me, true).unwrap()[0].starts_with("aligned"));
+        assert!(fs::read_to_string(lib.join("Cargo.toml")).unwrap().contains(&a));
+        assert!(fs::read_to_string(lib.join("horizon-mod.toml")).unwrap().contains(&format!("horizon = \"{a}\"")));
+        assert!(dep_revs(&me, false).unwrap().is_empty());
+    }
 
     #[test]
     fn native_pins_follow_cargo_toml_once() {
