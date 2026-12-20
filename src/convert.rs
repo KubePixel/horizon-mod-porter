@@ -582,9 +582,10 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         info.minecraft = v.clone();
     }
     let name_hint = || version_hint(&format!("{} {}", jar_in.file_name().unwrap_or_default().to_string_lossy(), info.version), &declared);
-    // `"minecraft": "*"` names no version: the dependencies' build suffixes, the jar name, then the pack's majority.
+    // `"minecraft": "*"` names no version: the version Loom built it for (its or a packed jar's manifest), the dependencies'
+    // build suffixes, the jar name, then the pack's majority.
     let hinted = if declared.trim() == "*" {
-        meta::jar_dep_minecraft(jar_in).or_else(name_hint).or_else(|| opts.pack_minecraft.clone())
+        meta::manifest_minecraft(jar_in).or_else(|| meta::jar_dep_minecraft(jar_in)).or_else(name_hint).or_else(|| opts.pack_minecraft.clone())
     } else {
         opts.pack_minecraft.clone().or_else(name_hint)
     };
@@ -815,13 +816,18 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         if let Some((_, f)) = &fetched {
             logic.from = format!("the official source in `source/` ({}, {}, licence {})", f.repo, f.git_ref, f.licence);
         }
-    } else if opts.decompile && !refs.classes.is_empty() {
+    } else if opts.decompile && (!refs.classes.is_empty() || nested_code) {
         let notice = decompile::notice(&info.name, &info.license, &meta.url);
         eprintln!("NOTICE ({id}): {notice}");
         let vineflower = decompile::vineflower(opts.vineflower.as_deref())?;
         let to = dir.join("decompiled");
         let _ = fs::remove_dir_all(&to);
-        decompile::decompile(jar, &to, &vineflower)?;
+        // A bundle (libjf) has no classes of its own: only its packed jars are decompiled.
+        if refs.classes.is_empty() {
+            fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
+        } else {
+            decompile::decompile(jar, &to, &vineflower)?;
+        }
         // Mojang-named code: Parchment's parameter names and javadoc (Vineflower cannot apply them).
         let parchment = if mojang && !opts.no_parchment {
             match crate::parchment::fetch(&info.minecraft) {
@@ -841,7 +847,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             notes.push(format!("{note}, applied to the decompiled code: {} methods, {} parameter names, {} javadoc blocks (matched by method name and parameter types; ambiguous ones left alone).", s.methods, s.params, s.javadoc));
         }
         // Jars packed inside (jar-in-jar, libraries and bundled mods) go to `_jars/<name>/` each.
-        for folder in decompile::decompile_nested(jar, &to, &vineflower)? {
+        let remap = crate::remap::needed(&info.loader, &info.minecraft).filter(|_| !opts.no_remap).map(|k| (k, info.minecraft.as_str()));
+        for folder in decompile::decompile_nested(jar, &to, &vineflower, remap)? {
             findings.nested_decompiled = true;
             if let Some((idx, _)) = &parchment {
                 crate::parchment::apply_dir(idx, &folder)?;

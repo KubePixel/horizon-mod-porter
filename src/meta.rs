@@ -91,6 +91,25 @@ pub fn jar_dep_minecraft(jar: &Path) -> Option<String> {
     dep_minecraft(&text("fabric.mod.json").or_else(|| text("quilt.mod.json"))?)
 }
 
+/// The Minecraft version Fabric Loom built a jar for (`Fabric-Minecraft-Version` in `META-INF/MANIFEST.MF`), else the first
+/// packed jar's: a bundle (libjf: no classes, twelve packed modules, every `"minecraft": "*"`) names it nowhere else.
+pub fn manifest_minecraft(jar: &Path) -> Option<String> {
+    let mut zip = archive::open(jar).ok()?;
+    let mut budget = Budget::archive();
+    let names = archive::names(&zip).ok()?;
+    let of = |text: &str| text.lines().find_map(|l| l.strip_prefix("Fabric-Minecraft-Version:")).map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
+    let own = archive::read(&mut zip, "META-INF/MANIFEST.MF", &mut budget, MAX_TEXT).ok().and_then(|b| of(&String::from_utf8_lossy(&b)));
+    own.or_else(|| {
+        crate::extras::nested_jars(&names).iter().find_map(|n| {
+            let bytes = archive::read(&mut zip, n, &mut budget, archive::MAX_JAR).ok()?;
+            let mut inner = horizon_port_pack::zip_intake::open(std::io::Cursor::new(bytes)).ok()?;
+            let entry = inner.by_name("META-INF/MANIFEST.MF").ok()?;
+            let size = entry.size();
+            of(&String::from_utf8_lossy(&budget.read(entry, size, MAX_TEXT).ok()?))
+        })
+    })
+}
+
 /// The oldest data pack format a `pack.mcmeta` names: `pack_format`, else `min_format` (a number or
 /// `[major, minor]`), else `supported_formats` (a number, `[min, max]` or `{"min_inclusive": ..}`).
 pub fn pack_min_format(text: &str) -> Option<u32> {
@@ -222,6 +241,27 @@ mod tests {
         let any = r#"{"depends":{"minecraft":"*","fabricloader":">=0.16.5","somelib":">=1.2.0","yet_another_config_lib_v3":">=3.8.2+1.21.11-fabric","fabric-api":"*"}}"#;
         assert_eq!(super::dep_minecraft(any).as_deref(), Some("1.21.11"));
         assert_eq!(super::dep_minecraft(r#"{"depends":{"minecraft":"*","somelib":">=1.2.0"}}"#), None, "a library's own version is no Minecraft");
+    }
+
+    #[test]
+    fn a_bundle_names_its_minecraft_in_a_packed_jars_manifest() {
+        use std::io::Write;
+        let t = crate::convert::Scratch::new("manifest-mc").unwrap();
+        let zip = |files: &[(&str, Vec<u8>)]| {
+            let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            for (n, b) in files {
+                z.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(b).unwrap();
+            }
+            z.finish().unwrap().into_inner()
+        };
+        let inner = zip(&[("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\r\nFabric-Minecraft-Version: 1.21.11\r\n".to_vec())]);
+        let bundle = t.0.join("bundle.jar");
+        std::fs::write(&bundle, zip(&[("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0\n".to_vec()), ("META-INF/jars/a.jar", inner)])).unwrap();
+        assert_eq!(super::manifest_minecraft(&bundle).as_deref(), Some("1.21.11"));
+        let own = t.0.join("own.jar");
+        std::fs::write(&own, zip(&[("META-INF/MANIFEST.MF", b"Fabric-Minecraft-Version: 1.21.9\n".to_vec())])).unwrap();
+        assert_eq!(super::manifest_minecraft(&own).as_deref(), Some("1.21.9"));
     }
 
     #[test]

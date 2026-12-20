@@ -213,8 +213,9 @@ pub fn nested_folder(entry: &str) -> String {
 }
 
 /// Every jar packed inside `jar` (`META-INF/jars/`, `META-INF/jarjar/`; libraries and bundled mods alike),
-/// decompiled into `<to>/_jars/<name>/` (`translate` skips that folder); the folders written.
-pub fn decompile_nested(jar: &Path, to: &Path, vineflower: &Path) -> Result<Vec<PathBuf>, String> {
+/// decompiled into `<to>/_jars/<name>/` (`translate` skips that folder); the folders written. With `remap` (the outer jar's
+/// names and Minecraft), each packed jar with classes is remapped to Mojang names first: the outer jar's remap leaves them alone.
+pub fn decompile_nested(jar: &Path, to: &Path, vineflower: &Path, remap: Option<(crate::remap::Kind, &str)>) -> Result<Vec<PathBuf>, String> {
     let names = crate::archive::names(&crate::archive::open(jar)?)?;
     let nested = crate::extras::nested_jars(&names);
     if nested.is_empty() {
@@ -229,9 +230,20 @@ pub fn decompile_nested(jar: &Path, to: &Path, vineflower: &Path) -> Result<Vec<
         let folder = nested_folder(&n);
         let file = tmp.0.join(format!("{folder}.jar"));
         fs::write(&file, bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+        let has_classes = crate::archive::open(&file).and_then(|z| crate::archive::names(&z)).is_ok_and(|n| n.iter().any(|f| f.ends_with(".class")));
+        let input = match remap.filter(|_| has_classes) {
+            Some((kind, mc)) => match crate::remap::remap(&file, &tmp.0.join(format!("{folder}.mojang.jar")), kind, mc) {
+                Ok(r) => r.jar,
+                Err(e) => {
+                    eprintln!("warning: {n}: not remapped ({e}); decompiled with its original names");
+                    file
+                }
+            },
+            None => file,
+        };
         let dest = to.join("_jars").join(&folder);
         let _ = fs::remove_dir_all(&dest);
-        decompile(&file, &dest, vineflower)?;
+        decompile(&input, &dest, vineflower)?;
         out.push(dest);
     }
     Ok(out)
@@ -240,7 +252,10 @@ pub fn decompile_nested(jar: &Path, to: &Path, vineflower: &Path) -> Result<Vec<
 /// `decompile <jar> --out <dir>`: the jar (remapped to Mojang names first when it needs it) and its packed jars into
 /// `dir`, nothing else written: no crate, no `out/<id>/`. For reading a library or a dependency's code.
 pub fn run(jar: &Path, out: &Path, vineflower: Option<&Path>) -> Result<String, String> {
-    let info = horizon_port_pack::jar::read(jar)?;
+    let mut info = horizon_port_pack::jar::read(jar)?;
+    if info.minecraft.is_empty() {
+        info.minecraft = crate::meta::manifest_minecraft(jar).unwrap_or_default();
+    }
     let vineflower = self::vineflower(vineflower)?;
     let tmp = crate::convert::Scratch::new("decompile")?;
     let mut input = jar.to_owned();
@@ -256,7 +271,7 @@ pub fn run(jar: &Path, out: &Path, vineflower: Option<&Path>) -> Result<String, 
     }
     eprintln!("NOTICE: {}", notice(&info.name, &info.license, ""));
     decompile(&input, out, &vineflower)?;
-    let nested = decompile_nested(&input, out, &vineflower)?;
+    let nested = decompile_nested(&input, out, &vineflower, crate::remap::needed(&info.loader, &info.minecraft).map(|k| (k, info.minecraft.as_str())))?;
     Ok(format!("{}: decompiled into {}{note}; {} packed jars in {}", jar.display(), out.display(), nested.len(), out.join("_jars").display()))
 }
 
