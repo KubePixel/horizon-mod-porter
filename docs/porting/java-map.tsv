@@ -561,3 +561,80 @@ call	JsonElement	isJsonNull	0	$0.is_null()	boolean
 call	JsonElement	isJsonPrimitive	0	!($0.is_object() || $0.is_array() || $0.is_null())	boolean
 call	System	currentTimeMillis	0	std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)	long
 call	System	nanoTime	0	std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_nanos() as i64)	long
+# Client players and the player model (notenoughanimations' top todo! reasons). The parts are what `player_model_pose` hands a listener
+# (`parts: &mut PosedParts`: write a part's `pose`); a player handle reads the rest. `api player_model_pose` / `api PosedParts` for the hook.
+type	AbstractClientPlayer			mod_api::PlayerRef
+type	RemotePlayer			mod_api::PlayerRef
+super	AbstractClientPlayer	Player
+super	RemotePlayer	AbstractClientPlayer
+type	HumanoidArm			mod_api::MainHand
+field	HumanoidArm	LEFT		mod_api::MainHand::Left	HumanoidArm
+field	HumanoidArm	RIGHT		mod_api::MainHand::Right	HumanoidArm
+call	HumanoidArm	getOpposite	0	(if $0 == mod_api::MainHand::Left { mod_api::MainHand::Right } else { mod_api::MainHand::Left })	HumanoidArm
+type	InteractionHand			mod_api::Hand
+field	InteractionHand	MAIN_HAND		mod_api::Hand::Main	InteractionHand
+field	InteractionHand	OFF_HAND		mod_api::Hand::Off	InteractionHand
+type	HumanoidModel		1	mod_api::PosedParts		the parts player_model_pose (players) and armor_model_submit hand a mod
+type	PlayerModel			mod_api::PosedParts		the parts player_model_pose hands a listener
+super	PlayerModel	HumanoidModel
+field	HumanoidModel	head		$0.get_mut(mod_api::HumanoidPart::Head).unwrap().pose	ModelPart
+field	HumanoidModel	hat		$0.get_mut(mod_api::HumanoidPart::Hat).unwrap().pose	ModelPart
+field	HumanoidModel	body		$0.get_mut(mod_api::HumanoidPart::Body).unwrap().pose	ModelPart
+field	HumanoidModel	rightArm		$0.get_mut(mod_api::HumanoidPart::RightArm).unwrap().pose	ModelPart
+field	HumanoidModel	leftArm		$0.get_mut(mod_api::HumanoidPart::LeftArm).unwrap().pose	ModelPart
+field	HumanoidModel	rightLeg		$0.get_mut(mod_api::HumanoidPart::RightLeg).unwrap().pose	ModelPart
+field	HumanoidModel	leftLeg		$0.get_mut(mod_api::HumanoidPart::LeftLeg).unwrap().pose	ModelPart
+field	PlayerModel	jacket		$0.get_mut(mod_api::HumanoidPart::Jacket).unwrap().pose	ModelPart
+field	PlayerModel	rightSleeve		$0.get_mut(mod_api::HumanoidPart::RightSleeve).unwrap().pose	ModelPart
+field	PlayerModel	leftSleeve		$0.get_mut(mod_api::HumanoidPart::LeftSleeve).unwrap().pose	ModelPart
+field	PlayerModel	rightPants		$0.get_mut(mod_api::HumanoidPart::RightPants).unwrap().pose	ModelPart
+field	PlayerModel	leftPants		$0.get_mut(mod_api::HumanoidPart::LeftPants).unwrap().pose	ModelPart
+type	ModelPart			mod_api::PartPose		a humanoid part's pose: position in texels, rotation in radians, scale
+field	ModelPart	x		$0.x	float
+field	ModelPart	y		$0.y	float
+field	ModelPart	z		$0.z	float
+field	ModelPart	xRot		$0.x_rot	float
+field	ModelPart	yRot		$0.y_rot	float
+field	ModelPart	zRot		$0.z_rot	float
+field	ModelPart	xScale		$0.x_scale	float
+field	ModelPart	yScale		$0.y_scale	float
+field	ModelPart	zScale		$0.z_scale	float
+type	ArmPose			mod_api::ArmPose
+field	ArmPose	EMPTY		mod_api::ArmPose::Empty	ArmPose
+field	ArmPose	ITEM		mod_api::ArmPose::Item	ArmPose
+field	ArmPose	BLOCK		mod_api::ArmPose::Block	ArmPose
+field	ArmPose	BOW_AND_ARROW		mod_api::ArmPose::Bow	ArmPose
+field	ArmPose	CROSSBOW_CHARGE		mod_api::ArmPose::CrossbowCharge	ArmPose
+field	ArmPose	CROSSBOW_HOLD		mod_api::ArmPose::CrossbowHold	ArmPose
+field	ArmPose	THROW_TRIDENT		mod_api::ArmPose::ThrowTrident	ArmPose
+field	ArmPose	TOOT_HORN		mod_api::ArmPose::TootHorn	ArmPose
+field	ArmPose	SPYGLASS		mod_api::ArmPose::Spyglass	ArmPose
+field	ArmPose	SPEAR		mod_api::ArmPose::Spear	ArmPose
+field	ArmPose	BRUSH		mod_api::ArmPose::Brush	ArmPose
+call	Entity	getX	0	$0.position(host).unwrap_or_default()[0]	double
+call	Entity	getY	0	$0.position(host).unwrap_or_default()[1]	double
+call	Entity	getZ	0	$0.position(host).unwrap_or_default()[2]	double
+call	Entity	getYRot	0	$0.rotation(host).unwrap_or_default()[0]	float	degrees
+call	Entity	getXRot	0	$0.rotation(host).unwrap_or_default()[1]	float	degrees, positive looking down
+call	Entity	getPose	0	$0.pose(host).unwrap_or("standing")		the Pose's name: standing, crouching, swimming, sleeping, fall_flying...
+call	Entity	getVehicle	0	$0.vehicle(host)		None: no vehicle (Java null)
+call	Entity	getBoundingBox	0	{ let b = $0.bounding_box(host).unwrap_or_default(); (b[0], b[1]) }	AABB
+field	Entity	tickCount		$0.tick_count(host).unwrap_or(0)	int	Side: server; in a client render hook MobRender::age is ticks lived plus the partial tick
+field	Player	tickCount		$0.entity().tick_count(host).unwrap_or(0)	int	Side: server; in a client render hook MobRender::age is ticks lived plus the partial tick
+call	Player	isSpectator	0	$0.is_spectator(host).unwrap_or(false)	boolean
+call	LivingEntity	getMainHandItem	0	$0.hand_item(host, mod_api::Hand::Main)	Optional	None: an empty hand (ItemStack.EMPTY)
+call	Player	getMainHandItem	0	host.living($0.entity()).and_then(|l| l.hand_item(host, mod_api::Hand::Main))	Optional	None: an empty hand (ItemStack.EMPTY); on a client only the local player is living to the host
+call	LivingEntity	getOffhandItem	0	$0.hand_item(host, mod_api::Hand::Off)	Optional	None: an empty hand (ItemStack.EMPTY)
+call	Player	getOffhandItem	0	host.living($0.entity()).and_then(|l| l.hand_item(host, mod_api::Hand::Off))	Optional	None: an empty hand (ItemStack.EMPTY); on a client only the local player is living to the host
+call	LivingEntity	getItemInHand	1	$0.hand_item(host, $1)	Optional	None: an empty hand (ItemStack.EMPTY)
+call	Player	getItemInHand	1	host.living($0.entity()).and_then(|l| l.hand_item(host, $1))	Optional	None: an empty hand (ItemStack.EMPTY); on a client only the local player is living to the host
+call	LivingEntity	getUsedItemHand	0	$0.used_item_hand(host).unwrap_or(mod_api::Hand::Main)	InteractionHand	
+call	Player	getUsedItemHand	0	host.living($0.entity()).and_then(|l| l.used_item_hand(host)).unwrap_or(mod_api::Hand::Main)	InteractionHand	on a client only the local player is living to the host
+call	LivingEntity	getUseItemRemainingTicks	0	$0.item_use_remaining(host).unwrap_or(0)	int	Side: server; client render hooks: HumanoidRenderState::ticks_using_item
+call	Player	getUseItemRemainingTicks	0	host.living($0.entity()).and_then(|l| l.item_use_remaining(host)).unwrap_or(0)	int	Side: server; client render hooks: HumanoidRenderState::ticks_using_item; on a client only the local player is living to the host
+call	LivingEntity	isSleeping	0	$0.is_sleeping(host).unwrap_or(false)	boolean	
+call	Player	isSleeping	0	host.living($0.entity()).and_then(|l| l.is_sleeping(host)).unwrap_or(false)	boolean	on a client only the local player is living to the host
+call	LivingEntity	onClimbable	0	$0.is_climbing(host).unwrap_or(false)	boolean	
+call	Player	onClimbable	0	host.living($0.entity()).and_then(|l| l.is_climbing(host)).unwrap_or(false)	boolean	on a client only the local player is living to the host
+call	Player	getMainArm	0	todo!("no host read of the main arm: the arm-pose hooks' HumanoidRenderState::main_arm_left, ClientInfo::main_hand")	HumanoidArm
+call	ItemStack	isEmpty	0	($0.count() == 0)	boolean	a Horizon stack is never empty (an empty slot is None), so false

@@ -97,6 +97,31 @@ public class Probe {
 }
 
 #[test]
+fn client_players_and_the_player_model_map_to_posed_parts_and_handles() {
+    let java = r#"package a;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.util.Mth;
+public class Anim {
+    void pose(AbstractClientPlayer player, PlayerModel model, float t) {
+        if (player.isCrouching() && player.getUsedItemHand() == InteractionHand.OFF_HAND) {
+            model.leftArm.xRot = Mth.sin(t) + (float) player.getY();
+        }
+        boolean empty = player.getMainHandItem().isEmpty();
+    }
+}
+"#;
+    let (rs, md, _) = translate(&[("a/Anim.java", java)], None);
+    assert!(rs.contains("player.entity().is_crouching(host)"), "{rs}");
+    assert!(rs.contains("host.living(player.entity()).and_then(|l| l.used_item_hand(host)).unwrap_or(mod_api::Hand::Main) == mod_api::Hand::Off"), "{rs}");
+    assert!(rs.contains("model.get_mut(mod_api::HumanoidPart::LeftArm).unwrap().pose.x_rot = crate::java_compat::mth_sin(t as f64)"), "{rs}");
+    assert!(rs.contains("player.entity().position(host).unwrap_or_default()[1]"), "{rs}");
+    assert!(rs.contains("host.living(player.entity()).and_then(|l| l.hand_item(host, mod_api::Hand::Main)).is_none()"), "{rs}");
+    assert!(md.contains("| `todo!` count | 0 |"), "{md}");
+}
+
+#[test]
 fn a_crate_local_map_row_overrides_and_extends() {
     let java = "package a;\nimport net.minecraft.world.entity.Entity;\npublic class P { void f(Entity e) { e.wobble(1); } }\n";
     let (rs, md, _) = translate(&[("a/P.java", java)], Some("call\tEntity\twobble\t1\t$0.wobble_it($1)\tvoid\t\n"));

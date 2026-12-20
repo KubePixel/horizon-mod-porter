@@ -307,6 +307,7 @@ an attachment with `sync: true` instead of a payload.
 - **Overlays in the world**: `render_level_stage` + `event.stage` (`AfterWeather` etc.), draw lines/quads with `event.draw`; a scrolling
   texture needs a `RenderPipeline::textured` (custom WGSL), otherwise use translucent colour quads.
 - **HUD**: the HUD hooks with `DrawContext`; text via `draw.text`, width `draw.text_width`.
+- **Player animations** (`PlayerModel.setupAnim` mixins, `model.leftArm.xRot = ..`): the `player_model_pose` hook; `translate` maps the model to its `parts: &mut PosedParts` (`model.leftArm` is `parts.get_mut(HumanoidPart::LeftArm).unwrap().pose`, a `PartPose` in texels and radians), `AbstractClientPlayer` to `PlayerRef`, `InteractionHand` to `Hand`, `HumanoidArm` to `MainHand`, `ArmPose` to `ArmPose`, `Mth.sin` to vanilla's table (`java_compat::mth_sin`). On a client only the local player is living to the host (`host.living`): read other players' hands and use ticks from the render hooks' `HumanoidRenderState` (`main_arm_left`, `use_hand`, `ticks_using_item`), which also answer `getMainArm` (no host read).
 - Texture scrolling per draw: `uv_shift` (one sprite per draw). A model retextured per variant at bake time is a known gap.
 - Always **look at the result**: `client` + screenshots (see the verify flow). Compiling says nothing about whether it draws.
 

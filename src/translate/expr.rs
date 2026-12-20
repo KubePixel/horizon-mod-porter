@@ -795,7 +795,7 @@ impl<'a> Ctx<'a> {
         let found = self.map.call_owner(&owner, &typed, argc).or_else(|| self.map.call_owner(&owner, name, argc));
         if let Some((row_owner, row)) = found.filter(|(_, row)| usable(row)) {
             // an Entity row on a Player, LivingEntity, Mob or ItemEntity handle goes through `.entity()`
-            let recv = if row_owner == "Entity" && owner != "Entity" && !r.is_type && matches!(owner.as_str(), "Player" | "ServerPlayer" | "LocalPlayer" | "LivingEntity" | "Mob" | "ItemEntity") {
+            let recv = if row_owner == "Entity" && owner != "Entity" && !r.is_type && matches!(owner.as_str(), "Player" | "ServerPlayer" | "LocalPlayer" | "AbstractClientPlayer" | "RemotePlayer" | "LivingEntity" | "Mob" | "ItemEntity") {
                 format!("{recv}.entity()")
             } else {
                 recv
