@@ -958,7 +958,10 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             let sibling = at.parent().zip(dir.parent()).is_some_and(|(a, b)| kit_same(a, b));
             let path = if sibling { format!("../{}", at.file_name().unwrap_or_default().to_string_lossy()) } else { at.to_string_lossy().replace('\\', "/") };
             let package = fs::read_to_string(at.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok()).and_then(|t| t.get("package")?.get("name")?.as_str().map(str::to_owned)).unwrap_or(format!("mod-{l}"));
-            (l.clone(), path, package)
+            // Only recommended or suggested (seamlesssleep's yacl), never required: an optional dependency, its code behind `if_installed!`.
+            let required = info.depends.iter().any(|d| crate::depdup::library_id(d) == *l);
+            let optional = !required && meta.recommends.iter().any(|d| crate::depdup::library_id(d) == *l);
+            (l.clone(), path, package, optional)
         })
         .collect();
     let mut plan = Plan {
