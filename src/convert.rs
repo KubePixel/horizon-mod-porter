@@ -329,6 +329,55 @@ pub fn detect_copy(jar: &Path, to: &Path, mc: &str) -> Result<(), String> {
 }
 
 /// The namespaces under `<dir>/data/` with files, other than `own`, vanilla's, the convention tags' and the loaders'.
+/// The folders vanilla has in `assets/minecraft/`: a jar's other folders there are its own data.
+const VANILLA_ASSET_DIRS: [&str; 15] = [
+    "atlases", "blockstates", "equipment", "font", "items", "lang", "models", "particles", "post_effect", "shaders", "sounds", "texts", "textures", "waypoint_style", "icons",
+];
+
+/// Moves back from `outside/` what the carry left there but the mod reads: its asset namespaces that are not vanilla's
+/// (`presencefootstepsmono`, built in the Java as `id + "mono"`), and folders vanilla does not have under
+/// `assets/minecraft/` (`config/blockmaps/`), which go to the mod's namespace. Returns the namespaces and PORTING.md notes.
+fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str) -> Result<(Vec<String>, Vec<String>), String> {
+    let mut namespaces = std::collections::BTreeSet::new();
+    let mut moved: std::collections::BTreeMap<String, usize> = Default::default();
+    let mut kept = Vec::new();
+    for f in std::mem::take(outside) {
+        let parts: Vec<&str> = f.splitn(3, '/').collect();
+        let to = match parts[..] {
+            ["assets", "minecraft", rest] if rest.contains('/') && !VANILLA_ASSET_DIRS.contains(&rest.split('/').next().unwrap_or("")) => format!("assets/{id}/{rest}"),
+            ["assets", ns, _]
+                if ![id, mod_id, "minecraft", "c", "horizon", "realms", "forge", "neoforge", "fabric"].contains(&ns)
+                    && ns.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-".contains(&b))
+                    && !ns.starts_with('.')
+                    && !ns.ends_with('.') =>
+            {
+                namespaces.insert(ns.to_owned());
+                f.clone()
+            }
+            _ => {
+                kept.push(f);
+                continue;
+            }
+        };
+        let (from, dest) = (dir.join("outside").join(&f), dir.join(&to));
+        if dest.exists() {
+            kept.push(f);
+            continue;
+        }
+        fs::create_dir_all(dest.parent().unwrap()).map_err(|e| e.to_string())?;
+        fs::rename(&from, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+        let mut up = from.parent();
+        while let Some(d) = up.filter(|d| d.starts_with(dir.join("outside")) && fs::remove_dir(d).is_ok()) {
+            up = d.parent();
+        }
+        let key = if to == f { format!("`{}/`", parts[..2].join("/")) } else { format!("`assets/minecraft/{0}/` to `assets/{id}/{0}/`", parts[2].split('/').next().unwrap_or("")) };
+        *moved.entry(key).or_default() += 1;
+    }
+    *outside = kept;
+    let notes = moved.into_iter().map(|(k, n)| format!("{k} ({n} files) carried from `outside/`: the mod reads it (a namespace of its own, or a folder vanilla does not have)")).collect();
+    Ok((namespaces.into_iter().collect(), notes))
+}
+
 fn data_namespaces(dir: &Path, own: &[&str]) -> Vec<String> {
     let mut v: Vec<String> = fs::read_dir(dir.join("data"))
         .into_iter()
@@ -548,9 +597,6 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     // Dependency files carried along: dropped when a dependency ships the same bytes.
     let mut dep_srcs = opts.dep_sources.clone();
     dep_srcs.extend(crate::depdup::library_dirs(include_str!("../docs/porting/libraries.md")));
-    // Not-carried files (Patchouli books) go first, so they neither get listed nor keep a namespace alive.
-    let unported: Vec<String> = assetfix::remove_unported(&dir).into_iter().map(|p| format!("`{p}` not carried (a book of Patchouli, which is not ported)")).collect();
-    let dedup = crate::depdup::apply(&dir, &[id.clone(), info.mod_id.clone()], &dep_srcs);
     let mut outside = Vec::new();
     let outside_dir = work.0.join("outside");
     if outside_dir.is_dir() {
@@ -566,6 +612,10 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         }
         outside.retain(|f| !f.starts_with("data/c/tags/"));
     }
+    let (reclaimed_ns, reclaimed) = reclaim_outside(&dir, &mut outside, &id, &info.mod_id)?;
+    // Not-carried files (Patchouli books) go first, so they neither get listed nor keep a namespace alive.
+    let unported: Vec<String> = assetfix::remove_unported(&dir).into_iter().map(|p| format!("`{p}` not carried (a book of Patchouli, which is not ported)")).collect();
+    let dedup = crate::depdup::apply(&dir, &[id.clone(), info.mod_id.clone()], &dep_srcs);
     let mut findings = Findings {
         junk: extras::remove_junk(&dir),
         detected: match (info.minecraft.as_str(), info.loader.as_str()) {
@@ -593,13 +643,14 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         })
         .unwrap_or_default();
 
-    let mut namespaces = crate::depdup::live_namespaces(&dir, namespaces);
+    let mut namespaces = crate::depdup::live_namespaces(&dir, namespaces.into_iter().chain(reclaimed_ns).collect());
     // Every other namespace left in `data/` is the mod's too (a data pack's `fall` under the id `mr_fall_effects`):
     // the carry already moved files of namespaces it is not to own into `outside/`.
     namespaces.extend(data_namespaces(&dir, &[&id, &info.mod_id]));
     namespaces.sort();
     namespaces.dedup();
     findings.fixes.extend(unported);
+    findings.fixes.extend(reclaimed);
     findings.dropped_processors = crate::structfix::dropped_processors(jar, &work.0);
     findings.fixes.extend(crate::depdup::notes(&dedup));
     let mut own_ns = namespaces.clone();
@@ -1024,6 +1075,25 @@ mod namespace_tests {
         }
         std::fs::create_dir_all(t.0.join("data/empty")).unwrap();
         assert_eq!(super::data_namespaces(&t.0, &["mr_fall"]), ["fall"]);
+    }
+
+    #[test]
+    fn own_asset_namespaces_and_non_vanilla_minecraft_folders_leave_outside() {
+        let t = super::Scratch::new("reclaim").unwrap();
+        let mut outside: Vec<String> = ["assets/pfmono/sounds/a.ogg", "assets/minecraft/config/blockmaps/entity/cow.json", "assets/minecraft/textures/x.png", "data/other/recipe/r.json"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        for f in &outside {
+            std::fs::create_dir_all(t.0.join("outside").join(f).parent().unwrap()).unwrap();
+            std::fs::write(t.0.join("outside").join(f), "x").unwrap();
+        }
+        let (ns, notes) = super::reclaim_outside(&t.0, &mut outside, "pf", "pf").unwrap();
+        assert_eq!(ns, ["pfmono"]);
+        assert_eq!(outside, ["assets/minecraft/textures/x.png", "data/other/recipe/r.json"]);
+        assert!(t.0.join("assets/pfmono/sounds/a.ogg").is_file() && t.0.join("assets/pf/config/blockmaps/entity/cow.json").is_file());
+        assert!(!t.0.join("outside/assets/pfmono").exists() && !t.0.join("outside/assets/minecraft/config").exists());
+        assert_eq!(notes.len(), 2, "{notes:?}");
     }
 }
 
