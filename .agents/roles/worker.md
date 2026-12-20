@@ -43,7 +43,7 @@ A unit is `done` only with all of: (1) `build` and `cargo test` green, no new wa
 something no test or scenario ran: write "not verified: <why>". Behaviour you could only compile is listed as unverified.
 
 ## Rules
-- Do not copy Java text into Rust comments or docs; describe behaviour in your own words ("one try every N ticks"). The `//~ java:` lines of `src/ported/` are scaffolding: delete them with the module once the code lives in the real files; they never leave `out/`.
+- Do not copy Java text into Rust comments or docs; describe behaviour in your own words ("one try every N ticks"). The `//~ java:` lines of `src/ported/` are scaffolding: delete them with the module once the code lives in the real files (the whole translation at once: `horizon-mod-porter translate out/<modid> --drop`); they never leave `out/`.
 - Keep the Java's NBT key names and save formats.
 - Do not edit other units' files, other units' parts of PLAN.md, or the porter repository.
 - Windows: never `echo` backslash paths into batch files; give each worker its own `CARGO_TARGET_DIR` when several build at once.

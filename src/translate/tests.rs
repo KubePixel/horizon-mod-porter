@@ -663,3 +663,20 @@ fn a_translation_that_fails_its_check_is_left_out_of_the_crate() {
     assert!(!dir.join("src/ported").exists());
     assert_eq!(fs::read_to_string(dir.join("src/lib.rs")).unwrap(), "//! t\n");
 }
+
+#[test]
+fn drop_removes_the_translation_and_its_feature_and_a_low_share_drops_it_at_convert() {
+    let java = "package a;\npublic class Own { void f() { Foo.bar(); Baz.qux(); } void g() { Unknown.call(); } }\n";
+    let (_, _, dir) = translate(&[("a/Own.java", java)], None);
+    fs::write(dir.join("Cargo.toml"), "[package]\nname = \"t\"\n\n[features]\n# the annotated pre-translation of the decompiled Java (src/ported/); enable it module by module\nported = []\n\n[workspace]\n").unwrap();
+    assert!(drop_translation(&dir).unwrap());
+    assert!(!dir.join("src/ported").exists() && !fs::read_to_string(dir.join("src/lib.rs")).unwrap().contains("mod ported;"));
+    assert_eq!(fs::read_to_string(dir.join("Cargo.toml")).unwrap(), "[package]\nname = \"t\"\n\n[workspace]\n");
+    assert!(!drop_translation(&dir).unwrap(), "nothing left to drop");
+    // convert's run: every method has a todo!, so the translation is left out and PORTING.md says so
+    fs::write(dir.join("PORTING.md"), "# Porting t\n").unwrap();
+    let s = run_with(&dir, &Opts { force: true, drop_when_low: true, ..Default::default() }, &[]).unwrap();
+    assert!(s.dropped_low && !dir.join("src/ported").exists(), "mechanical {} of {}", s.mech_methods, s.methods);
+    assert!(fs::read_to_string(dir.join("PORTING.md")).unwrap().contains("## Pre-translation left out"));
+    assert!(fs::read_to_string(dir.join("TRANSLATION.md")).unwrap().contains("was left out"));
+}

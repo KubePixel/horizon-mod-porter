@@ -100,7 +100,7 @@ Read `pitfalls.md` "Converter output to check by hand" and "Scenarios" before po
    ordered or merged. Gaps (no Horizon route) are marked now. Mixins go through `mixin-porter` first, libraries are looked up in `docs/porting/libraries.md`, and each unit has a `kind` (`logic`, `client`, `content`) that names its owner role.
 3. **Port the units** (role `worker`, one unit each). **Start from `src/ported/<class>.rs`, do not write the system from the Java:** read the `//~ java:`
    lines against the translation, fix the `todo!`s (the message holds the Java call and the best guess), move the code into the hooks and Parts the `//~ horizon:`
-   notes name (`src/lib.rs`, a `BlockPart`...), delete the class from `src/ported/` when it lives in the real modules, and enable the `ported` module by
+   notes name (`src/lib.rs`, a `BlockPart`...), delete the class from `src/ported/` when it lives in the real modules (when none is left to use, `horizon-mod-porter translate out/<modid> --drop` removes `src/ported/`, its `mod` line and the `ported` feature), and enable the `ported` module by
    module (`cargo check --features ported`; the crate itself must build without it). Translated structs are plain data: fields and `new` are mechanical,
    superclass behaviour (`super`), `instanceof`, anonymous classes and NBT are the usual `todo!`s. Map every other Java call with `api-map.md`, follow `cookbook.md`, put pure rules in testable
    code, un-comment only the `//~ ` stubs you port, add unit tests, then `horizon-mod-porter build out/<modid>`, `cargo test` (with `CARGO_TARGET_DIR` set to the kit's shared target folder, or it compiles Horizon again), and the unit's

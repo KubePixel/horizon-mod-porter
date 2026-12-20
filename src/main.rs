@@ -7,6 +7,7 @@ USAGE:
     horizon-mod-porter convert <mod.jar|mods.zip|pack.mrpack> [options]
     horizon-mod-porter report  <mod.jar|mods.zip|pack.mrpack> [--fetch]
     horizon-mod-porter translate <out/modid> [--force] [--include-skipped] [--check] [--map <java-map.tsv>]
+    horizon-mod-porter translate <out/modid> --drop   remove src/ported/, `mod ported;` and the `ported` feature
     horizon-mod-porter api <query> [--horizon-src <dir>]
     horizon-mod-porter decompile <mod.jar> --out <dir> [--vineflower <jar>]
     horizon-mod-porter surface <library package> <crate or jar>... [--out <file.tsv>]
@@ -50,7 +51,8 @@ OPTIONS:
                          All Rights Reserved); read the licence first
     --decompile-only     only (re)write <out>/<mod id>/decompiled/ (as --decompile makes it); src/ and the rest of
                          an existing crate stay untouched (no --force needed)
-    --translate          after --decompile: pre-translate the Java into <out>/<mod id>/src/ported/ (see `translate`)
+    --translate          after --decompile: pre-translate the Java into <out>/<mod id>/src/ported/ (see `translate`;
+                         left out, and PORTING.md says so, when under half the methods translate mechanically)
     --fetch              download jars a modpack lists but does not contain (Modrinth, by hash)
     -h, --help           this text
     -V, --version        the porter's version and the Horizon commit it was built for
@@ -237,7 +239,7 @@ fn run() -> Result<(), String> {
         };
     }
     if command == "translate" {
-        let (mut dir, mut opts, mut maps, mut check_only) = (None, horizon_mod_porter::translate::Opts::default(), vec![], false);
+        let (mut dir, mut opts, mut maps, mut check_only, mut drop) = (None, horizon_mod_porter::translate::Opts::default(), vec![], false, false);
         while let Some(a) = args.next() {
             match a.as_str() {
                 "--force" => opts.force = true,
@@ -246,6 +248,7 @@ fn run() -> Result<(), String> {
                 "--include-client" => {}
                 "--check" => opts.check = true,
                 "--check-only" => check_only = true,
+                "--drop" => drop = true,
                 "--map" => maps.push(PathBuf::from(args.next().ok_or("--map needs a file")?)),
                 f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
                 _ => dir = Some(PathBuf::from(a)),
@@ -253,6 +256,11 @@ fn run() -> Result<(), String> {
         }
         let dir = dir.ok_or("which crate? (translate <out/modid>)")?;
         gate()?;
+        if drop {
+            let had = horizon_mod_porter::translate::drop_translation(&dir)?;
+            println!("{}: {}", dir.display(), if had { "src/ported/, `mod ported;` and the `ported` feature removed" } else { "no translation in the crate" });
+            return Ok(());
+        }
         if check_only {
             // the check loop on a crate that is already translated (the tool's own, or an older one's)
             let c = horizon_mod_porter::translate::check::run(&dir)?;
@@ -328,7 +336,7 @@ fn run() -> Result<(), String> {
                 for r in done.rows.iter().filter(|r| r.code) {
                     let dir = opts.out.join(&r.id);
                     if dir.join("decompiled").is_dir() {
-                        translate(&dir, &horizon_mod_porter::translate::Opts { force: opts.force, ..Default::default() }, &[])?;
+                        translate(&dir, &horizon_mod_porter::translate::Opts { force: opts.force, drop_when_low: true, ..Default::default() }, &[])?;
                     } else {
                         eprintln!("{}: no decompiled/ (add --decompile), nothing to translate", r.id);
                     }

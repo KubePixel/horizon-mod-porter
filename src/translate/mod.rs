@@ -694,6 +694,8 @@ pub struct Summary {
     /// Translated overrides and listeners put into `src/lib.rs`'s stubs, and those without a stub there.
     pub candidates_placed: usize,
     pub candidates_unplaced: usize,
+    /// `src/ported/` left out for a low mechanical share (`Opts::drop_when_low`).
+    pub dropped_low: bool,
 }
 
 fn walk_java(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -726,7 +728,13 @@ pub struct Opts {
     pub include_skipped: bool,
     /// Run `cargo check --features ported` and quarantine what does not type-check (see `check.rs`).
     pub check: bool,
+    /// `convert --translate`: leave `src/ported/` out when under half the methods translate mechanically (see `LOW_SHARE`).
+    pub drop_when_low: bool,
 }
+
+/// Under this share of methods translated with no `todo!`, ports rewrote the code anyway and deleted
+/// `src/ported/` by hand (batch L: 18-46%), so `convert --translate` leaves it out; TRANSLATION.md and the candidates stay.
+pub const LOW_SHARE: f64 = 0.5;
 
 pub fn run_with(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary, String> {
     let (d, m, o) = (dir.to_path_buf(), extra_maps.to_vec(), opts.clone());
@@ -959,7 +967,7 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     index.host_methods = need;
 
     // ---- pass 2: emit
-    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors, skipped: 0, skipped_todos: 0, check: None, candidates_placed: 0, candidates_unplaced: 0 };
+    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors, skipped: 0, skipped_todos: 0, check: None, candidates_placed: 0, candidates_unplaced: 0, dropped_low: false };
     if !opts.include_skipped {
         summary.skipped = skipped_list.len();
         summary.skipped_todos = skipped_list.iter().map(|s| s.2).sum();
@@ -1068,6 +1076,15 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
             unwire(dir)?;
         }
         summary.check = Some(c);
+    }
+    if opts.drop_when_low && summary.check.as_ref().is_none_or(|c| c.remaining == 0) && (summary.mech_methods as f64) < LOW_SHARE * summary.methods as f64 {
+        drop_translation(dir)?;
+        summary.dropped_low = true;
+        let porting = dir.join("PORTING.md");
+        if let Ok(t) = fs::read_to_string(&porting) {
+            let note = format!("\n## Pre-translation left out\n\nOnly {} of the methods translated with no `todo!`, so `src/ported/` (and its `ported` feature) was left out: port from `decompiled/` and the candidates in `src/lib.rs` (TRANSLATION.md has the numbers; `horizon-mod-porter translate --force` brings it back).\n", pct(summary.mech_methods, summary.methods));
+            let _ = fs::write(&porting, format!("{}{note}", t.split("\n## Pre-translation left out\n").next().unwrap_or(&t)));
+        }
     }
     fs::write(dir.join("TRANSLATION.md"), report_md(&summary, &reports, &map, &skipped_list, opts.include_skipped, crate::porting::java_measure(&dec))).map_err(|e| e.to_string())?;
     Ok(summary)
@@ -1242,6 +1259,32 @@ fn wire(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// `translate --drop`: the translation out of the crate for good: `src/ported/`, `mod ported;` and the `ported` feature
+/// (TRANSLATION.md and the candidate blocks in `src/lib.rs` stay). Whether there was one.
+pub fn drop_translation(dir: &Path) -> Result<bool, String> {
+    let had = dir.join("src/ported").exists();
+    unwire(dir)?;
+    let cargo = dir.join("Cargo.toml");
+    let t = fs::read_to_string(&cargo).map_err(|e| format!("{}: {e}", cargo.display()))?;
+    let mut lines: Vec<&str> = t.lines().filter(|l| !l.trim_start().starts_with("ported = ") && !l.contains("annotated pre-translation of the decompiled Java")).collect();
+    // a `[features]` table left empty goes too
+    if let Some(i) = lines.iter().position(|l| l.trim() == "[features]")
+        && lines[i + 1..].iter().take_while(|l| !l.trim_start().starts_with('[')).all(|l| l.trim().is_empty())
+    {
+        lines.remove(i);
+    }
+    let mut new = lines.join("\n");
+    while new.contains("\n\n\n") {
+        new = new.replace("\n\n\n", "\n\n");
+    }
+    new.push('\n');
+    let changed = new != t;
+    if changed {
+        fs::write(&cargo, new).map_err(|e| e.to_string())?;
+    }
+    Ok(had || changed)
+}
+
 /// Leaves the translation out of the crate: `src/ported/` and the `mod ported;` lines of `src/lib.rs`.
 fn unwire(dir: &Path) -> Result<(), String> {
     let p = dir.join("src/ported");
@@ -1311,6 +1354,9 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
         top.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
         let top: Vec<String> = top.iter().take(3).map(|(k, v)| format!("`{k}` {v}")).collect();
         o.push_str(&format!("| `{p}` | {c} | {m} | {mm} | {} | {} | {} |\n", pct(st.stmts_ok, st.stmts), st.todo_total(), top.join(", ")));
+    }
+    if s.dropped_low {
+        o.push_str(&format!("\n**`src/ported/` was left out** (with `mod ported;` and the `ported` feature): only {} of the methods translated with no `todo!` (under {:.0}%), where ports rewrite the code anyway. The candidates in `src/lib.rs` and this report stay; `translate --force` brings the translation back.\n", pct(s.mech_methods, s.methods), LOW_SHARE * 100.0));
     }
     if let Some(c) = &s.check {
         o.push_str(&format!(
