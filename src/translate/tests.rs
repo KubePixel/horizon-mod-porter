@@ -404,6 +404,23 @@ public class M {
 }
 
 #[test]
+fn gson_and_system_clocks_are_mapped() {
+    let java = r#"package a;
+import com.google.gson.JsonObject;
+public class J {
+    int f(JsonObject json) { return json.has("w") ? json.get("w").getAsInt() : 0; }
+    long t() { return System.currentTimeMillis(); }
+}
+"#;
+    let (rs, _, _) = translate(&[("a/J.java", java)], None);
+    assert!(rs.contains("json: serde_json::Value"), "{rs}");
+    assert!(rs.contains(r#"json.get(&"w".to_string()).is_some()"#), "{rs}");
+    assert!(rs.contains("as_f64().unwrap_or_default() as i32"), "{rs}");
+    assert!(rs.contains("std::time::SystemTime::now()"), "{rs}");
+    assert!(!rs.contains("todo!("), "{rs}");
+}
+
+#[test]
 fn translated_overrides_land_in_the_hook_stubs_of_lib_rs_without_decompiled_lines() {
     let block = "package a;\nimport net.minecraft.world.level.block.Block;\npublic class B extends Block {\n  @Override public void randomTick(int a) { int k = a + 1; }\n}\n";
     let (_, md, dir) = translate(&[("a/B.java", block)], None);
