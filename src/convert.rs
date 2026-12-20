@@ -870,7 +870,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     }
 
     if let Some(r) = java_root.as_ref() {
-        logic.java_lines = sorted_files(r, ".java").iter().filter(|f| !f.starts_with("_jars/")).map(|f| fs::read_to_string(r.join(f)).map_or(0, |t| t.lines().count())).sum();
+        (logic.java_lines, logic.client_lines) = crate::porting::java_measure(r);
     }
     findings.java_registry = java_root.is_some();
     let mut java_texts = vec![];

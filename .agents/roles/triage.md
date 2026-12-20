@@ -16,7 +16,7 @@ lines of Java to port (PORTING.md "Size:" line under Checklist, and the multi-mo
 | `small` | up to 40 classes and up to 2,000 lines of Java, up to 2 Mixins, up to 3 unmapped APIs | plan, 1 to 4 units |
 | `medium` | up to 250 classes and up to 15,000 lines of Java, up to 15 Mixins, up to 15 unmapped APIs | plan, 5 to 15 units, specialists |
 | `large` | beyond that | plan in slices (as the Create port did), slice by slice; a gap list first |
-Every limit of a lane must hold: a mod of few classes but thousands of lines (notenoughanimations: 26 animations in ~4,000 lines) is `medium`, not `small`; PORTING.md prints the lane its size alone asks for.
+Every limit of a lane must hold: a mod of few classes but thousands of lines (notenoughanimations: 26 animations in ~4,000 lines) is `medium`, not `small`; PORTING.md prints the lane its size and drawing share ask for, TRANSLATION.md's **lane by work** adds the `todo!` count (`small` up to 150, `medium` up to 1,500). A mod whose Java is mostly client drawing (files importing `net.minecraft.client.`, `com.mojang.blaze3d.`, `org.lwjgl.`) goes one lane up: wakes (4,149 lines, 702 `todo!`, 72% drawing) is `large`, not `small`.
 Move a mod up one lane for each of: a ported library it needs is missing, client rendering beyond item/block models, a custom network or world generation, kinetic
 or moving-structure systems. A mod that needs an unported library is `blocked by <lib>` until the library lane finishes.
 

@@ -16,6 +16,8 @@ pub struct Logic {
     pub notes: Vec<String>,
     /// Lines of the Java to port (`decompiled/` or the source, packed jars left out); 0 without Java.
     pub java_lines: usize,
+    /// Of those, the lines of files that draw on the client ([`java_measure`]).
+    pub client_lines: usize,
 }
 
 /// The triage lane the size of the Java alone asks for (`small` up to 2,000 lines, `medium` up to 15,000): a mod of few
@@ -27,6 +29,63 @@ pub fn size_lane(java_lines: usize) -> &'static str {
         ..=15_000 => "medium",
         _ => "large",
     }
+}
+
+/// Lines of the `.java` files under `root` (packed jars in `_jars/` left out), and the lines of those that draw on the
+/// client: they import `net.minecraft.client.`, `com.mojang.blaze3d.`, `org.lwjgl.` or Fabric's client API.
+pub fn java_measure(root: &std::path::Path) -> (usize, usize) {
+    fn walk(dir: &std::path::Path, top: bool, out: &mut (usize, usize)) {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if !(top && e.file_name() == "_jars") {
+                    walk(&p, false, out);
+                }
+            } else if p.extension().is_some_and(|x| x == "java")
+                && let Ok(t) = std::fs::read_to_string(&p)
+            {
+                let n = t.lines().count();
+                out.0 += n;
+                let client = ["net.minecraft.client.", "com.mojang.blaze3d.", "org.lwjgl.", "net.fabricmc.fabric.api.client."];
+                if t.lines().any(|l| l.strip_prefix("import ").is_some_and(|i| client.iter().any(|c| i.trim_start_matches("static ").starts_with(c)))) {
+                    out.1 += n;
+                }
+            }
+        }
+    }
+    let mut out = (0, 0);
+    walk(root, true, &mut out);
+    out
+}
+
+/// The lane the work asks for and why: the larger of the size lane and the `todo!` lane (`small` up to 150 `todo!`s,
+/// `medium` up to 1,500), then one lane up when most of the lines draw on the client (drawing counts 0% until a
+/// screenshot proves it; wakes: 4,149 lines, 702 `todo!`, 72% client drawing, was taken for small).
+pub fn work_lane(java_lines: usize, client_lines: usize, todos: Option<usize>) -> (&'static str, String) {
+    const LANES: [&str; 3] = ["small", "medium", "large"];
+    if java_lines == 0 {
+        return ("-", "no Java".into());
+    }
+    let size = LANES.iter().position(|l| *l == size_lane(java_lines)).unwrap_or(0);
+    let mut why = vec![format!("{java_lines} lines ({})", LANES[size])];
+    let mut lane = size;
+    if let Some(t) = todos {
+        let by_todo = match t {
+            ..=150 => 0,
+            ..=1_500 => 1,
+            _ => 2,
+        };
+        why.push(format!("{t} `todo!` ({})", LANES[by_todo]));
+        lane = lane.max(by_todo);
+    }
+    let share = client_lines * 100 / java_lines;
+    if client_lines * 2 > java_lines {
+        why.push(format!("{share}% client drawing code (one lane up)"));
+        lane = (lane + 1).min(2);
+    } else if client_lines > 0 {
+        why.push(format!("{share}% client drawing code"));
+    }
+    (LANES[lane], why.join(", "))
 }
 
 const COVERAGE: &str =
@@ -362,11 +421,11 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
     o += "\n## Checklist\n\n";
     o += &format!("Port from: {}.\n\n", logic.from);
     if logic.java_lines > 0 {
+        let (lane, why) = work_lane(logic.java_lines, logic.client_lines, None);
         o += &format!(
-            "Size: **{} lines of Java** in {} files, lane `{}` by size alone (triage takes the larger of this and the lane of its classes, Mixins and unmapped APIs).\n\n",
+            "Size: **{} lines of Java** in {} files, lane `{lane}` by size and drawing ({why}; `translate` adds the `todo!` count in TRANSLATION.md; triage takes the larger of this and the lane of its classes, Mixins and unmapped APIs).\n\n",
             logic.java_lines,
             logic.files.len(),
-            size_lane(logic.java_lines)
         );
     }
     if !stubs.is_empty() {
@@ -465,6 +524,25 @@ mod size_tests {
         assert_eq!([size_lane(0), size_lane(800), size_lane(4_000), size_lane(15_795)], ["-", "small", "medium", "large"]);
         let row = super::Row { id: "nea".into(), version: "1.0".into(), code: true, carried: 3, apis: 0, covered: 0, layer: 0, java_lines: 4_000 };
         assert!(super::summary_md("t", &[row], &[], &[]).contains("| 4000 (medium) |"));
+    }
+
+    #[test]
+    fn todos_and_client_drawing_raise_the_lane() {
+        use super::work_lane;
+        assert_eq!(work_lane(800, 0, Some(40)).0, "small");
+        assert_eq!(work_lane(800, 0, Some(400)).0, "medium", "many todo! in few lines");
+        // wakes: medium by size and by todo!, mostly drawing: large
+        let (lane, why) = work_lane(4_149, 2_978, Some(702));
+        assert_eq!(lane, "large", "{why}");
+        assert!(why.contains("702 `todo!` (medium)") && why.contains("71% client drawing code (one lane up)"), "{why}");
+        assert_eq!(work_lane(800, 300, None).0, "small");
+        let t = crate::convert::Scratch::new("measure").unwrap();
+        std::fs::create_dir_all(t.0.join("a")).unwrap();
+        std::fs::create_dir_all(t.0.join("_jars/lib")).unwrap();
+        std::fs::write(t.0.join("a/R.java"), "import net.minecraft.client.gui.GuiGraphics;\nclass R {}\n").unwrap();
+        std::fs::write(t.0.join("a/L.java"), "import java.util.List;\nclass L {\n}\n").unwrap();
+        std::fs::write(t.0.join("_jars/lib/X.java"), "class X {}\n").unwrap();
+        assert_eq!(super::java_measure(&t.0), (5, 2));
     }
 }
 
