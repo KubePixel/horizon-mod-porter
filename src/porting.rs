@@ -238,7 +238,7 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         "Each override with where it goes in Horizon (hooks are stubbed, commented out, in `src/lib.rs`):",
         &f.overrides,
     );
-    section(&mut o, "Config file names Horizon refuses", "A mod may only write `<id>.<ext>`, `<id>-<rest>`, `<id>_<digits>[.<ext>]` or files under `<id>/` in `config/` (`ConfigPath::owned_by`, `<id>` being the Horizon id: dashes become `_`); rename each file as shown (and read the old name nowhere):", &f.refused_configs);
+    section(&mut o, "Config file names Horizon refuses", "A mod may only write `<id>.<ext>`, `<id>-<rest>`, `<id>_<digits>[.<ext>]` or files under `<id>/` in `config/` (`ConfigPath::owned_by`, `<id>` being the Horizon id: dashes become `_`); rename each file as shown (and read the old name nowhere; URLs and resource ids such as `id(\"config/x.json\")` are not listed):", &f.refused_configs);
     section(
         &mut o,
         "Built-in packs",

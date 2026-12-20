@@ -833,12 +833,12 @@ pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
         }
     };
     for src in java {
-        let lits: Vec<&str> = src.split('"').skip(1).step_by(2).collect();
-        for lit in &lits {
-            let lit = lit.trim_start_matches("config/");
-            if !EXT.iter().any(|e| lit.ends_with(e)) {
-                continue;
+        let pieces: Vec<&str> = src.split('"').collect();
+        for (i, lit) in pieces.iter().enumerate().skip(1).step_by(2) {
+            if !EXT.iter().any(|e| lit.ends_with(e)) || lit.contains(':') || lit.starts_with("assets/") || lit.starts_with("data/") || names_a_resource(pieces[i - 1]) {
+                continue; // a URL, a namespaced id or a resource path (`id("config/blockmap.json")`), not a config file
             }
+            let lit = lit.trim_start_matches("config/");
             if !lit.starts_with('.') {
                 flag(lit, "a string in the Java");
                 continue;
@@ -854,6 +854,13 @@ pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
         }
     }
     out.into_iter().collect()
+}
+
+/// Whether the statement a string literal sits in (the Java before its opening quote) builds a resource id with it.
+fn names_a_resource(before: &str) -> bool {
+    let stmt = before.rsplit([';', '{', '}']).next().unwrap_or(before);
+    ["Identifier", "ResourceLocation", "withPath(", "withDefaultNamespace(", "fromNamespaceAndPath(", "getResource("].iter().any(|k| stmt.contains(k))
+        || stmt.match_indices("id(").any(|(i, _)| !stmt[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_'))
 }
 
 /// Why a client mod needs its config read on the first client tick: its Java reads the config folder (or a config
@@ -975,6 +982,11 @@ not an at line
             "a = new GsonConfigHelper(\"fallingleaves2\", GSON); b = new GsonConfigHelper(\"fallingleaves\", GSON);".to_owned(),
         ];
         assert_eq!(refused_config_names(&java, "fallingleaves"), ["`fallingleaves2.json` (`new GsonConfigHelper(\"fallingleaves2\")` + `.json` in the Java): Horizon's ConfigPath refuses it for `fallingleaves`; use `fallingleaves-2.json`"]);
+        // presencefootsteps: resource ids and a URL are no config files
+        let java = vec![
+            "static final Identifier MAP = PresenceFootsteps.id(\"config/blockmap.json\"); String U = \"https://x.org/latest.json\"; a = ResourceLocation.fromNamespaceAndPath(ID,\n \"acoustics.json\"); c(\"pf.toml\");".to_owned(),
+        ];
+        assert_eq!(refused_config_names(&java, "presencefootsteps"), ["`pf.toml` (a string in the Java): Horizon's ConfigPath refuses it for `presencefootsteps`; use `presencefootsteps/pf.toml`"]);
     }
 
     #[test]
