@@ -8,6 +8,7 @@
 pub mod expr;
 pub mod map;
 pub mod check;
+pub mod puzzles;
 
 use expr::{Ctx, Stats, kids, rstr};
 use map::{JType, JavaMap};
@@ -955,6 +956,9 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     let mut reports: Vec<ClassReport> = vec![];
     let mut ext_all: BTreeSet<String> = BTreeSet::new();
     let mut tree_dirs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // Puzzles Lib config classes get their forgeconfigapiport spec beside the translation (live when the crate depends on it).
+    let config_kinds: HashMap<String, String> = parsed.iter().flat_map(|p| puzzles::holder_kinds(&p.src)).collect();
+    let fcap = fs::read_to_string(dir.join("Cargo.toml")).is_ok_and(|t| t.contains("forgeconfigapiport"));
     for (pi, p) in parsed.iter().enumerate() {
         let decls = &all_decls[pi];
         if decls.is_empty() || index.skip.get(first[pi]).is_some_and(|s| s.is_some()) {
@@ -990,6 +994,11 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
             if c.kind == Kind::Interface {
                 uses.push_str(&format!("use {}::{}Statics;\n", c.module, c.rust));
             }
+        }
+        let simple = p.path.rsplit(['/', '\\']).next().unwrap_or(&p.path).trim_end_matches(".java");
+        if let Some(spec) = puzzles::spec(&p.src, simple, config_kinds.get(simple).map(String::as_str), fcap) {
+            body.push('\n');
+            body.push_str(&spec);
         }
         let rel = this_module.trim_start_matches("crate::ported::").replace("::", "/");
         let path = out.join(format!("{rel}.rs"));
