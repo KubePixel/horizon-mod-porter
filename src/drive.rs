@@ -912,6 +912,10 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let exe = kit::canon(&p.exe()).map_err(|e| e.to_string())?;
     let exe = exe.to_string_lossy().trim_start_matches(r"\\?\").to_owned();
     let t = Duration::from_secs(420);
+    // A game of the previous run that is still exiting holds the log lock: this one would then log to stderr only.
+    if !wait_log_lock(&home, Duration::from_secs(60)) {
+        eprintln!("a previous game still holds {}: this run's log may be missing", home.join("logs/.lock").display());
+    }
     let launch = ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "launch", "--game", &exe, "--wait", "--world", world, "--creative", "--offscreen", "--resources", &res], t)?;
     let boot = start.elapsed();
     // The window's real size (a screenshot's reply says it) gives the GUI scale `@click-ui` divides by.
@@ -962,6 +966,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         let _ = b.kill();
         let _ = b.wait();
     }
+    let launch_lines = run.log.len();
     if let Ok(l) = ctl(&ctl_exe, &socket, &cwd, &home, &["logs", "--lines", "20000"], Duration::from_secs(60)) {
         run.log.extend(l);
     }
@@ -974,6 +979,12 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     }
     if socket.exists() {
         eprintln!("the game client did not exit within 60 s of `quit` ({} still exists)", socket.display());
+    }
+    // The whole file once the game is gone: `logs` above can miss the scenario's last lines (and the exit's).
+    wait_log_lock(&home, Duration::from_secs(30));
+    if let Some(own) = own_log(&read_lines_lossy(&home.join("logs/latest.log")), &socket) {
+        run.log.truncate(launch_lines);
+        run.log.extend(own);
     }
     run.total = start.elapsed();
     for step in steps {
@@ -989,6 +1000,28 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let _ = fs::write(p.test().join("client-replies.txt"), run.answers.join("\n"));
     let _ = fs::write(p.test().join("client-mod.log"), mod_lines(&run.log).join("\n"));
     Ok(run)
+}
+
+/// Waits up to `max` until no game holds `<home>/logs/.lock` (the game keeps it until its process ends); true when free.
+fn wait_log_lock(home: &Path, max: Duration) -> bool {
+    let Ok(f) = fs::OpenOptions::new().write(true).open(home.join("logs/.lock")) else {
+        return true;
+    };
+    let end = Instant::now() + max;
+    loop {
+        match f.try_lock() {
+            Ok(()) => return true,
+            Err(fs::TryLockError::WouldBlock) if Instant::now() < end => std::thread::sleep(Duration::from_millis(250)),
+            Err(_) => return false,
+        }
+    }
+}
+
+/// `latest.log` when it is this run's (it names the run's control socket), else None: a game that could not take the
+/// log lock leaves the previous run's file there.
+fn own_log(lines: &[String], socket: &Path) -> Option<Vec<String>> {
+    let name = socket.file_name()?.to_string_lossy();
+    lines.iter().any(|l| l.contains("control socket") && l.contains(name.as_ref())).then(|| lines.to_vec())
 }
 
 /// The lines a native mod logged (`[mod_<id>] ...`).
@@ -1023,6 +1056,28 @@ mod boot_timeout_tests {
         assert_eq!(asked, ["execute as @e[type=villager] run data get entity @s UUID"]);
         assert_eq!(out, ["--goto", "0,80,0", "--interact-after", "2", "--interact", "00000001-ffff-fffe-0000-0003fffffffc,Steve"]);
         assert!(resolve_interact(&extra, |_| Ok(vec![])).unwrap_err().contains("matched no entity"));
+    }
+
+    #[test]
+    fn the_client_log_is_this_runs_file_after_the_game_released_it() {
+        let lines = |s: &str| s.lines().map(str::to_owned).collect::<Vec<_>>();
+        let sock = Path::new("E:/x/test/c-42.sock");
+        let own = lines("[1] Horizon: control socket E:\\x\\test\\c-42.sock\n[2] [mod_m] scenario line");
+        assert_eq!(own_log(&own, sock).unwrap().len(), 2);
+        assert!(own_log(&lines("[1] Horizon: control socket E:\\x\\test\\c-41.sock"), sock).is_none(), "the previous run's file");
+        let dir = std::env::temp_dir().join(format!("porter-loglock-{}", std::process::id()));
+        fs::create_dir_all(dir.join("logs")).unwrap();
+        let held = fs::File::create(dir.join("logs/.lock")).unwrap();
+        held.lock().unwrap();
+        assert!(!wait_log_lock(&dir, Duration::from_millis(300)), "a running game holds it");
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(300));
+            drop(held);
+        });
+        assert!(wait_log_lock(&dir, Duration::from_secs(10)));
+        t.join().unwrap();
+        assert!(wait_log_lock(&dir.join("none"), Duration::ZERO), "no log folder yet");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
