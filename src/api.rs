@@ -264,7 +264,10 @@ fn scan_plain(text: &str, file: &str, generated: bool) -> Vec<Item> {
                 let h = h.strip_prefix("impl").unwrap_or(h).trim_start();
                 let h = if h.starts_with('<') { h.split_once("> ").map_or(h, |x| x.1) } else { h };
                 let h = h.split(" where").next().unwrap_or(h).split('{').next().unwrap_or(h);
-                ident(h.split(" for ").next().unwrap_or(h).trim_start_matches("dyn ").trim_start_matches('&'))
+                // `impl crate::prelude::EntitiesBackend for FakeHost`: the trait's own name, not `crate`
+                let t = h.split(" for ").next().unwrap_or(h).trim_start_matches("dyn ").trim_start_matches('&');
+                let t = t.split('<').next().unwrap_or(t);
+                ident(t.rsplit("::").next().unwrap_or(t))
             }
             _ => ident(name_part),
         };
@@ -409,8 +412,8 @@ impl ScanCache {
     /// [`scan_source`] of `path` under the name `label`, from the cache when the file is unchanged.
     pub fn scan(&mut self, path: &Path, label: &str, generated: bool) -> Option<Vec<Item>> {
         let meta = fs::metadata(path).ok()?;
-        // `v2`: struct fields are items too; entries scanned before that are scanned again
-        let stamp = format!("v2:{}:{}", meta.len(), meta.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+        // `v2`: struct fields are items too; `v3`: an impl of a path (`crate::x::Trait`) is owned by `Trait`; older entries are scanned again
+        let stamp = format!("v3:{}:{}", meta.len(), meta.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
         let key = format!("{}|{label}|{generated}", path.display());
         if let Some(e) = self.entries.get(&key).filter(|e| e["stamp"] == stamp.as_str()) {
             let items = e["items"].as_array()?.iter().map(|i| {
@@ -490,7 +493,68 @@ pub fn load_cached(src: &Path, extra: &[PathBuf], cache: &mut ScanCache) -> Resu
         let rel = f.strip_prefix(src).unwrap_or(f).to_string_lossy().replace('\\', "/");
         items.extend(cache.scan(f, &rel, false).unwrap_or_default());
     }
-    Ok(items)
+    Ok(with_handle_methods(items))
+}
+
+/// `snake_case` of a type name (`BlockEntity` -> `block_entity`, `HTTPRequest` -> `http_request`).
+fn snake(t: &str) -> String {
+    let c: Vec<char> = t.chars().collect();
+    let mut out = String::new();
+    for (i, ch) in c.iter().enumerate() {
+        let next_lower = c.get(i + 1).is_some_and(|n| n.is_lowercase());
+        if i > 0 && ch.is_uppercase() && (c[i - 1].is_lowercase() || (c[i - 1].is_uppercase() && next_lower)) {
+            out.push('_');
+        }
+        out.push(ch.to_ascii_lowercase());
+    }
+    out
+}
+
+/// A hidden backend method a mod reaches as a handle method, as the API generator builds them
+/// (`EntitiesBackend::entity_kind(&self, entity: EntityRef)` is `EntityRef::kind(self, host)`): handle, method name.
+fn handle_form(it: &Item) -> Option<(String, String)> {
+    if it.kind != "fn" || !it.owner.as_deref()?.contains("Backend") {
+        return None;
+    }
+    let params = it.text.split_once('(')?.1;
+    let ty: String = params.split(',').nth(1)?.split_once(':')?.1.trim().chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+    let receiver = match ty.strip_suffix("Ref") {
+        Some(stem) => snake(stem),
+        None if ty.ends_with("Key") => snake(&ty),
+        None => return None,
+    };
+    let short = it.name.strip_prefix(&receiver)?.strip_prefix('_')?;
+    Some((ty.clone(), short.to_owned()))
+}
+
+/// `items` with the handle method of every backend method a mod calls through a handle ([`handle_form`]), unless the
+/// compiled API already lists it: the backend traits are hidden from mods, their handle forms are what mods call.
+pub fn with_handle_methods(mut items: Vec<Item>) -> Vec<Item> {
+    let mut extra = vec![];
+    for it in &items {
+        let Some((handle, short)) = handle_form(it) else { continue };
+        if items.iter().chain(&extra).any(|x: &Item| x.owner.as_deref() == Some(handle.as_str()) && x.name == short) {
+            continue;
+        }
+        let owner = it.owner.as_deref().unwrap_or_default();
+        let host = match (it.text.contains("&mut self"), owner.contains("Client")) {
+            (true, true) => "&mut dyn ClientHost",
+            (true, false) => "&mut dyn ServerHost",
+            (false, true) => "&dyn ClientHost",
+            (false, false) => "&dyn Host",
+        };
+        let params = it.text.split_once('(').map_or("", |p| p.1);
+        let rest = params.splitn(3, ',').nth(2).map_or_else(|| params.split_once(')').map_or(String::new(), |r| format!("){}", r.1)), |r| format!(",{r}"));
+        extra.push(Item {
+            name: short.clone(),
+            owner: Some(handle),
+            attr: format!("callable form of the hidden `{owner}::{}`", it.name),
+            text: format!("pub fn {short}(self, host: {host}{rest}"),
+            ..it.clone()
+        });
+    }
+    items.extend(extra);
+    items
 }
 
 /// Types such as `BlockPos` or `Direction` live in the core crates the vocabulary re-exports.
@@ -528,9 +592,15 @@ pub fn find<'a>(items: &'a [Item], query: &str) -> Vec<&'a Item> {
             } else {
                 return None;
             };
-            Some((tier * 2 + u8::from(!it.generated), it))
+            Some((tier * 4 + u8::from(backend_side(items, it)) * 2 + u8::from(!it.generated), it))
         })
         .collect();
+    // `EntityRef::kind`: `EntityRef`'s own method, not `BlockEntityRef`'s, when it has one
+    if let Some(o) = owner
+        && hits.iter().any(|h| h.1.owner.as_deref().is_some_and(|x| norm(x) == o))
+    {
+        hits.retain(|h| h.1.owner.as_deref().is_some_and(|x| norm(x) == o));
+    }
     hits.sort_by_key(|h| h.0);
     // A compiled item and its source twin (same kind, owner, name) show once; `answer` merges the twin's summary.
     let mut seen: Vec<(&str, Option<&str>, &str)> = vec![];
@@ -543,6 +613,15 @@ pub fn find<'a>(items: &'a [Item], query: &str) -> Vec<&'a Item> {
         })
         .map(|h| h.1)
         .collect()
+}
+
+/// An item mods do not call: a hidden backend trait's method, or a free fn named like a host, handle or registrar
+/// method (`effect_key` the game resolves keys with, beside `KeysHost::effect_key`).
+fn backend_side(items: &[Item], it: &Item) -> bool {
+    if it.owner.as_deref().is_some_and(|o| o.contains("Backend")) {
+        return true;
+    }
+    it.kind == "fn" && it.owner.is_none() && items.iter().any(|x| x.kind == "fn" && x.name == it.name && x.owner.as_deref().is_some_and(|o| !o.contains("Backend")))
 }
 
 fn norm(s: &str) -> String {
@@ -623,6 +702,10 @@ pub fn answer(items: &[Item], query: &str, max: usize) -> String {
         if let Some(t) = twin.filter(|_| it.generated) {
             out += &format!("   source: {}:{}\n", t.file, t.line);
         }
+        if backend_side(items, it) {
+            let call = handle_form(it).map_or_else(|| "the method of the same name above".to_owned(), |(h, n)| format!("`{h}::{n}`"));
+            out += &format!("   (game side, not callable from mods: call {call})\n");
+        }
         for l in it.doc.lines() {
             out += &format!("   /// {l}\n");
         }
@@ -642,7 +725,7 @@ fn java_alias_answer(items: &[Item], query: &str) -> Option<String> {
     let owner_ok = |o: &str| owner.is_none_or(|w| w.eq_ignore_ascii_case(o));
     let mut lines = vec![];
     let mut calls: Vec<String> = vec![];
-    let mut add_calls = |text: &str| {
+    let mut add_calls = |text: &str, handle: Option<&str>| {
         // `host.player_tell(` and `$0.add_exhaustion(`: the Horizon methods a row calls, the last of a chain first
         // (`host.client_session().client_server()` answers with `client_server`, then the service that reaches it)
         let mut found: Vec<String> = vec![];
@@ -650,8 +733,12 @@ fn java_alias_answer(items: &[Item], query: &str) -> Option<String> {
             let id: String = text[..i].chars().rev().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect::<Vec<_>>().into_iter().rev().collect();
             let dotted = text[..i - id.len()].ends_with('.');
             const STD: &[&str] = &["to_string", "unwrap", "unwrap_or", "unwrap_or_default", "ok", "clone", "cloned", "into", "as_str", "iter", "map", "then_some", "is_some_and", "is_some", "is_none", "expect", "len", "get", "contains", "format"];
+            let on_handle = text[..i - id.len()].ends_with("$0.") && !STD.contains(&id.as_str());
             if dotted && id.contains('_') && !STD.contains(&id.as_str()) && !calls.contains(&id) && !found.contains(&id) {
                 found.push(id);
+            } else if on_handle && let Some(o) = handle {
+                // `$0.kind(host)` of an `Entity` row: the handle method `EntityRef::kind`
+                found.push(format!("{o}Ref::{id}"));
             }
         }
         calls.extend(found.into_iter().rev());
@@ -666,7 +753,7 @@ fn java_alias_answer(items: &[Item], query: &str) -> Option<String> {
         if owner_ok(&o) {
             let note = if r.note.is_empty() { String::new() } else { format!("   // {}", r.note.chars().take(160).collect::<String>()) };
             lines.push(format!("  {o}.{name} ({} args) -> {}{note}   [{}]", r.arity.map_or("any".into(), |a| a.to_string()), r.template, if verified { "java-map" } else { "unverified hint" }));
-            add_calls(&r.template);
+            add_calls(&r.template, Some(o.as_str()));
         }
     }
     // Fabric API and library events and calls (`PlayerInteractEvents.USE_ENTITY`, `Platform.getConfigFolder`)
@@ -831,6 +918,23 @@ fn free() {}
         assert!(!l.contains("player_thing") && l.contains("(self, host: &dyn Host, pos: BlockPos)") && l.contains("// Reads."), "{l}");
         assert!(l.find("block_state") < l.find("fluid_state"), "the handle's own methods first: {l}");
         assert!(listing(&items, "LevelRef::set_block").is_none());
+    }
+
+    #[test]
+    fn hidden_backend_methods_answer_with_their_callable_form_first() {
+        let src = "pub trait EntitiesBackend {\n    /// The type (`Entity.getType`).\n    fn entity_kind(&self, entity: EntityRef) -> Option<EntityTypeKey>;\n    fn entity_hurt(&mut self, entity: EntityRef, amount: f32) -> bool;\n}\nimpl crate::prelude::EntitiesBackend for FakeHost {\n    fn entity_kind(&self, entity: EntityRef) -> Option<EntityTypeKey> { None }\n}\npub trait BlockEntitiesBackend {\n    fn block_entity_kind(&self, entity: BlockEntityRef) -> Option<u8>;\n}\n/// Game side.\npub fn effect_key(id: &str) -> Option<EffectKey> { None }\npub trait KeysHost {\n    /// The effect's key.\n    fn effect_key(&self, id: &str) -> Option<EffectKey>;\n}\n";
+        let items = with_handle_methods(scan_source(src, "host/entities.rs", false));
+        let a = answer(&items, "EntityRef::kind", 5);
+        assert!(a.starts_with("== fn EntityRef::kind") && a.contains("pub fn kind(self, host: &dyn Host) -> Option<EntityTypeKey>;") && !a.contains("BlockEntityRef"), "{a}");
+        let a = answer(&items, "EntityRef::hurt", 5);
+        assert!(a.contains("pub fn hurt(self, host: &mut dyn ServerHost, amount: f32) -> bool;"), "{a}");
+        let a = answer(&items, "entity_kind", 5);
+        assert!(a.contains("not callable from mods: call `EntityRef::kind`") && !a.contains("crate::"), "{a}");
+        let a = answer(&items, "effect_key", 5);
+        assert!(a.find("== fn KeysHost::effect_key").unwrap() < a.find("== fn effect_key").unwrap() && a.contains("(game side, not callable"), "{a}");
+        // the Java name: the java-map row's `$0.kind(host)` on `Entity` shows `EntityRef::kind` before the backend
+        let a = answer(&items, "Entity.getType", 20);
+        assert!(a.find("== fn EntityRef::kind").unwrap() < a.find("== fn EntitiesBackend::entity_kind").unwrap_or(usize::MAX), "{a}");
     }
 
     #[test]
