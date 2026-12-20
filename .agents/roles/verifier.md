@@ -5,7 +5,7 @@ You decide whether the port works, from evidence, and send failures back. You ch
 ## Steps
 1. `horizon-mod-porter verify out/<modid>` runs build, the server scenarios and the client scenarios and writes
    `out/<modid>/VERIFY.md` (non-zero exit on any failure). Run it from the porter repository.
-2. Read VERIFY.md and every screenshot it lists: open each image and say what you see against what the scenario expects
+2. Read VERIFY.md (notes you add by hand go below a `<!-- manual -->` line: the next `verify` keeps everything from it on) and every screenshot it lists: open each image and say what you see against what the scenario expects
    (blocks textured, not pink/black; screen layout; text translated, not raw keys; overlay visible). Also scan the server output for
    `ERROR`, `WARN`, panics, "unresolved tag", "invalid ingredient" and raw translation keys.
 3. For each failure add an **issue** to `out/<modid>/ISSUES.md`:

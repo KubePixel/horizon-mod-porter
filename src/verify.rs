@@ -348,6 +348,17 @@ pub fn report(p: &Project, checks: &[Check], total: Duration) -> String {
     out
 }
 
+/// The marker after which a VERIFY.md keeps what people and agents wrote by hand across runs.
+pub const MANUAL: &str = "<!-- manual -->";
+
+/// `new` plus everything from [`MANUAL`] on in the `old` VERIFY.md, when it has the marker.
+pub fn keep_manual(old: &str, new: String) -> String {
+    match old.find(MANUAL) {
+        Some(at) => format!("{}\n{}", new.trim_end(), &old[at..]),
+        None => new,
+    }
+}
+
 fn label(s: &Status) -> &'static str {
     match s {
         Status::Pass => "pass",
@@ -373,6 +384,14 @@ mod tests {
         let h = hotbar(1280, 720);
         assert!(h.y >= 630 && h.x == 320);
         assert_eq!(world_view(1280, 720).h, 630);
+    }
+
+    #[test]
+    fn hand_written_sections_after_the_marker_survive_a_run() {
+        let old = "# Verify old\n\nResult: FAIL\n\n<!-- manual -->\n## Screenshots opened\n\n- lantern.png: lit\n";
+        let kept = keep_manual(old, "# Verify new\n\nResult: PASS\n".into());
+        assert_eq!(kept, "# Verify new\n\nResult: PASS\n<!-- manual -->\n## Screenshots opened\n\n- lantern.png: lit\n");
+        assert_eq!(keep_manual("# no marker\n", "x".into()), "x");
     }
 
     #[test]

@@ -257,8 +257,8 @@ pub fn run(command: &str, args: Vec<String>) -> Result<i32, String> {
         "verify" => {
             a.verify.profile = Some(verify_profile(a.profile));
             let checks = verify::run(&p, &s, &a.verify)?;
-            let md = verify::report(&p, &checks, started.elapsed());
             let f = p.dir.join("VERIFY.md");
+            let md = verify::keep_manual(&fs::read_to_string(&f).unwrap_or_default(), verify::report(&p, &checks, started.elapsed()));
             // The previous run's evidence (often the vanilla baseline a port is compared with) stays readable.
             let _ = fs::rename(&f, p.dir.join("VERIFY.prev.md"));
             fs::write(&f, &md).map_err(|e| format!("{}: {e}", f.display()))?;
@@ -382,6 +382,7 @@ fn verify_pack(a: Args, started: Instant) -> Result<i32, String> {
         rows.join("\n")
     );
     let f = out.join("VERIFY.md");
+    let md = verify::keep_manual(&fs::read_to_string(&f).unwrap_or_default(), md);
     fs::write(&f, md).map_err(|e| format!("{}: {e}", f.display()))?;
     println!("written {}", f.display());
     Ok(i32::from(failed > 0 || rows.is_empty()))
