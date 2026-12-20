@@ -38,7 +38,7 @@ The script is a positional argument after the crate, or `--script FILE`. A relat
 
 ## Script directives
 
-One step per line; `#` starts a comment; any line that is not a directive is a command: a server console command (without the slash) in a `.server` script, a `horizon-ctl` command in a `.client` script.
+One step per line; a line starting with `#` is a comment (a `#` anywhere else is text, passed on as written: `type #ff0000`, `command execute if block 0 0 0 #minecraft:logs`; the `#` notes after the steps below are for this page only); any line that is not a directive is a command: a server console command (without the slash) in a `.server` script, a `horizon-ctl` command in a `.client` script.
 
 ```
 # comment

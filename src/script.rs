@@ -586,13 +586,18 @@ pub fn default_property(steps: &mut Vec<Step>, key: &str, value: &str) {
 
 /// horizon-ctl splits a script line like a shell and eats quotes, so the quotes and backslashes of an SNBT or JSON
 /// argument (inside `{}` or `[]`) are escaped; quotes outside them keep their shell meaning (`say "a b"`).
+/// A `#` is text, never a comment (`type #ff0000`, `command execute if block ~ ~ ~ #minecraft:logs`): horizon-ctl
+/// would end the line at a word starting with `#`, so it is escaped outside quotes too.
 fn protect_snbt(c: &str) -> String {
-    let (mut depth, mut out) = (0u32, String::new());
+    let (mut depth, mut quote, mut out) = (0u32, None::<char>, String::new());
     for ch in c.chars() {
         match ch {
-            '{' | '[' => depth += 1,
-            '}' | ']' => depth = depth.saturating_sub(1),
+            '{' | '[' if quote.is_none() => depth += 1,
+            '}' | ']' if quote.is_none() => depth = depth.saturating_sub(1),
             '"' | '\'' | '\\' | '#' if depth > 0 => out.push('\\'),
+            '"' | '\'' if quote == Some(ch) => quote = None,
+            '"' | '\'' if quote.is_none() => quote = Some(ch),
+            '#' if quote.is_none() => out.push('\\'),
             _ => {}
         }
         out.push(ch);
@@ -694,6 +699,10 @@ mod tests {
     fn snbt_quotes_survive_horizon_ctl_and_shell_quotes_do_not_change() {
         assert_eq!(protect_snbt(r#"data merge block 1 2 3 {id:"x",a:'y'}"#), r#"data merge block 1 2 3 {id:\"x\",a:\'y\'}"#);
         assert_eq!(protect_snbt(r#"say "a b""#), r#"say "a b""#);
+        // `#` is text: horizon-ctl would cut the line at it
+        assert_eq!(protect_snbt("type #ff0000"), r"type \#ff0000");
+        assert_eq!(protect_snbt("command execute if block 0 0 0 #minecraft:logs"), r"command execute if block 0 0 0 \#minecraft:logs");
+        assert_eq!(protect_snbt(r#"type "a #b" '#c'"#), r#"type "a #b" '#c'"#);
         let out = ctl_script(&parse(r#"data merge {Items:[{id:"minecraft:stone"}]}"#).unwrap(), Path::new("s")).unwrap();
         assert_eq!(out, "data merge {Items:[{id:\\\"minecraft:stone\\\"}]}\n");
     }
