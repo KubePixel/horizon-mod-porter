@@ -961,8 +961,12 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let exe = exe.to_string_lossy().trim_start_matches(r"\\?\").to_owned();
     let t = Duration::from_secs(420);
     // A game of the previous run that is still exiting holds the log lock: this one would then log to stderr only.
-    if !wait_log_lock(&home, Duration::from_secs(60)) {
-        eprintln!("a previous game still holds {}: this run's log may be missing", home.join("logs/.lock").display());
+    // Every client run (client, verify, verify-pack, scenarios) comes here: never start one whose log would be lost.
+    if !wait_log_lock(&home, Duration::from_secs(300)) {
+        return Err(format!(
+            "a previous game still holds {} after 5 min: not starting a client whose log would be lost (it would log to its terminal only); stop that game and run again",
+            home.join("logs/.lock").display()
+        ));
     }
     let launch = ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "launch", "--game", &exe, "--wait", "--world", world, "--creative", "--offscreen", "--resources", &res], t)?;
     let boot = start.elapsed();
@@ -1050,10 +1054,9 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     }
     // The whole file once the game is gone: `logs` above can miss the scenario's last lines (and the exit's).
     wait_log_lock(&home, Duration::from_secs(30));
-    if let Some(own) = own_log(&read_lines_lossy(&home.join("logs/latest.log")), &socket) {
-        run.log.truncate(launch_lines);
-        run.log.extend(own);
-    }
+    run.log.truncate(launch_lines);
+    let latest = home.join("logs/latest.log");
+    run.failures.extend(take_own_log(&mut run.log, &run.replies, &read_lines_lossy(&latest), &socket, &latest));
     run.total = start.elapsed();
     for step in steps {
         if let Step::Shot(n) = step {
@@ -1063,7 +1066,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
             }
         }
     }
-    run.failures = script::heard_failures(steps, &run.replies);
+    run.failures.extend(script::heard_failures(steps, &run.replies));
     run.failures.extend(script::peaceful_refusal(&run.replies));
     let _ = fs::write(p.test().join("client.log"), run.log.join("\n"));
     // Kept beside the log: the replies are the run's evidence, and the mod's own `log` lines (`[mod_<id>]`) are easy to miss in it.
@@ -1111,6 +1114,21 @@ fn wait_log_lock(home: &Path, max: Duration) -> bool {
             Err(_) => return false,
         }
     }
+}
+
+/// Appends this run's `latest.log` to `log` (the launch lines); a failure line instead when the file is another run's or the
+/// game said it could not take the log (`another game is writing ...`): its mod lines are lost, and quoting another run's
+/// log as this run's evidence misleads (smoothjoin's VERIFY quoted the smoke run's).
+fn take_own_log(log: &mut Vec<String>, replies: &[String], latest: &[String], socket: &Path, file: &Path) -> Vec<String> {
+    let mut out = vec![];
+    match own_log(latest, socket) {
+        Some(own) => log.extend(own),
+        None => out.push(format!("this run's log is missing: {} is another run's (the game could not take the log lock); run again", file.display())),
+    }
+    if let Some(l) = log.iter().chain(replies).find(|l| l.contains("another game is writing")) {
+        out.push(format!("this run's log is missing: {}", l.trim()));
+    }
+    out
 }
 
 /// `latest.log` when it is this run's (it names the run's control socket), else None: a game that could not take the
@@ -1178,6 +1196,11 @@ mod boot_timeout_tests {
         let own = lines("[1] Horizon: control socket E:\\x\\test\\c-42.sock\n[2] [mod_m] scenario line");
         assert_eq!(own_log(&own, sock).unwrap().len(), 2);
         assert!(own_log(&lines("[1] Horizon: control socket E:\\x\\test\\c-41.sock"), sock).is_none(), "the previous run's file");
+        let mut log = vec!["launched".to_owned()];
+        assert!(take_own_log(&mut log, &[], &lines("[1] Horizon: control socket E:\\x\\test\\c-41.sock"), sock, Path::new("latest.log"))[0].contains("another run's"));
+        assert_eq!(log, ["launched"], "another run's lines are not quoted");
+        let mut log = vec!["Horizon: another game is writing logs/latest.log; this one logs to the terminal only".to_owned()];
+        assert_eq!(take_own_log(&mut log, &[], &own, sock, Path::new("latest.log")).len(), 1);
         let dir = std::env::temp_dir().join(format!("porter-loglock-{}", std::process::id()));
         fs::create_dir_all(dir.join("logs")).unwrap();
         let held = fs::File::create(dir.join("logs/.lock")).unwrap();
