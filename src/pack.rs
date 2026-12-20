@@ -75,7 +75,27 @@ pub fn runner_cargo_toml(mods: &[Member], horizon: &Horizon) -> String {
 /// The runner's dependency line per mod (`m_<id>`). Default features on: a library's `standalone` entry point is the
 /// mod registered as its own.
 pub fn mod_deps(mods: &[Member]) -> String {
-    mods.iter().map(|m| format!("m_{} = {{ path = \"{}\", package = \"{}\" }}\n", m.id, kit::toml_path(&m.dir), m.package)).collect()
+    mods.iter()
+        .map(|m| {
+            // an optional dependency that is staged too is installed: its feature turns `if_installed!` on, as the launcher does
+            let on = optional_features(&m.dir, &mods.iter().map(|o| o.package.as_str()).collect::<Vec<_>>());
+            let features = if on.is_empty() { String::new() } else { format!(", features = [{}]", on.iter().map(|f| format!("{f:?}")).collect::<Vec<_>>().join(", ")) };
+            format!("m_{} = {{ path = \"{}\", package = \"{}\"{features} }}\n", m.id, kit::toml_path(&m.dir), m.package)
+        })
+        .collect()
+}
+
+/// The `optional = true` dependencies of the crate in `dir` whose package is one of `staged` (their feature names).
+fn optional_features(dir: &Path, staged: &[&str]) -> Vec<String> {
+    let Some(cargo) = fs::read_to_string(dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok()) else {
+        return vec![];
+    };
+    let deps = cargo.get("dependencies").and_then(|d| d.as_table()).cloned().unwrap_or_default();
+    deps.iter()
+        .filter(|(_, d)| d.get("optional").and_then(|v| v.as_bool()) == Some(true))
+        .filter(|(k, d)| staged.contains(&d.get("package").and_then(|p| p.as_str()).unwrap_or(k)))
+        .map(|(k, _)| k.clone())
+        .collect()
 }
 
 /// The synthetic project of a pack folder: id `pack`, so `<out>/target/kit/run/pack-runner.exe`.

@@ -503,13 +503,13 @@ mod tests {
             fs::write(d.join(format!("data/{id}/x.json")), "{}").unwrap();
             fs::write(d.join("horizon-mod.toml"), format!("id = \"{id}\"\nversion = \"1.0\"\n")).unwrap();
         }
-        fs::write(me.join("Cargo.toml"), "[package]\nname = \"mod-me\"\n[dependencies]\nlib = { path = \"../lib\", package = \"mod-lib\", default-features = false }\nserde = \"1\"\n").unwrap();
+        fs::write(me.join("Cargo.toml"), "[package]\nname = \"mod-me\"\n[dependencies]\nlib = { path = \"../lib\", package = \"mod-lib\", default-features = false, optional = true }\nserde = \"1\"\n").unwrap();
         fs::write(lib.join("Cargo.toml"), "[package]\nname = \"mod-lib\"\n[features]\ndefault = [\"standalone\"]\nstandalone = []\n").unwrap();
         assert_eq!(linked_libraries(&me).iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["lib"]);
         write_runner(&me, "me", "1.0", &Horizon::Git).unwrap();
         let r = kit_dir(&me).join("runner");
         let cargo = fs::read_to_string(r.join("Cargo.toml")).unwrap();
-        assert!(cargo.contains("name = \"me-runner\"") && cargo.contains("m_lib = { path =") && cargo.contains("package = \"mod-me\""), "{cargo}");
+        assert!(cargo.contains("name = \"me-runner\"") && cargo.contains("m_lib = { path =") && cargo.contains("package = \"mod-me\", features = [\"lib\"] }"), "{cargo}");
         let main = fs::read_to_string(r.join("src/main.rs")).unwrap();
         assert!(main.find("ModEntry::new(\"lib\"").unwrap() < main.find("ModEntry::new(\"me\"").unwrap(), "{main}");
         let exe = t.0.join("exe");
