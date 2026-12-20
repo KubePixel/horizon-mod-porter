@@ -135,6 +135,24 @@ pub fn notes(o: &Outcome) -> Vec<String> {
     v
 }
 
+/// The other names of ported libraries, in one place: the mod ids their jars use on other loaders and versions, and
+/// (with a `/`) the Java packages a dependent imports, each with the Horizon mod id of its `libraries.md` row.
+pub const LIBRARY_ALIASES: &[(&str, &[&str])] = &[
+    ("cloth_config", &["cloth-config", "cloth-config2", "cloth_config2", "me/shedaniel/clothconfig2/", "me/shedaniel/autoconfig/"]),
+    ("yet_another_config_lib_v3", &["yet-another-config-lib", "yet_another_config_lib", "yacl", "yacl3", "dev/isxander/yacl3/"]),
+    ("forgeconfigapiport", &["forge-config-api-port", "forgeconfigapiport-fabric", "forgeconfigapiport-neoforge", "fuzs/forgeconfigapiport/"]),
+];
+
+/// The Horizon mod id a dependency names (`cloth-config2` -> `cloth_config`; else the id with `-` as `_`).
+pub fn library_id(dep: &str) -> String {
+    LIBRARY_ALIASES.iter().find(|(_, names)| names.contains(&dep)).map_or_else(|| dep.replace('-', "_"), |(id, _)| (*id).to_owned())
+}
+
+/// The library a referenced class (binary name, `me/shedaniel/clothconfig2/api/ConfigBuilder`) belongs to.
+pub fn library_of_class(class: &str) -> Option<&'static str> {
+    LIBRARY_ALIASES.iter().find(|(_, names)| names.iter().any(|n| n.contains('/') && class.starts_with(n))).map(|(id, _)| *id)
+}
+
 /// The `ported` / `partial` rows of `libraries.md` whose port location (last column, an absolute path in backticks)
 /// is a crate on this machine: (Horizon mod id, crate folder).
 pub fn ported_libraries(table: &str) -> Vec<(String, PathBuf)> {
@@ -173,6 +191,18 @@ mod tests {
         let f = root.join(rel);
         fs::create_dir_all(f.parent().unwrap()).unwrap();
         fs::write(f, b).unwrap();
+    }
+
+    #[test]
+    fn library_aliases_resolve_to_the_row_id() {
+        assert_eq!(library_id("cloth-config2"), "cloth_config");
+        assert_eq!(library_id("cloth-config"), "cloth_config");
+        assert_eq!(library_id("yacl"), "yet_another_config_lib_v3");
+        assert_eq!(library_id("player-animation-lib"), "player_animation_lib");
+        assert_eq!(library_of_class("me/shedaniel/autoconfig/AutoConfig"), Some("cloth_config"));
+        assert_eq!(library_of_class("me/shedaniel/clothconfig2/api/ConfigBuilder"), Some("cloth_config"));
+        assert_eq!(library_of_class("fuzs/forgeconfigapiport/fabric/api/v5/ConfigRegistry"), Some("forgeconfigapiport"));
+        assert_eq!(library_of_class("me/shedaniel/math/Point"), None);
     }
 
     #[test]

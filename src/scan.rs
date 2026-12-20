@@ -18,6 +18,8 @@ pub struct Refs {
     pub fabric: BTreeSet<String>,
     /// The mod's own classes, by binary name (`com/example/Foo`).
     pub classes: BTreeSet<String>,
+    /// Ported libraries (Horizon mod ids) whose packages its classes reference (`depdup::LIBRARY_ALIASES`).
+    pub libraries: BTreeSet<String>,
 }
 
 /// The extension interfaces NeoForge patches onto a vanilla class in `package`.
@@ -81,6 +83,7 @@ pub fn scan(jar: &Path, catalog: &Catalog) -> Result<Refs, String> {
     let mut refs = Refs { fabric: library_calls(&library).into_iter().collect(), ..Refs::default() };
     for class in own.values() {
         refs.classes.insert(class.name.clone());
+        refs.libraries.extend(class.refs.iter().filter_map(|r| crate::depdup::library_of_class(r)).map(str::to_owned));
         refs.neoforge
             .extend(class.listens.iter().map(|c| simple(c)));
         refs.neoforge.extend(class.capabilities.iter().cloned());

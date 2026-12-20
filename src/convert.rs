@@ -764,11 +764,12 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             && !refs.classes.is_empty());
     // Dependencies with a ported library crate: path dependencies, not re-ports.
     let ported = crate::depdup::ported_libraries(include_str!("../docs/porting/libraries.md"));
-    let libraries = info
-        .depends
+    // Named by any alias (`cloth-config2`), recommended, or only imported (`me.shedaniel.autoconfig`): `depdup::LIBRARY_ALIASES`.
+    let named: std::collections::BTreeSet<String> = info.depends.iter().chain(&meta.recommends).map(|d| crate::depdup::library_id(d)).chain(refs.libraries.iter().cloned()).collect();
+    let libraries = named
         .iter()
-        .map(|d| d.replace('-', "_"))
-        .filter_map(|d| ported.iter().find(|(l, _)| *l == d))
+        .filter(|d| **d != id)
+        .filter_map(|d| ported.iter().find(|(l, _)| l == d))
         .map(|(l, at)| {
             let sibling = at.parent().zip(dir.parent()).is_some_and(|(a, b)| kit_same(a, b));
             let path = if sibling { format!("../{}", at.file_name().unwrap_or_default().to_string_lossy()) } else { at.to_string_lossy().replace('\\', "/") };

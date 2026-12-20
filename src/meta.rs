@@ -19,6 +19,8 @@ pub struct Meta {
     pub entrypoints: bool,
     /// The metadata calls it a library (Mod Menu's `library` badge in `fabric.mod.json`).
     pub library: bool,
+    /// `fabric.mod.json` `recommends` ids: optional dependencies (a library it links when present).
+    pub recommends: Vec<String>,
 }
 
 fn filled(s: &str) -> Option<String> {
@@ -135,6 +137,7 @@ pub fn mods_toml(text: &str) -> Meta {
         minecraft: minecraft_range(&doc).unwrap_or_default(),
         entrypoints: false,
         library: false,
+        recommends: vec![],
     }
 }
 
@@ -157,6 +160,7 @@ pub fn fabric(text: &str) -> Meta {
             .unwrap_or_default(),
         issues: s(&contact["issues"]).unwrap_or_default(),
         sources: s(&contact["sources"]).unwrap_or_default(),
+        recommends: v["recommends"].as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default(),
         library: v["custom"]["modmenu"]["badges"].as_array().is_some_and(|b| b.iter().any(|x| x == "library")),
         entrypoints: v["entrypoints"].as_object().is_some_and(|e| e.values().any(|l| l.as_array().is_some_and(|l| !l.is_empty())))
             || v["mixins"].as_array().is_some_and(|m| !m.is_empty()),
@@ -192,6 +196,7 @@ mod tests {
     fn the_mod_menu_library_badge_marks_a_library() {
         assert!(super::fabric(r#"{"id":"l","custom":{"modmenu":{"badges":["library"]}}}"#).library);
         assert!(!super::fabric(r#"{"id":"m"}"#).library);
+        assert_eq!(super::fabric(r#"{"id":"m","recommends":{"cloth-config":"*"}}"#).recommends, ["cloth-config"]);
     }
 
     #[test]
