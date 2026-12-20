@@ -658,6 +658,8 @@ fn start_bots(p: &Project, s: &Settings, live: &mut Live, log: &mut Vec<String>,
 /// earlier run wrote (defaults, a `.bak` of a corrected file) never changes the next one.
 fn scenario_config(p: &Project, game_dir: &Path) -> Result<(), String> {
     let _ = fs::remove_dir_all(game_dir.join("config"));
+    // a client's options are per run too: one run's `options-set resourcePacks ...` blacked out the next one
+    let _ = fs::remove_file(game_dir.join("options.txt"));
     let cfg = p.dir.join("scenarios/config");
     if cfg.is_dir() {
         crate::decompile::copy_tree(&cfg, &game_dir.join("config"))?;
@@ -1205,10 +1207,15 @@ mod boot_timeout_tests {
         fs::write(t.0.join("scenarios/gamedir/mods-data/a.txt"), "x").unwrap();
         fs::create_dir_all(t.0.join("target/kit/test/client/config")).unwrap();
         fs::write(t.0.join("target/kit/test/client/config/m-test.json.bak"), "stale").unwrap();
+        fs::write(t.0.join("target/kit/test/client/options.txt"), "resourcePacks:[\"file/x\"]").unwrap();
         scenario_config(&p, &t.0.join("target/kit/test/client")).unwrap();
         assert!(t.0.join("target/kit/test/client/config/m-test.json").is_file());
         assert!(!t.0.join("target/kit/test/client/config/m-test.json.bak").exists(), "an earlier run's file is gone");
         assert!(t.0.join("target/kit/test/client/mods-data/a.txt").is_file());
+        assert!(!t.0.join("target/kit/test/client/options.txt").exists(), "an earlier run's options are gone");
+        fs::write(t.0.join("scenarios/gamedir/options.txt"), "fov:90").unwrap();
+        scenario_config(&p, &t.0.join("target/kit/test/client")).unwrap();
+        assert_eq!(fs::read_to_string(t.0.join("target/kit/test/client/options.txt")).unwrap(), "fov:90", "scenarios/gamedir/options.txt is the run's start");
     }
 
     #[test]
