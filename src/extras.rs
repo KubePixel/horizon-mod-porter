@@ -795,31 +795,67 @@ pub fn builtin_packs(dir: &Path, java: &[String]) -> Vec<String> {
     lines
 }
 
-/// Config file names Horizon's `ConfigPath` would refuse to give the mod: a name must be `<id>.<ext>`, `<id>-<rest>`
-/// or under `<id>/`, so `<id>_1.properties` is someone else's. From the Java's string literals (names ending in a config
-/// extension) and libraries known to build the name themselves (libraryferret's `Configuration(id, ..)`: `<id>_1.properties`).
+/// Config file names Horizon's `ConfigPath::owned_by` would refuse to give the mod, each with the name to use: a name
+/// must be `<id>.<ext>`, `<id>-<rest>`, `<id>_<digits>[.<ext>]` or under `<id>/` (the id matched without regard to
+/// ASCII case). From the Java's string literals ending in a config extension, and names built from a stem
+/// (`resolve(name + ".json")` in a class built as `new Helper("stem", ..)`).
 pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
-    let owned = |name: &str| {
-        let first = name.split('/').next().unwrap_or(name);
-        first.get(..mod_id.len()).is_some_and(|h| h.eq_ignore_ascii_case(mod_id)) && {
-            let tail = &first[mod_id.len()..];
-            tail.is_empty() || (!name.contains('/') && (tail.starts_with('.') || tail.starts_with('-')))
+    const EXT: [&str; 8] = [".properties", ".toml", ".json", ".json5", ".cfg", ".conf", ".yml", ".yaml"];
+    let mut out = BTreeSet::new();
+    let mut flag = |name: &str, how: &str| {
+        if name.len() > 4 && !name.contains([' ', '%', '{', '\\']) && !config_owned(name, mod_id) {
+            out.insert(format!("`{name}` ({how}): Horizon's ConfigPath refuses it for `{mod_id}`; use `{}`", config_name_for(name, mod_id)));
         }
     };
-    let mut out = BTreeSet::new();
     for src in java {
-        for lit in src.split('"').skip(1).step_by(2) {
+        let lits: Vec<&str> = src.split('"').skip(1).step_by(2).collect();
+        for lit in &lits {
             let lit = lit.trim_start_matches("config/");
-            let config_ext = [".properties", ".toml", ".json", ".json5", ".cfg", ".conf", ".yml", ".yaml"].iter().any(|e| lit.ends_with(e));
-            if config_ext && !lit.contains([' ', '%', '{']) && lit.len() > 4 && !owned(lit) {
-                out.insert(format!("`{lit}` (a string in the Java): Horizon's ConfigPath refuses it for `{mod_id}`; name the file `{mod_id}-<rest>` or put it under `{mod_id}/`"));
+            if !EXT.iter().any(|e| lit.ends_with(e)) {
+                continue;
             }
-        }
-        if src.contains("libraryferret.conf.Configuration") && src.contains(&format!("new Configuration(\"{mod_id}\"")) {
-            out.insert(format!("libraryferret's `Configuration` writes `config/{mod_id}_1.properties`: Horizon's ConfigPath refuses that name for `{mod_id}`; write `{mod_id}-1.properties`"));
+            if !lit.starts_with('.') {
+                flag(lit, "a string in the Java");
+                continue;
+            }
+            // `<param> + ".json"`: the stems the class's constructor is given elsewhere (`new Helper("stem"`).
+            let Some(class) = src.split(" class ").nth(1).and_then(|r| r.split(|c: char| !(c.is_alphanumeric() || c == '_')).next()) else { continue };
+            let call = format!("new {class}(\"");
+            for other in java {
+                for stem in other.split(call.as_str()).skip(1).filter_map(|r| r.split('"').next()) {
+                    flag(&format!("{stem}{lit}"), &format!("`new {class}(\"{stem}\")` + `{lit}` in the Java"));
+                }
+            }
         }
     }
     out.into_iter().collect()
+}
+
+/// `ConfigPath::owned_by` of the fork, for a `/`-separated name.
+fn config_owned(name: &str, mod_id: &str) -> bool {
+    let (first, rest) = name.split_once('/').unwrap_or((name, ""));
+    match first.get(..mod_id.len()).filter(|h| h.eq_ignore_ascii_case(mod_id)).map(|_| &first[mod_id.len()..]) {
+        Some("") => true,
+        Some(tail) => {
+            let numbered = tail.strip_prefix('_').is_some_and(|t| {
+                let d = t.split('.').next().unwrap_or(t);
+                !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())
+            });
+            rest.is_empty() && (tail.starts_with(['.', '-']) || numbered)
+        }
+        None => false,
+    }
+}
+
+/// The name a refused config file becomes: its stem spelled as the mod id (`animated-mojang-logo.json` ->
+/// `animated_mojang_logo.json`), a suffix after `-` (`fallingleaves2.json` -> `fallingleaves-2.json`), else under `<id>/`.
+fn config_name_for(name: &str, mod_id: &str) -> String {
+    let norm = name.to_ascii_lowercase().replace('-', "_");
+    match norm.strip_prefix(mod_id).filter(|_| !name.contains('/')) {
+        Some(tail) if tail.is_empty() || tail.starts_with('.') => format!("{mod_id}{}", &name[name.len() - tail.len()..]),
+        Some(tail) => format!("{mod_id}-{}", name[name.len() - tail.len()..].trim_start_matches(['_', '-'])),
+        None => format!("{mod_id}/{name}"),
+    }
 }
 
 /// Copies the files under `from` into `to`, keeping files `to` already has; the count copied.
@@ -887,11 +923,22 @@ not an at line
     #[test]
     fn config_names_horizon_refuses_are_flagged() {
         let java = vec![
-            "import com.jtorleonstudios.libraryferret.conf.Configuration; x = new Configuration(\"bv\", p); a(\"bv_extra.toml\"); b(\"bv-client.toml\"); c(\"bv.json5\"); d(\"bv/a.json\"); e(\"config/other.cfg\"); f(\"bvx/a.json\");".to_owned(),
+            "a(\"bv_extra.toml\"); b(\"bv-client.toml\"); c(\"bv.json5\"); d(\"bv/a.json\"); e(\"config/other.cfg\"); f(\"bvx/a.json\"); g(\"bv_1.properties\"); h(\"BV.cfg\");".to_owned(),
         ];
         let v = refused_config_names(&java, "bv");
-        assert_eq!(v.len(), 4, "{v:?}");
-        assert!(v.iter().any(|l| l.starts_with("`bv_extra.toml`")) && v.iter().any(|l| l.starts_with("`other.cfg`")) && v.iter().any(|l| l.contains("bv_1.properties")), "{v:?}");
+        assert_eq!(v, [
+            "`bv_extra.toml` (a string in the Java): Horizon's ConfigPath refuses it for `bv`; use `bv-extra.toml`",
+            "`bvx/a.json` (a string in the Java): Horizon's ConfigPath refuses it for `bv`; use `bv/bvx/a.json`",
+            "`other.cfg` (a string in the Java): Horizon's ConfigPath refuses it for `bv`; use `bv/other.cfg`",
+        ]);
+        // animated_mojang_logo (the jar's id has dashes) and fallingleaves (a stem passed to a helper class)
+        let v = refused_config_names(&["x.resolve(\"animated-mojang-logo.json\")".to_owned()], "animated_mojang_logo");
+        assert!(v[0].ends_with("use `animated_mojang_logo.json`"), "{v:?}");
+        let java = vec![
+            "public class GsonConfigHelper { GsonConfigHelper(String configName) { p = dir.resolve(configName + \".json\"); } }".to_owned(),
+            "a = new GsonConfigHelper(\"fallingleaves2\", GSON); b = new GsonConfigHelper(\"fallingleaves\", GSON);".to_owned(),
+        ];
+        assert_eq!(refused_config_names(&java, "fallingleaves"), ["`fallingleaves2.json` (`new GsonConfigHelper(\"fallingleaves2\")` + `.json` in the Java): Horizon's ConfigPath refuses it for `fallingleaves`; use `fallingleaves-2.json`"]);
     }
 
     #[test]

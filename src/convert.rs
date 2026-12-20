@@ -694,7 +694,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         registry::walk(r, &mut java_texts);
     }
     findings.builtin_packs = extras::builtin_packs(&dir, &java_texts);
-    findings.refused_configs = extras::refused_config_names(&java_texts, &info.mod_id);
+    findings.refused_configs = extras::refused_config_names(&java_texts, &id);
     let vanilla_data = crate::settings::Settings::resolve(&dir, &Default::default()).resources.map(|r| r.join("data"));
     findings.fixes.extend(crate::structfix::vanilla_structures(&dir, &info.mod_id, vanilla_data.as_deref())?);
     let reg = java_root.as_ref().map(|_| registry::scan_sources(&java_texts));
