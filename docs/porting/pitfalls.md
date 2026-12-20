@@ -208,6 +208,7 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
 66. **Scenario limits seen in ports.**
     - Server-scenario bots cannot send mod payloads: drive a payload-only feature through a test command the port adds, and say so in REPORT.md.
     - The kit's client `summon` refuses boats: use `command summon`.
+    - A client scenario's world starts at noon: a summoned zombie, skeleton, drowned or other undead burns in the sun and is gone (or a corpse in the screenshot) before the check. Use `command time set night` (or `time 18000`) before the summon, a helmet, or `command effect give @e[type=minecraft:zombie] minecraft:fire_resistance infinite 0 true`.
     - A boat (any vehicle the client steers) ignores server-side velocity and teleports while a player rides it: a server push only works on an empty boat.
     - `@count` boxes for spawn proofs must stay inside the area the mod affects: caves below a torch's cube hold unaffected monsters.
     - `horizon-ctl key` cannot press backslash, F7 or F9: rebind the mod's key in `target/kit/test/client/horizon-mods.txt` for the scenario.

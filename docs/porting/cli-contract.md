@@ -119,7 +119,7 @@ Spawn proof, one scenario (see the cookbook, "Prove a spawn with a bot"):
 ```
 
 Large regions: `fill` and `blocks` over more than 32768 blocks (the server's limit per command) are split by the kit into boxes of at most 32768 blocks (`fill ... block [mode]` keeps its extra words; a `blocks` count is then printed per box).
-Without a bot, a `client` scenario (creative single-player world) also proves things: `summon`, `entities 32 zombie`, `wait 600`, `entities`, `@shot`.
+Without a bot, a `client` scenario (creative single-player world) also proves things: `summon`, `entities 32 zombie`, `wait 600`, `entities`, `@shot`. Its world starts at noon, so a summoned zombie or other undead burns and is gone before `wait 600` ends: `command time set night` (or `time 18000`) before the summon, a helmet, or `command effect give @e[type=minecraft:zombie] minecraft:fire_resistance infinite 0 true` (pitfalls 66).
 
 Client scenario directives (besides `@shot`, `@key`, `@wait`):
 

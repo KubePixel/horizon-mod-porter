@@ -53,6 +53,7 @@ Gaps known up front: <list or none>
 **Route:** hooks / parts / host methods / data files (from api-map.md); gaps.
 **Unit tests:** what logic is pure and must be tested.
 **Verify scenario:** `scenarios/u0.server`: commands, expected output; `scenarios/u0.client`: screenshot, what must show.
+  <!-- The client world starts at noon: a summoned zombie, skeleton or other undead burns within seconds. Use `command time set night` (or `time 18000`) before the summon, a helmet, or `command effect give @e[type=minecraft:zombie] minecraft:fire_resistance infinite 0 true` (pitfalls 66). -->
 **Done when:** ...
 ```
 
