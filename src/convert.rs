@@ -862,6 +862,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             .collect();
     }
 
+    if let Some(r) = java_root.as_ref() {
+        logic.java_lines = sorted_files(r, ".java").iter().filter(|f| !f.starts_with("_jars/")).map(|f| fs::read_to_string(r.join(f)).map_or(0, |t| t.lines().count())).sum();
+    }
     findings.java_registry = java_root.is_some();
     let mut java_texts = vec![];
     if let Some(r) = &java_root {
@@ -1062,6 +1065,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         apis: plan.neoforge.len() + plan.fabric.len(),
         covered,
         layer: 0,
+        java_lines: logic.java_lines,
     })
 }
 

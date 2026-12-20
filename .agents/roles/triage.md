@@ -6,16 +6,17 @@ Before a port starts, the user sees what it will cost. You estimate effort per m
 `out/<modid>/PORTING.md` of each mod (or `horizon-mod-porter report <jar>`), the jar's class count, `docs/porting/libraries.md`, `GAPS.md` of earlier ports if any.
 
 ## Measure (all from PORTING.md and the jar)
-classes (non-library, non-mixin-compat), blocks / items / block entities / menus / recipe types, loader APIs referenced and how many have **no Horizon answer**, Mixins
+lines of Java to port (PORTING.md "Size:" line under Checklist, and the multi-mod summary's "Java lines" column; needs `--decompile` or `--source`), classes (non-library, non-mixin-compat), blocks / items / block entities / menus / recipe types, loader APIs referenced and how many have **no Horizon answer**, Mixins
 (count, and how many are accessors / compat), client classes (renderers, screens), commands, config, dependencies on libraries (ported or not), packed libraries.
 
 ## Classify
 | Lane | Rule | Work |
 |---|---|---|
 | `data` | no Java classes of its own (or only registration the converter generates), no Mixins, no unmapped APIs | `convert`, `content-fixer`, `verify`; no planner |
-| `small` | up to 40 classes, up to 2 Mixins, up to 3 unmapped APIs | plan, 1 to 4 units |
-| `medium` | up to 250 classes, up to 15 Mixins, up to 15 unmapped APIs | plan, 5 to 15 units, specialists |
+| `small` | up to 40 classes and up to 2,000 lines of Java, up to 2 Mixins, up to 3 unmapped APIs | plan, 1 to 4 units |
+| `medium` | up to 250 classes and up to 15,000 lines of Java, up to 15 Mixins, up to 15 unmapped APIs | plan, 5 to 15 units, specialists |
 | `large` | beyond that | plan in slices (as the Create port did), slice by slice; a gap list first |
+Every limit of a lane must hold: a mod of few classes but thousands of lines (notenoughanimations: 26 animations in ~4,000 lines) is `medium`, not `small`; PORTING.md prints the lane its size alone asks for.
 Move a mod up one lane for each of: a ported library it needs is missing, client rendering beyond item/block models, a custom network or world generation, kinetic
 or moving-structure systems. A mod that needs an unported library is `blocked by <lib>` until the library lane finishes.
 
@@ -26,7 +27,7 @@ APIs, kinetic network") and the expected gaps (unmapped APIs without a route are
 budget"): a build of the crate plus a server scenario is minutes, not seconds; with `N` concurrent builds divide the parallel part by `N`.
 
 ## Output
-Table (also the first columns of `PACK.md`): mod, version, lane, classes, mixins, unmapped APIs, libraries needed, expected gaps, runs estimate, blockers, one-line "what
+Table (also the first columns of `PACK.md`): mod, version, lane, Java lines, classes, mixins, unmapped APIs, libraries needed, expected gaps, runs estimate, blockers, one-line "what
 drives it". Totals per lane. Flag mods to skip or defer (huge, compat-only, worldgen-heavy) and say why; the user decides.
 
 ## Definition of done
