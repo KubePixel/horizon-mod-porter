@@ -154,10 +154,26 @@ fn section(o: &mut String, title: &str, intro: &str, lines: &[String]) {
 /// The note of the `libraries.md` row whose Horizon mod id is `id` and whose status is `built-in` (horizon-port-pack or
 /// the engine already handles that library: Moog's Structure Lib).
 pub fn built_in_library(id: &str) -> Option<String> {
+    library_status(id).filter(|(s, _)| s == "built-in").map(|(_, n)| n)
+}
+
+/// The status and note of the `libraries.md` row whose Horizon mod id is `id` (the dependency's `-` spelled `_`).
+fn library_status(id: &str) -> Option<(String, String)> {
+    let id = crate::depdup::library_id(id);
     include_str!("../docs/porting/libraries.md").lines().find_map(|l| {
         let f: Vec<&str> = l.split('|').map(str::trim).collect();
-        (f.len() > 5 && f[3] == format!("`{id}`") && f[4] == "built-in").then(|| f[5].to_owned())
+        (f.len() > 5 && f[3] == format!("`{id}`")).then(|| (f[4].to_owned(), f[5].to_owned()))
     })
+}
+
+/// A `Requires` entry with what its `libraries.md` row says to do.
+fn requires_entry(d: &str) -> String {
+    match library_status(d).map(|(s, _)| s).as_deref() {
+        Some("built-in") => format!("{d} (built-in: no crate or `[dependencies]` entry)"),
+        Some("not needed") => format!("{d} (library, not needed: no crate; call Horizon directly as its `docs/porting/libraries.md` row maps it)"),
+        Some("not ported") => format!("{d} (library, not ported yet: `docs/porting/libraries.md`)"),
+        _ => d.to_owned(),
+    }
 }
 
 pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String], f: &Findings) -> String {
@@ -195,7 +211,7 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
             },
         ),
         ("Authors", &plan.authors.join(", ")),
-        ("Requires", &check.depends.iter().map(|d| if built_in_library(d).is_some() { format!("{d} (built-in: no crate or `[dependencies]` entry)") } else { d.clone() }).collect::<Vec<_>>().join(", ")),
+        ("Requires", &check.depends.iter().map(|d| requires_entry(d)).collect::<Vec<_>>().join(", ")),
         ("Source / home page", &plan.url),
         ("Description", &plan.description),
     ] {
@@ -552,6 +568,8 @@ mod built_in_tests {
     fn built_in_libraries_come_from_libraries_md() {
         assert!(super::built_in_library("moogs_structures").is_some_and(|n| n.contains("horizon-port-pack")));
         assert!(super::built_in_library("mcjtylib").is_none() && super::built_in_library("nothing").is_none());
+        assert!(super::requires_entry("puzzleslib").contains("not needed") && super::requires_entry("architectury").contains("not needed"));
+        assert_eq!(super::requires_entry("fabric-api"), "fabric-api");
     }
 }
 
