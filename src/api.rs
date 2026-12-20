@@ -555,10 +555,16 @@ pub fn with_handle_methods(mut items: Vec<Item>) -> Vec<Item> {
         };
         let params = it.text.split_once('(').map_or("", |p| p.1);
         let rest = params.splitn(3, ',').nth(2).map_or_else(|| params.split_once(')').map_or(String::new(), |r| format!("){}", r.1)), |r| format!(",{r}"));
+        // The doc's `Side:` is the game's; a wrapper taking `ServerHost` cannot be called from a client hook (living_set_attribute_base).
+        let side = if host.contains("ServerHost") && (it.doc.contains("Side: both") || it.doc.contains("Side: client")) {
+            "; mods call it on the server only: it takes `&mut dyn ServerHost`, a client hook's `ClientHost` cannot reach it, whatever `Side:` says"
+        } else {
+            ""
+        };
         extra.push(Item {
             name: short.clone(),
             owner: Some(handle),
-            attr: format!("callable form of the hidden `{owner}::{}`", it.name),
+            attr: format!("callable form of the hidden `{owner}::{}`{side}", it.name),
             text: format!("pub fn {short}(self, host: {host}{rest}"),
             ..it.clone()
         });
@@ -828,7 +834,8 @@ fn indexed(src: &Path, extra: &[PathBuf], rev: Option<&str>, dir: Option<&Path>)
     let mut built: Vec<(SystemTime, PathBuf)> =
         ["mod_api_generated.rs", "mod_api_generated_host.rs"].iter().flat_map(|n| generated_files(&targets, n)).collect();
     built.sort();
-    let stamp = format!("v1 {built:?}");
+    // bump `vN` when what the index holds changes (v2: the server-only note of handle wrappers)
+    let stamp = format!("v2 {built:?}");
     let file = match (rev, dir) {
         (Some(rev), Some(dir)) => {
             use std::hash::{Hash, Hasher};
@@ -1003,7 +1010,10 @@ fn free() {}
     #[test]
     fn hidden_backend_methods_answer_with_their_callable_form_first() {
         let src = "pub trait EntitiesBackend {\n    /// The type (`Entity.getType`).\n    fn entity_kind(&self, entity: EntityRef) -> Option<EntityTypeKey>;\n    fn entity_hurt(&mut self, entity: EntityRef, amount: f32) -> bool;\n}\nimpl crate::prelude::EntitiesBackend for FakeHost {\n    fn entity_kind(&self, entity: EntityRef) -> Option<EntityTypeKey> { None }\n}\npub trait BlockEntitiesBackend {\n    fn block_entity_kind(&self, entity: BlockEntityRef) -> Option<u8>;\n}\n/// Game side.\npub fn effect_key(id: &str) -> Option<EffectKey> { None }\npub trait KeysHost {\n    /// The effect's key.\n    fn effect_key(&self, id: &str) -> Option<EffectKey>;\n}\n";
-        let items = with_handle_methods(scan_source(src, "host/entities.rs", false));
+        let src = src.replace("    fn entity_hurt", "    /// Side: both.\n    fn entity_hurt");
+        let items = with_handle_methods(scan_source(&src, "host/entities.rs", false));
+        assert!(answer(&items, "EntityRef::hurt", 5).contains("mods call it on the server only: it takes `&mut dyn ServerHost`"));
+        assert!(!answer(&items, "EntityRef::kind", 5).contains("server only"));
         let a = answer(&items, "EntityRef::kind", 5);
         assert!(a.starts_with("== fn EntityRef::kind") && a.contains("pub fn kind(self, host: &dyn Host) -> Option<EntityTypeKey>;") && !a.contains("BlockEntityRef"), "{a}");
         let a = answer(&items, "EntityRef::hurt", 5);
