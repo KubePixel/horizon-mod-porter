@@ -367,7 +367,8 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         o += &format!("- [ ] `{java}` in `register` with {}\n", a.horizon);
     }
     for f in &logic.files {
-        o += &format!("- [ ] `{}`\n", cell(f));
+        let (path, note) = f.split_once('\t').unwrap_or((f, ""));
+        o += &format!("- [ ] `{}`{}\n", cell(path), cell(note));
     }
     o += &format!(
         "- [ ] `cargo check` passes; behaviour matches the original\n- [ ] Built and played: `horizon-launcher native-build . --instance <instance> --trust-native-code`\n\n\

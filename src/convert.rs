@@ -276,8 +276,43 @@ fn sorted_files(dir: &Path, ext: &str) -> Vec<String> {
 }
 
 /// The checklist's files of `decompiled/`: the mod's own classes, not the packed jars' (`_jars/<name>/`, libraries ported on their own).
+/// A file with empty loop bodies gets a tab and a note after its path (PORTING.md prints it after the file).
 fn decompiled_checklist(dir: &Path) -> Vec<String> {
-    sorted_files(dir, ".java").into_iter().filter(|f| !f.starts_with("_jars/")).map(|f| format!("decompiled/{f}")).collect()
+    sorted_files(dir, ".java")
+        .into_iter()
+        .filter(|f| !f.starts_with("_jars/"))
+        .map(|f| match empty_loops(&fs::read_to_string(dir.join(&f)).unwrap_or_default())[..] {
+            [] => format!("decompiled/{f}"),
+            ref lines => format!(
+                "decompiled/{f}\t: empty loop body at line {}; Vineflower may have dropped its statements (a record constructor's `entry.threshold = ...`): compare with `javap -c -p`",
+                lines.iter().map(usize::to_string).collect::<Vec<_>>().join(", ")
+            ),
+        })
+        .collect()
+}
+
+/// The 1-based lines of `for`/`while` loops whose body is empty (`{ ; }`, `{ }` or `for (...);`) in decompiled Java.
+fn empty_loops(java: &str) -> Vec<usize> {
+    let lines: Vec<&str> = java.lines().map(str::trim).collect();
+    (0..lines.len())
+        .filter(|&i| {
+            let l = lines[i];
+            if !(l.starts_with("for (") || l.starts_with("while (")) {
+                return false;
+            }
+            // `for (...);`: the header's own `)` right before the `;` (not `for (...) call();`)
+            let mut depth = 0;
+            let header_end = l.char_indices().find(|&(_, c)| {
+                depth += (c == '(') as i32 - (c == ')') as i32;
+                c == ')' && depth == 0
+            });
+            if l.ends_with("{}") || l.ends_with("{ }") || header_end.is_some_and(|(j, _)| l[j + 1..].trim() == ";") {
+                return true;
+            }
+            l.ends_with('{') && lines[i + 1..].iter().find(|n| !n.is_empty() && **n != ";").is_some_and(|n| *n == "}")
+        })
+        .map(|i| i + 1)
+        .collect()
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
@@ -328,7 +363,6 @@ pub fn detect_copy(jar: &Path, to: &Path, mc: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// The namespaces under `<dir>/data/` with files, other than `own`, vanilla's, the convention tags' and the loaders'.
 /// The folders vanilla has in `assets/minecraft/`: a jar's other folders there are its own data.
 const VANILLA_ASSET_DIRS: [&str; 15] = [
     "atlases", "blockstates", "equipment", "font", "items", "lang", "models", "particles", "post_effect", "shaders", "sounds", "texts", "textures", "waypoint_style", "icons",
@@ -399,6 +433,7 @@ fn read_resources(dir: &Path, own: &[String]) -> Vec<String> {
     v
 }
 
+/// The namespaces under `<dir>/data/` with files, other than `own`, vanilla's, the convention tags' and the loaders'.
 fn data_namespaces(dir: &Path, own: &[&str]) -> Vec<String> {
     let mut v: Vec<String> = fs::read_dir(dir.join("data"))
         .into_iter()
@@ -998,6 +1033,16 @@ mod src_stamp_tests {
             fs::write(t.0.join(f), "").unwrap();
         }
         assert_eq!(decompiled_checklist(&t.0), ["decompiled/a/B.java"]);
+    }
+
+    #[test]
+    fn empty_loop_bodies_are_flagged() {
+        let java = "for (Entry e : entries) {\n   ;\n}\nwhile (it.hasNext()) {\n   x();\n}\nfor (int i = 0; i < n; i++) {\n}\nwhile (++i < n);\nfor (A a : as) a.run();\n";
+        assert_eq!(empty_loops(java), [1, 7, 9]);
+        let t = Scratch::new("emptyloop").unwrap();
+        fs::write(t.0.join("W.java"), java).unwrap();
+        let v = decompiled_checklist(&t.0);
+        assert!(v[0].starts_with("decompiled/W.java\t: empty loop body at line 1, 7, 9;") && v[0].contains("javap -c"), "{v:?}");
     }
 
     #[test]
