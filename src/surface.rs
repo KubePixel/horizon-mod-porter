@@ -86,6 +86,13 @@ fn java_of(input: &Path) -> Result<Result<PathBuf, PathBuf>, String> {
 /// The surface table: one line per name, `name<TAB>crate:n crate:n`, names sorted. A dependent is a crate or a jar;
 /// a jar, or a crate without Java, is decompiled into a temporary folder first (library names need no remapping).
 pub fn run(package: &str, crates: &[std::path::PathBuf]) -> Result<String, String> {
+    // The first argument is a Java package; a jar or folder there would match nothing and print nothing.
+    if Path::new(package).exists() || package.is_empty() || !package.chars().all(|c| c.is_alphanumeric() || "._$/".contains(c)) {
+        return Err(format!(
+            "`{package}` is not a Java package: surface takes the library's package first, then the dependents \
+             (`surface me.shedaniel.clothconfig2 out/<dependent>...`; a library jar's package is the folder of its classes)"
+        ));
+    }
     let package = package.replace('/', ".").trim_end_matches('.').to_owned();
     let mut table: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     let tmp = crate::convert::Scratch::new("surface")?;
@@ -113,6 +120,9 @@ pub fn run(package: &str, crates: &[std::path::PathBuf]) -> Result<String, Strin
             }
         }
     }
+    if table.is_empty() {
+        eprintln!("no dependent imports a class of `{package}` (check the package name)");
+    }
     Ok(table
         .into_iter()
         .map(|(name, by)| format!("{name}\t{}\n", by.into_iter().map(|(c, n)| format!("{c}:{n}")).collect::<Vec<_>>().join(" ")))
@@ -121,6 +131,18 @@ pub fn run(package: &str, crates: &[std::path::PathBuf]) -> Result<String, Strin
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_jar_as_the_package_is_refused() {
+        let t = crate::convert::Scratch::new("surface-jar").unwrap();
+        let jar = t.0.join("lib.jar");
+        std::fs::write(&jar, b"x").unwrap();
+        for bad in [jar.to_string_lossy().into_owned(), "lib-1.0.jar".into(), String::new()] {
+            assert!(super::run(&bad, &[t.0.clone()]).unwrap_err().contains("not a Java package"), "{bad}");
+        }
+        std::fs::create_dir_all(t.0.join("dep/decompiled")).unwrap();
+        assert_eq!(super::run("me.shedaniel.clothconfig2", &[t.0.join("dep")]).unwrap(), "");
+    }
+
     #[test]
     fn a_jar_or_a_crate_without_java_is_decompiled() {
         let t = crate::convert::Scratch::new("surface-in").unwrap();
