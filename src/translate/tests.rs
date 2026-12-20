@@ -505,6 +505,16 @@ public class Ticker {
 }
 
 #[test]
+fn a_listener_registered_by_method_reference_is_the_candidate() {
+    let main = "package a;\npublic class Main {\n    public void init() {\n        ServerTickEvents.END_SERVER_TICK.register(Handler::onTick);\n    }\n}\n";
+    let handler = "package a;\npublic class Handler {\n    static int ticks;\n    public static void onTick(Object server) { ticks = ticks + 1; }\n}\n";
+    let (rs, _, dir) = translate(&[("a/Main.java", main), ("a/Handler.java", handler)], None);
+    assert!(rs.contains("listener `Handler::onTick`"), "{rs}");
+    let lib = fs::read_to_string(dir.join("src/lib.rs")).unwrap();
+    assert!(lib.contains("from `a.Handler::onTick`") && !lib.contains("from `a.Main::init`"), "{lib}");
+}
+
+#[test]
 fn library_event_registrations_and_calls_are_mapped() {
     let java = r#"package a;
 import dev.architectury.event.EventResult;

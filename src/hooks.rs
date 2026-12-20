@@ -359,10 +359,17 @@ pub fn neoforge_event(class: &str) -> Option<String> {
     (hits.len() == 1).then(|| hits[0].to_owned())
 }
 
-/// `Class.FIELD.register(` calls in a body of Java: (`Class.FIELD`, hook) for each Fabric event the tables know.
-pub fn registrations(body: &str) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = vec![];
-    for (i, _) in body.match_indices(".register(") {
+/// `Class.FIELD.register(` calls in a body of Java: (`Class.FIELD`, hook, listener) for each Fabric event the tables know;
+/// listener is (class, method) when the argument is a method reference (`Handler::onUse`, `this::onUse`; class `this`).
+pub fn registrations(body: &str) -> Vec<(String, String, Option<(String, String)>)> {
+    let mut out: Vec<(String, String, Option<(String, String)>)> = vec![];
+    for (i, m) in body.match_indices(".register(") {
+        let arg = body[i + m.len()..].split([')', ',']).next().unwrap_or("").trim();
+        let listener = arg.split_once("::").and_then(|(c, m)| {
+            let c = c.rsplit('.').next().unwrap_or(c);
+            let ident = |s: &str| !s.is_empty() && s.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '$');
+            (ident(c) && ident(m)).then(|| (c.to_string(), m.to_string()))
+        });
         let head = &body[..i];
         let start = head.rfind(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')).map_or(0, |p| p + 1);
         let path: Vec<&str> = head[start..].split('.').collect();
@@ -370,9 +377,9 @@ pub fn registrations(body: &str) -> Vec<(String, String)> {
             && !field.is_empty()
             && field.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
             && let Some(h) = fabric_event(class, field)
-            && !out.iter().any(|(_, x)| *x == h)
+            && !out.iter().any(|(_, x, l)| *x == h && *l == listener)
         {
-            out.push((format!("{class}.{field}"), h));
+            out.push((format!("{class}.{field}"), h, listener));
         }
     }
     out
@@ -385,7 +392,9 @@ mod event_tests {
     #[test]
     fn library_events_and_calls_resolve_through_the_library_map() {
         let r = registrations("PlayerInteractEvents.USE_ENTITY.register(this::use); CollectiveBlockEvents.BLOCK_RIGHT_CLICK.register((a, b) -> true); InteractionEvent.RIGHT_CLICK_BLOCK.register(x);");
-        assert_eq!(r.iter().map(|(e, h)| format!("{e}={h}")).collect::<Vec<_>>(), ["PlayerInteractEvents.USE_ENTITY=entity_interact", "CollectiveBlockEvents.BLOCK_RIGHT_CLICK=right_click_block"]);
+        assert_eq!(r.iter().map(|(e, h, _)| format!("{e}={h}")).collect::<Vec<_>>(), ["PlayerInteractEvents.USE_ENTITY=entity_interact", "CollectiveBlockEvents.BLOCK_RIGHT_CLICK=right_click_block"]);
+        assert_eq!(r[0].2, Some(("this".to_string(), "use".to_string())));
+        assert_eq!(r[1].2, None);
         assert_eq!(fabric_event("InteractionEvent", "RIGHT_CLICK_BLOCK").as_deref(), Some("right_click_block"));
         assert_eq!(fabric("PlayerInteractEvents.USE_ENTITY").0.iter().map(|h| h.name).collect::<Vec<_>>(), ["entity_interact"]);
         assert_eq!(fabric("Platform.getConfigFolder").1, "host:config_files");
@@ -403,7 +412,7 @@ mod event_tests {
     #[test]
     fn fabric_registrations_find_hooks() {
         let r = registrations("ClientTickEvents.END_CLIENT_TICK.register(client -> { x(); }); Foo.BAR.register(a);");
-        assert_eq!(r, [("ClientTickEvents.END_CLIENT_TICK".to_string(), "client_tick_post".to_string())]);
+        assert_eq!(r, [("ClientTickEvents.END_CLIENT_TICK".to_string(), "client_tick_post".to_string(), None)]);
         assert!(registrations("list.register(x)").is_empty());
     }
 

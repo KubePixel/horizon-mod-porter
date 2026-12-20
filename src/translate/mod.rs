@@ -150,6 +150,8 @@ pub struct Index {
     pub host_methods: HashSet<(String, usize)>,
     /// Per method (name, arity): uses `host` directly, the own-class methods it calls. Filled by emission.
     pub host_graph: std::cell::RefCell<Vec<HostNode>>,
+    /// Listeners registered by method reference (`X.EVENT.register(Handler::onUse)`): (class simple name, method) -> (event, hook).
+    pub listener_refs: HashMap<(String, String), Vec<(String, String)>>,
     by_fqn: HashMap<String, usize>,
     by_simple: HashMap<String, Vec<usize>>,
 }
@@ -881,6 +883,15 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
         index.classes[i].root_super = if index.classes[i].super_idx.is_some() || root.is_some() { root } else { None };
     }
 
+    for p in &parsed {
+        for (ev, h, l) in crate::hooks::registrations(&p.src) {
+            if let Some((c, m)) = l {
+                let c = if c == "this" { p.stem.clone() } else { c };
+                index.listener_refs.entry((c, m)).or_default().push((ev, h));
+            }
+        }
+    }
+
     // ---- skip routes: library, tutorial, datagen and compat classes are not translated by default
     let own_root = own_root(&parsed);
     let skip_extra: Vec<String> = fs::read_to_string(dir.join("translate-skip.txt")).map(|t| t.lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect()).unwrap_or_default();
@@ -1551,14 +1562,21 @@ fn emit_class(map: &JavaMap, index: &Index, file: &FileCtx, src: &str, ci: &Clas
                     let (mut note, miss, mut hnames) = if is_ctor { (None, None, vec![]) } else { hook_note(rt, jname, md, &first_p) };
                     // `X.EVENT.register(lambda)` (Fabric): the hook it stands for, with this method as the candidate
                     if let (false, Some(b)) = (is_ctor, body) {
-                        for (ev, h) in crate::hooks::registrations(t(b)) {
+                        let regs = crate::hooks::registrations(t(b)).into_iter().map(|(ev, h, l)| (ev, h, l.map(|(c, m)| format!("{c}::{m}"))));
+                        // a listener registered by method reference: the candidate is the referenced method, not this one
+                        let refd = index.listener_refs.get(&(ci.name.clone(), jname.to_string())).into_iter().flatten().map(|(ev, h)| (ev.clone(), h.clone(), None));
+                        for (ev, h, by_ref) in regs.chain(refd) {
                             let sig = crate::hooks::get(&h).map_or(String::new(), |k| format!(" ({}): {}", k.side, k.signature));
                             let kind = if crate::hooks::is_library(ev.split('.').next().unwrap_or("")) { "Library event" } else { "Fabric event" };
-                            note = Some(match note {
-                                Some(n) => format!("{n}; {kind} `{ev}` -> hook `{h}`{sig}"),
+                            let what = match &by_ref {
+                                Some(r) => format!("{kind} `{ev}` -> hook `{h}`{sig}, listener `{r}`"),
                                 None => format!("{kind} `{ev}` -> hook `{h}`{sig}"),
+                            };
+                            note = Some(match note {
+                                Some(n) => format!("{n}; {what}"),
+                                None => what,
                             });
-                            if !hnames.contains(&h) {
+                            if by_ref.is_none() && !hnames.contains(&h) {
                                 hnames.push(h);
                             }
                         }
