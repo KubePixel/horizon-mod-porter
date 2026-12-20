@@ -296,6 +296,9 @@ fn scan_plain(text: &str, file: &str, generated: bool) -> Vec<Item> {
                 generated,
             });
         }
+        if kind == "struct" && opens && !name.is_empty() {
+            items.extend(struct_fields(&lines[start + 1..end.max(start + 1)], &name, file, start + 2, generated));
+        }
         doc.clear();
         attr.clear();
         if opens && matches!(kind, "trait" | "impl" | "mod") {
@@ -308,6 +311,30 @@ fn scan_plain(text: &str, file: &str, generated: bool) -> Vec<Item> {
         i = end + 1;
     }
     items
+}
+
+/// The named fields of a struct's body (`pub integrated_local: bool,` and its doc), as `field` items owned by the
+/// struct, so `api dark_mojang_studios_background` finds an options field. `first` is the line number of `body[0]`.
+fn struct_fields(body: &[String], owner: &str, file: &str, first: usize, generated: bool) -> Vec<Item> {
+    let (mut out, mut doc, mut depth) = (vec![], String::new(), 0i32);
+    for (k, l) in body.iter().enumerate() {
+        let t = l.trim();
+        if depth == 0 {
+            if let Some(d) = t.strip_prefix("///") {
+                doc += d.strip_prefix(' ').unwrap_or(d);
+                doc.push('\n');
+                continue;
+            }
+            let r = strip_vis(t);
+            if let Some((n, _)) = r.split_once(':').filter(|(n, _)| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) {
+                out.push(Item { kind: "field", name: n.to_owned(), owner: Some(owner.to_owned()), file: file.to_owned(), line: first + k, doc: std::mem::take(&mut doc), attr: String::new(), text: t.trim_end_matches(',').to_owned(), generated });
+            } else if !t.starts_with("#[") && !t.is_empty() {
+                doc.clear();
+            }
+        }
+        depth += delta(&code(l));
+    }
+    out
 }
 
 fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -365,7 +392,7 @@ pub struct ScanCache {
     dirty: bool,
 }
 
-const KINDS: [&str; 8] = ["fn", "struct", "enum", "trait", "type", "const", "static", "union"];
+const KINDS: [&str; 9] = ["fn", "struct", "enum", "trait", "type", "const", "static", "union", "field"];
 
 impl ScanCache {
     /// The cache in `file` (none: nothing is kept).
@@ -382,7 +409,8 @@ impl ScanCache {
     /// [`scan_source`] of `path` under the name `label`, from the cache when the file is unchanged.
     pub fn scan(&mut self, path: &Path, label: &str, generated: bool) -> Option<Vec<Item>> {
         let meta = fs::metadata(path).ok()?;
-        let stamp = format!("{}:{}", meta.len(), meta.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+        // `v2`: struct fields are items too; entries scanned before that are scanned again
+        let stamp = format!("v2:{}:{}", meta.len(), meta.modified().ok()?.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
         let key = format!("{}|{label}|{generated}", path.display());
         if let Some(e) = self.entries.get(&key).filter(|e| e["stamp"] == stamp.as_str()) {
             let items = e["items"].as_array()?.iter().map(|i| {
@@ -830,6 +858,9 @@ fn free() {}
         assert!(a.contains("PlayerInteractEvents.USE_ENTITY -> hook:entity_interact") && a.contains("== fn Hooks::entity_interact"), "{a}");
         assert!(answer(&items, "Platform.getConfigFolder", 20).contains("-> host.config_files()"));
         assert!(answer(&items, "EventResult.pass", 20).contains("Flow::Continue"));
+        let opts = scan_source("pub struct AccessibilityOptions {\n    /// Monochrome logo.\n    pub dark_mojang_studios_background: bool,\n    pub menu_blur: i32,\n}\n", "client/types.rs", false);
+        let a = answer(&opts, "dark_mojang_studios_background", 5);
+        assert!(a.contains("field AccessibilityOptions::dark_mojang_studios_background") && a.contains("Monochrome logo") && a.contains("pub dark_mojang_studios_background: bool"), "{a}");
         // a checked row hides the stale hint ("NOT FOUND in the fork"), and the end of its chain is answered first
         let session = scan_source("pub trait ServicesClientHost {\n    /// The service.\n    fn client_session(&self) -> &dyn ClientSession;\n}\npub trait ClientSession {\n    /// The connected server.\n    fn client_server(&self) -> Option<ClientServer>;\n}\n", "host/services.rs", false);
         let a = answer(&session, "hasSingleplayerServer", 20);
