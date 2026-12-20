@@ -90,6 +90,8 @@ What an input is comes from its **contents, never its extension**:
   order, plus a summary `<out>/PORTING.md`. Jars the pack only lists by download are reported as
   "not included", and downloaded (from Modrinth, by hash) only with `--fetch`.
 - A zip with only `data/` or `assets/` at its root (a data or resource pack) converts as a data-only mod.
+- A version wrapper (a jar with no classes of its own whose `META-INF/jars/` hold one mod built for several
+  Minecraft versions) converts the inner jar for the pack's Minecraft version, else the newest, alone or inside a pack.
 
 Archives are read with horizon-port-pack's zip-bomb guards, and entries with `..` or absolute names are
 refused.

@@ -149,13 +149,55 @@ pub fn decompile_only(input: &Path, opts: &Options) -> Result<Vec<PathBuf>, Stri
     Ok(written)
 }
 
+/// A jar with no classes of its own whose packed jars are one mod built for several Minecraft versions
+/// (`ji-afk-cinematic-fabric-1.21.9-1.21.11.jar` holding `ji-afk-cinematic-fabric-1.21.{9,10,11}-2.4.0.jar`): the inner jar
+/// for `want`, else the newest, unpacked into `dest`. `None` for any other jar.
+pub fn version_wrapper_pick(jar: &Path, want: Option<&str>, dest: &Path) -> Result<Option<PathBuf>, String> {
+    let mut zip = archive::open(jar)?;
+    let names = archive::names(&zip)?;
+    let nested = crate::extras::nested_jars(&names);
+    if nested.len() < 2 || names.iter().any(|n| n.ends_with(".class")) {
+        return Ok(None);
+    }
+    fs::create_dir_all(dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+    let mut budget = Budget::archive();
+    let mut found: Vec<(String, String, PathBuf)> = Vec::new();
+    for n in nested {
+        let bytes = archive::read(&mut zip, &n, &mut budget, archive::MAX_JAR)?;
+        let file = n.rsplit('/').next().unwrap_or(&n);
+        let p = dest.join(file);
+        fs::write(&p, bytes).map_err(|e| format!("{}: {e}", p.display()))?;
+        let code = archive::open(&p).and_then(|z| archive::names(&z)).is_ok_and(|n| n.iter().any(|f| f.ends_with(".class")));
+        match horizon_port_pack::jar::read(&p) {
+            Ok(info) if code && !info.mod_id.is_empty() => {
+                let mc = convert::version_hint(file, &crate::meta::read(&p).minecraft).unwrap_or(info.minecraft);
+                found.push((info.mod_id, mc, p));
+            }
+            _ => {}
+        }
+    }
+    let one_mod = found.windows(2).all(|w| w[0].0 == w[1].0);
+    let versions: std::collections::BTreeSet<&str> = found.iter().map(|f| f.1.as_str()).collect();
+    if !one_mod || versions.len() < 2 {
+        return Ok(None);
+    }
+    let key = |s: &str| s.split('.').map(|p| p.parse::<u32>().unwrap_or(0)).collect::<Vec<_>>();
+    let pick = found.iter().find(|f| Some(f.1.as_str()) == want).or_else(|| found.iter().max_by_key(|f| key(&f.1)));
+    Ok(pick.map(|f| f.2.clone()))
+}
+
 pub fn convert(input: &Path, opts: &Options) -> Result<Converted, String> {
     let zip = archive::open(input)?;
     let names = archive::names(&zip)?;
     drop(zip);
     match kind(&names) {
         Some(Kind::Mod) => {
-            let row = convert::convert(input, opts.source.as_deref(), opts)?;
+            let scratch = Scratch::new("wrapper")?;
+            let inner = version_wrapper_pick(input, opts.pack_minecraft.as_deref(), &scratch.0)?;
+            if let Some(i) = &inner {
+                eprintln!("{}: a wrapper of one mod for several Minecraft versions; converting {}", input.display(), i.file_name().unwrap_or_default().to_string_lossy());
+            }
+            let row = convert::convert(inner.as_deref().unwrap_or(input), opts.source.as_deref(), opts)?;
             Ok(Converted {
                 rows: vec![row],
                 summary: None,
@@ -247,7 +289,11 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
     let mut depends = BTreeMap::new();
     let mut versions: BTreeMap<String, usize> = BTreeMap::new();
     let mut loaders: BTreeMap<String, usize> = BTreeMap::new();
-    for jar in jars {
+    for (n, mut jar) in jars.into_iter().enumerate() {
+        if let Some(inner) = version_wrapper_pick(&jar, opts.pack_minecraft.as_deref(), &work.0.join(format!("wrapper-{n}")))? {
+            eprintln!("{}: a wrapper of one mod for several Minecraft versions; converting {}", jar.display(), inner.file_name().unwrap_or_default().to_string_lossy());
+            jar = inner;
+        }
         match convert::mod_id(&jar) {
             Ok(id) if by_id.contains_key(&id) => {
                 failed.push((id, "a second jar with the same mod id".into()))
@@ -343,6 +389,38 @@ mod tests {
             Some(Kind::Pack)
         );
         assert_eq!(kind(&v(&["readme.txt"])), None);
+    }
+
+    #[test]
+    fn a_version_wrapper_converts_its_inner_jar_for_the_target_minecraft() {
+        use std::io::Write;
+        let t = Scratch::new("wrapper-test").unwrap();
+        let jar = |path: &Path, files: &[(&str, Vec<u8>)]| {
+            let mut z = zip::ZipWriter::new(fs::File::create(path).unwrap());
+            for (n, b) in files {
+                z.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(b).unwrap();
+            }
+            z.finish().unwrap();
+        };
+        let mut outer = vec![("fabric.mod.json", br#"{"schemaVersion":1,"id":"x_group","version":"2.4.0","depends":{"minecraft":["1.21.9","1.21.10","1.21.11"]}}"#.to_vec())];
+        let mut entries = vec![];
+        for v in ["1.21.9", "1.21.11", "1.21.10"] {
+            let inner = t.0.join(format!("x-fabric-{v}-2.4.0.jar"));
+            let fmj = format!(r#"{{"schemaVersion":1,"id":"x","version":"2.4.0","depends":{{"minecraft":"~{v}"}}}}"#);
+            jar(&inner, &[("fabric.mod.json", fmj.into_bytes()), ("x/A.class", vec![0xCA, 0xFE])]);
+            entries.push((format!("META-INF/jars/x-fabric-{v}-2.4.0.jar"), fs::read(&inner).unwrap()));
+        }
+        outer.extend(entries.iter().map(|(n, b)| (n.as_str(), b.clone())));
+        let wrapper = t.0.join("wrapper.jar");
+        jar(&wrapper, &outer);
+        let name = |p: Option<PathBuf>| p.unwrap().file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(name(version_wrapper_pick(&wrapper, None, &t.0.join("a")).unwrap()), "x-fabric-1.21.11-2.4.0.jar");
+        assert_eq!(name(version_wrapper_pick(&wrapper, Some("1.21.10"), &t.0.join("b")).unwrap()), "x-fabric-1.21.10-2.4.0.jar");
+        // A jar with classes of its own (its packed jars are libraries) is not a wrapper.
+        outer.push(("y/B.class", vec![0xCA, 0xFE]));
+        jar(&wrapper, &outer);
+        assert!(version_wrapper_pick(&wrapper, None, &t.0.join("c")).unwrap().is_none());
     }
 
     #[test]
