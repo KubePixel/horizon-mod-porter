@@ -86,7 +86,7 @@ pub fn mod_deps(mods: &[Member]) -> String {
 }
 
 /// The `optional = true` dependencies of the crate in `dir` whose package is one of `staged` (their feature names).
-fn optional_features(dir: &Path, staged: &[&str]) -> Vec<String> {
+pub fn optional_features(dir: &Path, staged: &[&str]) -> Vec<String> {
     let Some(cargo) = fs::read_to_string(dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok()) else {
         return vec![];
     };

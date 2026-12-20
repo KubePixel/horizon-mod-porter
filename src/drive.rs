@@ -100,6 +100,11 @@ pub fn crate_tests(p: &Project, s: &Settings) -> Result<(), String> {
     let mut c = Command::new("cargo");
     // The shared target folder: Horizon is already compiled there (a second target costs a cold ~4 min build).
     c.arg("test").args(patch_args(&s.horizon())).env("CARGO_TARGET_DIR", &s.target_dir).current_dir(&p.dir);
+    // The runner's features for optional library dependencies, so `if_installed!` code is tested as it runs.
+    let features = kit::linked_features(&p.dir);
+    if !features.is_empty() {
+        c.arg("--features").arg(features.join(","));
+    }
     run_logged(c, &p.test().join("cargo-test.log"), Duration::from_secs(3600))
 }
 

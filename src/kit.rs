@@ -176,6 +176,13 @@ pub fn linked_libraries(dir: &Path) -> Vec<crate::pack::Member> {
         .collect()
 }
 
+/// The features the runner turns on for the crate in `dir`: its `optional = true` dependencies on the libraries it links
+/// (`cargo test` needs them too, or `if_installed!` code is not compiled in the tests).
+pub fn linked_features(dir: &Path) -> Vec<String> {
+    let libs = linked_libraries(dir);
+    crate::pack::optional_features(dir, &libs.iter().map(|m| m.package.as_str()).collect::<Vec<_>>())
+}
+
 /// `manifest` with its `[native]` table pinned to `horizon` and `mixins`: every `horizon =` / `mixins =` line of the table is
 /// replaced by one of each (a second run changes nothing; a doubled line from an older rewrite is dropped).
 pub fn pin_native(manifest: &str, horizon: &str, mixins: &str) -> String {
@@ -506,6 +513,7 @@ mod tests {
         fs::write(me.join("Cargo.toml"), "[package]\nname = \"mod-me\"\n[dependencies]\nlib = { path = \"../lib\", package = \"mod-lib\", default-features = false, optional = true }\nserde = \"1\"\n").unwrap();
         fs::write(lib.join("Cargo.toml"), "[package]\nname = \"mod-lib\"\n[features]\ndefault = [\"standalone\"]\nstandalone = []\n").unwrap();
         assert_eq!(linked_libraries(&me).iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["lib"]);
+        assert_eq!(linked_features(&me), ["lib"]);
         write_runner(&me, "me", "1.0", &Horizon::Git).unwrap();
         let r = kit_dir(&me).join("runner");
         let cargo = fs::read_to_string(r.join("Cargo.toml")).unwrap();
