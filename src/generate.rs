@@ -607,6 +607,9 @@ pub fn lib_rs(plan: &Plan) -> String {
     }
     for (hook, from) in stubs.values().filter(|(h, _)| h.owner == "Hooks") {
         out += "\n";
+        if hook.name == "client_setup" {
+            out += "    // `client_setup` runs in the load phase: `host.config_files()` is refused here. Read the client config on the\n    // first `client_tick_pre` instead (once, behind a `std::sync::Once` or a flag).\n";
+        }
         out += &stub(hook, from, plan.rev());
     }
     out += "}\n";
@@ -679,6 +682,17 @@ mod tests {
             neoforge,
             ..Plan::default()
         }
+    }
+
+    #[test]
+    fn client_setup_says_config_files_wait_for_the_first_tick() {
+        let mut p = plan();
+        p.extra_stubs.insert("client_setup".into(), vec!["test".into()]);
+        p.extra_stubs.insert("client_tick_pre".into(), vec!["the client config the Java reads (`getConfigDir`)".into()]);
+        let lib = lib_rs(&p);
+        let at = lib.find("`host.config_files()` is refused here").expect("note");
+        assert!(lib[at..].find("fn client_setup").is_some_and(|n| n < 800), "{lib}");
+        assert!(lib.contains("Ported from the client config the Java reads (`getConfigDir`)"), "{lib}");
     }
 
     #[test]

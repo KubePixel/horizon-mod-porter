@@ -831,6 +831,17 @@ pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
     out.into_iter().collect()
 }
 
+/// Why a client mod needs its config read on the first client tick: its Java reads the config folder (or a config
+/// library) from a client entry point, and `client_setup` refuses `host.config_files()` (it runs in the load phase).
+pub fn client_config_read(java: &[String]) -> Option<String> {
+    let client = java.iter().any(|s| ["ClientModInitializer", "onInitializeClient", "FMLClientSetupEvent"].iter().any(|k| s.contains(k)));
+    let reads = ["getConfigDir(", "FMLPaths.CONFIGDIR", "getConfigFolder(", "AutoConfig.register(", "ConfigClassHandler", "MidnightConfig.init("];
+    let found = reads.iter().find(|k| java.iter().any(|s| s.contains(*k)))?;
+    client.then(|| {
+        format!("the client config the Java reads (`{}`): `client_setup` refuses `host.config_files()`, so read it once here on the first tick (a `std::sync::Once` or a flag)", found.trim_end_matches('('))
+    })
+}
+
 /// `ConfigPath::owned_by` of the fork, for a `/`-separated name.
 fn config_owned(name: &str, mod_id: &str) -> bool {
     let (first, rest) = name.split_once('/').unwrap_or((name, ""));
@@ -939,6 +950,15 @@ not an at line
             "a = new GsonConfigHelper(\"fallingleaves2\", GSON); b = new GsonConfigHelper(\"fallingleaves\", GSON);".to_owned(),
         ];
         assert_eq!(refused_config_names(&java, "fallingleaves"), ["`fallingleaves2.json` (`new GsonConfigHelper(\"fallingleaves2\")` + `.json` in the Java): Horizon's ConfigPath refuses it for `fallingleaves`; use `fallingleaves-2.json`"]);
+    }
+
+    #[test]
+    fn a_client_config_is_read_on_the_first_tick() {
+        let java = |a: &str, b: &str| vec![a.to_owned(), b.to_owned()];
+        let why = client_config_read(&java("class C implements ClientModInitializer { public void onInitializeClient() { Config.load(); } }", "p = FabricLoader.getInstance().getConfigDir().resolve(\"m.json\");")).unwrap();
+        assert!(why.contains("`getConfigDir`") && why.contains("client_setup` refuses"), "{why}");
+        assert_eq!(client_config_read(&java("class S implements ModInitializer {}", "getConfigDir()")), None, "a common mod's config is no client matter");
+        assert_eq!(client_config_read(&java("ClientModInitializer", "nothing")), None);
     }
 
     #[test]

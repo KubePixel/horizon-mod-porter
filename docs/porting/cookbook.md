@@ -226,6 +226,10 @@ and again in `config_reloading` (check `event.config.mod_id`). Write the parse a
 ranges and defaults: out-of-range or malformed value falls back **per key** to its default. Keep `DEFAULT_TOML` with the
 Java's option names and comments. Typed client settings with an Options page: `register_setting`.
 
+**A client config read through `host.config_files()`** (Gson, YACL, Cloth, MidnightLib...) is read on the first `client_tick_pre`, once (a
+`std::sync::Once` or a flag), not in `client_setup`: setup runs in the load phase and refuses `config_files`. `convert` generates that
+`client_tick_pre` stub when a client entry point's Java reads the config folder.
+
 **Config libraries of Fabric mods** (they recur in every mod of one author; no library port needed, a few lines each):
 
 - **Puzzles Lib (Fuzs) TOML** (`<modid>-server.toml`, `-common`, `-client`; Forge Config API Port format): the same `register_configs` route as

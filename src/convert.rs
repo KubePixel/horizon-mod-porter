@@ -722,6 +722,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             extra_stubs.entry(h.into()).or_default().push(format!("menu `{c}`"));
         }
     }
+    if let Some(why) = extras::client_config_read(&java_texts) {
+        extra_stubs.entry("client_tick_pre".into()).or_default().push(why);
+    }
     let config = (!analysis.config_classes.is_empty()).then(|| generate::ConfigSkeleton {
         file: analysis
             .config_files
