@@ -274,6 +274,7 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
     let layers = classify::layers(&depends);
     let mut opts = opts.clone();
     opts.depended_on = depends.values().flatten().cloned().collect();
+    opts.pack_mods = by_id.keys().cloned().collect();
     if opts.pack_minecraft.is_none() {
         opts.pack_minecraft = versions.into_iter().filter(|(v, _)| !v.is_empty()).max_by_key(|(_, n)| *n).map(|(v, _)| v);
     }

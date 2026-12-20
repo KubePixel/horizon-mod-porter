@@ -8,6 +8,7 @@ use crate::{
 };
 use horizon_port_pack::{carry, check, jar};
 use std::{
+    collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
 };
@@ -45,6 +46,8 @@ pub struct Options {
     /// The loader most mods of a zip or pack run on: a multi-loader jar (Fabric and NeoForge metadata
     /// in one) is read as that loader's mod, with only that loader's Mixins.
     pub pack_loader: Option<String>,
+    /// The mod ids of a zip or pack's jars: an asset namespace equal to one is that mod's (compat files), never claimed.
+    pub pack_mods: std::collections::BTreeSet<String>,
 }
 
 /// Packages (dotted) of a multi-loader jar that belong to the loaders other than `loader`: a package
@@ -368,10 +371,39 @@ const VANILLA_ASSET_DIRS: [&str; 15] = [
     "atlases", "blockstates", "equipment", "font", "items", "lang", "models", "particles", "post_effect", "shaders", "sounds", "texts", "textures", "waypoint_style", "icons",
 ];
 
-/// Moves back from `outside/` what the carry left there but the mod reads: its asset namespaces that are not vanilla's
-/// (`presencefootstepsmono`, built in the Java as `id + "mono"`), and folders vanilla does not have under
+/// An asset namespace the carry left outside is the mod's own: no known mod (of the pack, a dependency, a library) has
+/// it as its id, and it starts with the mod's id (`presencefootstepsmono`, `id + "mono"` in the Java) or the classes name it.
+fn own_namespace(ns: &str, ids: &[&str], known: &BTreeSet<String>, mentioned: &BTreeSet<String>) -> bool {
+    !known.contains(&ns.replace('-', "_")) && (ids.iter().any(|id| ns.starts_with(id)) || mentioned.contains(ns))
+}
+
+/// The `namespaces` a class file names: a string constant that is the namespace (`"borderless"`) or starts with `ns:`.
+fn names_namespace(class: &[u8], ns: &str) -> bool {
+    let mut exact = (ns.len() as u16).to_be_bytes().to_vec();
+    exact.extend_from_slice(ns.as_bytes());
+    let id = format!("{ns}:");
+    class.windows(exact.len()).any(|w| w == exact.as_slice()) || class.windows(id.len()).any(|w| w == id.as_bytes())
+}
+
+/// The `namespaces` some class of `jar` names ([`names_namespace`]).
+fn class_mentions(jar: &Path, namespaces: &BTreeSet<String>) -> Result<BTreeSet<String>, String> {
+    let mut found = BTreeSet::new();
+    if namespaces.is_empty() {
+        return Ok(found);
+    }
+    let mut zip = archive::open(jar)?;
+    let mut budget = horizon_port_pack::entry::Budget::archive();
+    for name in archive::names(&zip)?.into_iter().filter(|n| n.ends_with(".class")) {
+        let Ok(bytes) = archive::read(&mut zip, &name, &mut budget, archive::MAX_JAR) else { continue };
+        found.extend(namespaces.iter().filter(|ns| !found.contains(*ns) && names_namespace(&bytes, ns)).cloned().collect::<Vec<_>>());
+    }
+    Ok(found)
+}
+
+/// Moves back from `outside/` what the carry left there but the mod reads: its own asset namespaces (`keep`, see
+/// [`own_namespace`]; another mod's compat files stay outside), and folders vanilla does not have under
 /// `assets/minecraft/` (`config/blockmaps/`), which go to the mod's namespace. Returns the namespaces and PORTING.md notes.
-fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str) -> Result<(Vec<String>, Vec<String>), String> {
+fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str, keep: &BTreeSet<String>) -> Result<(Vec<String>, Vec<String>), String> {
     let mut namespaces = std::collections::BTreeSet::new();
     let mut moved: std::collections::BTreeMap<String, usize> = Default::default();
     let mut kept = Vec::new();
@@ -380,7 +412,8 @@ fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str
         let to = match parts[..] {
             ["assets", "minecraft", rest] if rest.contains('/') && !VANILLA_ASSET_DIRS.contains(&rest.split('/').next().unwrap_or("")) => format!("assets/{id}/{rest}"),
             ["assets", ns, _]
-                if ![id, mod_id, "minecraft", "c", "horizon", "realms", "forge", "neoforge", "fabric"].contains(&ns)
+                if keep.contains(ns)
+                    && ![id, mod_id, "minecraft", "c", "horizon", "realms", "forge", "neoforge", "fabric"].contains(&ns)
                     && ns.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-".contains(&b))
                     && !ns.starts_with('.')
                     && !ns.ends_with('.') =>
@@ -668,7 +701,18 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         }
         outside.retain(|f| !f.starts_with("data/c/tags/"));
     }
-    let (reclaimed_ns, reclaimed) = reclaim_outside(&dir, &mut outside, &id, &info.mod_id)?;
+    let candidates: BTreeSet<String> = outside.iter().filter_map(|f| f.strip_prefix("assets/")?.split_once('/').map(|(ns, _)| ns.to_owned())).collect();
+    let mentioned = class_mentions(jar, &candidates)?;
+    let known: BTreeSet<String> = opts
+        .pack_mods
+        .iter()
+        .chain(&opts.depended_on)
+        .chain(&info.depends)
+        .map(|d| d.replace('-', "_"))
+        .chain(crate::depdup::LIBRARY_ALIASES.iter().flat_map(|(lib, names)| std::iter::once(*lib).chain(names.iter().copied()).filter(|n| !n.contains('/')).map(|n| n.replace('-', "_"))))
+        .collect();
+    let keep: BTreeSet<String> = candidates.into_iter().filter(|ns| own_namespace(ns, &[&id, &info.mod_id], &known, &mentioned)).collect();
+    let (reclaimed_ns, reclaimed) = reclaim_outside(&dir, &mut outside, &id, &info.mod_id, &keep)?;
     // Not-carried files (Patchouli books) go first, so they neither get listed nor keep a namespace alive.
     let unported: Vec<String> = assetfix::remove_unported(&dir).into_iter().map(|p| format!("`{p}` not carried (a book of Patchouli, which is not ported)")).collect();
     let dedup = crate::depdup::apply(&dir, &[id.clone(), info.mod_id.clone()], &dep_srcs);
@@ -1150,7 +1194,7 @@ mod namespace_tests {
     #[test]
     fn own_asset_namespaces_and_non_vanilla_minecraft_folders_leave_outside() {
         let t = super::Scratch::new("reclaim").unwrap();
-        let mut outside: Vec<String> = ["assets/pfmono/sounds/a.ogg", "assets/minecraft/config/blockmaps/entity/cow.json", "assets/minecraft/textures/x.png", "data/other/recipe/r.json"]
+        let mut outside: Vec<String> = ["assets/pfmono/sounds/a.ogg", "assets/minecraft/config/blockmaps/entity/cow.json", "assets/minecraft/textures/x.png", "assets/othermod/lang/en_us.json", "data/other/recipe/r.json"]
             .iter()
             .map(|s| s.to_string())
             .collect();
@@ -1158,12 +1202,25 @@ mod namespace_tests {
             std::fs::create_dir_all(t.0.join("outside").join(f).parent().unwrap()).unwrap();
             std::fs::write(t.0.join("outside").join(f), "x").unwrap();
         }
-        let (ns, notes) = super::reclaim_outside(&t.0, &mut outside, "pf", "pf").unwrap();
+        let known: std::collections::BTreeSet<String> = ["othermod".to_owned()].into();
+        let keep: std::collections::BTreeSet<String> =
+            ["pfmono", "othermod", "stranger"].iter().filter(|ns| super::own_namespace(ns, &["pf"], &known, &Default::default())).map(|s| s.to_string()).collect();
+        assert_eq!(keep, ["pfmono".to_owned()].into(), "othermod is a known mod's, stranger is not named");
+        assert!(super::own_namespace("stranger", &["pf"], &known, &["stranger".to_owned()].into()), "a namespace the classes name is the mod's");
+        let (ns, notes) = super::reclaim_outside(&t.0, &mut outside, "pf", "pf", &keep).unwrap();
         assert_eq!(ns, ["pfmono"]);
-        assert_eq!(outside, ["assets/minecraft/textures/x.png", "data/other/recipe/r.json"]);
+        assert_eq!(outside, ["assets/minecraft/textures/x.png", "assets/othermod/lang/en_us.json", "data/other/recipe/r.json"]);
+        assert!(t.0.join("outside/assets/othermod/lang/en_us.json").is_file());
         assert!(t.0.join("assets/pfmono/sounds/a.ogg").is_file() && t.0.join("assets/pf/config/blockmaps/entity/cow.json").is_file());
         assert!(!t.0.join("outside/assets/pfmono").exists() && !t.0.join("outside/assets/minecraft/config").exists());
         assert_eq!(notes.len(), 2, "{notes:?}");
+    }
+
+    #[test]
+    fn a_class_names_a_namespace_by_constant_or_id() {
+        assert!(super::names_namespace(b"\x01\x00\x0aborderless\x01", "borderless"));
+        assert!(super::names_namespace(b"\x00\x10borderless:icon", "borderless"));
+        assert!(!super::names_namespace(b"\x00\x0eborderlesswind", "borderless"));
     }
 
     #[test]
