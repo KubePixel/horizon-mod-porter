@@ -1026,7 +1026,9 @@ fn open_mod_config(id: &str, name: &str, call: impl Fn(&[&str]) -> Result<Vec<St
     let mut out = vec![];
     let mut step = |args: &[&str]| {
         let r = call(args).map(|l| l.join(" ")).unwrap_or_else(|e| format!("failed: {e}"));
-        out.push(format!("@open-mod-config {id}: {} -> {r}", args.join(" ")));
+        // `ui`'s whole reply (every label) is no evidence and could trip the failure words.
+        let shown = if args == ["ui"] && r.starts_with('{') { format!("{} bytes of widgets", r.len()) } else { r.clone() };
+        out.push(format!("@open-mod-config {id}: {} -> {shown}", args.join(" ")));
         r
     };
     step(&["options", "mods"]);
