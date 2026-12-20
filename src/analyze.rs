@@ -63,6 +63,8 @@ pub struct Analysis {
     pub gui_textures: BTreeSet<String>,
     /// Block classes by simple name.
     pub blocks: BTreeMap<String, BlockClass>,
+    /// Some class names vanilla's `PostChain` (the mod draws through a post-effect chain).
+    pub post_chain: bool,
 }
 
 fn snake(s: &str) -> String {
@@ -246,6 +248,18 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
             let mut empty = Vec::new();
             for m in &c.methods {
                 for inj in &m.annotations {
+                    // `@Accessor` / `@Invoker`: the member read or called (the annotation's value, else the name less its prefix).
+                    if let Some(kind) = inj.ty.strip_prefix("Lorg/spongepowered/asm/mixin/gen/").and_then(|k| k.strip_suffix(';')).filter(|k| matches!(*k, "Accessor" | "Invoker")) {
+                        let name = m.name.rsplit('$').next().unwrap_or(&m.name);
+                        let member = inj.strings("value").into_iter().next().unwrap_or_else(|| {
+                            let bare = ["get", "set", "is", "invoke", "call"].iter().find_map(|p| name.strip_prefix(p).filter(|r| r.starts_with(|c: char| c.is_ascii_uppercase()))).unwrap_or(name);
+                            let mut cs = bare.chars();
+                            cs.next().map(|f| f.to_ascii_lowercase().to_string() + cs.as_str()).unwrap_or_default()
+                        });
+                        injections.push((kind.to_owned(), member, String::new()));
+                        empty.push(false);
+                        continue;
+                    }
                     if !inj.ty.starts_with("Lorg/spongepowered/asm/mixin/injection/")
                         && !inj.ty.contains("mixinextras")
                     {
@@ -284,6 +298,9 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
         }
         if c.utf8.iter().any(|u| u.starts_with("net/minecraft/client/gui/")) {
             a.gui_textures.extend(c.utf8.iter().filter_map(|u| u.strip_prefix("textures/")?.strip_suffix(".png").filter(|x| !x.contains('/')).map(str::to_owned)));
+        }
+        if c.utf8.contains("net/minecraft/client/renderer/PostChain") {
+            a.post_chain = true;
         }
         if c.utf8.contains("net/minecraft/world/item/CreativeModeTab") {
             a.creative_tab = true;

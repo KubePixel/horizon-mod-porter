@@ -502,6 +502,8 @@ fn blocks_menus_tabs_config_and_hooks_are_derived() {
         "`getShape` -> data: `shapes`",
         "`getRenderShape` -> data: `render_shape` in the declaration (names ENTITYBLOCK_ANIMATED)",
         "targets `net/minecraft/server/MinecraftServer`: Inject `tickServer` at TAIL -> `server_tick`",
+        "Accessor `fixtureOnlyField` -> accessor: use the Horizon read/write of `fixtureOnlyField`",
+        "Invoker `fixtureOnlyCall` -> invoker: call the Horizon method that does `fixtureOnlyCall`",
         "`#c:gems/ruby` | 1 | yes",
         "- `fixturemod:crushing`: 1 recipes",
         "constant lambdas returning [15]",

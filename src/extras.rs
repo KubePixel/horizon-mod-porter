@@ -665,6 +665,8 @@ pub fn behaviour(a: &Analysis, mc: &str) -> (Vec<String>, Vec<String>, BTreeMap<
                 .map(|t| mixin_route_in(mc, t, method, at))
                 .find(|r| *r != MixinRoute::Unmapped)
                 .unwrap_or(MixinRoute::Unmapped);
+            let post_target = m.targets.iter().any(|t| t.ends_with("/PostChain") || t.ends_with("/PostPass"));
+            let post = format!("post effect (the mod draws through `PostChain`): `ClientViewClientHost::set_screen_post_effect(Some(&id))` draws the world through a `post_effect/<path>.json` chain the mod ships (`horizon-mod-porter api set_screen_post_effect`)");
             let text = if m.empty.get(i).copied().unwrap_or(false) {
                 "empty handler: the Mixin does nothing, so there is nothing to port (check whether a Mixin plugin condition gates it)".to_owned()
             } else if loader && route == MixinRoute::Unmapped {
@@ -673,8 +675,14 @@ pub fn behaviour(a: &Analysis, mc: &str) -> (Vec<String>, Vec<String>, BTreeMap<
                 let owner = m.targets[0].replace('.', "/");
                 let owner = owner.rsplit_once('/').map_or(owner.as_str(), |(pkg, _)| pkg).to_owned();
                 format!("compatibility patch on another mod (`{owner}`): port it only with that mod, against its Horizon port")
+            } else if matches!(kind.as_str(), "Accessor" | "Invoker") && route == MixinRoute::Unmapped {
+                let what = if kind == "Accessor" { "accessor: use the Horizon read/write of" } else { "invoker: call the Horizon method that does" };
+                let base = format!("{what} `{method}` (`horizon-mod-porter api {method}`) or a gap: Horizon has no such field or method to reach");
+                if post_target { format!("{base}; {post}") } else { base }
             } else {
-                route_text(&route, &mut stubs, &format!("Mixin `{simple}` ({targets}.{method} {at})"))
+                let text = route_text(&route, &mut stubs, &format!("Mixin `{simple}` ({targets}.{method} {at})"));
+                let render = method == "render" || method.starts_with("render(");
+                if a.post_chain && render && m.targets.iter().any(|t| t.replace('.', "/").ends_with("/GameRenderer")) { format!("{post}; else {text}") } else { text }
             };
             inj.push(format!("{kind} `{method}`{} -> {text}", if at.is_empty() { String::new() } else { format!(" at {at}") }));
         }
@@ -1127,6 +1135,32 @@ mod mixin_names_tests {
         });
         let (_, mixins, _) = behaviour(&a, "1.21.1");
         assert!(mixins.iter().any(|m| m.contains("SodiumMixin") && m.contains("compatibility patch on another mod (`net/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline`)")), "{mixins:?}");
+    }
+
+    #[test]
+    fn accessors_say_read_write_or_gap_and_post_effect_mixins_get_set_screen_post_effect() {
+        let mut a = Analysis::default();
+        a.mixins.insert(crate::analyze::Mixin {
+            class: "p/PostChainAccessor".into(),
+            targets: vec!["net/minecraft/client/renderer/PostChain".into()],
+            injections: vec![("Accessor".into(), "zzzPasses".into(), String::new())],
+            empty: vec![false],
+        });
+        a.mixins.insert(crate::analyze::Mixin {
+            class: "p/GameRendererMixin".into(),
+            targets: vec!["net/minecraft/client/renderer/GameRenderer".into()],
+            injections: vec![("Inject".into(), "render".into(), "TAIL".into())],
+            empty: vec![false],
+        });
+        let (_, mixins, _) = behaviour(&a, "1.21.11");
+        let acc = mixins.iter().find(|m| m.contains("PostChainAccessor")).unwrap();
+        assert!(acc.contains("Accessor `zzzPasses` -> accessor: use the Horizon read/write of `zzzPasses`") && acc.contains("or a gap"), "{acc}");
+        let gr = mixins.iter().find(|m| m.contains("GameRendererMixin")).unwrap();
+        assert!(!gr.contains("set_screen_post_effect"), "no PostChain in the mod: {gr}");
+        a.post_chain = true;
+        let (_, mixins, _) = behaviour(&a, "1.21.11");
+        let gr = mixins.iter().find(|m| m.contains("GameRendererMixin")).unwrap();
+        assert!(gr.contains("set_screen_post_effect") && gr.contains("render_frame_post"), "{gr}");
     }
 }
 
