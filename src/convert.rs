@@ -165,7 +165,7 @@ fn prepare(dir: &Path, force: bool) -> Result<Option<PathBuf>, String> {
         }
         let src = dir.join("src");
         // A src/ exactly as the porter left it holds nothing of the user's: regenerate it without a backup.
-        if src.exists() && src_untouched(dir) {
+        if src.exists() && (src_untouched(dir) || unstamped_as_written(dir)) {
             fs::remove_dir_all(&src).map_err(|e| format!("{}: {e}", src.display()))?;
         }
         if src.exists() {
@@ -234,6 +234,22 @@ fn tree_digest(src: &Path) -> String {
 /// Records `src/` as just written, so a later `--force` knows whether the user changed it.
 pub fn stamp_src(dir: &Path) -> Result<(), String> {
     fs::write(dir.join(SRC_STAMP), src_digest(dir)).map_err(|e| format!("{}: {e}", dir.display()))
+}
+
+/// A `src/` with no stamp (converted before the stamp existed, 2026-12-08) that no one ported in: no port
+/// documents, and every file written within ten minutes of the first (one convert plus its translate).
+/// shortcut: file times stand in for the missing digest; an edit made within those ten minutes is not seen.
+fn unstamped_as_written(dir: &Path) -> bool {
+    if dir.join(SRC_STAMP).exists() || ["PLAN.md", "REPORT.md", "GAPS.md", "VERIFY.md", "ISSUES.md"].iter().any(|f| dir.join(f).exists()) {
+        return false;
+    }
+    let mut files = vec![];
+    files_under(&dir.join("src"), &dir.join("src"), &mut files);
+    let times: Option<Vec<std::time::SystemTime>> = files.iter().map(|f| fs::metadata(dir.join("src").join(f)).and_then(|m| m.modified()).ok()).collect();
+    match times.as_deref().map(|t| (t.iter().min(), t.iter().max())) {
+        Some((Some(a), Some(b))) => b.duration_since(*a).is_ok_and(|d| d.as_secs() <= 600),
+        _ => false,
+    }
 }
 
 fn src_untouched(dir: &Path) -> bool {
@@ -921,6 +937,29 @@ mod src_stamp_tests {
         assert!(!dir.join("src/ported.orig-1").exists() && !dir.join("src.orig-2").exists());
         assert!(dir.join("src.orig-1/lib.rs").exists(), "an edited backup stays");
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_unstamped_src_written_in_one_run_needs_no_backup() {
+        let t = Scratch::new("unstamped").unwrap();
+        let dir = t.0.join("m");
+        let write_src = || {
+            fs::create_dir_all(dir.join("src/ported")).unwrap();
+            fs::write(dir.join("src/lib.rs"), "old generator").unwrap();
+            fs::write(dir.join("src/ported/a.rs"), "x").unwrap();
+        };
+        write_src();
+        prepare(&dir, true).unwrap();
+        assert!(!dir.join("src.orig-1").exists(), "converted by an older porter, untouched");
+        write_src();
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+        fs::File::options().write(true).open(dir.join("src/lib.rs")).unwrap().set_modified(later).unwrap();
+        prepare(&dir, true).unwrap();
+        assert!(dir.join("src.orig-1/lib.rs").exists(), "edited an hour later: kept");
+        write_src();
+        fs::write(dir.join("REPORT.md"), "ported").unwrap();
+        prepare(&dir, true).unwrap();
+        assert!(dir.join("src.orig-2/lib.rs").exists(), "a port happened: kept");
     }
 }
 

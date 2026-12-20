@@ -118,7 +118,7 @@ horizon-mod-porter translate out/mymod [--check]                       # transla
 - `--out <dir>`: where crates go (default `out`).
 - `--force`: regenerate an existing crate. Without it an existing folder is never touched; with it the
   generated files are rewritten, `assets/`, `data/` and `outside/` replaced, the previous `src/` kept as
-  `src.orig-N/`, and everything else (your files, `decompiled/`) left alone.
+  `src.orig-N/` when someone may have edited it, and everything else (your files, `decompiled/`) left alone.
 - `--decompile`: decompile the classes into `<out>/<modid>/decompiled/` with
   [Vineflower](https://github.com/Vineflower/vineflower) (Apache-2.0). It is not bundled: on first use
   it is downloaded from Maven Central, checked against a SHA-256 pinned in the source and cached in your
