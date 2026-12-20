@@ -66,7 +66,7 @@ no se puedan enviar, el porter se detiene hasta enviarlas.
 | `src/config.rs` | A config skeleton (file name, kind, option names from lang keys), when the jar registers a `ModConfigSpec` |
 | `data/<id>/horizon/{creative_tab,menu}/` | A creative tab (from the jar's tab and `itemGroup.*` lang) and a menu declaration per menu class; the menu's slot counts are a marked guess |
 | `PORTING.md` | Identity (with the Minecraft version and loader the jar targets), what was carried, every block declaration's derivation, `c:` tags used, recipe types, vanilla overrides and Mixins mapped to hooks, packed libraries, every referenced API with its Horizon equivalent and coverage, what is missing, and a checklist of logic to port |
-| `outside/` | Files the carry could not place (other namespaces, files the game would refuse), for review |
+| `outside/` | Files the carry could not place (other namespaces, files the game would refuse), for review; `PORTING.md` counts them per folder |
 
 - **Data-only mods** (blocks, items, recipes, worldgen... and no behaviour in code) convert fully.
 - **Mods with code** get their content, the skeleton and the report; the logic is then ported, by you

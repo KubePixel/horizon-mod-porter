@@ -21,6 +21,17 @@ const COVERAGE: &str =
 const PARITY: &str = "https://github.com/KubePixel/kuberizon/blob/main/docs/neoforge-parity.md";
 const BOOK: &str = "https://github.com/KubePixel/kuberizon/tree/main/docs/modding/src";
 
+/// `outside/` files counted per folder (three levels: `assets/<ns>/<folder>`); a folder of one file shows the file.
+fn outside_summary(outside: &[String]) -> Vec<(String, usize)> {
+    let mut by: std::collections::BTreeMap<String, Vec<&String>> = Default::default();
+    for p in outside {
+        let parts: Vec<&str> = p.split('/').collect();
+        let key = if parts.len() > 3 { parts[..3].join("/") } else { p.clone() };
+        by.entry(key).or_default().push(p);
+    }
+    by.into_iter().map(|(k, v)| if v.len() == 1 { (v[0].clone(), 1) } else { (k, v.len()) }).collect()
+}
+
 fn cell(s: &str) -> String {
     s.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
@@ -172,8 +183,8 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
             "\n{} files are in `outside/` for review (other namespaces, or files the game would refuse); they are not packed:\n\n",
             outside.len()
         );
-        for p in outside {
-            o += &format!("- `outside/{}`\n", cell(p));
+        for (dir, n) in outside_summary(outside) {
+            o += &if n == 1 { format!("- `outside/{}`\n", cell(&dir)) } else { format!("- `outside/{}/` ({n} files)\n", cell(&dir)) };
         }
     }
     if !f.junk.is_empty() {
@@ -427,5 +438,20 @@ mod built_in_tests {
     fn built_in_libraries_come_from_libraries_md() {
         assert!(super::built_in_library("moogs_structures").is_some_and(|n| n.contains("horizon-port-pack")));
         assert!(super::built_in_library("mcjtylib").is_none() && super::built_in_library("nothing").is_none());
+    }
+}
+
+#[cfg(test)]
+mod outside_tests {
+    #[test]
+    fn outside_is_summarised_per_folder() {
+        let files: Vec<String> = ["assets/mono/sounds/a/b.ogg", "assets/mono/sounds/c.ogg", "assets/mono/sounds.json", "assets/minecraft/config/x/y.json"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(
+            super::outside_summary(&files),
+            vec![("assets/minecraft/config/x/y.json".to_string(), 1), ("assets/mono/sounds".to_string(), 2), ("assets/mono/sounds.json".to_string(), 1)]
+        );
     }
 }
