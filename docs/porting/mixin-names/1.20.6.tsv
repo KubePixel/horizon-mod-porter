@@ -16,6 +16,8 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen	recipeBookComponent	missing	absent in the canonical mappings
 			net/minecraft/client/gui/screens/inventory/EffectsInInventory	*	missing	absent in the canonical mappings
 			net/minecraft/client/gui/screens/inventory/EffectsInInventory	renderEffects	missing	absent in the canonical mappings
+			net/minecraft/client/model/PlayerCapeModel	*	missing	absent in the canonical mappings
+			net/minecraft/client/model/PlayerCapeModel	setupAnim	missing	absent in the canonical mappings
 			net/minecraft/client/model/player/PlayerModel	*	missing	absent in the canonical mappings
 			net/minecraft/client/model/player/PlayerModel	translateToHand	missing	absent in the canonical mappings
 			net/minecraft/client/particle/ParticleResources	*	missing	absent in the canonical mappings
@@ -85,6 +87,10 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/world/level/ServerExplosion	level	missing	absent in the canonical mappings
 			net/minecraft/world/level/levelgen/feature/EndPlatformFeature	*	missing	class absent in V's mappings
 			net/minecraft/world/level/levelgen/feature/EndPlatformFeature	createEndPlatform	missing	class absent in V's mappings
+			net/neoforged/fml/config/ModConfig	*	missing	absent in the canonical mappings
+			net/neoforged/fml/config/ModConfig	save	missing	absent in the canonical mappings
+			traben/entity_model_features/models/animation/EMFAnimationPauseHandler	*	missing	absent in the canonical mappings
+			traben/entity_model_features/models/animation/EMFAnimationPauseHandler	shouldAnimationsPause	missing	absent in the canonical mappings
 com/mojang/blaze3d/audio/Channel	*		com/mojang/blaze3d/audio/Channel	*	same	
 com/mojang/blaze3d/audio/Channel	pumpBuffers	(I)V	com/mojang/blaze3d/audio/Channel	pumpBuffers	same	
 com/mojang/blaze3d/platform/GlStateManager$BlendState	*		com/mojang/blaze3d/platform/GlStateManager$BlendState	*	same	
@@ -208,6 +214,7 @@ net/minecraft/client/MouseHandler	ypos	D	net/minecraft/client/MouseHandler	ypos	
 net/minecraft/client/Options	*		net/minecraft/client/Options	*	same	
 net/minecraft/client/Options	getMenuBackgroundBlurriness	()D	net/minecraft/client/Options	getMenuBackgroundBlurriness	same	
 net/minecraft/client/Options	load	()V	net/minecraft/client/Options	load	same	
+net/minecraft/client/Options	smoothCamera	Z	net/minecraft/client/Options	smoothCamera	same	
 net/minecraft/client/Options	updateResourcePacks	(Lnet/minecraft/server/packs/repository/PackRepository;)V	net/minecraft/client/Options	updateResourcePacks	same	
 net/minecraft/client/Options$FieldAccess	*		net/minecraft/client/Options$FieldAccess	*	same	
 net/minecraft/client/gui/Font	*		net/minecraft/client/gui/Font	*	same	
@@ -512,6 +519,7 @@ net/minecraft/client/model/HumanoidModel	setupAnim	(Lnet/minecraft/world/entity/
 net/minecraft/client/model/HumanoidModel	setupAnim	(Lnet/minecraft/world/entity/Entity;FFFFF)V	net/minecraft/client/model/HumanoidModel	setupAnim*	same	
 net/minecraft/client/model/HumanoidModel	setupAnim	(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V	net/minecraft/client/model/HumanoidModel	setupAnim	same	
 net/minecraft/client/model/HumanoidModel	setupAnim	(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V	net/minecraft/client/model/HumanoidModel	setupAnim*	same	
+net/minecraft/client/model/HumanoidModel	translateToHand	(Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;)V	net/minecraft/client/model/HumanoidModel	translateToHand	same	
 net/minecraft/client/model/PlayerModel	*		net/minecraft/client/model/PlayerModel	*	same	
 net/minecraft/client/model/PlayerModel	cloak	Lnet/minecraft/client/model/geom/ModelPart;	net/minecraft/client/model/PlayerModel	cloak	same	
 net/minecraft/client/model/PlayerModel	setupAnim	(Lnet/minecraft/world/entity/Entity;FFFFF)V	net/minecraft/client/model/PlayerModel	setupAnim	same	
@@ -560,6 +568,7 @@ net/minecraft/client/multiplayer/ClientPacketListener	<init>	(Lnet/minecraft/cli
 net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion	(Lnet/minecraft/network/protocol/game/ClientboundExplodePacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	(Lnet/minecraft/network/protocol/game/ClientboundLoginPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn	(Lnet/minecraft/network/protocol/game/ClientboundRespawnPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn	same	
+net/minecraft/client/multiplayer/ClientPacketListener	handleTakeItemEntity	(Lnet/minecraft/network/protocol/game/ClientboundTakeItemEntityPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleTakeItemEntity	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleUpdateTags	(Lnet/minecraft/network/protocol/common/ClientboundUpdateTagsPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleUpdateTags	same	
 net/minecraft/client/multiplayer/ClientPacketListener	level	Lnet/minecraft/client/multiplayer/ClientLevel;	net/minecraft/client/multiplayer/ClientPacketListener	level	same	
 net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	Lnet/minecraft/world/item/crafting/RecipeManager;	net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	same	
@@ -614,6 +623,8 @@ net/minecraft/client/particle/SingleQuadParticle	*		net/minecraft/client/particl
 net/minecraft/client/particle/TerrainParticle	*		net/minecraft/client/particle/TerrainParticle	*	same	
 net/minecraft/client/particle/TerrainParticle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLnet/minecraft/world/level/block/state/BlockState;)V	net/minecraft/client/particle/TerrainParticle	<init>	same	
 net/minecraft/client/particle/TerrainParticle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V	net/minecraft/client/particle/TerrainParticle	<init>	same	
+net/minecraft/client/player/AbstractClientPlayer	*		net/minecraft/client/player/AbstractClientPlayer	*	same	
+net/minecraft/client/player/AbstractClientPlayer	getSkin	()Lnet/minecraft/client/resources/PlayerSkin;	net/minecraft/client/player/AbstractClientPlayer	getSkin	same	
 net/minecraft/client/player/LocalPlayer	*		net/minecraft/client/player/LocalPlayer	*	same	
 net/minecraft/client/player/LocalPlayer	aiStep	()V	net/minecraft/client/player/LocalPlayer	aiStep	same	
 net/minecraft/client/player/LocalPlayer	drop	(Z)Z	net/minecraft/client/player/LocalPlayer	drop	same	
@@ -858,6 +869,9 @@ net/minecraft/client/renderer/entity/layers/CapeLayer	render	(Lcom/mojang/blaze3
 net/minecraft/client/renderer/entity/layers/CapeLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V	net/minecraft/client/renderer/entity/layers/CapeLayer	render	same	
 net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer			net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	model	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	*		net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	*	same	
+net/minecraft/client/renderer/entity/layers/ElytraLayer	*		net/minecraft/client/renderer/entity/layers/ElytraLayer	*	same	
+net/minecraft/client/renderer/entity/layers/ElytraLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V	net/minecraft/client/renderer/entity/layers/ElytraLayer	render	same	
+net/minecraft/client/renderer/entity/layers/ElytraLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V	net/minecraft/client/renderer/entity/layers/ElytraLayer	render	same	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	*		net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	*	same	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	same	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/LivingEntity;FFFFFF)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	same	
@@ -922,6 +936,8 @@ net/minecraft/client/resources/model/ModelManager			net/minecraft/client/resourc
 net/minecraft/client/resources/model/ModelManager			net/minecraft/client/resources/model/ModelManager	lambda$loadBlockModels$6	missing	member absent in the canonical mappings
 net/minecraft/client/resources/model/ModelManager	*		net/minecraft/client/resources/model/ModelManager	*	same	
 net/minecraft/client/resources/model/ModelManager	loadModels	(Lnet/minecraft/util/profiling/ProfilerFiller;Ljava/util/Map;Lnet/minecraft/client/resources/model/ModelBakery;)Lnet/minecraft/client/resources/model/ModelManager$ReloadState;	net/minecraft/client/resources/model/ModelManager	loadModels	same	
+net/minecraft/client/resources/sounds/AbstractSoundInstance	*		net/minecraft/client/resources/sounds/AbstractSoundInstance	*	same	
+net/minecraft/client/resources/sounds/AbstractSoundInstance	pitch	F	net/minecraft/client/resources/sounds/AbstractSoundInstance	pitch	same	
 net/minecraft/client/server/IntegratedServer	*		net/minecraft/client/server/IntegratedServer	*	same	
 net/minecraft/client/server/IntegratedServer	initServer	()Z	net/minecraft/client/server/IntegratedServer	initServer	same	
 net/minecraft/client/sounds/MusicManager	*		net/minecraft/client/sounds/MusicManager	*	same	
@@ -1540,6 +1556,8 @@ net/minecraft/world/level/BaseSpawner	spawnCount	I	net/minecraft/world/level/Bas
 net/minecraft/world/level/BaseSpawner	spawnDelay	I	net/minecraft/world/level/BaseSpawner	spawnDelay	same	
 net/minecraft/world/level/BaseSpawner	spawnPotentials	Lnet/minecraft/util/random/SimpleWeightedRandomList;	net/minecraft/world/level/BaseSpawner	spawnPotentials	same	
 net/minecraft/world/level/BaseSpawner	spawnRange	I	net/minecraft/world/level/BaseSpawner	spawnRange	same	
+net/minecraft/world/level/EntityGetter	*		net/minecraft/world/level/EntityGetter	*	same	
+net/minecraft/world/level/EntityGetter	getPlayerByUUID	(Ljava/util/UUID;)Lnet/minecraft/world/entity/player/Player;	net/minecraft/world/level/EntityGetter	getPlayerByUUID	same	
 net/minecraft/world/level/Level	*		net/minecraft/world/level/Level	*	same	
 net/minecraft/world/level/Level	blockEntityTickers	Ljava/util/List;	net/minecraft/world/level/Level	blockEntityTickers	same	
 net/minecraft/world/level/Level	getEntities	()Lnet/minecraft/world/level/entity/LevelEntityGetter;	net/minecraft/world/level/Level	getEntities	same	

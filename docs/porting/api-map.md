@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `80c1f43d026d1cc1cc20a477c97348d06c09f288` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `dd9068b4bac781f6735dc7d22d28fb493a5a65f9` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1015 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1020 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -562,6 +562,8 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (Curios' SlotChangeEvent)` | `mod_slot_changed` | server | global | A mod's own equipment slot has changed: |
 | `none (Curios' SlotChangeEvent.Pre)` | `mod_slot_will_change` | server | global | A mod's own equipment slot is about to change: |
 | `none (CustomBlockModelDefinition.instantiate of a type RegisterBlockStateModels registers; NeoForge adds no event for it)` | `instantiate_block_state_definition` | client | global | A blockstate file whose `neoforge:definition_type` a mod registered (`register_block_state_models`) is read: |
+| `none (Entity Model Features EMFAnimationApi)` | `cem_animation_end` | client | global | After a resource pack's custom entity model animated (EMF's `EMFAnimationHook.onAnimationEnd`): |
+| `none (Entity Model Features EMFAnimationApi)` | `cem_animation_start` | client | global | Before a resource pack's custom entity model animates (OptiFine CEM / Entity Model Features `.jem` animations; EMF's `EMFAnimationHook.onAnimationStart`, its vanilla-model and pause conditions and its singleton animation |
 | `none (EntityRenderDispatcher.renderShadow fires no event)` | `entity_shadow` | client | global | `EntityRenderDispatcher.renderShadow` for a mob's blob shadow: |
 | `none (EntityTeleportEvent names no cause)` | `player_teleport_cause` | server | global | A server player was teleported from `from` to `to`, now in `dimension` (Bukkit's `PlayerTeleportEvent.getCause()`), after the move. |
 | `none (EntityTeleportEvent.TeleportCommand fires before the move and can cancel it; this hook is told after the move)` | `player_teleported` | server | global | A server player a command teleported (NeoForge's `EntityTeleportEvent`, for a player): |
@@ -812,6 +814,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla AbstractContainerMenu.clicked; NeoForge adds no event or extension for it)` | `menu_clicked` | server | global | A click in a menu a mod opened (`native_open_menu`), which moved nothing: |
 | `none (vanilla AbstractContainerMenu.clickMenuButton; NeoForge adds no event)` | `menu_button_clicked` | server | menu | A player pressed button `id` of the mod menu type `menu` they have open as window `window` (`AbstractContainerMenu.clickMenuButton`, sent by `MenuRef::click_button`), on the server. |
 | `none (vanilla AbstractContainerMenu.stillValid` | `menu_still_valid` | server | menu |  |
+| `none (vanilla AbstractContainerScreen.renderSlot / renderFloatingItem)` | `container_item_draw` | client | global | A container screen is about to draw an item: |
 | `none (vanilla AbstractHorse.mobInteract; NeoForge adds no event for it)` | `mount_interact` | server | global | The acting player right-clicks the horse, donkey, mule, llama, trader llama, zombie horse or tamed skeleton horse `entity` of type `kind` with `hand`, holding `stack` (none in an empty hand), and the click reached the sh |
 | `none (vanilla Block.affectNeighborsAfterRemoval; NeoForge adds no event or extension for it)` | `affect_neighbors_after_removal` | server | block | `Block.affectNeighborsAfterRemoval` for a mod's block: |
 | `none (vanilla Block.animateTick; NeoForge adds no event for it)` | `block_animate_tick` | client | global | The client's random display tick picked the block `state` at `pos` (vanilla's `Block.animateTick` of any block, vanilla's included: |
@@ -849,6 +852,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla BucketItem.emptyContents; NeoForge has no matching event)` | `bucket_empty` | server | global | A server player empties a bucket at `pos` (`fluid`: |
 | `none (vanilla CampfireBlock.isSmokeSource; NeoForge adds no event or extension for it)` | `smoke_source` | server | block | On an authoritative server, `CampfireBlock.isSmokeSource` for the block `state` under a campfire, as the campfire is placed or the block under it changes: |
 | `none (vanilla ClientPacketListener.handleExplosion; NeoForge adds no event for it)` | `client_explosion` | client | global | The client is about to draw an explosion (vanilla's `ClientPacketListener.handleExplosion`, which Fabric mods such as Explosive Enhancement patch with Mixin): |
+| `none (vanilla ClientPacketListener.handleTakeItemEntity)` | `take_item_entity` | client | global | The client saw an entity picked up (`ClientPacketListener.handleTakeItemEntity`, as pickup notifiers such as Loot Journal hook it): |
 | `none (vanilla command suggestions; NeoForge adds no event)` | `chat_suggestion_applied` | client | global | `chat_suggestion_applied(original, start, end, suggestion, input)` reports a chat completion after Tab or a click. |
 | `none (vanilla Container.canPlaceItem; NeoForge's IItemHandler.isItemValid is the capability counterpart)` | `can_place_item` | server | block_entity | Whether `stack` may be placed into `slot` of the mod container block entity `entity` at `pos` (vanilla's `Container.canPlaceItem`), checked by every shared container insertion path: |
 | `none (vanilla ContainerOpenersCounter; NeoForge adds no event or extension for it); PlayerContainerEvent.Open and Close fire per player` | `mod_container_viewers` | server | global | The number of players with the mod container at `pos` of `dimension` open went from `previous` to `viewers` (vanilla's `ContainerOpenersCounter`, as a barrel keeps it): |
@@ -903,6 +907,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla Player.canEat; NeoForge adds no event or extension for it)` | `can_eat` | both | global | `Player.canEat` for `stack`, from `Consumable.canConsume` when eating starts and block interaction eligibility for cake and candle cake. |
 | `none (vanilla Player.isStayingOnGroundSurface; NeoForge adds no event or extension for it)` | `player_stays_on_ground_surface` | both | global |  |
 | `none (vanilla Player.updatePlayerPose)` | `player_pose` | both | global | The pose a player takes at the end of its tick (`Player.updatePlayerPose`): |
+| `none (vanilla PlayerModel.setupAnim)` | `player_model_pose` | client | global | The pose of a player's model this frame, written by a mod after vanilla's animation (`PlayerModel.setupAnim`'s return, as Player Animation Library animates every player): |
 | `none (vanilla ServerGamePacketListenerImpl.handleSetCreativeModeSlot; NeoForge adds no event or extension for it)` | `creative_slot` | server | global | A creative-mode player sets a slot of their inventory from the creative screen (`ServerGamePacketListenerImpl.handleSetCreativeModeSlot`): |
 | `none (vanilla ServerPlayer.die death message; Fabric mods redirect its showDeathMessages)` | `player_death_message` | server | global | `ServerPlayer.die` with `show_death_messages` on, once the player's death message is built and before anyone is sent it: |
 | `none (vanilla SkyRenderer.buildStars)` | `build_stars` | client | global | The engine's deterministic `SkyRenderer.buildStars` positions, as a non-indexed triangle list, before they are uploaded to the GPU. |

@@ -354,6 +354,8 @@ Hooks	camera_submersion	client	camera_submersion.rs			fn camera_submersion(&self
 Hooks	camera_type_cycle	client	camera_type.rs			fn camera_type_cycle(&self, host: &mut dyn ClientHost, event: &mut CameraTypeCycleEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	can_continue_sleeping	server	can_continue_sleeping.rs		CanContinueSleepingEvent	fn can_continue_sleeping(&self, host: &mut dyn ServerHost, event: &mut CanContinueSleepingEvent<'_>) -> Option < bool > { let _ = host;let _ = event; None }
 Hooks	can_player_sleep	server	can_player_sleep.rs	EntitySleepEvents.ALLOW_SLEEPING,EntitySleepEvents.ALLOW_NEARBY_MONSTERS	CanPlayerSleepEvent	fn can_player_sleep(&self, host: &mut dyn ServerHost, event: &mut CanPlayerSleepEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	cem_animation_end	client	cem_animation_end.rs			fn cem_animation_end(&self, host: &dyn ClientHost, event: &mut CemAnimationEndEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	cem_animation_start	client	cem_animation_start.rs			fn cem_animation_start(&self, host: &dyn ClientHost, event: &mut CemAnimationStartEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	chat_history_capacity	client	chat_history_capacity.rs			fn chat_history_capacity(&self, host: &dyn ClientHost, event: &mut ChatHistoryCapacityEvent) -> Option < u32 > { let _ = host;let _ = event; None }
 Hooks	chat_line_added	client	chat_line_added.rs			fn chat_line_added(&self, event: &mut ChatLineAddedEvent<'_>) { let _ = event;  }
 Hooks	chat_recipient	server	chat_recipient.rs			fn chat_recipient(&self, host: &mut dyn ServerHost, event: &mut ChatRecipientEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
@@ -412,6 +414,7 @@ Hooks	console_command	server	console_command.rs			fn console_command(&self, host
 Hooks	console_line	server	console_line.rs			fn console_line(&self, host: &mut dyn ServerHost, event: &mut ConsoleLineEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	container_click	server	container_click.rs			fn container_click(&self, host: &mut dyn ServerHost, event: &mut ContainerClickEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	container_click_sent	client	container_click_sent.rs			fn container_click_sent(&self, host: &dyn ClientHost, event: &mut ContainerClickSentEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	container_item_draw	client	container_item_draw.rs			fn container_item_draw(&self, host: &dyn ClientHost, event: &mut ContainerItemDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	controller_look	client	controller_look.rs			fn controller_look(&self, host: &dyn ClientHost, event: &mut ControllerLookEvent<'_>) -> Option < [f32 ; 2] > { let _ = host;let _ = event; None }
 Hooks	controller_move	client	controller_move.rs			fn controller_move(&self, host: &dyn ClientHost, event: &mut ControllerMoveEvent) -> Option < ControllerMoveOverride > { let _ = host;let _ = event; None }
 Hooks	crafting_recipe_choice	both	crafting_recipe_choice.rs			fn crafting_recipe_choice(&self, context: &dyn LoopContext, event: &mut CraftingRecipeChoiceEvent<'_>) { let _ = context;let _ = event;  }
@@ -607,6 +610,7 @@ Hooks	player_item_smithed	server	player_item_smithed.rs		PlayerEvent.ItemSmithed
 Hooks	player_leaving	server	player_leaving.rs			fn player_leaving(&self, host: &mut dyn ServerHost, event: &mut PlayerLeavingEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_login_profile	server	player_login_profile.rs			fn player_login_profile(&self, event: &mut PlayerLoginProfileEvent<'_>) { let _ = event;  }
 Hooks	player_login_start	server	player_login_start.rs			fn player_login_start(&self, event: &mut PlayerLoginStartEvent<'_>) -> Flow { let _ = event; Flow::Continue }
+Hooks	player_model_pose	client	player_model_pose.rs			fn player_model_pose(&self, host: &dyn ClientHost, event: &mut PlayerModelPoseEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_move	server	player_move.rs			fn player_move(&self, host: &mut dyn ServerHost, event: &mut PlayerMoveEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	player_move_packet	server	player_move_packet.rs			fn player_move_packet(&self, host: &mut dyn ServerHost, event: &mut PlayerMovePacketEvent) { let _ = host;let _ = event;  }
 Hooks	player_name_format	both	player_name_format.rs		PlayerEvent.NameFormat	fn player_name_format(&self, context: &dyn LoopContext, event: &mut PlayerNameFormatEvent<'_>) { let _ = context;let _ = event;  }
@@ -757,6 +761,7 @@ Hooks	tab_list_latency_draw	client	tab_list_latency_draw.rs			fn tab_list_latenc
 Hooks	tab_list_latency_width	client	tab_list_latency_width.rs			fn tab_list_latency_width(&self, host: &dyn ClientHost, event: &mut TabListLatencyWidthEvent) { let _ = host;let _ = event;  }
 Hooks	tags_changed	both	tags_changed.rs		IHolderSetExtension.addInvalidationListener	fn tags_changed(&self, host: HostSide, event: &mut TagsChangedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	tags_updated	both	tags_updated.rs	CommonLifecycleEvents.TAGS_LOADED,ServerLifecycleEvents.END_DATA_PACK_RELOAD,AdvancementEvents.ALL_LOADED,LootTableEvents.ALL_LOADED	TagsUpdatedEvent.ClientPacketReceived,.ServerDataLoad	fn tags_updated(&self, host: HostSide, event: &mut TagsUpdatedEvent) { let _ = host;let _ = event;  }
+Hooks	take_item_entity	client	take_item_entity.rs			fn take_item_entity(&self, host: &dyn ClientHost, event: &mut TakeItemEntityEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	teleport_command	server	teleport_command.rs		EntityTeleportEvent.TeleportCommand	fn teleport_command(&self, host: &mut dyn ServerHost, event: &mut TeleportCommandEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	tempt_goal_stop	server	tempt_goal_stop.rs			fn tempt_goal_stop(&self, host: &dyn Host, event: &mut TemptGoalStopEvent) { let _ = host;let _ = event;  }
 Hooks	text_field_draw	client	text_field_draw.rs			fn text_field_draw(&self, host: &dyn ClientHost, event: &mut TextFieldDrawEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }

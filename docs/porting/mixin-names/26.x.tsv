@@ -115,6 +115,7 @@ net/minecraft/client/MouseHandler	ypos		net/minecraft/client/MouseHandler	ypos	s
 net/minecraft/client/Options	*		net/minecraft/client/Options	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options	getMenuBackgroundBlurriness		net/minecraft/client/Options	getMenuBackgroundBlurriness	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options	load		net/minecraft/client/Options	load	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/Options	smoothCamera		net/minecraft/client/Options	smoothCamera	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options	updateResourcePacks		net/minecraft/client/Options	updateResourcePacks	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options$FieldAccess	*		net/minecraft/client/Options$FieldAccess	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Font	*		net/minecraft/client/gui/Font	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -399,6 +400,9 @@ net/minecraft/client/model/HumanoidModel	rightArm		net/minecraft/client/model/Hu
 net/minecraft/client/model/HumanoidModel	rightLeg		net/minecraft/client/model/HumanoidModel	rightLeg	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/model/HumanoidModel	setupAnim		net/minecraft/client/model/HumanoidModel	setupAnim	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/model/HumanoidModel	setupAnim*		net/minecraft/client/model/HumanoidModel	setupAnim*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/model/HumanoidModel	translateToHand		net/minecraft/client/model/HumanoidModel	translateToHand	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/model/PlayerCapeModel	*		net/minecraft/client/model/PlayerCapeModel	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/model/PlayerCapeModel	setupAnim		net/minecraft/client/model/PlayerCapeModel	setupAnim	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/model/PlayerModel	*		net/minecraft/client/model/PlayerModel	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/model/PlayerModel	cloak		net/minecraft/client/model/PlayerModel	cloak	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/model/PlayerModel	setupAnim		net/minecraft/client/model/PlayerModel	setupAnim	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -444,6 +448,7 @@ net/minecraft/client/multiplayer/ClientPacketListener	<init>		net/minecraft/clie
 net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion		net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	handleLogin		net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn		net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/multiplayer/ClientPacketListener	handleTakeItemEntity		net/minecraft/client/multiplayer/ClientPacketListener	handleTakeItemEntity	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	handleUpdateTags		net/minecraft/client/multiplayer/ClientPacketListener	handleUpdateTags	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	level		net/minecraft/client/multiplayer/ClientPacketListener	level	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientPacketListener	recipeManager		net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -502,6 +507,8 @@ net/minecraft/client/particle/SingleQuadParticle	*		net/minecraft/client/particl
 net/minecraft/client/particle/SingleQuadParticle	getLayer		net/minecraft/client/particle/SingleQuadParticle	getLayer	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/TerrainParticle	*		net/minecraft/client/particle/TerrainParticle	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/TerrainParticle	<init>		net/minecraft/client/particle/TerrainParticle	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/player/AbstractClientPlayer	*		net/minecraft/client/player/AbstractClientPlayer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/player/AbstractClientPlayer	getSkin		net/minecraft/client/player/AbstractClientPlayer	getSkin	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/player/LocalPlayer	*		net/minecraft/client/player/LocalPlayer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/player/LocalPlayer	aiStep		net/minecraft/client/player/LocalPlayer	aiStep	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/player/LocalPlayer	drop		net/minecraft/client/player/LocalPlayer	drop	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -761,6 +768,8 @@ net/minecraft/client/renderer/entity/layers/CapeLayer	*		net/minecraft/client/re
 net/minecraft/client/renderer/entity/layers/CapeLayer	render		net/minecraft/client/renderer/entity/layers/CapeLayer	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	*		net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	model		net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	model	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/entity/layers/ElytraLayer	*		net/minecraft/client/renderer/entity/layers/ElytraLayer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/entity/layers/ElytraLayer	render		net/minecraft/client/renderer/entity/layers/ElytraLayer	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	*		net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render		net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderArmorPiece		net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderArmorPiece	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -844,6 +853,8 @@ net/minecraft/client/resources/model/ModelManager	discoverModelDependencies		net
 net/minecraft/client/resources/model/ModelManager	lambda$loadBlockModels$5		net/minecraft/client/resources/model/ModelManager	lambda$loadBlockModels$5	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/resources/model/ModelManager	lambda$loadBlockModels$6		net/minecraft/client/resources/model/ModelManager	lambda$loadBlockModels$6	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/resources/model/ModelManager	loadModels		net/minecraft/client/resources/model/ModelManager	loadModels	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/resources/sounds/AbstractSoundInstance	*		net/minecraft/client/resources/sounds/AbstractSoundInstance	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/resources/sounds/AbstractSoundInstance	pitch		net/minecraft/client/resources/sounds/AbstractSoundInstance	pitch	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/server/IntegratedServer	*		net/minecraft/client/server/IntegratedServer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/server/IntegratedServer	initServer		net/minecraft/client/server/IntegratedServer	initServer	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/sounds/MusicManager	*		net/minecraft/client/sounds/MusicManager	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1419,6 +1430,8 @@ net/minecraft/world/level/BaseSpawner	spawnCount		net/minecraft/world/level/Base
 net/minecraft/world/level/BaseSpawner	spawnDelay		net/minecraft/world/level/BaseSpawner	spawnDelay	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/BaseSpawner	spawnPotentials		net/minecraft/world/level/BaseSpawner	spawnPotentials	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/BaseSpawner	spawnRange		net/minecraft/world/level/BaseSpawner	spawnRange	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/EntityGetter	*		net/minecraft/world/level/EntityGetter	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/level/EntityGetter	getPlayerByUUID		net/minecraft/world/level/EntityGetter	getPlayerByUUID	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/Level	*		net/minecraft/world/level/Level	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/Level	blockEntityTickers		net/minecraft/world/level/Level	blockEntityTickers	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/level/Level	getEntities		net/minecraft/world/level/Level	getEntities	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1861,3 +1874,7 @@ net/minecraft/world/phys/shapes/VoxelShape	*		net/minecraft/world/phys/shapes/Vo
 net/minecraft/world/phys/shapes/VoxelShape	shape		net/minecraft/world/phys/shapes/VoxelShape	shape	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/scores/PlayerTeam	*		net/minecraft/world/scores/PlayerTeam	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/scores/PlayerTeam	getDeathMessageVisibility		net/minecraft/world/scores/PlayerTeam	getDeathMessageVisibility	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/neoforged/fml/config/ModConfig	*		net/neoforged/fml/config/ModConfig	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/neoforged/fml/config/ModConfig	save		net/neoforged/fml/config/ModConfig	save	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+traben/entity_model_features/models/animation/EMFAnimationPauseHandler	*		traben/entity_model_features/models/animation/EMFAnimationPauseHandler	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+traben/entity_model_features/models/animation/EMFAnimationPauseHandler	shouldAnimationsPause		traben/entity_model_features/models/animation/EMFAnimationPauseHandler	shouldAnimationsPause	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

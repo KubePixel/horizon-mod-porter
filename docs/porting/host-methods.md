@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `80c1f43d026d1cc1cc20a477c97348d06c09f288` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `dd9068b4bac781f6735dc7d22d28fb493a5a65f9` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -138,6 +138,7 @@ Generated from Horizon `80c1f43d026d1cc1cc20a477c97348d06c09f288` by `python too
 | `set_block_light_flicker` | client | Set the torch light flicker [`Self::block_light_flicker`] reads. |
 | `submit_feature` | client | Submit a feature of `feature_type` (see `Hooks::register_feature_renderers`) from an entity renderer, layer, block entity drawing part or `submit_custom_geometry`. |
 | `set_block_render_hidden` | client | Leaves the block at `pos` out of its section's mesh (`hidden`) or puts it back: |
+| `player_skin_sprite` | client | For a client mod drawing another player with that player's skin (`BlockEntityDrawContext::model_part`, as `local_player_arm_skin` gives this window's own): |
 
 ## client_text
 
@@ -161,6 +162,8 @@ Generated from Horizon `80c1f43d026d1cc1cc20a477c97348d06c09f288` by `python too
 | `hud_mode` | client | Read effective HUD visibility independently of first-person hands. |
 | `native_corner_shown` | client | Whether F3's debug screen leaves `corner` free this frame for a box `render_gui_post` places: |
 | `set_hud_mode` | client | Select HUD and hand visibility, including after vanilla F1 input handling. |
+| `smooth_camera` | client | Whether the cinematic camera is on (`Options.smoothCamera`, which its key toggles). |
+| `set_smooth_camera` | client | Turns the cinematic camera on or off (`Options.smoothCamera = on`), as its key does, from the next mouse turn. |
 | `show_action_bar` | client | Show styled `line` in this client's action bar, replacing the previous overlay message and restarting its normal 60-tick lifetime. |
 | `camera_type` | client | The window's camera type (`Options.getCameraType`), including its latest pending request. |
 | `set_camera_type` | client | Request the window's camera type without cycling, also from shared-host callbacks. |
@@ -216,6 +219,7 @@ Generated from Horizon `80c1f43d026d1cc1cc20a477c97348d06c09f288` by `python too
 | `setting` | both | A mod's setting `key` (one file per key in `native_data_dir`). |
 | `set_setting` | both | Keeps a mod's registered setting `key`. |
 | `config_files` | both | The calling mod's own files in the game's `config/` folder, beside `options.txt` (beside `server.properties` on a dedicated server): |
+| `save_config` | both | Writes `text` over the file `config` (from `config_loading` or `config_reloading`) was read from, as `ModConfig.save` does after a correction: |
 | `data_files` | both | `horizon-mod-data/<mod id>/` in the game folder, never scanned as settings or config. |
 | `dimension` | both | The level in place (`minecraft:overworld`), for a hook that isn't told which it runs in. |
 | `server_has_time` | both | Whether the server's current tick still has time before the next one is due (`MinecraftServer.haveTime`, NeoForge's `ServerTickEvent.hasTime` and `LevelTickEvent.hasTime`): |
