@@ -607,7 +607,7 @@ pub fn key_name(k: &str) -> String {
         "shift" | "lshift" => "left.shift",
         "esc" | "escape" => "escape",
         "enter" | "return" => "enter",
-        "space" | "tab" => low.as_str(),
+        "space" | "tab" | "end" | "home" | "backspace" | "delete" => low.as_str(),
         f if f.strip_prefix('f').and_then(|n| n.parse::<u8>().ok()).is_some_and(|n| (1..=12).contains(&n)) => f,
         c if c.len() == 1 && c.chars().all(|c| c.is_ascii_alphanumeric()) => c,
         _ => return k.to_owned(),
@@ -622,6 +622,26 @@ fn map_key_line(c: &str) -> String {
         (Some(cmd @ ("key" | "hold")), Some(k), rest) => [cmd.to_owned(), key_name(k)].into_iter().chain(rest.map(str::to_owned)).collect::<Vec<_>>().join(" "),
         _ => c.to_owned(),
     }
+}
+
+/// A `type TEXT` line for horizon-ctl: each `\b` is the socket's backspace (`type \\b`, one per line: horizon-ctl's
+/// splitting would make `\b` a `b`), and a key tap after the text, as a real keyboard's typing gives the screen
+/// (a search box's list relists on the key, not on the text: Controlling's Key Binds search).
+fn type_lines(c: &str) -> String {
+    let text = c.strip_prefix("type").unwrap_or(c).trim_start();
+    if text.starts_with("--") {
+        return format!("{}\n", protect_snbt(c));
+    }
+    let mut out = String::new();
+    for (i, seg) in text.split("\\b").enumerate() {
+        if i > 0 {
+            out += "type \\\\b\n";
+        }
+        if !seg.is_empty() {
+            out += &format!("{}\n", protect_snbt(&format!("type {seg}")));
+        }
+    }
+    out + "key key.keyboard.end tap\n"
 }
 
 fn protect_snbt(c: &str) -> String {
@@ -698,7 +718,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
                     "wait" if c.split_whitespace().nth(1).and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| n >= 12) => fresh_give = false,
                     _ => {}
                 }
-                out += &format!("{}\n", protect_snbt(&map_key_line(c)))
+                out += &if word == "type" { type_lines(c) } else { format!("{}\n", protect_snbt(&map_key_line(c))) }
             }
             Step::Click(x, y) => out += &format!("click-at {x} {y}\n"),
             Step::ClickUi(x, y) => out += &format!("click-at {} {}\n", gui_pixel(x, scale), gui_pixel(y, scale)),
@@ -738,6 +758,10 @@ mod tests {
         assert_eq!(protect_snbt(r#"say "a b""#), r#"say "a b""#);
         // `#` is text: horizon-ctl would cut the line at it
         assert_eq!(protect_snbt("type #ff0000"), r"type \#ff0000");
+        // `\b` is a backspace each, and the typing ends with a key tap the screen's list hears
+        assert_eq!(type_lines(r"type ab\b\bc"), "type ab\ntype \\\\b\ntype \\\\b\ntype c\nkey key.keyboard.end tap\n");
+        assert_eq!(type_lines("type key:space"), "type key:space\nkey key.keyboard.end tap\n");
+        assert_eq!(type_lines("type --field seed 12"), "type --field seed 12\n");
         assert_eq!(parse("@open-mod-config tm\n@config-screen tm").unwrap(), [Step::OpenModConfig("tm".into()), Step::OpenModConfig("tm".into())]);
         assert!(parse("@open-mod-config").is_err());
         assert_eq!(protect_snbt("command execute if block 0 0 0 #minecraft:logs"), r"command execute if block 0 0 0 \#minecraft:logs");
