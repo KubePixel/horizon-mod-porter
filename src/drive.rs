@@ -774,8 +774,8 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                 }
                 run.results.push(CmdResult { cmd: format!("@count {}", c.what), lines });
             }
-            Step::Shot(_) | Step::Click(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) => {
-                return Err("@shot, @click, @click-ui, @key, @look-block and @stage are for client scripts".into());
+            Step::Shot(_) | Step::Click(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) | Step::OpenModConfig(_) => {
+                return Err("@shot, @click, @click-ui, @key, @look-block, @stage and @open-mod-config are for client scripts".into());
             }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => unreachable!("split_setup took them"),
             Step::Cmd(c) => {
@@ -925,12 +925,30 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let (window, gui_scale) = window_and_scale(probed);
     let mut run = ClientRun { boot, log: launch, gui_scale, window, ..ClientRun::default() };
     // `@bots`: the world is opened to LAN (`publish`) once, then the bots join it between two parts of the script.
-    let bot_steps: Vec<&Step> = steps.iter().filter(|x| matches!(x, Step::Bots(..))).collect();
+    // `@open-mod-config` needs the game's answers between its commands: it splits the script the same way.
+    let split = |x: &Step| matches!(x, Step::Bots(..) | Step::OpenModConfig(_));
+    let bot_steps: Vec<&Step> = steps.iter().filter(|x| split(x)).collect();
     let (mut bots, mut lan): (Vec<Child>, Option<String>) = (vec![], None);
-    for (i, part) in steps.split(|x| matches!(x, Step::Bots(..))).enumerate() {
+    for (i, part) in steps.split(split).enumerate() {
         let mut ctl_script = script::ctl_script_scaled(part, &shots, gui_scale)?;
         let next = bot_steps.get(i);
-        if next.is_some() && lan.is_none() {
+        if let Some(Step::OpenModConfig(id)) = next {
+            let name = if *id == p.id && !p.name.is_empty() { p.name.clone() } else { id.replace(['_', '-'], " ") };
+            fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
+            let sf = script_file.to_string_lossy().into_owned();
+            match ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "script", &sf, "--keep-going"], Duration::from_secs(3600)) {
+                Ok(r) => {
+                    run.answers.extend(pair_replies(&ctl_script, &r));
+                    run.replies.extend(r);
+                }
+                Err(e) => run.replies.push(format!("script failed: {e}")),
+            }
+            let lines = open_mod_config(id, &name, |a| ctl(&ctl_exe, &socket, &cwd, &home, a, Duration::from_secs(60)));
+            run.answers.extend(lines.iter().cloned());
+            run.replies.extend(lines);
+            continue;
+        }
+        if matches!(next, Some(Step::Bots(..))) && lan.is_none() {
             let port = free_port()?;
             ctl_script += &format!("command publish false {port}\nwait 20\n");
             lan = Some(port);
@@ -1002,6 +1020,30 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     Ok(run)
 }
 
+/// `@open-mod-config ID`: Options > Mods, the search box (found through `ui`) given `name`, so the lone match is
+/// selected, then its Config button. One `<command> -> <reply>` line per step; a step that cannot run says `failed`.
+fn open_mod_config(id: &str, name: &str, call: impl Fn(&[&str]) -> Result<Vec<String>, String>) -> Vec<String> {
+    let mut out = vec![];
+    let mut step = |args: &[&str]| {
+        let r = call(args).map(|l| l.join(" ")).unwrap_or_else(|e| format!("failed: {e}"));
+        out.push(format!("@open-mod-config {id}: {} -> {r}", args.join(" ")));
+        r
+    };
+    step(&["options", "mods"]);
+    let ui = step(&["ui"]);
+    let field = serde_json::from_str::<serde_json::Value>(&ui).ok().and_then(|v| {
+        v["widgets"].as_array()?.iter().find(|w| w["kind"] == "field").and_then(|w| w["id"].as_str().map(str::to_owned))
+    });
+    let Some(field) = field else {
+        out.push(format!("@open-mod-config {id}: failed: the Mods screen shows no search field"));
+        return out;
+    };
+    step(&["click", &field]);
+    step(&["type", name]);
+    step(&["click-button", "Config"]);
+    out
+}
+
 /// Waits up to `max` until no game holds `<home>/logs/.lock` (the game keeps it until its process ends); true when free.
 fn wait_log_lock(home: &Path, max: Duration) -> bool {
     let Ok(f) = fs::OpenOptions::new().write(true).open(home.join("logs/.lock")) else {
@@ -1056,6 +1098,23 @@ mod boot_timeout_tests {
         assert_eq!(asked, ["execute as @e[type=villager] run data get entity @s UUID"]);
         assert_eq!(out, ["--goto", "0,80,0", "--interact-after", "2", "--interact", "00000001-ffff-fffe-0000-0003fffffffc,Steve"]);
         assert!(resolve_interact(&extra, |_| Ok(vec![])).unwrap_err().contains("matched no entity"));
+    }
+
+    #[test]
+    fn open_mod_config_searches_the_mods_screen_then_presses_config() {
+        let asked = std::cell::RefCell::new(vec![]);
+        let out = open_mod_config("tm", "Test Mod", |a| {
+            asked.borrow_mut().push(a.join(" "));
+            Ok(vec![match a[0] {
+                "ui" => r#"{"screen":"options","widgets":[{"id":"a-to-z","kind":"button"},{"id":"field-0","kind":"field"}]}"#.to_owned(),
+                _ => r#"{"ok":true}"#.to_owned(),
+            }])
+        });
+        assert_eq!(*asked.borrow(), ["options mods", "ui", "click field-0", "type Test Mod", "click-button Config"]);
+        assert_eq!(out.len(), 5);
+        assert!(out[4].starts_with("@open-mod-config tm: click-button Config -> {"), "{out:?}");
+        let out = open_mod_config("tm", "Test Mod", |_| Ok(vec![r#"{"widgets":[]}"#.to_owned()]));
+        assert!(out.last().unwrap().contains("failed: the Mods screen shows no search field") && crate::verify::looks_failed(out.last().unwrap()));
     }
 
     #[test]

@@ -45,6 +45,8 @@ pub enum Step {
     LookBlock(i64, i64, i64),
     /// Client setup: a stone stage with air above it at this Y, the player on it.
     Stage(i32),
+    /// Client: open mod MODID's config screen from Options > Mods (search, select, Config), run by `drive::run_client`.
+    OpenModConfig(String),
 }
 
 /// `@count TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N|<=N|=N]`.
@@ -518,6 +520,8 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 Ok([x, y, z]) => Step::LookBlock(*x, *y, *z),
                 _ => return Err(at("@look-block needs X Y Z (whole block coordinates)")),
             },
+            "open-mod-config" | "config-screen" if !arg.is_empty() && !arg.contains(char::is_whitespace) => Step::OpenModConfig(arg.to_owned()),
+            "open-mod-config" | "config-screen" => return Err(at("@open-mod-config needs one mod id")),
             "stage" if arg.is_empty() => Step::Stage(200),
             "stage" => Step::Stage(arg.parse().map_err(|_| at("@stage takes an optional Y (default 200)"))?),
             other => return Err(at(&format!("unknown directive @{other}"))),
@@ -674,7 +678,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
             Step::Stage(_) | Step::AllowError(_) => {}
             Step::World(w) if w == "flat" || w == "normal" => {}
             // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
-            Step::Bots(..) => return Err("@bots must be handled by the client run, not in a ctl script".into()),
+            Step::Bots(..) | Step::OpenModConfig(_) => return Err("@bots and @open-mod-config must be handled by the client run, not in a ctl script".into()),
             Step::Expect(..) | Step::Reject(_) | Step::RejectSince(_) | Step::Restart | Step::Count(_) => {
                 return Err("@expect, @reject, @reject-since, @restart and @count are for server scripts".into());
             }
@@ -701,6 +705,8 @@ mod tests {
         assert_eq!(protect_snbt(r#"say "a b""#), r#"say "a b""#);
         // `#` is text: horizon-ctl would cut the line at it
         assert_eq!(protect_snbt("type #ff0000"), r"type \#ff0000");
+        assert_eq!(parse("@open-mod-config tm\n@config-screen tm").unwrap(), [Step::OpenModConfig("tm".into()), Step::OpenModConfig("tm".into())]);
+        assert!(parse("@open-mod-config").is_err());
         assert_eq!(protect_snbt("command execute if block 0 0 0 #minecraft:logs"), r"command execute if block 0 0 0 \#minecraft:logs");
         assert_eq!(protect_snbt(r#"type "a #b" '#c'"#), r#"type "a #b" '#c'"#);
         let out = ctl_script(&parse(r#"data merge {Items:[{id:"minecraft:stone"}]}"#).unwrap(), Path::new("s")).unwrap();

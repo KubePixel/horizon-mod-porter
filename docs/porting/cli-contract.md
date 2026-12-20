@@ -57,6 +57,7 @@ time query day                     # 26.x: "Timeline minecraft:day is at N tick(
 @look-block 3 -60 3                # client: aim at the block's centre
 @bots 1 --goto 0.5,80,0.5          # server: a bot joins; @count TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N] counts entities in a box
 @key e                             # client: tap one key
+@open-mod-config mymod             # client (also @config-screen): Options > Mods, search the mod's name, press Config
 ```
 
 **`@expect` semantics.** When the text is not there yet, `@expect` waits for it: up to the seconds of `@expect[N]`, else 120 s after a `locate` or `place` command (also inside `execute ... run`: a structure search or placement answers after 30-90 s) and 10 s after any other (a mod's own log lines arrive late); late lines join that command's answer in the output. The text may be quoted (`"a b"`) and hold `\"` for a quote. It sees only the output since the previous command step (the command's own answer plus anything printed while `@wait`ing; `@wait` does not move the window, `@restart` starts it at the restart). Several `@expect` after one command all see the same output, so a command whose answer has two lines you want can be followed by two `@expect`. A failing `@expect` prints the command and the last 8 lines of that output. `@reject` still checks the whole log (so it cannot say "this line is gone now"): use `@reject-since` for that.
@@ -126,6 +127,7 @@ Client scenario directives (besides `@shot`, `@key`, `@wait`):
 | `@click-ui X Y` | the same click given in **screen pixels** of the window; the driver divides by the GUI scale (auto scale: the largest whole number leaving 320x240 GUI pixels, 3 at 1280x720) |
 | `@look-block X Y Z` | aims at the block's centre (`look-at X+.5 Y+.5 Z+.5`), waits, aims again (retries) and prints `looking-at`; reliable for small blocks where `look-at block` says "no face visible" |
 | `@stage [Y]` (also `@world flat`) | the client cannot create a flat world: this puts a 33x33 stone stage at Y (default 200) with 8 blocks of air above it and the player on it, before the first step |
+| `@open-mod-config MODID` (also `@config-screen`) | opens the mod's config screen without coordinates: `options mods`, `ui` to find the search box, `click` it, `type` the mod's name (the crate's `horizon-mod.toml` `name` for its own id, else the id with `_`/`-` as spaces; the Mods list searches names and selects a lone match), `click-button Config`. Each step's `command -> reply` is in the replies; a missing search box says `failed`. Then `ui`, `@shot` and clicks act on the mod's screen |
 | `give ITEM` then `select` | the kit waits 12 ticks between a `give` and the next `select` (the stack is not in the inventory for ~10 ticks) unless a `wait`/`@wait` already came |
 
 Not supported: `@join`, `@hover`. Planners keep scenarios inside this list and mark the rest "manual".
