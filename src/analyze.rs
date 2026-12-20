@@ -63,6 +63,8 @@ pub struct Analysis {
     pub gui_textures: BTreeSet<String>,
     /// Block classes by simple name.
     pub blocks: BTreeMap<String, BlockClass>,
+    /// Some class calls a config registration (`ModContainer.registerConfig`, Forge Config API Port's `ConfigRegistry.register`...).
+    pub config_registered: bool,
     /// Some class names vanilla's `PostChain` (the mod draws through a post-effect chain).
     pub post_chain: bool,
 }
@@ -299,6 +301,9 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
         if c.utf8.iter().any(|u| u.starts_with("net/minecraft/client/gui/")) {
             a.gui_textures.extend(c.utf8.iter().filter_map(|u| u.strip_prefix("textures/")?.strip_suffix(".png").filter(|x| !x.contains('/')).map(str::to_owned)));
         }
+        if c.members.iter().any(|(o, n)| n.starts_with("register") && ["/ModContainer", "/ModLoadingContext", "ConfigRegistry", "/ConfigTracker"].iter().any(|s| o.ends_with(s))) {
+            a.config_registered = true;
+        }
         if c.utf8.contains("net/minecraft/client/renderer/PostChain") {
             a.post_chain = true;
         }
@@ -344,6 +349,21 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_config_registration_call_is_seen() {
+        let class = |members: &[(&str, &str)]| classfile::ClassFile {
+            name: "a/Config".into(),
+            superclass: "java/lang/Object".into(),
+            utf8: ["net/neoforged/neoforge/common/ModConfigSpec".to_owned()].into(),
+            members: members.iter().map(|(o, n)| (o.to_string(), n.to_string())).collect(),
+            ..Default::default()
+        };
+        let one = |c: classfile::ClassFile| analyze(&[(c.name.clone(), c)].into());
+        assert!(!one(class(&[("net/neoforged/neoforge/common/ModConfigSpec$Builder", "build")])).config_registered);
+        assert!(one(class(&[("net/neoforged/fml/ModContainer", "registerConfig")])).config_registered);
+        assert!(one(class(&[("fuzs/forgeconfigapiport/fabric/api/v5/ConfigRegistry", "register")])).config_registered);
+    }
 
     #[test]
     fn each_loader_keeps_the_mixins_its_own_configs_list() {

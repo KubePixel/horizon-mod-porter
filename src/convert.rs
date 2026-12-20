@@ -746,7 +746,19 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     if let Some(why) = extras::client_config_read(&java_texts) {
         extra_stubs.entry("client_tick_pre".into()).or_default().push(why);
     }
-    let config = (!analysis.config_classes.is_empty()).then(|| generate::ConfigSkeleton {
+    let content = Content::read(&dir, &id);
+    // A pure library: code, no blocks or items, and another mod of the input needs it, or its metadata or name says so.
+    let library = opts.library
+        || ((opts.depended_on.contains(&id) || meta.library || library_named(&id, &info.name))
+            && content.blocks.is_empty()
+            && content.items.is_empty()
+            && !refs.classes.is_empty());
+    // Only a file the Java registers: one it names, or the default name of a mod (not a library) that registers a config.
+    let registers = !analysis.config_files.is_empty() || (analysis.config_registered && !library);
+    if !analysis.config_classes.is_empty() && !registers {
+        notes.push("The Java builds config specs but registers no config file of its own (a config API for its dependents, or nothing registered): no `src/config.rs` skeleton.".into());
+    }
+    let config = (!analysis.config_classes.is_empty() && registers).then(|| generate::ConfigSkeleton {
         file: analysis
             .config_files
             .iter()
@@ -771,13 +783,6 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         )
     });
 
-    let content = Content::read(&dir, &id);
-    // A pure library: code, no blocks or items, and another mod of the input needs it, or its metadata or name says so.
-    let library = opts.library
-        || ((opts.depended_on.contains(&id) || meta.library || library_named(&id, &info.name))
-            && content.blocks.is_empty()
-            && content.items.is_empty()
-            && !refs.classes.is_empty());
     // Dependencies with a ported library crate: path dependencies, not re-ports.
     let ported = crate::depdup::ported_libraries(include_str!("../docs/porting/libraries.md"));
     // Named by any alias (`cloth-config2`), recommended, or only imported (`me.shedaniel.autoconfig`): `depdup::LIBRARY_ALIASES`.
