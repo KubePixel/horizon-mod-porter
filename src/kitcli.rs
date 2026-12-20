@@ -185,7 +185,7 @@ pub fn run(command: &str, args: Vec<String>, gate: &dyn Fn() -> Result<(), Strin
     let s = Settings::resolve(&dir, &a.over);
     let started = Instant::now();
     if matches!(command, "build" | "verify") && !in_pack {
-        for l in crate::kit::dep_revs(&p.dir, a.align_deps)? {
+        for l in crate::kit::dep_revs(&p.dir, a.align_deps, match s.horizon() { crate::kit::Horizon::Path(src) => Some(src), crate::kit::Horizon::Git => None }.as_deref())? {
             eprintln!("{l}");
         }
     }
