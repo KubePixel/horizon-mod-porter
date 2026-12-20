@@ -139,6 +139,40 @@ pub fn fix_tags(data: &Path) -> Vec<String> {
     out
 }
 
+/// 1.21's `#minecraft:dyeable` item tag (crafting with dyes, washing in a cauldron) is gone in 26.x: each item gets a
+/// `minecraft:crafting_dye` recipe in `ns` and an entry in `#minecraft:cauldron_can_remove_dye`. A tag entry
+/// (`#x:y`) has no single result item and is reported instead.
+pub fn fix_dyeable(data: &Path, ns: &str) -> Vec<String> {
+    let Some(tag) = read_json(&data.join("minecraft/tags/item/dyeable.json")) else { return vec![] };
+    let ids: Vec<String> = tag["values"].as_array().into_iter().flatten().filter_map(entry_id).map(str::to_owned).collect();
+    let (items, tags): (Vec<String>, Vec<String>) = ids.into_iter().partition(|i| !i.starts_with('#'));
+    let mut out: Vec<String> = tags.iter().map(|t| format!("`#minecraft:dyeable` entry `{t}` is a tag: write its `minecraft:crafting_dye` recipes and `cauldron_can_remove_dye` entries by hand")).collect();
+    if items.is_empty() {
+        return out;
+    }
+    for i in &items {
+        let path = i.rsplit(':').next().unwrap_or(i);
+        let f = data.join(ns).join("recipe").join(format!("{path}_dyed.json"));
+        if !f.exists() {
+            let r = json!({"type": "minecraft:crafting_dye", "dye": "#minecraft:dyes", "result": {"id": i}, "target": i});
+            let _ = fs::create_dir_all(f.parent().unwrap());
+            let _ = fs::write(&f, serde_json::to_string_pretty(&r).unwrap_or_default());
+        }
+    }
+    let wash = data.join("minecraft/tags/item/cauldron_can_remove_dye.json");
+    let mut w = read_json(&wash).unwrap_or_else(|| json!({"values": []}));
+    let have: Vec<String> = w["values"].as_array().into_iter().flatten().filter_map(entry_id).map(str::to_owned).collect();
+    for i in items.iter().filter(|i| !have.contains(i)) {
+        if let Some(v) = w["values"].as_array_mut() {
+            v.push(json!(i));
+        }
+    }
+    let _ = fs::create_dir_all(wash.parent().unwrap());
+    let _ = fs::write(&wash, serde_json::to_string_pretty(&w).unwrap_or_default());
+    out.push(format!("`#minecraft:dyeable` (gone in 26.x): {} items got a `minecraft:crafting_dye` recipe in `{ns}` and a `#minecraft:cauldron_can_remove_dye` entry: {}", items.len(), items.join(", ")));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,5 +225,19 @@ mod tests {
         assert_eq!(fix_tags(&t.0).len(), 1);
         let v = read_json(&t.0.join("fall/tags/block/stone_family.json")).unwrap();
         assert_eq!(v["values"], json!(["minecraft:stone", "#minecraft:logs", {"id": "minecraft:andesite", "required": false}, "fall:x"]));
+    }
+
+    #[test]
+    fn dyeable_items_get_crafting_dye_recipes_and_cauldron_washing() {
+        let t = crate::convert::Scratch::new("datafix5").unwrap();
+        put(&t.0, "minecraft/tags/item/dyeable.json", r##"{"values":["minecraft:item_frame",{"id":"minecraft:glow_item_frame","required":false},"#c:frames"]}"##);
+        put(&t.0, "minecraft/tags/item/cauldron_can_remove_dye.json", r##"{"values":["minecraft:item_frame"]}"##);
+        let notes = fix_dyeable(&t.0, "fif");
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        let r = read_json(&t.0.join("fif/recipe/glow_item_frame_dyed.json")).unwrap();
+        assert_eq!(r, json!({"type": "minecraft:crafting_dye", "dye": "#minecraft:dyes", "result": {"id": "minecraft:glow_item_frame"}, "target": "minecraft:glow_item_frame"}));
+        assert!(t.0.join("fif/recipe/item_frame_dyed.json").exists());
+        assert_eq!(read_json(&t.0.join("minecraft/tags/item/cauldron_can_remove_dye.json")).unwrap()["values"], json!(["minecraft:item_frame", "minecraft:glow_item_frame"]));
+        assert!(fix_dyeable(&t.0.join("none"), "x").is_empty());
     }
 }

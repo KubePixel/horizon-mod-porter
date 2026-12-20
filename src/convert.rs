@@ -517,7 +517,7 @@ fn complement_assets(jar: &Path, dir: &Path, own: &[String]) -> Vec<String> {
 }
 
 /// Asset and data tidying after the carry: texture folders, atlases, Forge markers, books, orphan models, 1.21 data.
-fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats, gui: &std::collections::BTreeSet<String>) -> Vec<String> {
+fn tidy(dir: &Path, id: &str, own: &[String], stats: &blockfix::Stats, gui: &std::collections::BTreeSet<String>) -> Vec<String> {
     let mut out = vec![];
     let assets = dir.join("assets");
     out.extend(assetfix::fix_root_layout(&assets, own, gui));
@@ -554,6 +554,7 @@ fn tidy(dir: &Path, own: &[String], stats: &blockfix::Stats, gui: &std::collecti
     }
     out.extend(left.into_iter().map(|f| format!("recipe `{f}` holds an ingredient with no 26.x form (a tag inside a list, or a custom type): fix it by hand")));
     out.extend(datafix::fix_tags(&dir.join("data")));
+    out.extend(datafix::fix_dyeable(&dir.join("data"), id));
     if stats.declared > 0 {
         out.push(format!("{} blocks with no vanilla twin declared on `minecraft:stone` with their own state properties ({} of their recipes moved back from `outside/`)", stats.declared, stats.recipes_back));
     }
@@ -887,7 +888,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     findings.block_notes.extend(blocks::refine(&dir, &analysis));
     blockfix::apply(&dir, reg.as_ref(), &mut findings.block_notes, &mut stats);
     blockfix::fix_items(&dir, reg.as_ref(), &mut findings.fixes);
-    findings.fixes.extend(tidy(&dir, &own_ns, &stats, &analysis.gui_textures));
+    findings.fixes.extend(tidy(&dir, &info.mod_id, &own_ns, &stats, &analysis.gui_textures));
     findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis);
     findings.menus = extras::menus(&dir, &id, &analysis);
     // An addon does not own its parent's recipe types: it keeps those recipes as data, the parent registers the types.
