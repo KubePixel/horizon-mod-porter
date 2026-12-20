@@ -248,7 +248,7 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         }
     }
     if !f.nested_mods.is_empty() {
-        o += "\n## Dependencies packed in the jar\n\nSeparate mods or libraries (each has its own mod metadata), not this mod's code: never translated (with `--decompile` their Java is in `decompiled/_jars/<name>/`, to read the calls this mod makes). \
+        o += "\n## Dependencies packed in the jar\n\nSeparate mods or libraries (each has its own mod metadata), not this mod's code: never translated and not in the checklist (with `--decompile` their Java is in `decompiled/_jars/<name>/`, to read the calls this mod makes). \
               Port each once on its own (see `docs/porting/libraries.md` for ported ones) and depend on it; never copy it into this crate.\n\n";
         for n in &f.nested_mods {
             o += &format!("- {n}\n");

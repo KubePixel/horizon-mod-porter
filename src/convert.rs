@@ -275,6 +275,11 @@ fn sorted_files(dir: &Path, ext: &str) -> Vec<String> {
     v
 }
 
+/// The checklist's files of `decompiled/`: the mod's own classes, not the packed jars' (`_jars/<name>/`, libraries ported on their own).
+fn decompiled_checklist(dir: &Path) -> Vec<String> {
+    sorted_files(dir, ".java").into_iter().filter(|f| !f.starts_with("_jars/")).map(|f| format!("decompiled/{f}")).collect()
+}
+
 fn write(path: &Path, text: &str) -> Result<(), String> {
     fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -693,10 +698,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         }
         java_root = Some(to.clone());
         logic.from = "`decompiled/` (Vineflower output; see the notice above)".into();
-        logic.files = sorted_files(&to, ".java")
-            .into_iter()
-            .map(|f| format!("decompiled/{f}"))
-            .collect();
+        logic.files = decompiled_checklist(&to);
         logic.decompile_notice = Some(notice);
     } else if refs.classes.is_empty() {
         logic.from = "nothing: the mod has no classes, so its content is all of it".into();
@@ -908,6 +910,16 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
 #[cfg(test)]
 mod src_stamp_tests {
     use super::*;
+
+    #[test]
+    fn the_checklist_leaves_the_packed_jars_out() {
+        let t = Scratch::new("checklist").unwrap();
+        for f in ["a/B.java", "_jars/lib/x/Y.java", "a/c.txt"] {
+            fs::create_dir_all(t.0.join(f).parent().unwrap()).unwrap();
+            fs::write(t.0.join(f), "").unwrap();
+        }
+        assert_eq!(decompiled_checklist(&t.0), ["decompiled/a/B.java"]);
+    }
 
     #[test]
     fn library_names_are_recognised() {
