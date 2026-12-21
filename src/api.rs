@@ -889,7 +889,42 @@ pub fn run_in(src: &Path, query: &str, extra: &[PathBuf]) -> Result<String, Stri
         items.extend(core);
     }
     let head = format!("# Horizon checkout {} @ {}\n\n", src.display(), rev.as_deref().map_or("unknown rev", |r| &r[..r.len().min(12)]));
-    Ok(head + &answer(&items, query, 20))
+    Ok(head + &with_event_fields(src, &items, answer(&items, query, 20)))
+}
+
+/// After each hook printed as `fn name();` (its source declaration names no parameters: the event fields are the
+/// parameters of the game function that fires it), a line with those parameters, read from that function
+/// (`Game::native_<name>` in `horizon-client/src/game/native_hooks/<name>.rs`, or the `native_hooks` module its
+/// `target` names). The compiled event struct is only read when a build of the checkout is fresh.
+fn with_event_fields(src: &Path, items: &[Item], text: String) -> String {
+    let mut out = String::new();
+    for l in text.lines() {
+        out += l;
+        out.push('\n');
+        let Some(name) = l.strip_prefix("fn ").and_then(|r| r.strip_suffix("();")).filter(|n| n.chars().all(|c| c.is_alphanumeric() || c == '_')) else { continue };
+        let target = items.iter().find(|i| i.kind == "fn" && !i.generated && i.owner.as_deref() == Some("Hooks") && i.name == name).map_or("", |i| i.attr.as_str());
+        if let Some(fields) = event_fields(src, name, target) {
+            out += &fields;
+        }
+    }
+    out
+}
+
+fn event_fields(src: &Path, name: &str, attr: &str) -> Option<String> {
+    let dir = src.join("crates/horizon-client/src/game/native_hooks");
+    let module = attr.split("native_hooks::").nth(1).and_then(|r| r.split("::").next()).unwrap_or(name);
+    let file = [module, name].iter().map(|m| dir.join(format!("{m}.rs"))).find(|f| f.is_file())?;
+    let text = fs::read_to_string(&file).ok()?;
+    let at = text.find(&format!("fn native_{name}("))?;
+    let (params, _) = balanced(&text, at + text[at..].find('(')?)?;
+    let fields: Vec<String> = params.split(',').map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|p| !p.is_empty() && !p.ends_with("self")).collect();
+    let line = text[..at].matches('\n').count() + 1;
+    let rel = file.strip_prefix(src).unwrap_or(&file).to_string_lossy().replace('\\', "/");
+    Some(format!("   event fields (`{}Event`, from `native_{name}` [{rel}:{line}]; no fresh compiled API to quote): {}\n", pascal(name), fields.join(", ")))
+}
+
+fn pascal(snake: &str) -> String {
+    snake.split('_').map(|w| w[..w.len().min(1)].to_ascii_uppercase() + &w[w.len().min(1)..]).collect()
 }
 
 #[cfg(test)]
@@ -920,6 +955,17 @@ impl LevelRef {
 }
 fn free() {}
 "#;
+
+    #[test]
+    fn a_hook_without_parameters_prints_the_game_functions_as_event_fields() {
+        let t = crate::convert::Scratch::new("apifields").unwrap();
+        let dir = t.0.join("crates/horizon-client/src/game/native_hooks");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("render_entity_models.rs"), "impl Game<'_> {\n    pub(in crate::game) fn native_render_entity_models(\n        &self,\n        entity: u32,\n        kind: &str,\n        models: &mut Vec<mod_api::ModelSubmit>,\n    ) {}\n}\n").unwrap();
+        let items = scan_source("pub trait Hooks {\n    /// Models.\n    #[hook(side = \"client\")]\n    fn render_entity_models();\n}\n", "h.rs", false);
+        let out = with_event_fields(&t.0, &items, answer(&items, "RenderEntityModelsEvent", 5));
+        assert!(out.contains("event fields (`RenderEntityModelsEvent`, from `native_render_entity_models` [crates/horizon-client/src/game/native_hooks/render_entity_models.rs:2]; no fresh compiled API to quote): entity: u32, kind: &str, models: &mut Vec<mod_api::ModelSubmit>"), "{out}");
+    }
 
     #[test]
     fn the_index_is_built_once_per_commit() {
