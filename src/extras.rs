@@ -348,6 +348,10 @@ pub fn mixin_route_in(mc: &str, target: &str, method: &str, at: &str) -> MixinRo
             _ => {}
         }
     }
+    // After the fork's table: a row there (when the hook lands) wins over this porter-side gap.
+    if let Some(r) = vanilla_renderer_gap(class) {
+        return r;
+    }
     let hooks = hopper_hooks(class, method);
     if !hooks.is_empty() {
         return MixinRoute::Hooks(hooks);
@@ -545,6 +549,26 @@ fn porter_route(class: &str, method: &str, at: &str) -> Option<MixinRoute> {
         )),
         _ => None,
     }
+}
+
+/// Vanilla renderers of non-living entities (batch M: twod_projectiles, vectorientation) and the stuck-arrow layer: no hook
+/// poses or replaces their drawing; the closest hooks and why they fall short, instead of "native mixin or lookup".
+fn vanilla_renderer_gap(class: &str) -> Option<MixinRoute> {
+    let note = match class {
+        "ArrowRenderer" | "TippableArrowRenderer" | "SpectralArrowRenderer" | "ThrownTridentRenderer" | "ThrownItemRenderer" | "FireworkEntityRenderer" | "FallingBlockRenderer" | "TntRenderer" | "TntMinecartRenderer" => {
+            "per-renderer pose hook (no hook turns, scales or replaces this vanilla renderer's drawing). Closest: `register_entity_renderers` \
+             (replaces the drawing, but this build honours it only for content mods' thrown types and living types), `extract_entity_render_state` \
+             (living entities only), `render_entity_models` (mobs, players, dragon, end crystal), `render_level_stage` (draws more, cannot hide \
+             the vanilla model). Port the pose maths as tested code and write the GAPS.md entry"
+        }
+        "StuckInBodyLayer" | "ArrowLayer" | "BeeStingerLayer" => {
+            "per stuck item hook (no hook poses or cancels the arrows/stingers stuck in a body). Closest: `register_entity_layers` \
+             (adds a layer, cannot cancel vanilla's or reach its random points), `render_entity_models` (lists the body and model layers, \
+             not the stuck items). Port the turn rule as tested code and write the GAPS.md entry"
+        }
+        _ => return None,
+    };
+    Some(MixinRoute::Gap(note.into()))
 }
 
 fn built_in_mixin_hooks(class: &str, method: &str, head: bool) -> Vec<&'static str> {
@@ -1145,6 +1169,13 @@ mod mixin_table_tests {
         assert_eq!(mixin_route("net/minecraft/client/gui/Gui", "render", "HEAD"), MixinRoute::Hooks(vec!["register_gui_layers", "gui_layer_draw", "gui_layer_pre"]));
         assert_eq!(mixin_route("net/minecraft/server/packs/repository/ServerPacksSource", "createPackRepository", "RETURN"), MixinRoute::Hooks(vec!["data_pack_files"]));
         assert!(matches!(mixin_route("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "renderFloatingItem", "HEAD"), MixinRoute::Gap(_)));
+        // batch M: vanilla projectile, falling-block and TNT renderers and the stuck-arrow layer name the closest hooks
+        for (c, m) in [("entity/ArrowRenderer", "submit"), ("entity/FallingBlockRenderer", "extractRenderState"), ("entity/TntRenderer", "submit"), ("entity/layers/StuckInBodyLayer", "submitStuckItem")] {
+            match mixin_route(&format!("net/minecraft/client/renderer/{c}"), m, "HEAD") {
+                MixinRoute::Gap(n) => assert!(n.contains("register_entity_") && n.contains("render_entity_models"), "{c}: {n}"),
+                r => panic!("{c}: {r:?}"),
+            }
+        }
         assert_eq!(mixin_route(MINECRAFT, "tick", "HEAD"), MixinRoute::Hooks(vec!["client_tick_pre"]));
         assert_eq!(mixin_route(MINECRAFT, "tick", "TAIL"), MixinRoute::Hooks(vec!["client_tick_post"]));
         // The jar's injection target carries its descriptor.
