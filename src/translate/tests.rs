@@ -190,14 +190,15 @@ fn skip_routes_leave_out_library_tutorial_datagen_and_compat_classes() {
     let vanilla_compat = "package a.b.compat;\nimport net.minecraft.world.level.Level;\npublic class Vanilla { }\n";
     let mixin = "package a.b.mixin;\nimport org.spongepowered.asm.mixin.Mixin;\n@Mixin(Object.class)\npublic class M { void f() { this.missing(); } }\n";
     let packed = "package x.y;\npublic class Lib { void f() { this.missing(); } }\n";
-    let files = [("a/b/Own.java", own), ("a/b/ponder/Scenes.java", ponder), ("a/b/data/Gen.java", gen_), ("a/b/compat/jei/Plugin.java", compat), ("a/b/compat/Vanilla.java", vanilla_compat), ("a/b/mixin/M.java", mixin), ("_jars/lib-1_0/x/y/Lib.java", packed)];
+    let shaded = "package a.b.kotlin_shaded.collections;\npublic class ArraysKt { void f() { this.missing(); } }\n";
+    let files = [("a/b/Own.java", own), ("a/b/ponder/Scenes.java", ponder), ("a/b/data/Gen.java", gen_), ("a/b/compat/jei/Plugin.java", compat), ("a/b/compat/Vanilla.java", vanilla_compat), ("a/b/mixin/M.java", mixin), ("_jars/lib-1_0/x/y/Lib.java", packed), ("a/b/kotlin_shaded/collections/ArraysKt.java", shaded)];
     let (_, md, dir) = translate(&files, None);
     assert!(dir.join("src/ported/a/b/own.rs").exists());
     assert!(dir.join("src/ported/a/b/compat/vanilla.rs").exists(), "a compat package without a foreign import is the mod's own");
-    for gone in ["a/b/ponder/scenes.rs", "a/b/data/gen.rs", "a/b/compat/jei/plugin.rs", "a/b/mixin/m.rs", "x/y/lib.rs"] {
+    for gone in ["a/b/kotlin_shaded/collections/arrays_kt.rs", "a/b/ponder/scenes.rs", "a/b/data/gen.rs", "a/b/compat/jei/plugin.rs", "a/b/mixin/m.rs", "x/y/lib.rs"] {
         assert!(!dir.join("src/ported").join(gone).exists(), "{gone} should be skipped");
     }
-    assert!(md.contains("## Skipped classes (route `skip`)") && md.contains("tutorial (Ponder scenes)") && md.contains("datagen") && md.contains("compat module for another mod") && md.contains("mixin: route with mixin-porter") && md.contains("packed jar"), "{md}");
+    assert!(md.contains("## Skipped classes (route `skip`)") && md.contains("tutorial (Ponder scenes)") && md.contains("datagen") && md.contains("compat module for another mod") && md.contains("mixin: route with mixin-porter") && md.contains("packed jar") && md.contains("shaded library (`kotlin_shaded`"), "{md}");
     // the translator can force them back in
     fs::remove_dir_all(dir.join("src/ported")).unwrap();
     run_with(&dir, &Opts { include_skipped: true, ..Default::default() }, &[]).unwrap();

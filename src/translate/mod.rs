@@ -519,6 +519,9 @@ fn skip_reason(f: &FileCtx, own_root: &str, superclass: Option<&str>, ifaces: &[
     if let Some(r) = f.all_imports.iter().find_map(|i| other_loaders.iter().find(|r| i.starts_with(**r))) {
         return Some(format!("another loader's code ({}*)", r));
     }
+    if let Some(s) = pkg.split('.').find(|s| crate::porting::shaded_segment(s)) {
+        return Some(format!("shaded library (`{s}`: library code packed into the mod, not its logic)"));
+    }
     let seg: Vec<&str> = pkg.split('.').collect();
     let has = |names: &[&str]| seg.iter().any(|s| names.contains(s));
     let imports = || f.all_imports.iter().chain(f.static_imports.iter().map(|(o, _)| o));

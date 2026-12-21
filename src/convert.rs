@@ -283,7 +283,7 @@ fn sorted_files(dir: &Path, ext: &str) -> Vec<String> {
 fn decompiled_checklist(dir: &Path) -> Vec<String> {
     sorted_files(dir, ".java")
         .into_iter()
-        .filter(|f| !f.starts_with("_jars/"))
+        .filter(|f| !f.starts_with("_jars/") && !crate::porting::in_shaded(f.rsplit_once('/').map_or("", |d| d.0)))
         .map(|f| match empty_loops(&fs::read_to_string(dir.join(&f)).unwrap_or_default())[..] {
             [] => format!("decompiled/{f}"),
             ref lines => format!(
@@ -1092,11 +1092,12 @@ mod src_stamp_tests {
     #[test]
     fn the_checklist_leaves_the_packed_jars_out() {
         let t = Scratch::new("checklist").unwrap();
-        for f in ["a/B.java", "_jars/lib/x/Y.java", "a/c.txt"] {
+        for f in ["a/B.java", "_jars/lib/x/Y.java", "a/c.txt", "a/kotlin_shaded/K.java", "a/ktoml_shaded/T.java", "kotlin/Unit.java"] {
             fs::create_dir_all(t.0.join(f).parent().unwrap()).unwrap();
-            fs::write(t.0.join(f), "").unwrap();
+            fs::write(t.0.join(f), "x\n").unwrap();
         }
         assert_eq!(decompiled_checklist(&t.0), ["decompiled/a/B.java"]);
+        assert_eq!(crate::porting::java_measure(&t.0).0, 1, "shaded Kotlin and ktoml are not the mod's size");
     }
 
     #[test]

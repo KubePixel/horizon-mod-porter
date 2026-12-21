@@ -38,7 +38,7 @@ pub fn java_measure(root: &std::path::Path) -> (usize, usize) {
         for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let p = e.path();
             if p.is_dir() {
-                if !(top && e.file_name() == "_jars") {
+                if !(top && e.file_name() == "_jars") && !shaded_segment(&e.file_name().to_string_lossy()) {
                     walk(&p, false, out);
                 }
             } else if p.extension().is_some_and(|x| x == "java")
@@ -56,6 +56,20 @@ pub fn java_measure(root: &std::path::Path) -> (usize, usize) {
     let mut out = (0, 0);
     walk(root, true, &mut out);
     out
+}
+
+/// A package segment of library code shaded into the mod (player_locator_plus: `sh.sit.plp.kotlin_shaded`, `ktoml_shaded`;
+/// plain `kotlin`/`kotlinx`/`ktoml`, `shaded`, `shadow`): library code, not the mod's logic, so it is not sized,
+/// listed or translated.
+pub fn shaded_segment(seg: &str) -> bool {
+    let s = seg.to_ascii_lowercase();
+    ["kotlin", "kotlinx", "ktoml", "shaded", "shadow", "shadowed", "relocated", "libs_shaded"].contains(&s.as_str())
+        || ["_shaded", "_shadedx", "_shadow", ".shaded"].iter().any(|t| s.ends_with(t))
+}
+
+/// Whether a `/`- or `.`-separated path or package lies in shaded library code ([`shaded_segment`]).
+pub fn in_shaded(path: &str) -> bool {
+    path.split(['/', '.']).any(shaded_segment)
 }
 
 /// The lane the work asks for and why: the larger of the size lane and the `todo!` lane (`small` up to 150 `todo!`s,

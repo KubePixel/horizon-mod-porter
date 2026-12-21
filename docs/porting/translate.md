@@ -62,6 +62,9 @@ types): Ponder scenes (package `ponder`, or an import of `SceneBuilder`/`SceneBu
 (package `datagen`; a `data` package or a `*Provider` class importing `net.minecraft.data`, `registrate.providers`...),
 `gametest`/`test` packages, and `compat`/`integration`/`jei`/`emi`/`rei`/`kubejs` packages that import something outside
 the platform and the mod itself. `TRANSLATION.md` lists them ("Skipped classes") with the `todo!`s they would hold.
+Shaded libraries are skipped too (a package segment `kotlin`, `kotlinx`, `ktoml`, `shaded`, `shadow`, `relocated` or ending in
+`_shaded`/`_shadedx`/`_shadow`: player_locator_plus packs `sh.sit.plp.kotlin_shaded` and `ktoml_shaded`, over 1,200 classes of library
+code), and `convert` leaves them out of PORTING.md's checklist and the size triage reads.
 `translate-skip.txt` in the crate adds package prefixes (one per line); `--include-skipped` translates everything.
 
 **Client classes** (renderers, screens, keybinds, client-only mods) are translated like the rest since 2026-12-20: skipping them left the five client mods of a batch with nothing to start from (their config, commands, state and maths are plain Rust; the render calls become `todo!`s). `--include-client` is still accepted and does nothing.
