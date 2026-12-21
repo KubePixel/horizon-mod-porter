@@ -908,7 +908,8 @@ fn names_a_resource(before: &str) -> bool {
 /// library) from a client entry point, and `client_setup` refuses `host.config_files()` (it runs in the load phase).
 pub fn client_config_read(java: &[String]) -> Option<String> {
     let client = java.iter().any(|s| ["ClientModInitializer", "onInitializeClient", "FMLClientSetupEvent"].iter().any(|k| s.contains(k)));
-    let reads = ["getConfigDir(", "FMLPaths.CONFIGDIR", "getConfigFolder(", "AutoConfig.register(", "ConfigClassHandler", "MidnightConfig.init("];
+    // The config folder built in steps counts too (custom_glow: `gameDirectory.toPath().resolve("config").resolve("x.json")`).
+    let reads = ["getConfigDir(", "FMLPaths.CONFIGDIR", "getConfigFolder(", "AutoConfig.register(", "ConfigClassHandler", "MidnightConfig.init(", "resolve(\"config\")", "resolve(\"config/", "Paths.get(\"config\"", "Path.of(\"config\"", "new File(\"config\"", "new File(\"config/"];
     let found = reads.iter().find(|k| java.iter().any(|s| s.contains(*k)))?;
     client.then(|| {
         format!("the client config the Java reads (`{}`): `client_setup` refuses `host.config_files()`, so read it once here on the first tick (a `std::sync::Once` or a flag)", found.trim_end_matches('('))
@@ -1055,6 +1056,9 @@ not an at line
         assert!(why.contains("`getConfigDir`") && why.contains("client_setup` refuses"), "{why}");
         assert_eq!(client_config_read(&java("class S implements ModInitializer {}", "getConfigDir()")), None, "a common mod's config is no client matter");
         assert_eq!(client_config_read(&java("ClientModInitializer", "nothing")), None);
+        let steps = "static final Path FILE = Minecraft.getInstance().gameDirectory.toPath().resolve(\"config\").resolve(\"m.json\");";
+        assert!(client_config_read(&java("class C implements ClientModInitializer {}", steps)).is_some_and(|w| w.contains("`resolve(\"config\")`")), "custom_glow's stepwise path");
+        assert!(client_config_read(&java("ClientModInitializer", "new File(\"config/m.json\")")).is_some());
     }
 
     #[test]
