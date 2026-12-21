@@ -962,6 +962,19 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             let optional = !required && meta.recommends.iter().any(|d| crate::depdup::library_id(d) == *l);
             (l.clone(), path, package, optional)
         })
+        .collect::<Vec<(String, String, String, bool)>>();
+    // A library only the config screen uses stays out of Cargo.toml and horizon-mod.toml until the screen is ported.
+    let screen_only = extras::screen_only_libraries(&java_texts, &libraries.iter().map(|l| l.0.clone()).collect::<Vec<_>>());
+    let libraries = libraries
+        .into_iter()
+        .filter(|(l, path, package, _)| {
+            let Some((_, classes)) = screen_only.iter().find(|(s, _)| s == l) else { return true };
+            findings.fixes.push(format!(
+                "`{l}` left out of Cargo.toml and horizon-mod.toml: only the config screen uses it ({}). When you port the screen, add `{l} = {{ path = \"{path}\", package = \"{package}\", default-features = false }}` to Cargo.toml and `{l} = \"*\"` to horizon-mod.toml's `[dependencies]`",
+                classes.iter().map(|c| format!("`{c}`")).collect::<Vec<_>>().join(", ")
+            ));
+            false
+        })
         .collect();
     let mut plan = Plan {
         libraries,
