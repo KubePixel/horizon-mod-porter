@@ -44,6 +44,9 @@ pub struct Plan {
     pub libraries: Vec<(String, String, String, bool)>,
     /// The mod's own text resources its Java reads through `ResourceManager` (`assets/<ns>/config/x.json`): `src/data.rs` embeds them.
     pub data_files: Vec<String>,
+    /// A client entry point reads the config folder (`extras::client_config_read`): `client_tick_pre` is generated live,
+    /// reading it once behind `Mod::init` (`client_setup` refuses `host.config_files()`).
+    pub client_config_read: bool,
 }
 
 impl Plan {
@@ -613,7 +616,11 @@ pub fn lib_rs(plan: &Plan) -> String {
         content_mod = if plan.has_content() { "mod content;\n" } else { "" },
         compat_mod = if has_java_compat(plan) { "/// Java behaviours ports need (Gson's empty file, `Float.toString`): see the file.\nmod java_compat;\n" } else { "" },
         data_mod = if plan.data_files.is_empty() { "" } else { "/// The mod's own resources its Java reads (`ResourceManager`), embedded: `data::get(\"ns:path\")`.\nmod data;\n" },
-        keys_field = if plan.has_content() { "\n    /// Every block and item the mod declares, requested in `register`.\n    keys: std::sync::OnceLock<content::Keys>,\n" } else { "" },
+        keys_field = format!(
+            "{}{}",
+            if plan.has_content() { "\n    /// Every block and item the mod declares, requested in `register`.\n    keys: std::sync::OnceLock<content::Keys>,\n" } else { "" },
+            if plan.client_config_read { "\n    /// The client config is read once, on the first `client_tick_pre`.\n    init: std::sync::Once,\n" } else { "" }
+        ),
         keys_set = if plan.has_content() { "        let _ = self.keys.set(content::Keys::request(r));\n" } else { "        let _ = r;\n" },
         name = line(if plan.name.is_empty() {
             &plan.id
@@ -666,6 +673,20 @@ pub fn lib_rs(plan: &Plan) -> String {
         }
         if hook.name == "data_pack_files" {
             out += "    // `data_pack_files` runs while the server reloads its data: `host.config_files()` is refused here. Read the\n    // config before (`register`'s `cx.config_files()`, or a world hook) and keep what this hook needs in a static.\n";
+        }
+        if hook.name == "client_tick_pre" && plan.client_config_read {
+            out += &format!(
+                "    // Ported from {}.\n    // Hook docs: <{}>\n    // Live: reads the client config once (the Java's load call goes here; `client_setup` cannot).\n\
+                 \x20   fn client_tick_pre(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPreEvent) {{\n\
+                 \x20       self.init.call_once(|| {{\n\
+                 \x20           let _files = host.config_files();\n\
+                 \x20           // TODO(port): read (or write the defaults of) the config here: `_files.read(..)` / `_files.write(..)`.\n\
+                 \x20       }});\n\
+                 \x20   }}\n",
+                from.join(", "),
+                hook.doc_url(plan.rev())
+            );
+            continue;
         }
         out += &stub(hook, from, plan.rev());
     }
@@ -793,6 +814,11 @@ mod tests {
         let at = lib.find("`host.config_files()` is refused here").expect("note");
         assert!(lib[at..].find("fn client_setup").is_some_and(|n| n < 800), "{lib}");
         assert!(lib.contains("Ported from the client config the Java reads (`getConfigDir`)"), "{lib}");
+        assert!(!lib.contains("init: std::sync::Once") && lib.contains("//~ fn client_tick_pre"), "stubbed until the flag says a config is read: {lib}");
+        p.client_config_read = true;
+        let lib = lib_rs(&p);
+        assert!(lib.contains("    init: std::sync::Once,\n") && lib.contains("    fn client_tick_pre(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPreEvent) {\n        self.init.call_once(|| {\n            let _files = host.config_files();"), "{lib}");
+        assert!(!lib.contains("//~ fn client_tick_pre"), "{lib}");
     }
 
     #[test]

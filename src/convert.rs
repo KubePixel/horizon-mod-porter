@@ -907,9 +907,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             extra_stubs.entry(h.into()).or_default().push(format!("menu `{c}`"));
         }
     }
-    if let Some(why) = extras::client_config_read(&java_texts) {
-        extra_stubs.entry("client_tick_pre".into()).or_default().push(why);
-    }
+    let client_config_read = extras::client_config_read(&java_texts).map(|why| extra_stubs.entry("client_tick_pre".into()).or_default().push(why)).is_some();
     let content = Content::read(&dir, &id);
     // A pure library: code, no blocks or items, and another mod of the input needs it, or its metadata or name says so.
     let library = opts.library
@@ -1002,6 +1000,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             .filter(|c| !refs.fabric.iter().any(|o| o.starts_with(&format!("{c}."))))
             .map(|c| (c.clone(), hooks::fabric(c)))
             .collect(),
+        client_config_read,
         data_files: if java_texts.iter().any(|t| t.contains("ResourceManager") || t.contains("getResource(")) { read_resources(&dir, &own_ns) } else { vec![] },
     };
 
