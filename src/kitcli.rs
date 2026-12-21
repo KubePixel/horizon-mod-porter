@@ -14,7 +14,7 @@ use std::{
 pub const HELP: &str = "
 BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     horizon-mod-porter warm   [<crate>] [--release|--fast]   pre-build Horizon (the runner's dependencies) once for every mod
-    horizon-mod-porter build  <crate> [--release|--fast] [--align-deps]   crate tests' dependencies and the runner, package in <crate>/target/kit/run/
+    horizon-mod-porter build  <crate> [--release|--fast] [--align-deps] [--verbose]   crate tests' dependencies and the runner, package in <crate>/target/kit/run/
     horizon-mod-porter server <crate> [script] [--bots N]   packaged dedicated server in <crate>/target/kit/test/server, console script
                                                               (--bots N = a first `@bots N`; server.log is written live)
     horizon-mod-porter client <crate> [script] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
@@ -29,7 +29,7 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     horizon-mod-porter client-pack <DIR> [script] [--shots dir]   `client` over a built pack
     horizon-mod-porter package <crate> [--pin COMMIT]         the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated;
                                                               decompiled/, src/ported/, target/, verify/, scenarios/ are never packed
-    horizon-mod-porter verify <crate> [--release|--fast] [--no-client] [--skip-tests] [--ignore TEXT] [--align-deps]   writes <crate>/VERIFY.md
+    horizon-mod-porter verify <crate> [--release|--fast] [--no-client] [--skip-tests] [--ignore TEXT] [--align-deps] [--verbose]   writes <crate>/VERIFY.md
                                                               (builds the DEBUG profile like `build`; --release is opt-in and cold ~15 min)
 
     --resources <dir>    prepared Horizon resources (or HORIZON_RESOURCES, or `resources` in horizon-porter.toml)
@@ -91,6 +91,8 @@ struct Args {
     force: bool,
     /// `build` / `verify --align-deps`: move path dependencies (ported libraries) to the crate's Horizon rev.
     align_deps: bool,
+    /// `build` / `verify --verbose`: also the `note:` lines that need no action (a path dependency on another rev the checkout unifies).
+    verbose: bool,
     /// Further positional arguments (the crates of `build-pack` / `pack-check`).
     rest: Vec<PathBuf>,
 }
@@ -98,6 +100,11 @@ struct Args {
 /// The profile `verify` builds: the same default as `build` (debug); `--release` is opt-in.
 pub fn verify_profile(chosen: Option<Profile>) -> Profile {
     chosen.unwrap_or(Profile::Debug)
+}
+
+/// A `dep_revs` line printed by `build`/`verify`: warnings and alignments always, an advisory `note:` only with `--verbose`.
+fn shown(line: &str, verbose: bool) -> bool {
+    verbose || !line.starts_with("note:")
 }
 
 fn parse(args: Vec<String>) -> Result<Args, String> {
@@ -127,6 +134,7 @@ fn parse(args: Vec<String>) -> Result<Args, String> {
             "--out" => a.out = Some(val("--out")?.into()),
             "--force" => a.force = true,
             "--align-deps" => a.align_deps = true,
+            "--verbose" => a.verbose = true,
             "--pin" => a.pin = Some(val("--pin")?),
             "--no-client" => a.verify.no_client = true,
             "--skip-tests" => a.verify.skip_tests = true,
@@ -187,7 +195,7 @@ pub fn run(command: &str, args: Vec<String>, gate: &dyn Fn() -> Result<(), Strin
     let s = Settings::resolve(&dir, &a.over);
     let started = Instant::now();
     if matches!(command, "build" | "verify") && !in_pack {
-        for l in crate::kit::dep_revs(&p.dir, a.align_deps, match s.horizon() { crate::kit::Horizon::Path(src) => Some(src), crate::kit::Horizon::Git => None }.as_deref())? {
+        for l in crate::kit::dep_revs(&p.dir, a.align_deps, match s.horizon() { crate::kit::Horizon::Path(src) => Some(src), crate::kit::Horizon::Git => None }.as_deref())?.into_iter().filter(|l| shown(l, a.verbose)) {
             eprintln!("{l}");
         }
     }
@@ -570,6 +578,8 @@ mod kit_tests {
         assert_eq!(st[0], script::Step::Bots(2, vec![]));
         assert_eq!(st[1], script::Step::Cmd("say hi".into()));
         assert!(parse(vec!["--bots".into(), "0".into()]).is_err());
+        assert!(parse(vec!["--verbose".into()]).unwrap().verbose);
+        assert!(!shown("note: the path dependency ../cloth_config pins Horizon a and this crate b", false) && shown("note: x", true) && shown("warning: x", false));
     }
 
     #[test]
