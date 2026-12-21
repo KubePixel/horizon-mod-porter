@@ -258,7 +258,13 @@ log = "0.4"
                 format!("# {id}: a ported library (docs/porting/libraries.md); its entry point stays out (default features off).{why}\n{id} = {{ path = {}, package = {}, default-features = false{opt} }}\n", quote(path), quote(package))
             })
             .collect();
-        text = text.replace("log = \"0.4\"\n", &format!("log = \"0.4\"\n{deps}"));
+        // Cloth Config's port takes the config type through serde (`ConfigHolder<T: Serialize + DeserializeOwned>`); a library adds serde below.
+        let serde = if plan.libraries.iter().any(|l| l.0 == "cloth_config") && !plan.library {
+            "# Cloth Config's config types derive serde's traits (`#[derive(Serialize, Deserialize)]`).\nserde = { version = \"1\", features = [\"derive\"] }\n"
+        } else {
+            ""
+        };
+        text = text.replace("log = \"0.4\"\n", &format!("log = \"0.4\"\n{serde}{deps}"));
     }
     if plan.library {
         // Dependents use the crate with default features off, so its entry point is not linked twice.
@@ -796,6 +802,15 @@ mod tests {
         assert!(parsed.dependencies.contains_key("timelesslib"), "{m}");
         assert!(crate::kit::package_manifest(&m).contains("timelesslib = \"*\""), "packing keeps it");
         // A suggested library (seamlesssleep's yacl) is optional on both sides.
+        assert!(!cargo_toml(&p).contains("serde ="), "no cloth_config, no serde");
+        p.libraries.push(("cloth_config".into(), "../cloth_config".into(), "mod-cloth_config".into(), false));
+        let cargo = cargo_toml(&p);
+        assert!(cargo.contains("serde = { version = \"1\", features = [\"derive\"] }"), "{cargo}");
+        toml::from_str::<toml::Table>(&cargo).unwrap();
+        p.library = true;
+        toml::from_str::<toml::Table>(&cargo_toml(&p)).expect("one serde key in a library too");
+        p.library = false;
+        p.libraries.pop();
         p.libraries.push(("yacl".into(), "../yacl".into(), "mod-yacl".into(), true));
         let cargo = cargo_toml(&p);
         assert!(cargo.contains("yacl = { path = \"../yacl\", package = \"mod-yacl\", default-features = false, optional = true }"), "{cargo}");
