@@ -366,6 +366,27 @@ impl Census {
         }
     }
 
+    /// Distinct vanilla members, `@Unique` ones aside.
+    fn members(&self) -> usize {
+        self.rows.keys().filter(|k| k.kind != "unique").map(|k| (&k.class, &k.member)).collect::<BTreeSet<_>>().len()
+    }
+
+    /// `class<TAB>member<TAB>kinds<TAB>at` (1.21.1 names) of each member of a Minecraft `mc` jar that no row of the Mixin table has.
+    fn missing(&self, mc: &str) -> Vec<String> {
+        let mut out: BTreeMap<(String, String), (BTreeSet<&str>, BTreeSet<&str>)> = BTreeMap::new();
+        // `@Unique` members are the mod's own; an access transformer's class line has no member (row `*`)
+        for k in self.rows.keys().filter(|k| k.kind != "unique") {
+            let member = if k.member.is_empty() { "*" } else { &k.member };
+            if let Some(t) = crate::extras::missing_target(mc, &k.class, member) {
+                let e = out.entry(t).or_default();
+                e.0.insert(&k.kind);
+                e.1.extend((!k.at.is_empty()).then_some(k.at.as_str()));
+            }
+        }
+        let join = |s: BTreeSet<&str>, sep: &str| cell(&s.into_iter().collect::<Vec<_>>().join(sep));
+        out.into_iter().map(|((c, m), (kinds, at))| format!("{}\t{}\t{}\t{}", cell(&c), cell(&m), join(kinds, ","), join(at, "; "))).collect()
+    }
+
     /// The three output files, each named `<prefix>` plus its suffix.
     fn write(&self, prefix: &Path, folder: &Path) -> Result<String, String> {
         let mut rows: Vec<(&Key, &Row)> = self.rows.iter().collect();
@@ -495,6 +516,35 @@ fn with_suffix(prefix: &Path, suffix: &str) -> std::path::PathBuf {
     s.into()
 }
 
+/// `mixin-census --missing <jar|crate>`: the vanilla members the mod's Mixins and access transformers name that
+/// `docs/porting/mixin-targets.tsv` has no row for, as TSV. A crate is read through the remapped jar `convert` left in
+/// `<out>/.remapped/<id>.jar`; a jar with SRG or intermediary names is remapped first, as `convert` does.
+pub fn missing(input: &Path) -> Result<String, String> {
+    let is_crate = input.is_dir();
+    let mut jar = input.to_owned();
+    if is_crate {
+        let dir = std::path::absolute(input).map_err(|e| e.to_string())?;
+        let id = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        jar = dir.with_file_name(".remapped").join(format!("{id}.jar"));
+        if !jar.is_file() {
+            return Err(format!("{}: no {} (convert leaves one only for a remapped jar): give the mod's jar", input.display(), jar.display()));
+        }
+    }
+    let info = horizon_port_pack::jar::read(&jar)?;
+    let mc = if info.minecraft.is_empty() { crate::meta::manifest_minecraft(&jar).unwrap_or_default() } else { info.minecraft };
+    let tmp = crate::convert::Scratch::new("census")?;
+    if let Some(kind) = crate::remap::needed(&info.loader, &mc).filter(|_| !is_crate) {
+        jar = crate::remap::remap(&jar, &tmp.0.join("remapped.jar"), kind, &mc)?.jar;
+    }
+    let mut census = Census::default();
+    census.jar(&jar);
+    if census.unparsed > 0 {
+        eprintln!("{} entries not read: {}", census.unparsed, census.unparsed_examples.join("; "));
+    }
+    let rows = census.missing(&mc);
+    Ok(format!("class\tmember\tkinds\tat\n{}# {} of {} members have no row in mixin-targets.tsv", rows.iter().map(|r| format!("{r}\n")).collect::<String>(), rows.len(), census.members()))
+}
+
 /// Census of every `.jar` in `dir`, written to `<out>.tsv`, `<out>-classes.tsv` and `<out>.md`.
 /// Returns the paths written, one per line.
 pub fn run(dir: &Path, out: &Path) -> Result<String, String> {
@@ -528,6 +578,24 @@ pub fn run(dir: &Path, out: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_lists_only_members_without_a_row() {
+        let mut c = Census::default();
+        let known = "net/minecraft/server/MinecraftServer";
+        for (class, hit) in [
+            (known, ("tickServer", "", "inject", "HEAD")),
+            (known, ("noSuchMember", "(I)V", "inject", "HEAD")),
+            (known, ("noSuchMember", "", "redirect", "INVOKE x")),
+            (known, ("mod$own", "", "unique", "")),
+            ("me/other/Mod", ("f", "", "inject", "HEAD")),
+        ] {
+            c.add("m.jar", class, hit);
+        }
+        assert!(crate::extras::missing_target("1.21.1", known, "tickServer").is_none());
+        assert_eq!(c.missing("1.21.1"), [format!("{known}\tnoSuchMember\tinject,redirect\tHEAD; INVOKE x")]);
+        assert_eq!(c.members(), 2);
+    }
 
     #[test]
     fn at_lines_and_target_names() {

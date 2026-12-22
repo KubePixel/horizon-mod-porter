@@ -12,6 +12,7 @@ USAGE:
     horizon-mod-porter decompile <mod.jar> --out <dir> [--vineflower <jar>]
     horizon-mod-porter surface <library package> <crate or jar>... [--out <file.tsv>]
     horizon-mod-porter mixin-census <jars-dir> --out <file-prefix>
+    horizon-mod-porter mixin-census --missing <jar|crate>   its Mixin members with no row in mixin-targets.tsv
     horizon-mod-porter mixin-names --canonical 1.21.1 --versions <v,v,...> --out <dir>
 
 `api` is the FIRST lookup when porting: the signature, doc comment and file:line of a hook, host method,
@@ -220,16 +221,22 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
     if command == "mixin-census" {
-        let (mut dir, mut out) = (None, None);
+        let (mut dir, mut out, mut missing) = (None, None, false);
         while let Some(a) = args.next() {
             match a.as_str() {
+                "--missing" => missing = true,
                 "--out" => out = Some(PathBuf::from(args.next().ok_or("--out needs a file prefix")?)),
                 f if f.starts_with('-') => return Err(format!("unknown option {f} (see --help)")),
                 _ if dir.is_none() => dir = Some(PathBuf::from(a)),
                 _ => return Err(format!("unexpected argument {a} (see --help)")),
             }
         }
-        let dir = dir.ok_or("which folder of jars? (mixin-census <jars-dir> --out <prefix>)")?;
+        let dir = dir.ok_or("which folder of jars? (mixin-census <jars-dir> --out <prefix>, or --missing <jar|crate>)")?;
+        if missing {
+            gate()?;
+            println!("{}", horizon_mod_porter::mixin_census::missing(&dir)?);
+            return Ok(());
+        }
         let out = out.ok_or("--out <file-prefix> is required")?;
         gate()?;
         println!("{}", horizon_mod_porter::mixin_census::run(&dir, &out)?);

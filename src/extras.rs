@@ -452,6 +452,13 @@ struct TargetRow {
     notes: String,
 }
 
+/// The 1.21.1 `(class, member)` of a jar's Mixin member in Minecraft `mc`, when no row of `docs/porting/mixin-targets.tsv` has it.
+pub fn missing_target(mc: &str, target: &str, member: &str) -> Option<(String, String)> {
+    let row = |t: &str, m: &str| target_rows().contains_key(&format!("{}#{m}", t.rsplit('/').next().unwrap_or(t)));
+    let (c, m) = crate::mixin_names::translate(mc, target, member).map_or((target.to_owned(), member.to_owned()), |(c, m, _)| (c, m));
+    (!row(&c, &m) && !row(target, member)).then_some((c, m))
+}
+
 /// The fork's table keyed by `Class#member` (simple class name).
 fn target_rows() -> &'static std::collections::HashMap<String, TargetRow> {
     static T: std::sync::OnceLock<std::collections::HashMap<String, TargetRow>> = std::sync::OnceLock::new();
