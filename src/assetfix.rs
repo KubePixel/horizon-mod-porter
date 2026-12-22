@@ -429,6 +429,10 @@ pub fn remove_orphan_models(assets: &Path, own: &[String]) -> Vec<String> {
         let mroot = ns.path().join("models");
         for p in json_files(&mroot) {
             let rel = p.strip_prefix(&mroot).unwrap().to_string_lossy().replace('\\', "/");
+            // `models/entity/` holds formats the mod's own code reads, reached by no blockstate or item
+            if rel.starts_with("entity/") {
+                continue;
+            }
             let id = format!("{name}:{}", rel.trim_end_matches(".json"));
             models.push((id, p.clone(), read_json(&p).unwrap_or(Value::Null)));
         }
@@ -536,10 +540,12 @@ mod tests {
         put(&t.0, "t/models/block/a.json", r#"{"parent":"minecraft:block/cube_all","textures":{"all":"t:block/nope"}}"#);
         put(&t.0, "t/models/block/pale_oak_x.json", r#"{"parent":"minecraft:block/cube_all","textures":{"all":"t:block/pale"}}"#);
         put(&t.0, "t/models/block/spare.json", r#"{"parent":"minecraft:block/cube_all","textures":{"all":"t:block/ok"}}"#);
+        put(&t.0, "t/models/entity/rope/hemp.json", r#"{"model":"t:square","textures":{"side":"t:entity/nope"}}"#);
         put(&t.0, "t/textures/block/ok.png", "x");
         let gone = remove_orphan_models(&t.0, &["t".into()]);
         assert_eq!(gone, ["t:block/pale_oak_x"]);
         assert!(t.0.join("t/models/block/a.json").exists() && t.0.join("t/models/block/spare.json").exists());
+        assert!(t.0.join("t/models/entity/rope/hemp.json").exists(), "the mod's own reloader reads it");
     }
 
     #[test]

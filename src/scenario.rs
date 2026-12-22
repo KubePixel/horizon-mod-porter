@@ -151,7 +151,8 @@ pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>,
     files.sort();
     for f in files {
         let rel = f.strip_prefix(dir).unwrap_or(&f).to_string_lossy().replace('\\', "/");
-        if rel.contains("/lang/") || rel.contains("/atlases/") || rel.contains("/font/") || rel.contains("/sounds") {
+        // `models/entity/` holds formats of the mod's own (its "model" is a shape name), no block or item models.
+        if rel.contains("/lang/") || rel.contains("/atlases/") || rel.contains("/font/") || rel.contains("/sounds") || rel.contains("/models/entity/") {
             continue;
         }
         let Some(v) = fs::read(&f).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else {
@@ -241,6 +242,9 @@ mod tests {
         // A particle definition's sprite lives under textures/particle/.
         w("assets/m/particles/spark.json", r#"{"textures":["m:spark"]}"#);
         w("assets/m/textures/particle/spark.png", "x");
+        assert_eq!(static_problems(&t.0, &c, &own).0.len(), 1);
+        // an entity model format of the mod's own: its "model" names a shape
+        w("assets/m/models/entity/rope/hemp.json", r#"{"model":"m:square","textures":{"side":"m:nowhere"}}"#);
         assert_eq!(static_problems(&t.0, &c, &own).0.len(), 1);
         // an id with `/`: the game's key keeps it (`block.m.c/d`); the Java's dotted key is accepted too
         let c = Content { blocks: vec!["m:a".into(), "m:c/d".into(), "m:e/f".into()], ..Content::default() };
