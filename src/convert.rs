@@ -371,6 +371,51 @@ const VANILLA_ASSET_DIRS: [&str; 15] = [
     "atlases", "blockstates", "equipment", "font", "items", "lang", "models", "particles", "post_effect", "shaders", "sounds", "texts", "textures", "waypoint_style", "icons",
 ];
 
+/// The folders vanilla (and the loaders) read in `data/minecraft/`, 1.21's plural spellings included.
+const GAME_DATA_DIRS: [&str; 58] = [
+    "advancement", "advancements", "banner_pattern", "block_transformer", "cat_sound_variant", "cat_variant", "chat_type", "chicken_sound_variant", "chicken_variant",
+    "context_float_provider", "context_int_provider", "cow_sound_variant", "cow_variant", "damage_type", "datapacks", "decorated_pot_pattern", "dialog", "dimension",
+    "dimension_type", "enchantment", "enchantment_provider", "frog_variant", "function", "functions", "instrument", "item_modifier", "item_modifiers", "jukebox_song",
+    "loot_table", "loot_tables", "painting_variant", "pig_sound_variant", "pig_variant", "predicate", "predicates", "recipe", "recipes", "structure", "structures",
+    "sulfur_cube_archetype", "tags", "test_environment", "test_instance", "timeline", "trade_set", "trial_spawner", "trim_material", "trim_pattern", "villager_trade",
+    "wolf_sound_variant", "wolf_variant", "world_clock", "worldgen", "zombie_nautilus_variant", "fabric", "forge", "neoforge", "horizon",
+];
+
+/// `rest` of `<root>/<ns>/<rest>` is a file the game reads nowhere, so only a mod's own reloader does: a folder vanilla does not
+/// have, JSON among the sounds (`sounds/blocks/oak.json`), a model that is no block's or item's (`models/entity/m/rope.json`).
+fn mod_read(root: &str, rest: &str) -> bool {
+    let Some((top, below)) = rest.split_once('/') else { return false };
+    match (root, top) {
+        ("assets", "sounds") => rest.ends_with(".json"),
+        ("assets", "models") => below.contains('/') && !below.starts_with("block/") && !below.starts_with("item/"),
+        ("assets", _) => !VANILLA_ASSET_DIRS.contains(&top),
+        _ => !GAME_DATA_DIRS.contains(&top),
+    }
+}
+
+/// Moves the [`mod_read`] files of `data/minecraft/` to the mod's namespace: a native mod may hold vanilla tags there and
+/// nothing else, and a merged built-in pack brings such files. PORTING.md lines, one per folder.
+fn own_minecraft_data(dir: &Path, id: &str) -> Result<Vec<String>, String> {
+    let root = dir.join("data/minecraft");
+    let mut moved: std::collections::BTreeMap<String, usize> = Default::default();
+    let mut files = vec![];
+    files_under(&root, &root, &mut files);
+    for f in files.iter().filter(|f| mod_read("data", f)) {
+        let (from, to) = (root.join(f), dir.join("data").join(id).join(f));
+        if to.exists() {
+            continue;
+        }
+        fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+        fs::rename(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+        let mut up = from.parent();
+        while let Some(d) = up.filter(|d| fs::remove_dir(d).is_ok()) {
+            up = d.parent();
+        }
+        *moved.entry(f.split('/').next().unwrap_or("").to_owned()).or_default() += 1;
+    }
+    Ok(moved.into_iter().map(|(top, n)| format!("`data/minecraft/{top}/` to `data/{id}/{top}/` ({n} files): a mod's own reloader reads it, and Horizon refuses it in vanilla's namespace. Its ids are `{id}:<name>` now, not `minecraft:<name>`")).collect())
+}
+
 /// An asset namespace the carry left outside is the mod's own: no known mod (of the pack, a dependency, a library) has
 /// it as its id, and it starts with the mod's id (`presencefootstepsmono`, `id + "mono"` in the Java) or the classes name it.
 fn own_namespace(ns: &str, ids: &[&str], known: &BTreeSet<String>, mentioned: &BTreeSet<String>) -> bool {
@@ -401,8 +446,8 @@ fn class_mentions(jar: &Path, namespaces: &BTreeSet<String>) -> Result<BTreeSet<
 }
 
 /// Moves back from `outside/` what the carry left there but the mod reads: its own asset namespaces (`keep`, see
-/// [`own_namespace`]; another mod's compat files stay outside), and folders vanilla does not have under
-/// `assets/minecraft/` (`config/blockmaps/`), which go to the mod's namespace. Returns the namespaces and PORTING.md notes.
+/// [`own_namespace`]; another mod's compat files stay outside), and the [`mod_read`] files under `assets/minecraft/` and
+/// `data/minecraft/` (`config/blockmaps/`), which go to the mod's namespace. Returns the namespaces and PORTING.md notes.
 fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str, keep: &BTreeSet<String>) -> Result<(Vec<String>, Vec<String>), String> {
     let mut namespaces = std::collections::BTreeSet::new();
     let mut moved: std::collections::BTreeMap<String, usize> = Default::default();
@@ -410,7 +455,7 @@ fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str
     for f in std::mem::take(outside) {
         let parts: Vec<&str> = f.splitn(3, '/').collect();
         let to = match parts[..] {
-            ["assets", "minecraft", rest] if rest.contains('/') && !VANILLA_ASSET_DIRS.contains(&rest.split('/').next().unwrap_or("")) => format!("assets/{id}/{rest}"),
+            [root @ ("assets" | "data"), "minecraft", rest] if mod_read(root, rest) => format!("{root}/{id}/{rest}"),
             ["assets", ns, _]
                 if keep.contains(ns)
                     && ![id, mod_id, "minecraft", "c", "horizon", "realms", "forge", "neoforge", "fabric"].contains(&ns)
@@ -437,15 +482,15 @@ fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str
         while let Some(d) = up.filter(|d| d.starts_with(dir.join("outside")) && fs::remove_dir(d).is_ok()) {
             up = d.parent();
         }
-        let key = if to == f { format!("`{}/`", parts[..2].join("/")) } else { format!("`assets/minecraft/{0}/` to `assets/{id}/{0}/`", parts[2].split('/').next().unwrap_or("")) };
+        let key = if to == f { format!("`{}/`", parts[..2].join("/")) } else { format!("`{1}/minecraft/{0}/` to `{1}/{id}/{0}/`", parts[2].split('/').next().unwrap_or(""), parts[0]) };
         *moved.entry(key).or_default() += 1;
     }
     *outside = kept;
-    let notes = moved.into_iter().map(|(k, n)| format!("{k} ({n} files) carried from `outside/`: the mod reads it (a namespace of its own, or a folder vanilla does not have)")).collect();
+    let notes = moved.into_iter().map(|(k, n)| format!("{k} ({n} files) carried from `outside/`: the mod reads it (a namespace of its own, or files vanilla does not read)")).collect();
     Ok((namespaces.into_iter().collect(), notes))
 }
 
-/// The text files under the mod's own asset namespaces outside vanilla's folders (`assets/<ns>/config/*.json`,
+/// The [`mod_read`] text files under the mod's own asset namespaces (`assets/<ns>/config/*.json`,
 /// AmbientSounds' `basic/`): what its Java reads through `ResourceManager`, embedded in `src/data.rs`.
 fn read_resources(dir: &Path, own: &[String]) -> Vec<String> {
     let mut v = Vec::new();
@@ -454,7 +499,7 @@ fn read_resources(dir: &Path, own: &[String]) -> Vec<String> {
         files_under(&dir.join("assets").join(ns), &dir.join("assets"), &mut f);
         v.extend(
             f.into_iter()
-                .filter(|p| p.split('/').nth(1).is_some_and(|top| p.matches('/').count() > 1 && !VANILLA_ASSET_DIRS.contains(&top)))
+                .filter(|p| p.split_once('/').is_some_and(|(_, rest)| mod_read("assets", rest)))
                 .filter(|p| [".json", ".json5", ".txt", ".properties", ".toml", ".cfg", ".csv", ".yml", ".yaml"].iter().any(|e| p.ends_with(e)))
                 // include_str! takes UTF-8 text only; a file over 4 MiB is left to `host.resource`.
                 .filter(|p| fs::read(dir.join("assets").join(p)).is_ok_and(|b| b.len() <= 4 << 20 && std::str::from_utf8(&b).is_ok()))
@@ -878,6 +923,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     // The mod's own classes: a packed library's strings and config reads (skinlayers3d's sentry, trender) are not the mod's.
     let own_java = &java_texts[..own];
     findings.builtin_packs = extras::builtin_packs(&dir, &java_texts);
+    findings.fixes.extend(own_minecraft_data(&dir, &id)?);
     findings.refused_configs = extras::refused_config_names(own_java, &id);
     let vanilla_data = crate::settings::Settings::resolve(&dir, &Default::default()).resources.map(|r| r.join("data"));
     findings.fixes.extend(crate::structfix::vanilla_structures(&dir, &info.mod_id, vanilla_data.as_deref())?);
@@ -1231,7 +1277,7 @@ mod namespace_tests {
     #[test]
     fn own_asset_namespaces_and_non_vanilla_minecraft_folders_leave_outside() {
         let t = super::Scratch::new("reclaim").unwrap();
-        let mut outside: Vec<String> = ["assets/pfmono/sounds/a.ogg", "assets/minecraft/config/blockmaps/entity/cow.json", "assets/minecraft/textures/x.png", "assets/othermod/lang/en_us.json", "data/other/recipe/r.json"]
+        let mut outside: Vec<String> = ["assets/pfmono/sounds/a.ogg", "assets/minecraft/config/blockmaps/entity/cow.json", "assets/minecraft/textures/x.png", "assets/othermod/lang/en_us.json", "data/other/recipe/r.json", "assets/minecraft/sounds/groups/wood.json", "assets/minecraft/sounds/dig.ogg", "assets/minecraft/models/entity/pf/rope.json", "assets/minecraft/models/block/x.json", "data/minecraft/pf/kind/y.json", "data/minecraft/recipe/z.json"]
             .iter()
             .map(|s| s.to_string())
             .collect();
@@ -1246,11 +1292,30 @@ mod namespace_tests {
         assert!(super::own_namespace("stranger", &["pf"], &known, &["stranger".to_owned()].into()), "a namespace the classes name is the mod's");
         let (ns, notes) = super::reclaim_outside(&t.0, &mut outside, "pf", "pf", &keep).unwrap();
         assert_eq!(ns, ["pfmono"]);
-        assert_eq!(outside, ["assets/minecraft/textures/x.png", "assets/othermod/lang/en_us.json", "data/other/recipe/r.json"]);
+        assert_eq!(
+            outside,
+            ["assets/minecraft/textures/x.png", "assets/othermod/lang/en_us.json", "data/other/recipe/r.json", "assets/minecraft/sounds/dig.ogg", "assets/minecraft/models/block/x.json", "data/minecraft/recipe/z.json"]
+        );
+        for f in ["assets/pf/sounds/groups/wood.json", "assets/pf/models/entity/pf/rope.json", "data/pf/pf/kind/y.json"] {
+            assert!(t.0.join(f).is_file(), "{f}: a file only the mod's own reloader reads");
+        }
         assert!(t.0.join("outside/assets/othermod/lang/en_us.json").is_file());
         assert!(t.0.join("assets/pfmono/sounds/a.ogg").is_file() && t.0.join("assets/pf/config/blockmaps/entity/cow.json").is_file());
         assert!(!t.0.join("outside/assets/pfmono").exists() && !t.0.join("outside/assets/minecraft/config").exists());
-        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert_eq!(notes.len(), 5, "{notes:?}");
+    }
+
+    #[test]
+    fn a_merged_packs_own_data_leaves_the_minecraft_namespace() {
+        let t = super::Scratch::new("ownmc").unwrap();
+        for f in ["data/minecraft/pf/provider/box.json", "data/minecraft/tags/item/a.json"] {
+            std::fs::create_dir_all(t.0.join(f).parent().unwrap()).unwrap();
+            std::fs::write(t.0.join(f), "{}").unwrap();
+        }
+        let notes = super::own_minecraft_data(&t.0, "addon").unwrap();
+        assert!(notes.len() == 1 && notes[0].starts_with("`data/minecraft/pf/` to `data/addon/pf/` (1 files)"), "{notes:?}");
+        assert!(t.0.join("data/addon/pf/provider/box.json").is_file() && t.0.join("data/minecraft/tags/item/a.json").is_file());
+        assert!(!t.0.join("data/minecraft/pf").exists());
     }
 
     #[test]
