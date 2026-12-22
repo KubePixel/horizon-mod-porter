@@ -85,3 +85,87 @@ ShouldLoadCheck.shouldLoad	covered	true	Collective; always true
 DuskConfig.init	covered	host:config_files	Collective; `config/<mod>.json5` read once and written back (cookbook "Config files")
 EntityFunctions.setPaintingVariant	covered	EntityRef::set_painting_variant	Collective
 TaskFunctions.enqueueCollectiveServerTask	covered	hook:server_tick	Collective; run once the tick count reaches now + delay, checked at the ServerTickStart phase
+EventInvoker.register	covered	the hook of the event interface	Puzzles Lib; `X.EVENT.register(..)` through the invoker: see the event's own row
+EventResult.PASS	covered	Flow::Continue	Puzzles Lib
+EventResult.INTERRUPT	covered	Flow::Cancel	Puzzles Lib
+EventResultHolder.pass	covered	None	Puzzles Lib; the `None` of a replace hook
+EventResultHolder.interrupt	covered	Some	Puzzles Lib; `Some(r)` in a replace hook, or `*event.cancellation_result = r` + Flow::Cancel
+EventPhase	covered	#[listener(priority = ..)]	Puzzles Lib; FIRST and BEFORE run earlier, AFTER and LAST later
+ClientModConstructor.construct	covered	Hooks::register	Puzzles Lib; the client registrations are hooks of side client
+ModLoaderEnvironment.INSTANCE	n/a		Puzzles Lib; see the method called on it
+ModLoaderEnvironment.isClient	covered	host.dist()	Puzzles Lib; or the side of the hook
+ModLoaderEnvironment.getModLoader	n/a		Puzzles Lib; Horizon is the only loader: keep the Fabric branch
+ModLoader.isFabricLike	covered	true	Puzzles Lib; keep the Fabric branch
+ConfigHolder.Builder	covered	hook:register_configs, hook:config_loading	Puzzles Lib; `client`, `common`, `server` are the ConfigKind of `spec.register`
+ConfigHolder.get	covered	static config in src/config.rs	Puzzles Lib; the values `config_loading` stored
+ConfigHolder.registerConfigurationScreen	covered	hook:config_screen	Puzzles Lib
+RegistryManager.from	n/a		Puzzles Lib; the mod's own namespace
+RegistryManager.makeKey	covered	"<id>:<name>"	Puzzles Lib; a plain id
+RegistryManager.register	covered	Registrar	Puzzles Lib; the `declare_*` method of that registry, or a data file
+RegistryManager.registerBlock	covered	data:block, Keys::request	Puzzles Lib; the block declaration `convert` writes
+RegistryManager.registerItem	covered	data:item, Keys::request	Puzzles Lib; the item declaration `convert` writes
+RegistryManager.registerBlockEntityType	covered	Registrar::block_entity_type	Puzzles Lib
+RegistryManager.registerMenuType	covered	data:menu, Registrar::menu_part	Puzzles Lib; `data/<id>/horizon/menu/<name>.json`, its behaviour in a MenuPart
+RegistryFactory	covered	Registrar::declare_mod_registry	Puzzles Lib
+GameRegistriesContext.registerRegistry	covered	Registrar::declare_datapack_registry	Puzzles Lib
+TagFactory	covered	"<id>:<name>"	Puzzles Lib; the tag's id as text (`TagFactory.COMMON` = `c:`)
+AbstractTagAppender	n/a		Puzzles Lib; datagen: the tag files are in the jar
+AbstractLanguageProvider	n/a		Puzzles Lib; datagen: the lang files are in the jar
+DataProviderContext	n/a		Puzzles Lib; datagen: its output is in the jar
+ModelTemplateHelper	n/a		Puzzles Lib; datagen: the models are in the jar
+ModelLocationHelper	n/a		Puzzles Lib; datagen: the models are in the jar
+PayloadTypesContext.playToClient	covered	Registrar::payload_handlers	Puzzles Lib; `registrar("1").optional().play_to_client_typed::<T>(..)`
+PayloadTypesContext.playToServer	covered	Registrar::payload_handlers	Puzzles Lib; `registrar("1").optional().play_to_server_typed::<T>(..)`
+MessageSender.broadcast	covered	ToClient::send, ToServer::send	Puzzles Lib; one player: `PlayerRef::send_payload`
+PlayerSet.ofPlayer	covered	PlayerRef::send_payload	Puzzles Lib
+PlayerSet.ofEntity	covered	PlayerRef::send_payload	Puzzles Lib; nothing for an entity that is no player
+PlayerSet.nearEntity	covered	ToClient::send_tracking_entity	Puzzles Lib
+ClientboundPlayMessage.Context	covered	IPayloadContext::player, IPayloadContext::client_host	Puzzles Lib; the handler of `play_to_client_typed`
+ServerboundPlayMessage.Context	covered	IPayloadContext::player, IPayloadContext::server_host	Puzzles Lib; the handler of `play_to_server_typed`
+DataAttachmentRegistry	covered	AttachmentType	Puzzles Lib; a static with its default, codec, copy_on_death and sync
+DataAttachmentType.get	covered	AttachmentType::get_existing	Puzzles Lib
+DataAttachmentType.getOrDefault	covered	AttachmentType::get_existing	Puzzles Lib; `.unwrap_or_default()`
+DataAttachmentType.has	covered	AttachmentType::get_existing	Puzzles Lib; `.is_ok()`
+DataAttachmentType.set	covered	AttachmentType::set	Puzzles Lib
+RenderStateExtraData	covered	hook:extract_entity_render_state	Puzzles Lib; `RenderData::set` there, read in the same frame's draw
+BlockEntityRenderersContext.registerBlockEntityRenderer	covered	hook:block_entity_submit	Puzzles Lib
+EntityRenderersContext.registerEntityRenderer	covered	hook:register_entity_renderers	Puzzles Lib
+MenuScreensContext.registerMenuScreen	covered	hook:menu_screen	Puzzles Lib; a block's menu: `BlockEntityPart::screen`
+KeyMappingsContext.registerKeyMapping	covered	Registrar::register_key_mapping	Puzzles Lib
+KeyMappingHelper.registerUnboundKeyMapping	covered	Registrar::register_key_mapping	Puzzles Lib; `key.keyboard.unknown`
+KeyMappingHelper.isKeyActiveAndMatches	covered	ClientHost::key_active_and_matches	Puzzles Lib
+KeyActivationContext	covered	KeyConflictContext	Puzzles Lib; SCREEN = Gui, GAME = InGame, UNIVERSAL = Universal
+ClientTooltipComponentsContext.registerClientTooltipComponent	covered	hook:tooltip_component, hook:tooltip_component_draw	Puzzles Lib
+GuiLayersContext	covered	hook:register_gui_layers, hook:gui_layer_draw	Puzzles Lib; its constants are vanilla layer ids for a Below or Above placement
+RenderTypesContext	n/a		Puzzles Lib; the chunk layer comes from the block's textures and declaration
+BlockStateResolverContext	covered	data:blockstates	Puzzles Lib; write the resolved blockstate as a file
+ModelLoadingHelper	covered	data:blockstates	Puzzles Lib; write the resolved blockstate as a file
+BlockColorsContext.registerBlockColor	covered	hook:register_block_tint_sources	Puzzles Lib
+EntityAttributesContext.registerAttribute	covered	Registrar::modify_entity_attributes	Puzzles Lib
+DataPackReloadListenersContext.registerReloadListener	covered	hook:add_server_reload_listeners	Puzzles Lib
+PackRepositorySourcesContext.registerBuiltInPack	covered	data:merged by convert	Puzzles Lib; the pack's files are already in the crate
+PackRepositorySourcesContext.registerRepositorySource	covered	hook:add_pack_finders	Puzzles Lib
+BlockConversionHelper	covered	hook:right_click_block	Puzzles Lib; `ItemPart::on_block_placed_by` for a placed block; tags and properties are data
+QuickMoveRuleSet	covered	hook:menu_quick_move	Puzzles Lib; only for a container block's menu
+ContainerMenuHelper.openMenu	covered	PlayerRef::open_menu	Puzzles Lib
+ContainerMenuHelper.createListBackedContainer	covered	own code in the port	Puzzles Lib; the block entity's `Items` list
+TickingEntityBlock	covered	hook:block_entity, hook:block_entity_ticks, hook:block_entity_tick	Puzzles Lib
+EnchantingHelper.getEnchantPowerBonus	covered	hook:enchant_power_bonus	Puzzles Lib
+MutableSoundType	covered	hook:sound_type	Puzzles Lib
+MutableValue	covered	the event's field	Puzzles Lib
+MutableFloat	covered	the event's field	Puzzles Lib
+CommonHelper.hasShiftDown	covered	ClientHost::modifiers	Puzzles Lib
+CommonHelper.hasControlDown	covered	ClientHost::modifiers	Puzzles Lib
+CommonHelper.hasAltDown	covered	ClientHost::modifiers	Puzzles Lib
+CommonHelper.getClientPlayer	covered	ClientHost::local_player	Puzzles Lib
+CommonHelper.getMinecraftServer	covered	the hook's ServerHost	Puzzles Lib
+CommonHelper.getBlockableEventLoop	covered	the hook's host	Puzzles Lib; hooks run on the game thread
+ComponentHelper	covered	own code in the port	Puzzles Lib; a few lines
+ClientComponentSplitter	covered	own code in the port	Puzzles Lib; a few lines
+TooltipBuilder	covered	own code in the port	Puzzles Lib; a few lines
+TooltipRenderHelper	covered	own code in the port	Puzzles Lib; a few lines
+GuiGraphicsHelper	covered	own code in the port	Puzzles Lib; a few lines
+SpritelessImageButton	covered	own code in the port	Puzzles Lib; the button's draw
+ResourceKeyHelper	covered	own code in the port	Puzzles Lib; `<registry>.<namespace>.<path>`
+ShapesHelper	covered	own code in the port	Puzzles Lib; a few lines
+ValueSerializationHelper	covered	own code in the port	Puzzles Lib; NBT of the mod's own data

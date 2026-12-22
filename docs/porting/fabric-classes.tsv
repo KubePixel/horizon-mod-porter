@@ -189,3 +189,44 @@ FabricEntityTypeBuilder	covered	Registrar::declare_general_entity	or declare it 
 GameRuleBuilder.BooleanRuleBuilder	covered	Registrar::game_rule_bool	declare the bool rule in register; game_rule_category sets its category
 ClientTickEvents.START_LEVEL_TICK	covered	hook:client_tick_pre	the client level ticks once per client tick; level_tick_pre also fires on the server, where this callback never runs
 ClientTickEvents.END_LEVEL_TICK	covered	hook:client_tick_post	the client level ticks once per client tick; level_tick_post also fires on the server, where this callback never runs
+ScreenEvents.remove	covered	hook:screen_closing	the screen is given to the hook
+ScreenEvents.beforeRender	covered	hook:screen_render_pre	
+ScreenEvents.afterRender	covered	hook:screen_render_post	
+ScreenEvents.afterBackground	covered	hook:screen_render_background	
+ScreenEvents.beforeInit	covered	hook:screen_init_pre	Puzzles Lib's name
+ScreenEvents.afterInit	covered	hook:screen_init_post	Puzzles Lib's name
+ScreenEvents.beforeTick	covered	hook:client_tick_pre	check the open screen
+ScreenEvents.afterTick	covered	hook:client_tick_post	check the open screen
+ScreenMouseEvents.allowMouseClick	covered	hook:screen_mouse_button_pressed_pre	cancel to block it
+ScreenMouseEvents.beforeMouseClick	covered	hook:screen_mouse_button_pressed_pre	
+ScreenMouseEvents.afterMouseClick	covered	hook:screen_mouse_button_pressed_post	
+ScreenMouseEvents.allowMouseRelease	covered	hook:screen_mouse_button_released_pre	cancel to block it
+ScreenMouseEvents.beforeMouseRelease	covered	hook:screen_mouse_button_released_pre	
+ScreenMouseEvents.afterMouseRelease	covered	hook:screen_mouse_button_released_post	
+ScreenMouseEvents.BeforeMouseRelease	covered	hook:screen_mouse_button_released_pre	
+ScreenMouseEvents.allowMouseDrag	covered	hook:screen_mouse_dragged_pre	cancel to block it
+ScreenMouseEvents.beforeMouseDrag	covered	hook:screen_mouse_dragged_pre	
+ScreenMouseEvents.afterMouseDrag	covered	hook:screen_mouse_dragged_post	
+ScreenMouseEvents.BeforeMouseDrag	covered	hook:screen_mouse_dragged_pre	
+ScreenMouseEvents.allowMouseScroll	covered	hook:screen_mouse_scrolled_pre	cancel to block it
+ScreenMouseEvents.beforeMouseScroll	covered	hook:screen_mouse_scrolled_pre	
+ScreenMouseEvents.afterMouseScroll	covered	hook:screen_mouse_scrolled_post	
+ScreenMouseEvents.BeforeMouseScroll	covered	hook:screen_mouse_scrolled_pre	
+ScreenKeyboardEvents.allowKeyPress	covered	hook:screen_key_pressed_pre	cancel to block it
+ScreenKeyboardEvents.beforeKeyPress	covered	hook:screen_key_pressed_pre	
+ScreenKeyboardEvents.afterKeyPress	covered	hook:screen_key_pressed_post	
+ScreenKeyboardEvents.BeforeKeyPress	covered	hook:screen_key_pressed_pre	
+ScreenKeyboardEvents.allowKeyRelease	covered	hook:screen_key_released_pre	cancel to block it
+ScreenKeyboardEvents.beforeKeyRelease	covered	hook:screen_key_released_pre	
+ScreenKeyboardEvents.afterKeyRelease	covered	hook:screen_key_released_post	
+ScreenKeyboardEvents.BeforeKeyRelease	covered	hook:screen_key_released_pre	
+ScreenKeyboardEvents.allowCharacterType	covered	hook:screen_char_typed_pre	cancel to block it
+ScreenKeyboardEvents.beforeCharacterType	covered	hook:screen_char_typed_pre	
+ScreenKeyboardEvents.afterCharacterType	covered	hook:screen_char_typed_post	
+ScreenKeyboardEvents.BeforeCharacterType	covered	hook:screen_char_typed_pre	
+ResourceLoader.CLIENT_RESOURCES	covered	hook:add_client_reload_listeners	`ResourceLoader.get(PackType.CLIENT_RESOURCES)`
+ResourceLoader.SERVER_DATA	covered	hook:add_server_reload_listeners	`ResourceLoader.get(PackType.SERVER_DATA)`
+ResourceLoader.registerBuiltinPack	covered	hook:add_pack_finders	PackRegistration.always_active is always-enabled
+ResourceManagerHelper.CLIENT_RESOURCES	covered	hook:add_client_reload_listeners	`ResourceManagerHelper.get(PackType.CLIENT_RESOURCES)`
+ResourceManagerHelper.SERVER_DATA	covered	hook:add_server_reload_listeners	`ResourceManagerHelper.get(PackType.SERVER_DATA)`
+ResourceManagerHelper.registerBuiltinResourcePack	covered	hook:add_pack_finders	PackRegistration.always_active is always-enabled

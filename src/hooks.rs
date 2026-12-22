@@ -103,6 +103,11 @@ pub fn map_lines(owner: Option<&str>, member: &str) -> (Vec<String>, Vec<String>
 }
 
 /// `(name, status, route)` rows of the Fabric maps.
+/// Whether a map has a row for exactly `name` (`ScreenEvents.afterRender`).
+pub fn has_row(name: &str) -> bool {
+    fabric_rows().any(|r| r.0 == name)
+}
+
 fn fabric_rows() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
     let mut seen = std::collections::HashSet::new();
     FABRIC_MAPS
@@ -174,8 +179,8 @@ fn fabric_map_rows(name: &str) -> Vec<(&'static str, &'static str, &'static str)
                 return near;
             }
             if is_library(&o) {
-                // a library member the map does not name: no guess from the class's other rows
-                return vec![];
+                // a library member the map does not name: the row of the class itself, no guess from its other members
+                return rows.into_iter().filter(|(n, _, _)| *n == o).collect();
             }
         }
         return rows;
@@ -319,6 +324,15 @@ mod tests {
         assert_eq!(fabric("ServerConfigurationConnectionEvents.Configure"), (vec![], "Registrar::register_configuration_task".to_owned()));
         assert_eq!(fabric("ClientboundConfigurationChannelEvents.Register").1, "n/a in Horizon");
         assert_eq!(fabric("NoSuchEvents"), (vec![], String::new()));
+        // one method, one hook: not every hook of the class
+        for (member, hook) in [
+            ("ScreenEvents.afterRender", "screen_render_post"),
+            ("ScreenMouseEvents.beforeMouseClick", "screen_mouse_button_pressed_pre"),
+            ("ScreenKeyboardEvents.afterKeyRelease", "screen_key_released_post"),
+            ("ResourceLoader.CLIENT_RESOURCES", "add_client_reload_listeners"),
+        ] {
+            assert_eq!(fabric(member).0.iter().map(|h| h.name).collect::<Vec<_>>(), [hook], "{member}");
+        }
     }
 }
 
@@ -399,6 +413,10 @@ mod event_tests {
         assert_eq!(fabric("PlayerInteractEvents.USE_ENTITY").0.iter().map(|h| h.name).collect::<Vec<_>>(), ["entity_interact"]);
         assert_eq!(fabric("Platform.getConfigFolder").1, "host:config_files");
         assert!(is_library("EventResult") && !is_library("ServerTickEvents"));
+        // a class row answers its members, a member without any row stays open
+        assert_eq!(fabric("EventPhase.AFTER").1, "#[listener(priority = ..)]");
+        assert_eq!(fabric("MenuScreensContext.registerMenuScreen").0.iter().map(|h| h.name).collect::<Vec<_>>(), ["menu_screen"]);
+        assert_eq!(fabric("RegistryManager.noSuchMember"), (vec![], String::new()));
         let (lines, hooks) = map_lines(None, "USE_ENTITY");
         assert!(lines[0].contains("PlayerInteractEvents.USE_ENTITY -> hook:entity_interact") && hooks == ["entity_interact"], "{lines:?}");
         // every hook the library map names exists

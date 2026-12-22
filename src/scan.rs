@@ -60,11 +60,21 @@ fn library_calls(members: &BTreeSet<(String, String)>) -> Vec<String> {
         .collect()
 }
 
+/// `Class.member` of a Fabric API class whose static method has a row of its own (`ScreenEvents.afterRender`), and the side a class
+/// asks `ResourceLoader.get(PackType)` for (`ResourceLoader.CLIENT_RESOURCES`): the class name alone stands for all its hooks.
+fn fabric_members(members: &BTreeSet<(String, String)>) -> Vec<String> {
+    let sides: Vec<&str> = members.iter().filter(|(c, _)| c.ends_with("/PackType")).map(|(_, m)| m.as_str()).collect();
+    let api = || members.iter().filter(|(c, _)| c.starts_with("net/fabricmc/fabric/api/"));
+    let methods = api().filter(|(_, m)| m.starts_with(|c: char| c.is_ascii_lowercase())).map(|(c, m)| format!("{}.{m}", simple(c)));
+    let packs = api().filter(|(_, m)| m == "get").flat_map(|(c, _)| sides.iter().map(move |s| format!("{}.{s}", simple(c))));
+    methods.chain(packs).filter(|n| crate::hooks::has_row(n)).collect()
+}
+
 pub fn scan(jar: &Path, catalog: &Catalog) -> Result<Refs, String> {
     let mut zip = archive::open(jar)?;
     let mut budget = Budget::archive();
     let mut own = BTreeMap::new();
-    let mut library = BTreeSet::new();
+    let (mut library, mut fabric) = (BTreeSet::new(), BTreeSet::new());
     for name in archive::names(&zip)?
         .into_iter()
         .filter(|n| n.ends_with(".class"))
@@ -74,13 +84,14 @@ pub fn scan(jar: &Path, catalog: &Catalog) -> Result<Refs, String> {
             && let Some(class) = classes::parse(&bytes)
         {
             if let Some(cf) = crate::classfile::parse(&bytes) {
+                fabric.extend(fabric_members(&cf.members));
                 library.extend(cf.members);
             }
             own.insert(class.name.clone(), class);
         }
     }
     library.retain(|(c, _)| !own.contains_key(c));
-    let mut refs = Refs { fabric: library_calls(&library).into_iter().collect(), ..Refs::default() };
+    let mut refs = Refs { fabric: library_calls(&library).into_iter().chain(fabric).collect(), ..Refs::default() };
     for class in own.values() {
         refs.classes.insert(class.name.clone());
         refs.libraries.extend(class.refs.iter().filter_map(|r| crate::depdup::library_of_class(r)).map(str::to_owned));
@@ -129,6 +140,21 @@ pub fn scan(jar: &Path, catalog: &Catalog) -> Result<Refs, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fabric_methods_with_a_row_and_the_pack_side_are_listed() {
+        let m = [
+            ("net/fabricmc/fabric/api/client/screen/v1/ScreenEvents", "afterRender"),
+            ("net/fabricmc/fabric/api/client/screen/v1/ScreenEvents", "noSuchRow"),
+            ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "get"),
+            ("net/fabricmc/fabric/api/resource/v1/ResourceLoader", "registerReloader"),
+            ("net/minecraft/server/packs/PackType", "CLIENT_RESOURCES"),
+        ]
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .into_iter()
+        .collect();
+        assert_eq!(super::fabric_members(&m), ["ScreenEvents.afterRender", "ResourceLoader.CLIENT_RESOURCES"]);
+    }
+
     #[test]
     fn library_members_are_listed_by_simple_name() {
         let m = [

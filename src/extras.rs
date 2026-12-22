@@ -259,7 +259,7 @@ pub fn override_answer(vanilla: &str, method: &str) -> Answer {
         ("block", "propagatesSkylightDown" | "useShapeForLightOcclusion" | "getShadeBrightness" | "skipRendering") => {
             Data("`occludes` and the template's light rules")
         }
-        ("block", "animateTick") => None("no Horizon hook (client particle tick); see GAPS.md of the Horizon repo"),
+        ("block", "animateTick") => Hook(&["animate_tick"]),
         ("blockentity", "preRemoveSideEffects") => Hook(&["pre_remove_side_effects"]),
         ("blockentity", "getUpdateTag") => Hook(&["block_entity_update_tag"]),
         ("blockentity", "handleUpdateTag") => Hook(&["block_entity_receive_tag"]),
@@ -276,9 +276,22 @@ pub fn override_answer(vanilla: &str, method: &str) -> Answer {
         ("item", "interactLivingEntity") => Hook(&["item_interact_mob"]),
         ("item", "isBarVisible" | "getBarWidth" | "getBarColor") => Hook(&["item_bar"]),
         ("menu", "stillValid") => Hook(&["menu_still_valid"]),
-        ("menu", "quickMoveStack") => Hook(&["menu_transfer"]),
+        // `menu_transfer` is a recipe viewer's transfer, not a shift-click
+        ("menu", "quickMoveStack") => Hook(&["menu_quick_move"]),
+        // the block's menu; a menu without a block
+        ("menu", "clickMenuButton") => Hook(&["menu_button", "menu_button_clicked"]),
+        // of a `Slot`
+        ("menu", "mayPlace" | "getMaxStackSize") => Hook(&["menu_slot_rules"]),
+        ("menu", "mayPickup") => Hook(&["menu_slot_pickup"]),
+        ("block", "getSoundType") => Hook(&["sound_type"]),
+        ("blockentity", "canPlaceItem") => Hook(&["can_place_item"]),
+        ("blockentity", "clientTick") => Hook(&["block_entity_client_tick", "block_entity_client_ticks"]),
+        ("blockentity", "saveAdditional" | "loadAdditional") => Data("`event.entity.nbt` in the `BlockEntityPart` hooks, under the Java's keys"),
         ("entity", "tick") => Hook(&["general_entity_tick"]),
         _ => None("no Horizon answer yet"),
+        ("entity", "startSeenByPlayer") => Hook(&["send_pairing_data"]),
+        ("entity", "addAdditionalSaveData" | "readAdditionalSaveData") => Data("an `AttachmentType` with a codec on the entity"),
+        ("entity", "defineSynchedData" | "onSyncedDataUpdated") => Data("an `AttachmentType` with `sync` on the entity"),
     }
 }
 
@@ -1233,7 +1246,11 @@ not an at line
     fn overrides_map_where_a_hook_exists() {
         let b = "net/minecraft/world/level/block/Block";
         assert!(matches!(override_answer(b, "onPlace"), Answer::Hook(["on_block_state_change"])));
-        assert!(matches!(override_answer(b, "animateTick"), Answer::None(_)));
+        assert!(matches!(override_answer(b, "getSoundType"), Answer::Hook(["sound_type"])));
+        for (class, method, hook) in [("inventory/AbstractContainerMenu", "quickMoveStack", "menu_quick_move"), ("inventory/Slot", "mayPlace", "menu_slot_rules"), ("entity/Entity", "startSeenByPlayer", "send_pairing_data")] {
+            assert!(matches!(override_answer(&format!("net/minecraft/world/{class}"), method), Answer::Hook([h]) if *h == hook && hooks::get(hook).is_some()), "{method}");
+        }
+        assert!(matches!(override_answer("net/minecraft/world/entity/Entity", "addAdditionalSaveData"), Answer::Data(_)));
         assert_eq!(mixin_route("net/minecraft/server/MinecraftServer", "tickServer", "TAIL"), MixinRoute::Hooks(vec!["server_tick"]));
     }
 }
