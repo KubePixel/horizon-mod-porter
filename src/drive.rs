@@ -226,8 +226,52 @@ pub fn warm(p: &Project, s: &Settings, profile: Profile) -> Result<(), String> {
 /// Runner plus package under `<crate>/run/`.
 pub fn build(p: &Project, s: &Settings, profile: Profile) -> Result<(), String> {
     kit::sync_native_pins(&p.dir)?;
+    let stamp = built_stamp(p);
+    let started = std::time::SystemTime::now();
     let exe = build_runner(p, s, profile)?;
-    kit::assemble(&p.dir, &p.run(), &p.id, &p.name, &exe, s.resources.as_deref())
+    kit::assemble(&p.dir, &p.run(), &p.id, &p.name, &exe, s.resources.as_deref())?;
+    // Dated at the build's start, so a file edited while it ran counts as newer.
+    let io = |e: std::io::Error| format!("{}: {e}", stamp.display());
+    fs::write(&stamp, profile.dir()).map_err(io)?;
+    fs::File::options().write(true).open(&stamp).and_then(|f| f.set_modified(started)).map_err(io)
+}
+
+/// The last finished build's profile, dated at its start.
+fn built_stamp(p: &Project) -> PathBuf {
+    kit::kit_dir(&p.dir).join("built")
+}
+
+/// Why the packaged build is not of the sources as they are now: none finished, or a file of the crate (or of a ported
+/// library it links) is newer. `None`: up to date.
+/// shortcut: a Horizon checkout that moved on is not seen (its commits would rebuild it all); `build` follows it.
+pub fn stale(p: &Project) -> Option<String> {
+    let Some(built) = fs::metadata(built_stamp(p)).and_then(|m| m.modified()).ok().filter(|_| p.exe().is_file()) else {
+        return Some("no finished build".into());
+    };
+    fn newer(f: &Path, built: std::time::SystemTime) -> Option<PathBuf> {
+        let m = fs::metadata(f).ok()?;
+        if m.is_dir() {
+            return fs::read_dir(f).ok()?.flatten().find_map(|e| newer(&e.path(), built));
+        }
+        m.modified().is_ok_and(|t| t > built).then(|| f.to_owned())
+    }
+    std::iter::once(p.dir.clone())
+        .chain(kit::linked_libraries(&p.dir).into_iter().map(|l| l.dir))
+        .flat_map(|d| ["src", "assets", "data", "Cargo.toml", "horizon-mod.toml", "build.rs"].map(|f| d.join(f)))
+        .find_map(|f| newer(&f, built))
+        .map(|f| format!("{} is newer", f.display()))
+}
+
+/// `client` / `server`: builds first when the packaged build is stale, in `chosen` or else the last build's profile.
+pub fn build_if_stale(p: &Project, s: &Settings, chosen: Option<Profile>) -> Result<(), String> {
+    let Some(why) = stale(p) else { return Ok(()) };
+    let last = match fs::read_to_string(built_stamp(p)).unwrap_or_default().as_str() {
+        "release" => Profile::Release,
+        "fast" => Profile::Fast,
+        _ => Profile::Debug,
+    };
+    eprintln!("building first: {why} (the packaged build would be stale)");
+    build(p, s, chosen.unwrap_or(last))
 }
 
 // ---------------------------------------------------------------------------------------- server
@@ -1257,6 +1301,37 @@ mod boot_timeout_tests {
         assert!(out[4].starts_with("@open-mod-config tm: click-button Config -> {"), "{out:?}");
         let out = open_mod_config("tm", "Test Mod", |_| Ok(vec![r#"{"widgets":[]}"#.to_owned()]));
         assert!(out.last().unwrap().contains("failed: the Mods screen shows no search field") && crate::verify::looks_failed(out.last().unwrap()));
+    }
+
+    #[test]
+    fn a_build_is_stale_when_a_source_is_newer_than_its_start() {
+        let t = crate::convert::Scratch::new("stale").unwrap();
+        let (me, lib) = (t.0.join("m"), t.0.join("lib"));
+        for d in [&me, &lib] {
+            fs::create_dir_all(d.join("src")).unwrap();
+            fs::write(d.join("src/lib.rs"), "").unwrap();
+            fs::write(d.join("horizon-mod.toml"), format!("id = \"{}\"\nversion = \"1.0\"\n[dependencies]\nlib = \"*\"\n", d.file_name().unwrap().to_string_lossy())).unwrap();
+        }
+        fs::write(lib.join("Cargo.toml"), "[package]\nname = \"mod-lib\"\n").unwrap();
+        fs::write(me.join("Cargo.toml"), "[package]\nname = \"mod-m\"\n[dependencies]\nlib = { path = \"../lib\", package = \"mod-lib\", default-features = false }\n").unwrap();
+        let p = Project::open(&me).unwrap();
+        assert_eq!(stale(&p).as_deref(), Some("no finished build"));
+        fs::create_dir_all(p.run()).unwrap();
+        fs::write(p.exe(), "").unwrap();
+        fs::write(built_stamp(&p), "debug").unwrap();
+        let date = |f: &Path, secs: i64| {
+            let now = std::time::SystemTime::now();
+            let at = if secs < 0 { now - Duration::from_secs(secs.unsigned_abs()) } else { now + Duration::from_secs(secs as u64) };
+            fs::File::options().write(true).open(f).unwrap().set_modified(at).unwrap();
+        };
+        date(&built_stamp(&p), 60);
+        assert_eq!(stale(&p), None);
+        for f in [me.join("src/lib.rs"), lib.join("src/lib.rs")] {
+            date(&f, 120);
+            assert!(stale(&p).is_some_and(|w| w.contains("lib.rs is newer")), "{}", f.display());
+            date(&f, -60);
+        }
+        assert_eq!(stale(&p), None);
     }
 
     #[test]

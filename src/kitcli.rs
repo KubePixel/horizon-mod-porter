@@ -18,6 +18,7 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
     horizon-mod-porter server <crate> [script] [--bots N]   packaged dedicated server in <crate>/target/kit/test/server, console script
                                                               (--bots N = a first `@bots N`; server.log is written live)
     horizon-mod-porter client <crate> [script] [--shots dir]   real client offscreen via horizon-ctl, screenshots checked
+                                                              (`server` and `client` build first when a source is newer than the last build)
     horizon-mod-porter build-pack <crate>... [--out DIR] [--release|--fast] [--force]   several crates in ONE runner and server/client (default DIR: pack/);
                                                               runs pack-check first, packages each crate, unpacks it to <DIR>/target/kit/run/horizon-native-mods/<id>/
     horizon-mod-porter pack-check <crate>...                  conflicts before building: same recipe type/serializer, block/item/entity id, data file, packer-refused names;
@@ -193,6 +194,9 @@ pub fn run(command: &str, args: Vec<String>, gate: &dyn Fn() -> Result<(), Strin
         for l in crate::kit::dep_revs(&p.dir, a.align_deps, match s.horizon() { crate::kit::Horizon::Path(src) => Some(src), crate::kit::Horizon::Git => None }.as_deref(), a.verbose)? {
             eprintln!("{l}");
         }
+    }
+    if matches!(command, "server" | "client") && !in_pack {
+        drive::build_if_stale(&p, &s, a.profile)?;
     }
     match command {
         "warm" => {
