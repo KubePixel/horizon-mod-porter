@@ -152,7 +152,7 @@ fn close(s: &str, open: usize) -> usize {
     b.len()
 }
 
-fn strip_comments(s: &str) -> String {
+pub(crate) fn strip_comments(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -201,7 +201,7 @@ fn statements(s: &str) -> Vec<&str> {
     out
 }
 
-fn literals(s: &str) -> Vec<String> {
+pub(crate) fn literals(s: &str) -> Vec<String> {
     let b = s.as_bytes();
     let (mut out, mut i) = (vec![], 0);
     while i < b.len() {
@@ -217,7 +217,7 @@ fn literals(s: &str) -> Vec<String> {
 }
 
 /// The arguments of the call whose `(` is at `open`, split at top-level commas.
-fn args(s: &str, open: usize) -> Vec<&str> {
+pub(crate) fn args(s: &str, open: usize) -> Vec<&str> {
     let end = close(s, open) - 1;
     let b = s.as_bytes();
     let (mut out, mut depth, mut start, mut i) = (vec![], 0, open + 1, open + 1);

@@ -4,6 +4,7 @@
 pub mod analyze;
 pub mod api;
 pub mod archive;
+pub mod blockconv;
 pub mod blockfix;
 pub mod blocks;
 pub mod assetfix;

@@ -925,6 +925,11 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     let own_java = &java_texts[..own];
     findings.builtin_packs = extras::builtin_packs(&dir, &java_texts);
     findings.fixes.extend(own_minecraft_data(&dir, &id)?);
+    let conversion = crate::blockconv::find(own_java);
+    if let Some(c) = &conversion {
+        c.write_data(&dir, &id)?;
+        findings.fixes.push(format!("`{id}:minecraft/{0}` in place of `minecraft:{0}` (`BlockConversionHandler`): its data files and `src/block_conversion.rs` are generated; its block entity, menu and renderer are not", c.block));
+    }
     findings.refused_configs = extras::refused_config_names(own_java, &id);
     let vanilla_data = crate::settings::Settings::resolve(&dir, &Default::default()).resources.map(|r| r.join("data"));
     findings.fixes.extend(crate::structfix::vanilla_structures(&dir, &info.mod_id, vanilla_data.as_deref())?);
@@ -1077,6 +1082,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             .collect(),
         client_config_read,
         main_config_read: extras::main_config_read(own_java),
+        conversion,
         entity_types: reg.as_ref().map(|r| registry::entity_types(own_java, r)).unwrap_or_default(),
         data_files: if java_texts.iter().any(|t| t.contains("ResourceManager") || t.contains("getResource(")) { read_resources(&dir, &own_ns) } else { vec![] },
     };
@@ -1099,6 +1105,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     }
     if generate::has_java_compat(&plan) {
         write(&dir.join("src/java_compat.rs"), generate::JAVA_COMPAT)?;
+    }
+    if let Some(c) = &plan.conversion {
+        write(&dir.join("src/block_conversion.rs"), &c.rust(&id))?;
     }
     if !plan.data_files.is_empty() {
         write(&dir.join("src/data.rs"), &generate::data_rs(&plan))?;
