@@ -340,6 +340,12 @@ fn check_quarantines_the_statement_a_rustc_error_points_at() {
     let r = quarantine_text(&mut lines, 1, "E0053", "incompatible");
     assert_eq!(r.map(|x| (x.0, x.1)), Some((0, 1)));
     assert!(lines[1..=10].iter().all(|l| l.trim_start().starts_with("//")), "{lines:#?}");
+    // a declaration keeps its type, until the type is the error
+    let mut lines = vec!["impl A {".to_string(), "    fn f() {".into(), "        let mut a: Raw = g();".into(), "    }".into(), "}".into()];
+    quarantine_text(&mut lines, 2, "E0308", "mismatched types");
+    assert!(lines[2].trim().starts_with("let mut a: Raw = todo!(\"quarantined"), "{lines:#?}");
+    quarantine_text(&mut lines, 2, "E0107", "missing generics for struct `Raw`");
+    assert!(lines[2].trim().starts_with("let mut a: JavaType = todo!(\"quarantined: rustc E0107"), "{lines:#?}");
     // so does one in the signature of a one-line method whose body is a `todo!` already
     let mut lines = vec!["trait T {".to_string(), "    fn m(&mut self, a: Bad) { todo!(\"abstract or native method\") }".into(), "}".into()];
     assert_eq!(quarantine_text(&mut lines, 1, "E0782", "expected a type, found a trait").map(|x| (x.0, x.1)), Some((0, 1)));

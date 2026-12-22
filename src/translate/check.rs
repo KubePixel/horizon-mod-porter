@@ -291,7 +291,9 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
     } else if first.starts_with("let ") {
         // keep the declaration: later statements still name the variable
         let head = first.split_once(" = ").map(|x| x.0).unwrap_or(first.trim_end_matches(';'));
-        let head = if head.contains(": ") { head.to_string() } else { format!("{head}: JavaType") };
+        // already a todo and still failing: the type is wrong
+        let retyped = head.split_once(": ").filter(|_| first.contains(" = todo!(\"quarantined")).map_or(head, |(name, _)| name);
+        let head = if retyped.contains(": ") { retyped.to_string() } else { format!("{retyped}: JavaType") };
         format!("{ind}{head} = {t};")
     } else if first.starts_with("return ") {
         format!("{ind}return {t};")
