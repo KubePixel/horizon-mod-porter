@@ -182,7 +182,6 @@ The crate's own `cargo test` (run by `verify`) uses that folder too. All mods sh
 | `@hover` and a way to open a block's menu from a client scenario | `client-specialist` |
 | `report <jar> --json` (counts: classes, blocks, items, block entities, Mixins with target/method/At and side, unmapped APIs, libraries, `c:` tags) | `triage`, `mixin-porter` |
 | Mixin list in `PORTING.md` as a table (class, target, method, injection point, handler summary, client-only) | `mixin-porter` |
-| `convert` extracts and converts jar-in-jar libraries (`META-INF/jarjar/`) into `out/<lib>/` and records them against `docs/porting/libraries.md` | `library-porter` |
 | Multi-mod `convert` writes the dependency order and flags data-only mods in `out/PORTING.md` | `pack-orchestrator`, `triage` |
 | `verify` writes a one-line machine verdict (`verify: PASS\|PASS WITH GAPS\|FAIL`) and the percent per scenario into `VERIFY.md` | `pack-orchestrator` |
 | `build --dependency <libid>=<path>` or a `[dependencies]` entry generated from `horizon-mod.toml` for ported libraries | `library-porter` |
