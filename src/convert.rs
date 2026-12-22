@@ -1077,6 +1077,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             .collect(),
         client_config_read,
         main_config_read: extras::main_config_read(own_java),
+        entity_types: reg.as_ref().map(|r| registry::entity_types(own_java, r)).unwrap_or_default(),
         data_files: if java_texts.iter().any(|t| t.contains("ResourceManager") || t.contains("getResource(")) { read_resources(&dir, &own_ns) } else { vec![] },
     };
 

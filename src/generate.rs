@@ -51,6 +51,8 @@ pub struct Plan {
     pub client_config_read: bool,
     /// How the main entry point (both sides) reads the config folder (`extras::main_config_read`): `register` reads it.
     pub main_config_read: Option<&'static str>,
+    /// The calls that declare the mod's entity types without a mob's body (`registry::entity_types`).
+    pub entity_types: Vec<String>,
 }
 
 impl Plan {
@@ -656,6 +658,9 @@ pub fn lib_rs(plan: &Plan) -> String {
              \x20           // TODO(port): read (or write the defaults of) the config here: `_files.read(..)` / `_files.write(..)`, and keep it in `Mod`.\n\
              \x20       }}\n"
         );
+    }
+    for call in &plan.entity_types {
+        out += &format!("        if let Err(e) = {call} {{\n            log::error!(\"{}: entity type refused: {{e:?}}\");\n        }}\n", plan.id);
     }
     if !plan.recipe_types.is_empty() {
         out += "        // The mod's own recipe types: Horizon refuses a recipe load with an unregistered\n        // serializer. They are carried raw; read them with `host.recipes_of_type(..)`.\n        for id in content::RECIPE_TYPES {\n            r.register_recipe_type(id);\n            r.register_raw_recipe_serializer(id, id);\n        }\n";

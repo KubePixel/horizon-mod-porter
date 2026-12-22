@@ -767,6 +767,49 @@ pub fn scan_sources(files: &[String]) -> Registry {
     reg
 }
 
+/// The registrar calls (Rust statements) for the entity types without a mob's body that the Java builds:
+/// `EntityType.Builder.of(X::new, MobCategory.MISC)` and Fabric's older `FabricEntityTypeBuilder.create(MobCategory.MISC, X::new)`.
+// shortcut: only classes straight on Entity, BlockAttachedEntity or HangingEntity; add projectile and vehicle bases when a port needs them.
+pub fn entity_types(files: &[String], reg: &Registry) -> Vec<String> {
+    let mut out = vec![];
+    for src in files.iter().map(|f| strip_comments(f)) {
+        for stmt in statements(&src) {
+            let Some(at) = ["Builder.of(", "EntityTypeBuilder.create("].iter().find_map(|b| Some(stmt.find(b)? + b.len() - 1)) else { continue };
+            let made = args(stmt, at);
+            if !made.iter().any(|a| a.trim().ends_with("MobCategory.MISC")) {
+                continue;
+            }
+            let Some(class) = method_ref_class(&made.join(",")) else { continue };
+            let bare = reg.chain(&class).last().is_some_and(|c| matches!(c.rsplit('.').next(), Some("Entity" | "BlockAttachedEntity" | "HangingEntity")));
+            let Some(path) = literals(&stmt[..at]).pop().filter(|_| bare) else { continue };
+            let path = path.rsplit(':').next().unwrap_or(&path).to_owned();
+            let call = |names: &[&str]| names.iter().find_map(|n| Some(args(stmt, stmt.find(&format!(".{n}("))? + n.len() + 1)));
+            let int = |names: &[&str]| match call(names)?.first()?.trim() {
+                "Integer.MAX_VALUE" => Some(i64::from(i32::MAX)),
+                n => n.parse::<i64>().ok(),
+            };
+            let size = call(&["sized", "dimensions"]).map(|a| match a.first().and_then(|d| Some((*d, d.find('(')?))) {
+                Some((d, open)) => args(d, open),
+                None => a,
+            });
+            let side = |i: usize, vanilla: f64| size.as_ref().map_or(Some(vanilla), |s| num(s.get(i)?));
+            let (Some(w), Some(h)) = (side(0, 0.6), side(1, 1.8)) else { continue };
+            let range = int(&["clientTrackingRange", "trackRangeChunks"]).or_else(|| int(&["trackRangeBlocks"]).map(|b| (b + 15) / 16)).unwrap_or(5);
+            let every = match int(&["updateInterval", "trackedUpdateRate"]).unwrap_or(3) {
+                n if n == i64::from(i32::MAX) => "i32::MAX".to_owned(),
+                n => n.to_string(),
+            };
+            let save = if call(&["noSave", "disableSaving"]).is_some() { "NoSave" } else { "Save" };
+            let summon = call(&["noSummon", "disableSummon"]).is_none();
+            out.push(format!("r.declare_general_entity({path:?}, GeneralEntityCategory::Misc, {w:?}, {h:?}, GeneralSavePolicy::{save}, {summon}, {range}, {every}, 1, &[])"));
+            if let Some(v) = call(&["alwaysUpdateVelocity", "forceTrackedVelocityUpdates"]).and_then(|a| a.first()?.trim().parse::<bool>().ok()) {
+                out.push(format!("r.declare_entity_type_flags({path:?}, EntityTypeFlags {{ always_update_velocity: Some({v}), ..Default::default() }})"));
+            }
+        }
+    }
+    out
+}
+
 impl Registry {
     pub fn block_regs(&self) -> impl Iterator<Item = &Reg> {
         self.regs.iter().filter(|r| !r.item)
@@ -860,6 +903,20 @@ impl Registry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_entity_type_without_a_mobs_body_is_declared() {
+        let files = [r#"class Types {
+            static final EntityType<Buoy> BUOY = register("buoy", Builder.of(Buoy::new, MobCategory.MISC).updateInterval(Integer.MAX_VALUE).alwaysUpdateVelocity(false).sized(0.5F, 1.0F).noSave().noSummon());
+            static final EntityType<Rope> ROPE = Registry.register(X.ENTITY_TYPE, id("rope"), FabricEntityTypeBuilder.create(MobCategory.MISC, Rope::new).dimensions(EntityDimensions.fixed(3.0F, 4.0F)).trackRangeBlocks(64).build(KEY));
+            static final EntityType<Crab> CRAB = register("crab", Builder.of(Crab::new, MobCategory.MISC).sized(1.0F, 1.0F));
+        }"#, "class Buoy extends Entity {}", "class Rope extends BlockAttachedEntity {}", "class Crab extends PathfinderMob {}"].map(str::to_owned);
+        assert_eq!(entity_types(&files, &scan_sources(&files)), [
+            r#"r.declare_general_entity("buoy", GeneralEntityCategory::Misc, 0.5, 1.0, GeneralSavePolicy::NoSave, false, 5, i32::MAX, 1, &[])"#,
+            r#"r.declare_entity_type_flags("buoy", EntityTypeFlags { always_update_velocity: Some(false), ..Default::default() })"#,
+            r#"r.declare_general_entity("rope", GeneralEntityCategory::Misc, 3.0, 4.0, GeneralSavePolicy::Save, true, 4, 3, 1, &[])"#,
+        ]);
+    }
 
     fn reg(src: &str) -> Registry {
         scan_sources(&[src.to_owned()])
