@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `6330da5817d0e23f2c5045403cb1c385c9c00886` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `2b0dc69abfedbfc4a199970fbffc3375086d0f59` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -638,6 +638,8 @@ Generated from Horizon `6330da5817d0e23f2c5045403cb1c385c9c00886` by `python too
 | `level_set_world_border_warning` | server | The world border's warning (`setWarningBlocks`, `setWarningTime`), as `/worldborder warning distance` and `time`: |
 | `level_set_weather` | server | Sets the weather as `/weather` does (`ServerLevel.setWeatherParameters`): |
 | `level_set_weather_levels` | server | How strong the rain and thunder are now (`Level.setRainLevel`, `setThunderLevel`), each clamped to 0 to 1 and set without fading. |
+| `level_reset_weather_cycle` | server | `ServerLevel.resetWeatherCycle`: |
+| `level_wake_up_all_players` | server | `ServerLevel.wakeUpAllPlayers`: |
 | `level_fire_state_with_age` | server | `FireBlock.getStateWithAge(level, pos, age)`: |
 | `level_can_be_grass` | server | `SpreadingSnowyDirtBlock.canBeGrass` for the block at `pos`: |
 | `level_block_random_tick` | server | Random-tick `pos` now, as `ServerLevel.tickChunk` does for a position it picked: |
@@ -702,6 +704,7 @@ Generated from Horizon `6330da5817d0e23f2c5045403cb1c385c9c00886` by `python too
 | Method | Side | What |
 |---|---|---|
 | `living` | both | The entity as a living entity (vanilla's `LivingEntity`: |
+| `living_set_client_attribute_base` | client | `living_set_attribute_base` from a client hook: |
 | `living_set_attack_strength_ticker` | server | Sets a player's `Player.attackStrengthTicker`, the ticks since its last swing that `player_attack_strength_scale` reads (0 is a fresh swing, a full charge is the weapon's attack delay: |
 | `living_apply_consume_effect` | server | Apply one loaded consumable effect without consuming the item. |
 | `living_add_effect` | server | `LivingEntity.addEffect(instance)`: |

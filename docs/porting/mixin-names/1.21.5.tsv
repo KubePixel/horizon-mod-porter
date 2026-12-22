@@ -10,6 +10,8 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			com/mojang/blaze3d/vertex/VertexBuffer	mode	missing	class absent in V's mappings
 			com/mojang/blaze3d/vertex/VertexBuffer	sequentialIndices	missing	class absent in V's mappings
 			com/mojang/blaze3d/vertex/VertexBuffer	vertexBufferId	missing	class absent in V's mappings
+			com/mojang/brigadier/arguments/IntegerArgumentType	*	missing	absent in the canonical mappings
+			com/mojang/brigadier/arguments/IntegerArgumentType	integer	missing	absent in the canonical mappings
 			net/fabricmc/loader/api/FabricLoader	*	missing	absent in the canonical mappings
 			net/fabricmc/loader/api/FabricLoader	getConfigDir	missing	absent in the canonical mappings
 			net/minecraft/client/gui/MapRenderer$MapInstance	*	missing	class absent in V's mappings
@@ -344,6 +346,7 @@ net/minecraft/client/gui/components/ChatComponent	*		net/minecraft/client/gui/co
 net/minecraft/client/gui/components/ChatComponent	addMessage	(Lnet/minecraft/network/chat/Component;)V	net/minecraft/client/gui/components/ChatComponent	addMessage	same	
 net/minecraft/client/gui/components/ChatComponent	addMessage	(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V	net/minecraft/client/gui/components/ChatComponent	addMessage	same	
 net/minecraft/client/gui/components/ChatComponent	allMessages	Ljava/util/List;	net/minecraft/client/gui/components/ChatComponent	allMessages	same	
+net/minecraft/client/gui/components/ChatComponent	chatScrollbarPos	I	net/minecraft/client/gui/components/ChatComponent	chatScrollbarPos	same	
 net/minecraft/client/gui/components/ChatComponent	logChatMessage	(Lnet/minecraft/client/GuiMessage;)V	net/minecraft/client/gui/components/ChatComponent	logChatMessage	same	
 net/minecraft/client/gui/components/ChatComponent	minecraft	Lnet/minecraft/client/Minecraft;	net/minecraft/client/gui/components/ChatComponent	minecraft	same	
 net/minecraft/client/gui/components/ChatComponent	render	(Lnet/minecraft/client/gui/GuiGraphics;IIIZ)V	net/minecraft/client/gui/components/ChatComponent	render	same	
@@ -888,6 +891,7 @@ net/minecraft/client/renderer/entity/LivingEntityRenderer	addLayer	(Lnet/minecra
 net/minecraft/client/renderer/entity/LivingEntityRenderer	isShaking	(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;)Z	net/minecraft/client/renderer/entity/LivingEntityRenderer	isShaking	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	Ljava/util/List;	net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	render	(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/LivingEntityRenderer	render	same	
+net/minecraft/client/renderer/entity/LivingEntityRenderer	setupRotations	(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V	net/minecraft/client/renderer/entity/LivingEntityRenderer	setupRotations	same	
 net/minecraft/client/renderer/entity/PaintingRenderer			net/minecraft/client/renderer/entity/PaintingRenderer	submit	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/PaintingRenderer	*		net/minecraft/client/renderer/entity/PaintingRenderer	*	same	
 net/minecraft/client/renderer/entity/PaintingRenderer	vertex	(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFFFIIII)V	net/minecraft/client/renderer/entity/PaintingRenderer	vertex	same	
@@ -1082,9 +1086,11 @@ net/minecraft/server/level/ServerLevel	addEntity	(Lnet/minecraft/world/entity/En
 net/minecraft/server/level/ServerLevel	entityManager	Lnet/minecraft/world/level/entity/PersistentEntitySectionManager;	net/minecraft/server/level/ServerLevel	entityManager	same	
 net/minecraft/server/level/ServerLevel	explode	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;Lnet/minecraft/world/level/ExplosionDamageCalculator;DDDFZLnet/minecraft/world/level/Level$ExplosionInteraction;Lnet/minecraft/core/particles/ParticleOptions;Lnet/minecraft/core/particles/ParticleOptions;Lnet/minecraft/core/Holder;)V	net/minecraft/server/level/ServerLevel	explode	same	
 net/minecraft/server/level/ServerLevel	levelEvent	(Lnet/minecraft/world/entity/Entity;ILnet/minecraft/core/BlockPos;I)V	net/minecraft/server/level/ServerLevel	levelEvent	same	
+net/minecraft/server/level/ServerLevel	resetWeatherCycle	()V	net/minecraft/server/level/ServerLevel	resetWeatherCycle	same	
 net/minecraft/server/level/ServerLevel	saveLevelData	(Z)V	net/minecraft/server/level/ServerLevel	saveLevelData	same	
 net/minecraft/server/level/ServerLevel	tick	(Ljava/util/function/BooleanSupplier;)V	net/minecraft/server/level/ServerLevel	tick	same	
 net/minecraft/server/level/ServerLevel	tickChunk	(Lnet/minecraft/world/level/chunk/LevelChunk;I)V	net/minecraft/server/level/ServerLevel	tickChunk	same	
+net/minecraft/server/level/ServerLevel	wakeUpAllPlayers	()V	net/minecraft/server/level/ServerLevel	wakeUpAllPlayers	same	
 net/minecraft/server/level/ServerPlayer			net/minecraft/server/level/ServerPlayer	onEffectRemoved	missing	`onEffectRemoved` absent in V's mappings
 net/minecraft/server/level/ServerPlayer	*		net/minecraft/server/level/ServerPlayer	*	same	
 net/minecraft/server/level/ServerPlayer	camera	Lnet/minecraft/world/entity/Entity;	net/minecraft/server/level/ServerPlayer	camera	same	
@@ -1125,6 +1131,7 @@ net/minecraft/server/packs/VanillaPackResources	*		net/minecraft/server/packs/Va
 net/minecraft/server/packs/VanillaPackResources	pathsForType	Ljava/util/Map;	net/minecraft/server/packs/VanillaPackResources	pathsForType	same	
 net/minecraft/server/packs/repository/PackRepository	*		net/minecraft/server/packs/repository/PackRepository	*	same	
 net/minecraft/server/packs/repository/PackRepository	<init>	([Lnet/minecraft/server/packs/repository/RepositorySource;)V	net/minecraft/server/packs/repository/PackRepository	<init>	same	
+net/minecraft/server/packs/repository/PackRepository	openAllSelected	()Ljava/util/List;	net/minecraft/server/packs/repository/PackRepository	openAllSelected	same	
 net/minecraft/server/packs/repository/ServerPacksSource	*		net/minecraft/server/packs/repository/ServerPacksSource	*	same	
 net/minecraft/server/packs/repository/ServerPacksSource	createPackRepository	(Ljava/nio/file/Path;Lnet/minecraft/world/level/validation/DirectoryValidator;)Lnet/minecraft/server/packs/repository/PackRepository;	net/minecraft/server/packs/repository/ServerPacksSource	createPackRepository	same	
 net/minecraft/server/packs/repository/ServerPacksSource	createPackRepository	(Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;)Lnet/minecraft/server/packs/repository/PackRepository;	net/minecraft/server/packs/repository/ServerPacksSource	createPackRepository	same	
@@ -1151,6 +1158,8 @@ net/minecraft/tags/TagLoader	build	(Ljava/util/Map;)Ljava/util/Map;	net/minecraf
 net/minecraft/tags/TagLoader	directory	Ljava/lang/String;	net/minecraft/tags/TagLoader	directory	same	
 net/minecraft/tags/TagLoader	load	(Lnet/minecraft/server/packs/resources/ResourceManager;)Ljava/util/Map;	net/minecraft/tags/TagLoader	load	same	
 net/minecraft/tags/TagLoader	tryBuildTag	(Lnet/minecraft/tags/TagEntry$Lookup;Ljava/util/List;)Lcom/mojang/datafixers/util/Either;	net/minecraft/tags/TagLoader	build	renamed	
+net/minecraft/util/ParticleUtils	*		net/minecraft/util/ParticleUtils	*	same	
+net/minecraft/util/ParticleUtils	spawnSmashAttackParticles	(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;I)V	net/minecraft/util/ParticleUtils	spawnSmashAttackParticles	same	
 net/minecraft/util/SimpleBitStorage	*		net/minecraft/util/SimpleBitStorage	*	same	
 net/minecraft/util/SimpleBitStorage	bits	I	net/minecraft/util/SimpleBitStorage	bits	same	
 net/minecraft/util/SimpleBitStorage	data	[J	net/minecraft/util/SimpleBitStorage	data	same	
@@ -1214,6 +1223,7 @@ net/minecraft/world/entity/Entity	getZ	(D)D	net/minecraft/world/entity/Entity	ge
 net/minecraft/world/entity/Entity	isCrouching	()Z	net/minecraft/world/entity/Entity	isCrouching	same	
 net/minecraft/world/entity/Entity	isInRain	()Z	net/minecraft/world/entity/Entity	isInRain	same	
 net/minecraft/world/entity/Entity	isInWater	()Z	net/minecraft/world/entity/Entity	isInWater	same	
+net/minecraft/world/entity/Entity	isSprinting	()Z	net/minecraft/world/entity/Entity	isSprinting	same	
 net/minecraft/world/entity/Entity	level	()Lnet/minecraft/world/level/Level;	net/minecraft/world/entity/Entity	level	same	
 net/minecraft/world/entity/Entity	level	Lnet/minecraft/world/level/Level;	net/minecraft/world/entity/Entity	level	same	
 net/minecraft/world/entity/Entity	move	(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V	net/minecraft/world/entity/Entity	move	same	
@@ -1278,6 +1288,7 @@ net/minecraft/world/entity/LivingEntity	getItemBySlot	(Lnet/minecraft/world/enti
 net/minecraft/world/entity/LivingEntity	getItemInHand	(Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/LivingEntity	getItemInHand	same	
 net/minecraft/world/entity/LivingEntity	getKnockback	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;)F	net/minecraft/world/entity/LivingEntity	getKnockback	same	
 net/minecraft/world/entity/LivingEntity	getUseItem	()Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/LivingEntity	getUseItem	same	
+net/minecraft/world/entity/LivingEntity	getUseItemRemainingTicks	()I	net/minecraft/world/entity/LivingEntity	getUseItemRemainingTicks	same	
 net/minecraft/world/entity/LivingEntity	handleDamageEvent	(Lnet/minecraft/world/damagesource/DamageSource;)V	net/minecraft/world/entity/LivingEntity	handleDamageEvent	same	
 net/minecraft/world/entity/LivingEntity	hasEffect	(Lnet/minecraft/core/Holder;)Z	net/minecraft/world/entity/LivingEntity	hasEffect	same	
 net/minecraft/world/entity/LivingEntity	jumping	Z	net/minecraft/world/entity/LivingEntity	jumping	same	
@@ -1573,6 +1584,7 @@ net/minecraft/world/level/BaseSpawner	spawnPotentials	Lnet/minecraft/util/random
 net/minecraft/world/level/BaseSpawner	spawnRange	I	net/minecraft/world/level/BaseSpawner	spawnRange	same	
 net/minecraft/world/level/EntityGetter	*		net/minecraft/world/level/EntityGetter	*	same	
 net/minecraft/world/level/EntityGetter	getPlayerByUUID	(Ljava/util/UUID;)Lnet/minecraft/world/entity/player/Player;	net/minecraft/world/level/EntityGetter	getPlayerByUUID	same	
+net/minecraft/world/level/Level			net/minecraft/world/level/Level	isBrightOutside	missing	member absent in the canonical mappings
 net/minecraft/world/level/Level	*		net/minecraft/world/level/Level	*	same	
 net/minecraft/world/level/Level	blockEntityTickers	Ljava/util/List;	net/minecraft/world/level/Level	blockEntityTickers	same	
 net/minecraft/world/level/Level	getEntities	()Lnet/minecraft/world/level/entity/LevelEntityGetter;	net/minecraft/world/level/Level	getEntities	same	
@@ -1802,6 +1814,7 @@ net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/min
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/tags/TagKey;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/tags/TagKey;Ljava/util/function/Predicate;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	(Lnet/minecraft/world/level/block/Block;)Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	is	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	isSolidRender	()Z	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	isSolidRender	same	
 net/minecraft/world/level/block/state/BlockBehaviour$Properties	*		net/minecraft/world/level/block/state/BlockBehaviour$Properties	*	same	
 net/minecraft/world/level/block/state/BlockBehaviour$Properties	destroyTime	(F)Lnet/minecraft/world/level/block/state/BlockBehaviour$Properties;	net/minecraft/world/level/block/state/BlockBehaviour$Properties	destroyTime	same	
 net/minecraft/world/level/block/state/BlockBehaviour$Properties	destroyTime	F	net/minecraft/world/level/block/state/BlockBehaviour$Properties	destroyTime	same	

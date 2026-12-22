@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `6330da5817d0e23f2c5045403cb1c385c9c00886` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `2b0dc69abfedbfc4a199970fbffc3375086d0f59` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1025 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1027 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -852,6 +852,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla BucketItem.emptyContents; NeoForge has no matching event)` | `bucket_empty` | server | global | A server player empties a bucket at `pos` (`fluid`: |
 | `none (vanilla CampfireBlock.isSmokeSource; NeoForge adds no event or extension for it)` | `smoke_source` | server | block | On an authoritative server, `CampfireBlock.isSmokeSource` for the block `state` under a campfire, as the campfire is placed or the block under it changes: |
 | `none (vanilla ClientLevel.blockEvent / BlockState.triggerEvent on the client; NeoForge adds no event for it)` | `client_block_triggered` | client | global | The client ran a block event the server sent (`ClientboundBlockEventPacket` reaching `ClientLevel.blockEvent`, which runs `BlockState.triggerEvent` on the client's copy): |
+| `none (vanilla ClientLevel.levelEvent / LevelEventHandler.levelEvent; NeoForge adds no event for it)` | `client_level_event` | client | global | The client is about to play level event `kind` at `pos` with `data` (`ClientLevel.levelEvent` reaching `LevelEventHandler.levelEvent`; `LevelEvent` lists the ids): |
 | `none (vanilla ClientPacketListener.handleExplosion; NeoForge adds no event for it)` | `client_explosion` | client | global | The client is about to draw an explosion (vanilla's `ClientPacketListener.handleExplosion`, which Fabric mods such as Explosive Enhancement patch with Mixin): |
 | `none (vanilla ClientPacketListener.handleTakeItemEntity)` | `take_item_entity` | client | global | The client saw an entity picked up (`ClientPacketListener.handleTakeItemEntity`, as pickup notifiers such as Loot Journal hook it): |
 | `none (vanilla command suggestions; NeoForge adds no event)` | `chat_suggestion_applied` | client | global | `chat_suggestion_applied(original, start, end, suggestion, input)` reports a chat completion after Tab or a click. |
@@ -907,6 +908,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla MobEffect.onEffectAdded; NeoForge adds no event or extension for it)` | `on_effect_added` | server | global | `MobEffect.onEffectAdded`: |
 | `none (vanilla MobEffect.shouldApplyEffectTickThisTick; NeoForge adds no event or extension for it)` | `should_apply_effect_tick_this_tick` | server | global | `MobEffect.shouldApplyEffectTickThisTick` for a content mod's effect `effect` (an `EffectKey` for `ruby:bleeding`), each tick a player or a mob has it, in `MobEffectInstance.tickServer` before it counts down: |
 | `none (vanilla OldMinecartBehavior.tick reads Level.getBlockState)` | `minecart_rail_state` | server | global | The minecart `cart` reads the block `state` at `pos` for its rail logic: |
+| `none (vanilla PackResources reads; Respackopts' ResourcePackInterceptor wraps them)` | `resource_pack_file` | client | global | A file of a client resource pack as the resources load or reload (vanilla's `PackResources.getResource` and `listResources` as the pack stack opens them; Respackopts' `ResourcePackInterceptor`): |
 | `none (vanilla ParticleEngine.createParticle; NeoForge adds no event for it)` | `particle_created` | client | global | A particle was just made (vanilla's `ParticleEngine.createParticle`, the `makeParticle` that Fabric mods such as Polytone and Particle Effects patch with Mixin): |
 | `none (vanilla ParticleEngine.tick; NeoForge adds no event)` | `particles_tick_post` | client | global | The end of the client's particle tick (`ParticleEngine.tick` TAIL): |
 | `none (vanilla Player.canEat; NeoForge adds no event or extension for it)` | `can_eat` | both | global | `Player.canEat` for `stack`, from `Consumable.canConsume` when eating starts and block interaction eligibility for cake and candle cake. |
