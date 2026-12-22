@@ -681,3 +681,30 @@ fn drop_removes_the_translation_and_its_feature_and_a_low_share_drops_it_at_conv
     assert!(fs::read_to_string(dir.join("PORTING.md")).unwrap().contains("## Pre-translation left out"));
     assert!(fs::read_to_string(dir.join("TRANSLATION.md")).unwrap().contains("was left out"));
 }
+
+#[test]
+fn a_low_share_keeps_the_classes_that_translate_fully() {
+    let order = "package a;\npublic class Order { int limit; int cmp(int x, int y) { return x - y; } boolean below(Shape s) { return s.area() < this.limit; } }\n";
+    let shape = "package a;\npublic interface Shape { int area(); }\n";
+    let user = "package a;\npublic class User { Broken b; int f() { return 1; } }\n";
+    let broken = "package a;\npublic class Broken { void f() { Foo.bar(); } void g() { Foo.baz(); } void h() { Foo.x(); } void i() { Foo.y(); } static class Inner { int two() { return 2; } } }\n";
+    let more = "package a;\npublic class More { void f() { Foo.bar(); } void g() { Foo.baz(); } }\n";
+    let (_, _, dir) = translate(&[("a/Order.java", order), ("a/Shape.java", shape), ("a/User.java", user), ("a/Broken.java", broken), ("a/More.java", more)], None);
+    fs::write(dir.join("PORTING.md"), "# Porting t\n").unwrap();
+    let s = run_with(&dir, &Opts { force: true, drop_when_low: true, ..Default::default() }, &[]).unwrap();
+    assert!(s.dropped_low, "mechanical {} of {}", s.mech_methods, s.methods);
+    let mut kept = s.kept.clone();
+    kept.sort();
+    assert_eq!(kept, ["a.Broken.Inner", "a.Order", "a.Shape"], "User holds a Broken, so it goes with it");
+    let ported = dir.join("src/ported");
+    let read = |f: &str| fs::read_to_string(ported.join(f)).unwrap();
+    assert!(read("a/order.rs").contains("pub fn cmp(") && read("a/order.rs").contains("use crate::ported::a::shape::Shape;"));
+    assert!(read("a/broken.rs").contains("fn two(") && !read("a/broken.rs").contains("Foo"), "{}", read("a/broken.rs"));
+    assert!(!ported.join("a/user.rs").exists() && !ported.join("a/more.rs").exists());
+    assert_eq!(read("a/mod.rs"), "pub mod broken;\npub mod order;\npub mod shape;\n");
+    assert!(fs::read_to_string(dir.join("src/lib.rs")).unwrap().contains("mod ported;"));
+    for f in ["PORTING.md", "TRANSLATION.md"] {
+        let t = fs::read_to_string(dir.join(f)).unwrap();
+        assert!(t.contains("only the 3 classes that translate fully") && t.contains("`a.Order`"), "{f}: {t}");
+    }
+}

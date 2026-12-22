@@ -697,8 +697,10 @@ pub struct Summary {
     /// Translated overrides and listeners put into `src/lib.rs`'s stubs, and those without a stub there.
     pub candidates_placed: usize,
     pub candidates_unplaced: usize,
-    /// `src/ported/` left out for a low mechanical share (`Opts::drop_when_low`).
+    /// `src/ported/` cut down to `kept` for a low mechanical share (`Opts::drop_when_low`).
     pub dropped_low: bool,
+    /// The classes such a cut kept: they translate with no `todo!` and use only kept classes.
+    pub kept: Vec<String>,
 }
 
 fn walk_java(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -731,12 +733,12 @@ pub struct Opts {
     pub include_skipped: bool,
     /// Run `cargo check --features ported` and quarantine what does not type-check (see `check.rs`).
     pub check: bool,
-    /// `convert --translate`: leave `src/ported/` out when under half the methods translate mechanically (see `LOW_SHARE`).
+    /// `convert --translate`: keep only the classes that translate fully when under half the methods translate mechanically (see `LOW_SHARE`).
     pub drop_when_low: bool,
 }
 
-/// Under this share of methods translated with no `todo!`, ports rewrote the code anyway and deleted
-/// `src/ported/` by hand (batch L: 18-46%), so `convert --translate` leaves it out; TRANSLATION.md and the candidates stay.
+/// Under this share of methods translated with no `todo!`, ports rewrote most of the code anyway (batch L: 18-46%), so
+/// `convert --translate` keeps only the classes that translate fully (`fully_translated`); TRANSLATION.md and the candidates stay.
 pub const LOW_SHARE: f64 = 0.5;
 
 pub fn run_with(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary, String> {
@@ -747,6 +749,20 @@ pub fn run_with(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summa
         .map_err(|e| e.to_string())?
         .join()
         .map_err(|_| "translate panicked".to_string())?
+}
+
+/// The classes that stand on their own in the translation: no `todo!` in their code (an abstract method's placeholder body
+/// is none) and every translated class they use is one of them too.
+fn fully_translated(emitted: &BTreeMap<usize, Emitted>) -> BTreeSet<usize> {
+    let whole = |code: &str| !code.replace("todo!(\"abstract or native method\")", "").contains("todo!(");
+    let mut keep: BTreeSet<usize> = emitted.iter().filter(|(_, e)| whole(&e.0)).map(|(i, _)| *i).collect();
+    loop {
+        let next: BTreeSet<usize> = keep.iter().copied().filter(|i| emitted[i].2.iter().all(|u| keep.contains(u))).collect();
+        if next.len() == keep.len() {
+            return keep;
+        }
+        keep = next;
+    }
 }
 
 #[allow(clippy::too_many_lines)]
@@ -970,7 +986,7 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     index.host_methods = need;
 
     // ---- pass 2: emit
-    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors, skipped: 0, skipped_todos: 0, check: None, candidates_placed: 0, candidates_unplaced: 0, dropped_low: false };
+    let mut summary = Summary { classes: 0, methods: 0, mech_methods: 0, stats: Stats::default(), files: 0, parse_errors, skipped: 0, skipped_todos: 0, check: None, candidates_placed: 0, candidates_unplaced: 0, dropped_low: false, kept: vec![] };
     if !opts.include_skipped {
         summary.skipped = skipped_list.len();
         summary.skipped_todos = skipped_list.iter().map(|s| s.2).sum();
@@ -981,28 +997,45 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     // Puzzles Lib config classes get their forgeconfigapiport spec beside the translation (live when the crate depends on it).
     let config_kinds: HashMap<String, String> = parsed.iter().flat_map(|p| puzzles::holder_kinds(&p.src)).collect();
     let fcap = fs::read_to_string(dir.join("Cargo.toml")).is_ok_and(|t| t.contains("forgeconfigapiport"));
+    let mut emitted: BTreeMap<usize, Emitted> = BTreeMap::new();
     for (pi, p) in parsed.iter().enumerate() {
         let decls = &all_decls[pi];
         if decls.is_empty() || index.skip.get(first[pi]).is_some_and(|s| s.is_some()) {
             continue;
         }
+        for (k, d) in decls.iter().enumerate() {
+            let e = emit_class(&map, &index, &p.file, &p.src, &index.classes[first[pi] + k], d);
+            summary.classes += 1;
+            summary.methods += e.1.methods;
+            summary.mech_methods += e.1.mech_methods;
+            summary.stats.merge(&e.1.stats);
+            emitted.insert(first[pi] + k, e);
+        }
+    }
+    let low = opts.drop_when_low && (summary.mech_methods as f64) < LOW_SHARE * summary.methods as f64;
+    let keep = if low { fully_translated(&emitted) } else { emitted.keys().copied().collect() };
+    if low {
+        summary.kept = keep.iter().map(|i| index.classes[*i].fqn.clone()).collect();
+    }
+    for (pi, p) in parsed.iter().enumerate() {
         let mut body = String::new();
         let mut used: BTreeSet<usize> = BTreeSet::new();
-        let this_module = index.classes[first[pi]].module.clone();
         let first_report = reports.len();
-        for (k, d) in decls.iter().enumerate() {
-            let ci = &index.classes[first[pi] + k];
-            let (code, rep, u, e) = emit_class(&map, &index, &p.file, &p.src, ci, d);
-            body.push_str(&code);
-            body.push('\n');
-            used.extend(u);
-            ext_all.extend(e);
-            summary.classes += 1;
-            summary.methods += rep.methods;
-            summary.mech_methods += rep.mech_methods;
-            summary.stats.merge(&rep.stats);
+        let own = first[pi]..first[pi] + all_decls[pi].len();
+        for i in own.clone() {
+            let Some((code, rep, u, e)) = emitted.remove(&i) else { continue };
+            if keep.contains(&i) {
+                body.push_str(&code);
+                body.push('\n');
+                used.extend(u);
+                ext_all.extend(e);
+            }
             reports.push(ClassReport { package: p.file.package.clone(), ..rep });
         }
+        if !own.clone().any(|i| keep.contains(&i)) {
+            continue;
+        }
+        let this_module = index.classes[first[pi]].module.clone();
         let mut uses = String::from("use crate::ported::prelude::*;\n");
         let mut names = HashSet::new();
         // a call on a value of a used class needs the traits it implements in scope
@@ -1018,7 +1051,9 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
             }
         }
         let simple = p.path.rsplit(['/', '\\']).next().unwrap_or(&p.path).trim_end_matches(".java");
-        if let Some(spec) = puzzles::spec(&p.src, simple, config_kinds.get(simple).map(String::as_str), fcap) {
+        if keep.contains(&first[pi])
+            && let Some(spec) = puzzles::spec(&p.src, simple, config_kinds.get(simple).map(String::as_str), fcap)
+        {
             body.push('\n');
             body.push_str(&spec);
         }
@@ -1080,17 +1115,31 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
         }
         summary.check = Some(c);
     }
-    if opts.drop_when_low && summary.check.as_ref().is_none_or(|c| c.remaining == 0) && (summary.mech_methods as f64) < LOW_SHARE * summary.methods as f64 {
-        drop_translation(dir)?;
+    if low && summary.check.as_ref().is_none_or(|c| c.remaining == 0) {
+        if summary.kept.is_empty() {
+            drop_translation(dir)?;
+        }
         summary.dropped_low = true;
         let porting = dir.join("PORTING.md");
         if let Ok(t) = fs::read_to_string(&porting) {
-            let note = format!("\n## Pre-translation left out\n\nOnly {} of the methods translated with no `todo!`, so `src/ported/` (and its `ported` feature) was left out: port from `decompiled/` and the candidates in `src/lib.rs` (TRANSLATION.md has the numbers; `horizon-mod-porter translate --force` brings it back).\n", pct(summary.mech_methods, summary.methods));
+            let note = format!("\n## Pre-translation left out\n\nOnly {} of the methods translated with no `todo!`, so {}: port the rest from `decompiled/` and the candidates in `src/lib.rs` (TRANSLATION.md has the numbers; `horizon-mod-porter translate --force` brings the whole translation back).\n", pct(summary.mech_methods, summary.methods), low_cut(&summary.kept));
             let _ = fs::write(&porting, format!("{}{note}", t.split("\n## Pre-translation left out\n").next().unwrap_or(&t)));
         }
     }
     fs::write(dir.join("TRANSLATION.md"), report_md(&summary, &reports, &map, &skipped_list, opts.include_skipped, crate::porting::java_measure(&dec))).map_err(|e| e.to_string())?;
     Ok(summary)
+}
+
+/// What a low mechanical share left of `src/ported/`, for PORTING.md and TRANSLATION.md.
+fn low_cut(kept: &[String]) -> String {
+    if kept.is_empty() {
+        return "`src/ported/` (with `mod ported;` and the `ported` feature) was left out".to_owned();
+    }
+    format!(
+        "`src/ported/` holds only the {} classes that translate fully (no `todo!`, using only classes kept too; start from them, feature `ported`): {}. The other classes were left out",
+        kept.len(),
+        kept.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", ")
+    )
 }
 
 const CAND_BEGIN: &str = "//~ >>> translated candidate";
@@ -1359,7 +1408,7 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
         o.push_str(&format!("| `{p}` | {c} | {m} | {mm} | {} | {} | {} |\n", pct(st.stmts_ok, st.stmts), st.todo_total(), top.join(", ")));
     }
     if s.dropped_low {
-        o.push_str(&format!("\n**`src/ported/` was left out** (with `mod ported;` and the `ported` feature): only {} of the methods translated with no `todo!` (under {:.0}%), where ports rewrite the code anyway. The candidates in `src/lib.rs` and this report stay; `translate --force` brings the translation back.\n", pct(s.mech_methods, s.methods), LOW_SHARE * 100.0));
+        o.push_str(&format!("\n**Translation cut down:** only {} of the methods translated with no `todo!` (under {:.0}%), where ports rewrite most of the code anyway, so {}. The candidates in `src/lib.rs` and this report stay; `translate --force` brings the whole translation back.\n", pct(s.mech_methods, s.methods), LOW_SHARE * 100.0, low_cut(&s.kept)));
     }
     if let Some(c) = &s.check {
         o.push_str(&format!(

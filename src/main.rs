@@ -79,6 +79,9 @@ fn translate(dir: &std::path::Path, opts: &horizon_mod_porter::translate::Opts, 
         s.stats.todo_total(),
         t.elapsed().as_secs_f64()
     );
+    if s.dropped_low {
+        println!("under half the methods are mechanical: src/ported/ keeps only the {} classes that translate fully (TRANSLATION.md names them; `translate --force` brings the rest back)", s.kept.len());
+    }
     if let Some(c) = &s.check {
         println!(
             "check: {} rustc errors, {} rounds, {} statements and {} methods quarantined, {} errors left",
