@@ -3,6 +3,9 @@
 //! snake_case field names (or `@Config(name)`), each value is commented with its description and `Default Value: <d>`,
 //! `@IntRange`/`@DoubleRange` become `define_in_range_*`, a nested `ConfigCore` field a `push`/`pop` section.
 
+use super::config_src::{java_enum, pascal};
+use std::collections::BTreeMap;
+
 /// The text between the brace at `open` and its match (strings and chars skipped), and the index after it.
 pub(super) fn braced(s: &str, open: usize) -> Option<(&str, usize)> {
     let b = s.as_bytes();
@@ -141,8 +144,7 @@ pub(super) fn arg<'a>(args: &'a str, name: &str) -> Option<&'a str> {
         !args[..i].ends_with(|c: char| c.is_alphanumeric()) && args[i + name.len()..].trim_start().starts_with('=')
     })?;
     let v = args[at + name.len()..].trim_start()[1..].trim_start();
-    let end = if v.starts_with('{') { braced(v, 0).map_or(v.len(), |x| x.1) } else { v.find(',').unwrap_or(v.len()) };
-    Some(v[..end].trim())
+    super::config_src::args(v).into_iter().next()
 }
 
 pub(super) struct Field {
@@ -151,8 +153,10 @@ pub(super) struct Field {
     pub line: String,
 }
 
-/// The fields of one `ConfigCore` class as spec lines, sections for nested `ConfigCore` classes of the same file.
-fn fields(src: &str, body: &str, depth: usize, out: &mut Vec<Field>) {
+/// The fields of one `ConfigCore` class as spec lines, sections for nested `ConfigCore` classes of the same file and for each
+/// `@Config(category)` (after the fields without one). The code of the enums they use goes to `enums`.
+fn fields(texts: &[String], src: &str, body: &str, depth: usize, enums: &mut BTreeMap<String, String>, out: &mut Vec<Field>) {
+    let mut groups: Vec<(Vec<String>, Vec<Field>)> = vec![(vec![], vec![])];
     for m in members(body) {
         if !m.contains("@Config") || m.contains(" static ") || m.starts_with("static ") {
             continue;
@@ -165,12 +169,19 @@ fn fields(src: &str, body: &str, depth: usize, out: &mut Vec<Field>) {
         let default = default.trim();
         let config = anns.iter().find(|a| a.0 == "Config").map_or("", |a| a.1.as_str());
         let key = arg(config, "name").and_then(|n| literals(n).into_iter().next()).unwrap_or_else(|| snake(name));
+        let category = arg(config, "category").map(literals).unwrap_or_default();
+        let at = groups.iter().position(|g| g.0 == category).unwrap_or_else(|| {
+            groups.push((category.clone(), vec![]));
+            groups.len() - 1
+        });
+        let out = &mut groups[at].1;
+        let depth = depth + category.len();
         let indent = "    ".repeat(depth + 1);
         let nested = ty.rsplit('.').next().unwrap_or(ty);
         if let Some(inner) = class_body(src, nested).filter(|_| src.contains(&format!("class {nested} implements ConfigCore"))) {
-            out.push(Field { key: String::new(), value: String::new(), line: format!("{indent}b.push({key:?});\n") });
-            fields(src, inner, depth + 1, out);
-            out.push(Field { key: String::new(), value: String::new(), line: format!("{indent}b.pop();\n") });
+            out.push(line(format!("{indent}b.push({key:?});\n")));
+            fields(texts, src, inner, depth + 1, enums, out);
+            out.push(line(format!("{indent}b.pop();\n")));
             continue;
         }
         let shown = default.rsplit('.').next().unwrap_or(default).trim_matches('"');
@@ -200,27 +211,49 @@ fn fields(src: &str, body: &str, depth: usize, out: &mut Vec<Field>) {
             }
             "long" | "Long" => ("LongValue".to_owned(), format!("define_in_range_long({key:?}, {}, i64::MIN, i64::MAX)", num(default))),
             "String" => ("ConfigValue<forgeconfigapiport::Value>".to_owned(), format!("define_value({key:?}, {default})")),
-            // an enum or a list: a plain value with the default's name; `define_enum_with` / `define_list` as deathfinder does
-            _ => {
-                note = " // an enum or list in Java: define_enum_with / define_list as deathfinder does";
-                ("ConfigValue<forgeconfigapiport::Value>".to_owned(), format!("define_value({key:?}, \"{shown}\")"))
-            }
+            _ => match java_enum(texts, nested, false).filter(|e| e.1.iter().any(|c| c == shown)) {
+                Some((code, constants)) => {
+                    let rust = pascal(nested);
+                    enums.insert(rust.clone(), code);
+                    let list: Vec<String> = constants.iter().map(|c| format!("({c:?}, {rust}::{})", pascal(c))).collect();
+                    (format!("EnumValue<{rust}>"), format!("define_enum({key:?}, {rust}::{}, &[{}])", pascal(shown), list.join(", ")))
+                }
+                // a list, or an enum the mod does not declare: a plain value with the default's name
+                None => {
+                    note = " // a list or a foreign enum in Java: define_list / define_enum_with as deathfinder does";
+                    ("ConfigValue<forgeconfigapiport::Value>".to_owned(), format!("define_value({key:?}, \"{shown}\")"))
+                }
+            },
         };
         let field = snake(name);
         out.push(Field { key: field.clone(), value, line: format!("{indent}let {field} = b.comments(&[{comments}]).{define};{note}\n") });
     }
+    for (path, f) in groups {
+        for (i, p) in path.iter().enumerate() {
+            out.push(line(format!("{}b.push({p:?});\n", "    ".repeat(depth + i + 1))));
+        }
+        out.extend(f);
+        for i in (0..path.len()).rev() {
+            out.push(line(format!("{}b.pop();\n", "    ".repeat(depth + i + 1))));
+        }
+    }
+}
+
+/// A builder line that defines no value.
+fn line(line: String) -> Field {
+    Field { key: String::new(), value: String::new(), line }
 }
 
 /// The spec module text for Puzzles config class `class` in `src`, `None` when it is no `ConfigCore`. `kind` is the
 /// holder's `server`/`client`/`common` when the mod names it; `live`: the crate depends on `forgeconfigapiport` (else the
-/// text is `//~ ` comments).
-pub fn spec(src: &str, class: &str, kind: Option<&str>, live: bool) -> Option<String> {
+/// text is `//~ ` comments). The code of the enums (declared anywhere in `texts`) goes to `enums`.
+pub fn spec(texts: &[String], src: &str, class: &str, kind: Option<&str>, live: bool, enums: &mut BTreeMap<String, String>) -> Option<String> {
     if !src.contains(&format!("class {class} implements ConfigCore")) {
         return None;
     }
     let body = class_body(src, class)?;
     let mut f = vec![];
-    fields(src, body, 0, &mut f);
+    fields(texts, src, body, 0, enums, &mut f);
     if f.iter().all(|x| x.key.is_empty()) {
         return None;
     }
@@ -266,29 +299,42 @@ pub fn holder_kinds(src: &str) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
+    fn spec(src: &str, class: &str, kind: Option<&str>, live: bool) -> Option<String> {
+        super::spec(&[src.to_owned()], src, class, kind, live, &mut Default::default())
+    }
+
     const LEAVES: &str = "package fuzs.leavesbegone.config;\n\nimport fuzs.puzzleslib.api.config.v3.Config;\nimport fuzs.puzzleslib.api.config.v3.ConfigCore;\nimport fuzs.puzzleslib.api.config.v3.Config.IntRange;\n\npublic class ServerConfig implements ConfigCore {\n   @Config(description = \"Minimum ticks after which leaves will start to decay.\")\n   @IntRange(min = 0)\n   public int minimumDecayTicks = 5;\n   @Config(description = \"Leaves not attached to their own kind will decay.\")\n   public boolean ignoreOtherLeaveTypes = false;\n}\n";
 
     #[test]
     fn a_puzzles_config_class_becomes_its_forgeconfigapiport_spec() {
-        let s = super::spec(LEAVES, "ServerConfig", Some("server"), true).unwrap();
+        let s = spec(LEAVES, "ServerConfig", Some("server"), true).unwrap();
         assert!(s.contains("pub minimum_decay_ticks: forgeconfigapiport::IntValue,"), "{s}");
         assert!(s.contains(r#"let minimum_decay_ticks = b.comments(&["Minimum ticks after which leaves will start to decay.", "Default Value: 5"]).define_in_range_int("minimum_decay_ticks", 5, 0, i32::MAX);"#), "{s}");
         assert!(s.contains(r#"let ignore_other_leave_types = b.comments(&["Leaves not attached to their own kind will decay.", "Default Value: false"]).define_bool("ignore_other_leave_types", false);"#), "{s}");
         assert!(s.contains("(ServerConfigSpec { minimum_decay_ticks, ignore_other_leave_types }, b.build())") && s.contains("ConfigKind::Server"), "{s}");
-        assert!(super::spec(LEAVES, "ServerConfig", None, false).unwrap().lines().skip(1).all(|l| l.starts_with("//~ ")));
-        assert_eq!(super::spec("class Other {}", "Other", None, true), None);
+        assert!(spec(LEAVES, "ServerConfig", None, false).unwrap().lines().skip(1).all(|l| l.starts_with("//~ ")));
+        assert_eq!(spec("class Other {}", "Other", None, true), None);
         assert_eq!(super::holder_kinds("CONFIG = ConfigHolder.builder(MOD_ID).server(ServerConfig.class).client(ClientConfig.class);"), [("ServerConfig".to_owned(), "server".to_owned()), ("ClientConfig".to_owned(), "client".to_owned())]);
     }
 
     #[test]
     fn nested_config_classes_are_sections_and_names_and_lists_are_kept() {
         let src = "public class ServerConfig implements ConfigCore {\n   @Config(name = \"death_message_components\")\n   public ServerConfig.ComponentsConfig components = new ServerConfig.ComponentsConfig();\n\n   public static class ComponentsConfig implements ConfigCore {\n      @Config(\n         description = {\n               \"Who may teleport.\",\n               \"Operators always.\"\n         }\n      )\n      public ServerConfig.TeleportRestriction allowTeleporting = ServerConfig.TeleportRestriction.OPERATORS_ONLY;\n      @Config(description = {\"Seconds.\", \"Set to -1 to remove time limit.\"})\n      @IntRange(min = -1)\n      public int teleportInterval = 300;\n   }\n\n   public enum TeleportRestriction {\n      NO_ONE,\n      OPERATORS_ONLY;\n   }\n}\n";
-        let s = super::spec(src, "ServerConfig", None, true).unwrap();
+        let s = spec(src, "ServerConfig", None, true).unwrap();
         let push = s.find(r#"b.push("death_message_components");"#).expect(&s);
         let pop = s.find("b.pop();").expect(&s);
         let tp = s.find(r#"["Who may teleport.", "Operators always.", "Default Value: OPERATORS_ONLY"]"#).expect(&s);
         assert!(push < tp && tp < pop, "{s}");
         assert!(s.contains(r#"define_in_range_int("teleport_interval", 300, -1, i32::MAX)"#), "{s}");
-        assert!(s.contains(r#".define_value("allow_teleporting", "OPERATORS_ONLY"); // an enum"#), "{s}");
+        assert!(s.contains(r#".define_enum("allow_teleporting", TeleportRestriction::OperatorsOnly, &[("NO_ONE", TeleportRestriction::NoOne), ("OPERATORS_ONLY", TeleportRestriction::OperatorsOnly)]);"#), "{s}");
+        assert!(s.contains("pub allow_teleporting: forgeconfigapiport::EnumValue<TeleportRestriction>,"), "{s}");
+    }
+
+    #[test]
+    fn a_comma_inside_a_description_stays_and_categories_are_sections() {
+        let src = "public class ServerConfig implements ConfigCore {\n   @Config(category = \"power\", description = \"Shelves, at most.\")\n   public int shelves = 15;\n   @Config(description = \"One, two.\", name = \"first\")\n   public boolean on = true;\n   @Config(category = \"power\")\n   public boolean lenient = true;\n}\n";
+        let s = spec(src, "ServerConfig", None, true).unwrap();
+        let want = "    let on = b.comments(&[\"One, two.\", \"Default Value: true\"]).define_bool(\"first\", true);\n    b.push(\"power\");\n        let shelves = b.comments(&[\"Shelves, at most.\", \"Default Value: 15\"]).define_in_range_int(\"shelves\", 15, i32::MIN, i32::MAX);\n        let lenient = b.comments(&[\"Default Value: true\"]).define_bool(\"lenient\", true);\n    b.pop();\n";
+        assert!(s.contains(want), "{s}");
     }
 }

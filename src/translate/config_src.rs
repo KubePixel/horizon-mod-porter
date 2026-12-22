@@ -1,6 +1,7 @@
 //! `src/config.rs`: the config classes of the Java as Rust, whatever share of the mod `translate` keeps.
 //! Puzzles Lib's `@Config` classes (`puzzles::spec`), `ModConfigSpec.Builder` chains (NeoForge, Forge Config API Port) as the
-//! `forgeconfigapiport` builder calls, and YACL's `@SerialEntry` classes as the serde struct `yet_another_config_lib_v3` stores.
+//! `forgeconfigapiport` builder calls, YACL's `@SerialEntry` classes as the serde struct `yet_another_config_lib_v3` stores, and
+//! Cloth Config's AutoConfig classes (`implements ConfigData`) as the serde struct, holder and screen of `cloth_config`.
 use super::puzzles::{self, Field, arg, braced, class_body, literals, members};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,26 +20,34 @@ pub fn config_src(texts: &[String], kind: &str, has: impl Fn(&str) -> bool) -> C
     let mut out = ConfigSrc::default();
     let fcap = has("forgeconfigapiport");
     let holders: BTreeMap<String, String> = texts.iter().flat_map(|t| puzzles::holder_kinds(t)).collect();
+    let mut enums = BTreeMap::new();
     for t in texts {
         for class in classes(t) {
-            if let Some(s) = puzzles::spec(t, class, holders.get(class).map(String::as_str), fcap).filter(|_| top_level(t, class)) {
+            if let Some(s) = puzzles::spec(texts, t, class, holders.get(class).map(String::as_str), fcap, &mut enums).filter(|_| top_level(t, class)) {
                 out.code += &format!("\n{s}");
             }
         }
     }
+    let code: String = enums.into_values().collect();
+    if !code.is_empty() {
+        out.code += &if fcap { code } else { format!("\n{}", commented(code.trim_start(), "forgeconfigapiport")) };
+    }
     chains(texts, kind, fcap, &mut out);
-    let live = has("yet_another_config_lib_v3");
+    let (live, cloth) = (has("yet_another_config_lib_v3"), has("cloth_config"));
     let mut enums = BTreeMap::new();
     for t in texts {
         for class in classes(t) {
             if let Some(s) = yacl(texts, t, class, &mut enums) {
                 out.code += &format!("\n{}", if live { s } else { commented(&s, "yet_another_config_lib_v3` and `serde") });
             }
+            if let Some(s) = auto_config(texts, t, class, &mut enums) {
+                out.code += &format!("\n{}", if cloth { s } else { commented(&s, "cloth_config` and `serde") });
+            }
         }
     }
     let enums: String = enums.into_values().collect();
     if !enums.is_empty() {
-        out.code += &if live { enums } else { format!("\n{}", commented(enums.trim_start(), "serde")) };
+        out.code += &if live || cloth { enums } else { format!("\n{}", commented(enums.trim_start(), "serde")) };
     }
     out
 }
@@ -66,7 +75,7 @@ fn top_level(src: &str, class: &str) -> bool {
 }
 
 /// The arguments of a call, split at top-level commas.
-fn args(s: &str) -> Vec<&str> {
+pub(super) fn args(s: &str) -> Vec<&str> {
     let b = s.as_bytes();
     let (mut out, mut start, mut i) = (vec![], 0, 0);
     while i < b.len() {
@@ -441,13 +450,14 @@ fn camel(snake: &str) -> String {
     snake.chars().filter_map(|c| if c == '_' { up = true; None } else { Some(if std::mem::take(&mut up) { c.to_ascii_uppercase() } else { c }) }).collect()
 }
 
-/// `enum <name> { A, B(..) }` of any text as a serde enum by constant name.
-fn java_enum(texts: &[String], name: &str, rust: &str) -> Option<String> {
+/// `enum <name> { A, B(..) }` of any text as a Rust enum (`serde`: by constant name), and its Java constants.
+pub(super) fn java_enum(texts: &[String], name: &str, serde: bool) -> Option<(String, Vec<String>)> {
     let (t, at) = texts.iter().find_map(|t| t.match_indices(&format!("enum {name}")).map(|(i, m)| i + m.len()).find(|&e| t[e..].starts_with([' ', '{', '\n', '\r'])).map(|e| (t, e)))?;
     let (body, _) = braced(t, at + t[at..].find('{')?)?;
     let list = &body[..constants_end(body)];
-    let mut o = format!("\n#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]\npub enum {rust} {{\n");
-    let mut n = 0;
+    let derive = if serde { ", serde::Serialize, serde::Deserialize" } else { "" };
+    let mut o = format!("\n#[derive(Clone, Copy, Debug, PartialEq, Eq{derive})]\npub enum {} {{\n", pascal(name));
+    let mut ids = vec![];
     for c in args(list) {
         // annotations and constructor arguments aside
         let c = c.split_whitespace().find(|w| !w.starts_with('@')).unwrap_or("");
@@ -456,10 +466,10 @@ fn java_enum(texts: &[String], name: &str, rust: &str) -> Option<String> {
             continue;
         }
         let r = pascal(&id);
-        o += &if r == id { format!("    {r},\n") } else { format!("    #[serde(rename = \"{id}\")]\n    {r},\n") };
-        n += 1;
+        o += &if !serde || r == id { format!("    {r},\n") } else { format!("    #[serde(rename = \"{id}\")]\n    {r},\n") };
+        ids.push(id);
     }
-    (n > 0).then(|| o + "}\n")
+    (!ids.is_empty()).then(|| (o + "}\n", ids))
 }
 
 /// Where the constants of an enum body end: its first top-level `;`.
@@ -477,7 +487,7 @@ fn constants_end(body: &str) -> usize {
 }
 
 /// `OFF_HAND` or `offHand` as `OffHand`.
-fn pascal(s: &str) -> String {
+pub(super) fn pascal(s: &str) -> String {
     let c = camel(&super::snake(s).trim_start_matches('_').to_lowercase());
     let p = c[..1].to_ascii_uppercase() + &c[1..];
     if p == "Self" { "Self_".into() } else { p }
@@ -529,8 +539,8 @@ fn value(texts: &[String], ty: &str, v: &str, enums: &mut BTreeMap<String, Strin
             let name = ty.rsplit('.').next()?;
             let constant = v.rsplit('.').next().filter(|_| v.contains('.') && !v.contains('('))?;
             let rust = pascal(name);
-            let code = java_enum(texts, name, &rust)?;
-            if !code.contains(&format!("\n    {},\n", pascal(constant))) {
+            let (code, constants) = java_enum(texts, name, true)?;
+            if !constants.iter().any(|c| c == constant) {
                 return None;
             }
             enums.insert(rust.clone(), code);
@@ -579,7 +589,7 @@ fn yacl(texts: &[String], src: &str, class: &str, enums: &mut BTreeMap<String, S
         Some(&t[at..at + t[at..].find(';').unwrap_or(t.len() - at)])
     });
     let call = |name: &str| handler.and_then(|h| braced(h, h.find(&format!(".{name}("))? + name.len() + 1)).map(|x| x.0);
-    let file = call("setPath").and_then(|p| literals(p).pop());
+    let file = call("setPath").and_then(|p| resolved(p).unwrap_or_else(|| literals(p).pop()));
     let json5 = call("setJson5") == Some("true");
     let todo = if file.is_some() { "" } else { " // TODO(port): the path is no literal in the Java" };
     let fns: String = [("comments", "(&'static str, &'static str)", comments), ("nullable", "&'static str", nullable), ("optional", "&'static str", optional)]
@@ -598,6 +608,138 @@ fn yacl(texts: &[String], src: &str, class: &str, enums: &mut BTreeMap<String, S
          /// `{handler}.load(files)` once at startup, `.instance()` to read, `.save(files)` after a change (libraries.md \"YetAnotherConfigLib v3\").\n\
          pub static {handler}: yet_another_config_lib_v3::ConfigClassHandler<{rust}> = yet_another_config_lib_v3::ConfigClassHandler::new({:?}, {json5});{todo}\n",
         file.unwrap_or_else(|| format!("{}.json", super::snake(class)))
+    ))
+}
+
+/// The path under `config/` that `dir.resolve("a").resolve("b.json")` names; `Some(None)` when a part is no literal,
+/// `None` without a `resolve`.
+fn resolved(path: &str) -> Option<Option<String>> {
+    let parts: Vec<Option<String>> = path.match_indices(".resolve(").filter_map(|(i, m)| braced(path, i + m.len() - 1)).map(|(a, _)| string(a.trim())).collect();
+    if parts.is_empty() {
+        return None;
+    }
+    let parts: Option<Vec<String>> = parts.into_iter().map(|p| p.map(|p| p.trim_matches('/').to_owned())).collect();
+    Some(parts.map(|p| p.join("/")).map(|p| p.strip_prefix("config/").unwrap_or(&p).to_owned()))
+}
+
+// ---- Cloth Config's AutoConfig
+
+/// What the classes of one AutoConfig config become.
+#[derive(Default)]
+struct Auto {
+    /// The serde structs, inner ones first.
+    structs: Vec<(String, String)>,
+    gui: String,
+    comments: Vec<String>,
+}
+
+impl Auto {
+    /// `class` (and the config objects it holds) as a serde struct. `path`: the key path of the object, `a.` or empty.
+    fn class(&mut self, texts: &[String], class: &str, path: &str, enums: &mut BTreeMap<String, String>) -> bool {
+        let Some(body) = texts.iter().find_map(|t| class_body(t, class)) else { return false };
+        let (mut decl, mut init) = (String::new(), String::new());
+        for m in members(body) {
+            let (anns, rest) = puzzles::annotations(&m);
+            let (left, v) = rest.split_once('=').map_or((rest.trim(), None), |(l, v)| (l.trim(), Some(v.trim())));
+            let words: Vec<&str> = left.split_whitespace().collect();
+            if left.contains(['(', '{']) || words.iter().any(|w| matches!(*w, "static" | "transient" | "class" | "enum" | "record" | "interface")) {
+                continue;
+            }
+            let Some((name, ty)) = words.split_last() else { continue };
+            let ty = ty.iter().filter(|w| !matches!(**w, "public" | "private" | "protected" | "final" | "volatile")).copied().collect::<Vec<_>>().join(" ");
+            // a field without an initializer has Java's zero value
+            let v = v.unwrap_or(match ty.as_str() {
+                "boolean" => "false",
+                "int" | "long" | "short" | "byte" | "float" | "double" => "0",
+                _ => "null",
+            });
+            let (key, simple) = (format!("{path}{name}"), ty.rsplit('.').next().unwrap_or(&ty));
+            let object = v.strip_prefix("new ").and_then(|n| n.strip_suffix("()")).is_some_and(|n| n.rsplit('.').next() == Some(simple)) && !ty.contains('<') && path.len() < 200;
+            let rust = pascal(simple);
+            let typed = if object && self.class(texts, simple, &format!("{key}."), enums) { Some((rust.clone(), format!("{rust}::default()"))) } else { value(texts, &ty, v, enums) };
+            let Some((t, d)) = typed else {
+                decl += &format!("    // TODO(port): `{ty} {name}`: its type or default is not a literal\n");
+                continue;
+            };
+            let field = super::rust_ident(super::snake(name).trim_start_matches('_'));
+            if camel(field.trim_start_matches("r#")) != *name {
+                decl += &format!("    #[serde(rename = \"{name}\")]\n");
+            }
+            decl += &format!("    pub {field}: {t},\n");
+            init += &format!("            {field}: {d},\n");
+            if enums.contains_key(&t) && let Some((_, constants)) = java_enum(texts, simple, true) {
+                self.gui += &format!("    Gui::Enum(\"{key}\", &{constants:?}),\n");
+            }
+            for (ann, a) in &anns {
+                let int = |n: &str| arg(a, n).and_then(number).map(|x| x.1);
+                let text = || arg(a, "value").and_then(string).or_else(|| string(a.trim())).unwrap_or_default();
+                self.gui += &match ann.as_str() {
+                    "Tooltip" => format!("    Gui::Tooltip(\"{key}\", {}),\n", int("count").unwrap_or_else(|| "1".into())),
+                    "Excluded" => format!("    Gui::Excluded(\"{key}\"),\n"),
+                    "BoundedDiscrete" => format!("    Gui::BoundedDiscrete(\"{key}\", {}, {}),\n", int("min").unwrap_or_else(|| "0".into()), int("max").unwrap_or_else(|| "0".into())),
+                    "ColorPicker" => format!("    Gui::ColorPicker(\"{key}\", {}),\n", arg(a, "allowAlpha") == Some("true")),
+                    "Category" => format!("    Gui::Category(\"{key}\", \"{}\"),\n", text()),
+                    "TransitiveObject" => format!("    Gui::TransitiveObject(\"{key}\"),\n"),
+                    "Comment" => {
+                        self.comments.push(format!("(\"{key}\", \"{}\")", text()));
+                        continue;
+                    }
+                    _ => continue,
+                };
+            }
+        }
+        let rust = pascal(class);
+        if init.is_empty() {
+            return false;
+        }
+        if !self.structs.iter().any(|s| s.0 == rust) {
+            let code = format!(
+                "#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]\n#[serde(rename_all = \"camelCase\", default)]\npub struct {rust} {{\n{decl}}}\n\n\
+                 impl Default for {rust} {{\n    fn default() -> Self {{\n        {rust} {{\n{init}        }}\n    }}\n}}\n\n"
+            );
+            self.structs.push((rust, code));
+        }
+        true
+    }
+}
+
+/// An AutoConfig class (`@Config(name = "x") class C implements ConfigData`) as the serde struct, holder and screen of the
+/// `cloth_config` crate.
+fn auto_config(texts: &[String], src: &str, class: &str, enums: &mut BTreeMap<String, String>) -> Option<String> {
+    let at = src.find(&format!("class {class} implements ConfigData"))?;
+    let name = src[..at].rfind("@Config(").and_then(|i| braced(src, i + "@Config".len())).and_then(|(a, _)| arg(a, "name").and_then(string));
+    let mut auto = Auto::default();
+    if !auto.class(texts, class, "", enums) {
+        return None;
+    }
+    let register = texts.iter().find_map(|t| {
+        let at = t.find(&format!("AutoConfig.register({class}.class"))?;
+        Some(&t[at..at + t[at..].find(';').unwrap_or(t.len() - at)])
+    });
+    let serializer = ["Gson", "Jankson", "Toml4j"].into_iter().find(|s| register.is_some_and(|r| r.contains(&format!("{s}ConfigSerializer")) && !r.contains("KToml") && !r.contains("Partitioning")));
+    let todo = match (&name, serializer) {
+        (None, _) => " // TODO(port): the name is no literal in the Java",
+        (_, None) => " // TODO(port): the serializer the Java registers it with",
+        _ => "",
+    };
+    let (rust, upper) = (pascal(class), super::snake(class).to_uppercase());
+    let comments = if auto.comments.is_empty() {
+        "{}".to_owned()
+    } else {
+        format!("{{\n    fn comments() -> &'static [(&'static str, &'static str)] {{\n        &[{}]\n    }}\n}}", auto.comments.join(", "))
+    };
+    Some(format!(
+        "/// Cloth Config's AutoConfig class `{class}` (`validatePostLoad`, if the Java has one, goes in the `ConfigData` impl).\n\
+         {structs}impl cloth_config::ConfigData for {rust} {comments}\n\n\
+         /// `AutoConfig.register`: `{upper}_HOLDER.get_config(host.config_files())` (libraries.md \"Cloth Config\").\n\
+         pub static {upper}_HOLDER: cloth_config::ConfigHolder<{rust}> = cloth_config::ConfigHolder::new({name:?}, cloth_config::Serializer::{serializer});{todo}\n\n\
+         /// Its screen, for the `config_screen` hook through a `cloth_config::screen::Slot`.\n\
+         pub fn {fun}_screen() -> cloth_config::screen::ConfigScreen {{\n    use cloth_config::gui::Gui;\n    const GUI: &[Gui] = &[\n{gui}    ];\n    cloth_config::gui::get_config_screen(&{upper}_HOLDER, GUI)\n}}\n",
+        structs = auto.structs.iter().map(|s| s.1.as_str()).collect::<String>(),
+        name = name.unwrap_or_default(),
+        serializer = serializer.unwrap_or("Gson"),
+        fun = super::snake(class),
+        gui = auto.gui.lines().map(|l| format!("    {l}\n")).collect::<String>(),
     ))
 }
 
@@ -666,6 +808,35 @@ mod tests {
             assert!(s.contains(want), "{want}\n{s}");
         }
         assert!(!s.contains("own"), "{s}");
+    }
+
+    #[test]
+    fn a_resolved_path_keeps_its_folders_and_a_built_one_is_a_todo() {
+        assert_eq!(resolved(r#"dir().resolve("config/").resolve("m").resolve("hud.json")"#), Some(Some("m/hud.json".into())));
+        assert_eq!(resolved(r#"dir().resolve("m/" + this.id() + ".json")"#), Some(None));
+        assert_eq!(resolved(r#"new File(dir(), "hud.json")"#), None);
+    }
+
+    #[test]
+    fn an_auto_config_class_becomes_its_struct_holder_and_screen() {
+        let t = texts(&[
+            "@Config(name = \"lamp\")\npublic class LampConfig implements ConfigData {\n   @Excluded\n   private static final transient boolean DEV = Loader.dev();\n   @Tooltip(count = 3)\n   private float glow = 8.0F;\n   @BoundedDiscrete(min = 1L, max = 32L)\n   @Category(\"far\")\n   @Comment(\"Blocks, at most.\")\n   public int maxRange = 16;\n   public boolean on;\n   public Shade shade = Shade.WARM;\n   @CollapsibleObject\n   public LampConfig.Inner inner = new LampConfig.Inner();\n   public Map<String, Integer> odd = new HashMap<>();\n   public float getGlow() {\n      return this.glow;\n   }\n   public static class Inner {\n      @Tooltip\n      public String label = \"a\";\n   }\n   public enum Shade {\n      WARM,\n      COLD;\n   }\n}",
+            "class M { void init() { AutoConfig.register(LampConfig.class, JanksonConfigSerializer::new); } }",
+        ]);
+        let s = config_src(&t, "Client", |l| l == "cloth_config").code;
+        for want in [
+            "#[serde(rename_all = \"camelCase\", default)]\npub struct LampConfig {\n    pub glow: f32,\n    pub max_range: i32,\n    pub on: bool,\n    pub shade: Shade,\n    pub inner: Inner,\n    // TODO(port): `Map<String, Integer> odd`",
+            "            glow: 8.0,\n            max_range: 16,\n            on: false,\n            shade: Shade::Warm,\n            inner: Inner::default(),\n",
+            "pub struct Inner {\n    pub label: String,\n}",
+            "&[(\"maxRange\", \"Blocks, at most.\")]",
+            "ConfigHolder::new(\"lamp\", cloth_config::Serializer::Jankson);\n",
+            "        Gui::Tooltip(\"glow\", 3),\n        Gui::BoundedDiscrete(\"maxRange\", 1, 32),\n        Gui::Category(\"maxRange\", \"far\"),\n        Gui::Enum(\"shade\", &[\"WARM\", \"COLD\"]),\n        Gui::Tooltip(\"inner.label\", 1),\n",
+            "#[serde(rename = \"WARM\")]\n    Warm,",
+        ] {
+            assert!(s.contains(want), "{want}\n{s}");
+        }
+        assert!(!s.contains("DEV") && !s.contains("getGlow"), "{s}");
+        assert!(config_src(&t, "Client", |_| false).code.lines().filter(|l| !l.is_empty()).all(|l| l.starts_with("//~ ")));
     }
 
     #[test]
