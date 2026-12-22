@@ -305,3 +305,4 @@ Since Horizon 8c23898201: NeoForge's 94 `c:` biome tags are built in (a mod no l
     - `server` and `client` build first when a source is newer than the last good build; they ran the stale binary before.
     - A `select` after `give`, and whatever follows `xp`, now waits until the client shows the item or the level (30 s at most, then a `failed` line), in place of a fixed 12 ticks.
     - `horizon-mod.toml` no longer suggests adding `capabilities` to a mod without content: the line was noise in every client mod (entry 103 says when to add it).
+    - `src/config.rs` holds the config classes whatever `--translate` keeps: Puzzles Lib's `@Config` spec was lost when the translation was left out (vehicleupgrade). It is live code when the crate depends on `forgeconfigapiport`, else `//~ ` lines.

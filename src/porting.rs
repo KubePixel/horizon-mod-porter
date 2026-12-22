@@ -136,7 +136,7 @@ pub struct Findings {
     pub recipe_classes: Vec<String>,
     pub tab: Option<String>,
     pub menus: Vec<String>,
-    pub config: Option<String>,
+    pub config: Vec<String>,
     pub overrides: Vec<String>,
     pub mixins: Vec<String>,
     pub light_values: Vec<i32>,

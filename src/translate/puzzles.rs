@@ -4,7 +4,7 @@
 //! `@IntRange`/`@DoubleRange` become `define_in_range_*`, a nested `ConfigCore` field a `push`/`pop` section.
 
 /// The text between the brace at `open` and its match (strings and chars skipped), and the index after it.
-fn braced(s: &str, open: usize) -> Option<(&str, usize)> {
+pub(super) fn braced(s: &str, open: usize) -> Option<(&str, usize)> {
     let b = s.as_bytes();
     let (mut depth, mut i) = (0i32, open);
     while i < b.len() {
@@ -30,14 +30,14 @@ fn braced(s: &str, open: usize) -> Option<(&str, usize)> {
 }
 
 /// The body of `class <name>` in `src`.
-fn class_body<'a>(src: &'a str, name: &str) -> Option<&'a str> {
+pub(super) fn class_body<'a>(src: &'a str, name: &str) -> Option<&'a str> {
     let at = src.match_indices(&format!("class {name} ")).map(|(i, _)| i).next()?;
     let open = at + src[at..].find('{')?;
     braced(src, open).map(|(b, _)| b)
 }
 
 /// The members of a class body at its top level: annotations and declaration up to `;`, or up to a `{...}` body.
-fn members(body: &str) -> Vec<String> {
+pub(super) fn members(body: &str) -> Vec<String> {
     let b = body.as_bytes();
     let (mut out, mut start, mut i) = (vec![], 0, 0);
     while i < b.len() {
@@ -89,8 +89,8 @@ fn snake(name: &str) -> String {
     out
 }
 
-/// The string literals of `s` (escapes kept as written: they are Rust escapes too).
-fn literals(s: &str) -> Vec<String> {
+/// The string literals of `s` (escapes kept as written: they are Rust escapes too, `\uXXXX` aside).
+pub(super) fn literals(s: &str) -> Vec<String> {
     let mut out = vec![];
     let mut rest = s;
     while let Some(a) = rest.find('"') {
@@ -100,14 +100,43 @@ fn literals(s: &str) -> Vec<String> {
         while end < b.len() && b[end] != b'"' {
             end += if b[end] == b'\\' { 2 } else { 1 };
         }
-        out.push(tail[..end.min(tail.len())].to_owned());
+        out.push(unicode_escapes(&tail[..end.min(tail.len())]));
         rest = &tail[(end + 1).min(tail.len())..];
     }
     out
 }
 
+/// Java's `\u00a7` as Rust's `\u{00a7}`.
+fn unicode_escapes(s: &str) -> String {
+    let mut parts = s.split("\\u");
+    let mut out = parts.next().unwrap_or("").to_owned();
+    for p in parts {
+        // `\\u` is a backslash and a `u`
+        let escaped = out.len() - out.trim_end_matches('\\').len();
+        match p.get(..4).filter(|h| escaped % 2 == 0 && h.chars().all(|c| c.is_ascii_hexdigit())) {
+            Some(h) => out += &format!("\\u{{{h}}}{}", &p[4..]),
+            None => out += &format!("\\u{p}"),
+        }
+    }
+    out
+}
+
+/// The leading annotations of a member, by simple name with their arguments, and what follows them.
+pub(super) fn annotations(member: &str) -> (Vec<(String, String)>, &str) {
+    let mut anns = vec![];
+    let mut rest = member;
+    while let Some(r) = rest.trim_start().strip_prefix('@') {
+        let name: String = r.chars().take_while(|c| c.is_alphanumeric() || *c == '.' || *c == '_').collect();
+        let after = &r[name.len()..];
+        let (args, next) = if after.starts_with('(') { braced(after, 0).map_or(("", after), |(a, e)| (a, &after[e..])) } else { ("", after) };
+        anns.push((name.rsplit('.').next().unwrap_or(&name).to_owned(), args.to_owned()));
+        rest = next;
+    }
+    (anns, rest)
+}
+
 /// `name = value` of an annotation's arguments (`min = 0`, `description = {"a", "b"}`).
-fn arg<'a>(args: &'a str, name: &str) -> Option<&'a str> {
+pub(super) fn arg<'a>(args: &'a str, name: &str) -> Option<&'a str> {
     let at = args.match_indices(name).map(|(i, _)| i).find(|&i| {
         !args[..i].ends_with(|c: char| c.is_alphanumeric()) && args[i + name.len()..].trim_start().starts_with('=')
     })?;
@@ -116,10 +145,10 @@ fn arg<'a>(args: &'a str, name: &str) -> Option<&'a str> {
     Some(v[..end].trim())
 }
 
-struct Field {
-    key: String,
-    value: String,
-    line: String,
+pub(super) struct Field {
+    pub key: String,
+    pub value: String,
+    pub line: String,
 }
 
 /// The fields of one `ConfigCore` class as spec lines, sections for nested `ConfigCore` classes of the same file.
@@ -129,15 +158,7 @@ fn fields(src: &str, body: &str, depth: usize, out: &mut Vec<Field>) {
             continue;
         }
         // annotations, then `public <type> <name> = <default>`
-        let mut anns: Vec<(String, String)> = vec![];
-        let mut rest = m.as_str();
-        while let Some(r) = rest.trim_start().strip_prefix('@') {
-            let name: String = r.chars().take_while(|c| c.is_alphanumeric() || *c == '.' || *c == '_').collect();
-            let after = &r[name.len()..];
-            let (args, next) = if after.starts_with('(') { braced(after, 0).map_or(("", after), |(a, e)| (a, &after[e..])) } else { ("", after) };
-            anns.push((name.rsplit('.').next().unwrap_or(&name).to_owned(), args.to_owned()));
-            rest = next;
-        }
+        let (anns, rest) = annotations(&m);
         let Some((decl, default)) = rest.split_once('=') else { continue };
         let words: Vec<&str> = decl.split_whitespace().filter(|w| !matches!(*w, "public" | "private" | "protected" | "final" | "transient" | "volatile")).collect();
         let [ty, name] = words[..] else { continue };
@@ -203,28 +224,30 @@ pub fn spec(src: &str, class: &str, kind: Option<&str>, live: bool) -> Option<St
     if f.iter().all(|x| x.key.is_empty()) {
         return None;
     }
+    let kind = kind.map_or("Server".to_owned(), |k| format!("{}{}", k[..1].to_ascii_uppercase(), &k[1..]));
+    Some(render(&f, class, &format!("/// Puzzles Lib's `@Config` fields of `{class}` as its `forgeconfigapiport` spec (the TOML Puzzles writes; libraries.md \"Puzzles Lib\"):\n"), &kind, live))
+}
+
+/// The struct of value handles and the function that builds it from `fields`' lines. `doc`: its first doc line; `live`: the
+/// crate depends on `forgeconfigapiport` (else the text is `//~ ` comments).
+pub(super) fn render(fields: &[Field], class: &str, doc: &str, kind: &str, live: bool) -> String {
     let ty = format!("{class}Spec");
     let func = format!("{}_spec", snake(class));
-    let kind = kind.map_or("Server".to_owned(), |k| format!("{}{}", k[..1].to_ascii_uppercase(), &k[1..]));
     let mut o = format!(
-        "/// Puzzles Lib's `@Config` fields of `{class}` as its `forgeconfigapiport` spec (the TOML Puzzles writes): register with\n\
-         /// `event.configs.push({func}().1.register(MOD_ID, ConfigKind::{kind}, None))` in `register_configs` (keep the pair in a `LazyLock`),\n\
-         /// `forgeconfigapiport::load_config` in `config_loading` and `config_reloading` (libraries.md \"Puzzles Lib\").\n\
+        "{doc}/// register with `event.configs.push({func}().1.register(MOD_ID, ConfigKind::{kind}, None))` in `register_configs` (keep the\n\
+         /// pair in a `LazyLock`), `forgeconfigapiport::load_config` in `config_loading` and `config_reloading`.\n\
          pub struct {ty} {{\n"
     );
-    for x in f.iter().filter(|x| !x.key.is_empty()) {
+    let handles = || fields.iter().filter(|x| !x.key.is_empty());
+    for x in handles() {
         o += &format!("    pub {}: forgeconfigapiport::{},\n", x.key, x.value);
     }
     o += &format!("}}\n\npub fn {func}() -> ({ty}, forgeconfigapiport::ModConfigSpec) {{\n    let mut b = forgeconfigapiport::Builder::new();\n");
-    for x in &f {
+    for x in fields {
         o += &x.line;
     }
-    o += &format!("    ({ty} {{ {} }}, b.build())\n}}\n", f.iter().filter(|x| !x.key.is_empty()).map(|x| x.key.as_str()).collect::<Vec<_>>().join(", "));
-    if !live {
-        let lines: String = o.lines().map(|l| format!("//~ {l}\n")).collect();
-        o = format!("//~ Add the `forgeconfigapiport` dependency (docs/porting/libraries.md) and un-comment:\n{lines}");
-    }
-    Some(o)
+    o += &format!("    ({ty} {{ {} }}, b.build())\n}}\n", handles().map(|x| x.key.as_str()).collect::<Vec<_>>().join(", "));
+    if live { o } else { super::config_src::commented(&o, "forgeconfigapiport") }
 }
 
 /// `ConfigHolder.builder(id).server(X.class)` and the like in `src`: (class `X`, `server`).
