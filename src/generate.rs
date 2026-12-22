@@ -263,9 +263,9 @@ log = "0.4"
                 format!("# {id}: a ported library (docs/porting/libraries.md); its entry point stays out (default features off).{why}\n{id} = {{ path = {}, package = {}, default-features = false{opt} }}\n", quote(path), quote(package))
             })
             .collect();
-        // Cloth Config's port takes the config type through serde (`ConfigHolder<T: Serialize + DeserializeOwned>`); a library adds serde below.
-        let serde = if plan.libraries.iter().any(|l| l.0 == "cloth_config") && !plan.library {
-            "# Cloth Config's config types derive serde's traits (`#[derive(Serialize, Deserialize)]`).\nserde = { version = \"1\", features = [\"derive\"] }\n"
+        // Cloth Config's and YACL's ports take the config type through serde (`T: Serialize + DeserializeOwned`); a library adds serde below.
+        let serde = if plan.libraries.iter().any(|l| matches!(l.0.as_str(), "cloth_config" | "yet_another_config_lib_v3")) && !plan.library {
+            "# The config types of Cloth Config and YACL derive serde's traits (`#[derive(Serialize, Deserialize)]`).\nserde = { version = \"1\", features = [\"derive\"] }\n"
         } else {
             ""
         };

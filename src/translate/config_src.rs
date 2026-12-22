@@ -1,7 +1,7 @@
 //! `src/config.rs`: the config classes of the Java as Rust, whatever share of the mod `translate` keeps.
 //! Puzzles Lib's `@Config` classes (`puzzles::spec`), `ModConfigSpec.Builder` chains (NeoForge, Forge Config API Port) as the
-//! `forgeconfigapiport` builder calls.
-use super::puzzles::{self, Field, braced, class_body, literals};
+//! `forgeconfigapiport` builder calls, and YACL's `@SerialEntry` classes as the serde struct `yet_another_config_lib_v3` stores.
+use super::puzzles::{self, Field, arg, braced, class_body, literals, members};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The config code of a mod.
@@ -27,6 +27,19 @@ pub fn config_src(texts: &[String], kind: &str, has: impl Fn(&str) -> bool) -> C
         }
     }
     chains(texts, kind, fcap, &mut out);
+    let live = has("yet_another_config_lib_v3");
+    let mut enums = BTreeMap::new();
+    for t in texts {
+        for class in classes(t) {
+            if let Some(s) = yacl(texts, t, class, &mut enums) {
+                out.code += &format!("\n{}", if live { s } else { commented(&s, "yet_another_config_lib_v3` and `serde") });
+            }
+        }
+    }
+    let enums: String = enums.into_values().collect();
+    if !enums.is_empty() {
+        out.code += &if live { enums } else { format!("\n{}", commented(enums.trim_start(), "serde")) };
+    }
     out
 }
 
@@ -389,6 +402,205 @@ fn define(name: &str, key: &str, a: &[&str]) -> Option<(&'static str, String, St
     }
 }
 
+// ---- YACL config v2
+
+/// `java.awt.Color` in `v` as `getRGB()`: `new Color(..)` of literals, or the one 6- or 8-digit hex string of a helper call.
+fn color(v: &str) -> Option<String> {
+    let rgb = |a: u32, n: u32| format!("0x{:08X}_u32.cast_signed()", (a << 24) | (n & 0x00FF_FFFF));
+    if let Some(open) = v.starts_with("new Color(").then_some(9) {
+        let a = args(braced(v, open)?.0);
+        let n: Vec<(Num, String)> = a.iter().filter(|x| !matches!(**x, "true" | "false")).map(|x| number(x)).collect::<Option<_>>()?;
+        if n.iter().any(|x| x.0 == Num::Float) {
+            let f = |i: usize| n.get(i).map_or("1.0", |x| x.1.as_str());
+            return (n.len() >= 3).then(|| format!("yet_another_config_lib_v3::argb({}, {}, {}, {})", f(0), f(1), f(2), f(3)));
+        }
+        let i: Vec<u32> = n.iter().map(|x| x.1.parse::<i32>().ok().map(i32::cast_unsigned)).collect::<Option<_>>()?;
+        return match i[..] {
+            [n] => Some(rgb(if a.contains(&"true") { n >> 24 } else { 0xFF }, n)),
+            [r, g, b] => Some(rgb(0xFF, (r & 0xFF) << 16 | (g & 0xFF) << 8 | (b & 0xFF))),
+            [r, g, b, a] => Some(rgb(a & 0xFF, (r & 0xFF) << 16 | (g & 0xFF) << 8 | (b & 0xFF))),
+            _ => None,
+        };
+    }
+    let named = [("WHITE", 0xFF_FFFF), ("BLACK", 0), ("RED", 0xFF_0000), ("GREEN", 0x00_FF00), ("BLUE", 0x00_00FF), ("YELLOW", 0xFF_FF00), ("CYAN", 0x00_FFFF), ("MAGENTA", 0xFF_00FF), ("GRAY", 0x80_8080)];
+    if let Some((_, n)) = v.strip_prefix("Color.").and_then(|c| named.iter().find(|x| x.0 == c.to_ascii_uppercase())) {
+        return Some(rgb(0xFF, *n));
+    }
+    let l = literals(v);
+    let hex = l.first().filter(|_| l.len() == 1)?.trim_start_matches('#');
+    let n = u32::from_str_radix(hex, 16).ok()?;
+    match hex.len() {
+        6 => Some(rgb(0xFF, n)),
+        8 => Some(rgb(n >> 24, n)),
+        _ => None,
+    }
+}
+
+fn camel(snake: &str) -> String {
+    let mut up = false;
+    snake.chars().filter_map(|c| if c == '_' { up = true; None } else { Some(if std::mem::take(&mut up) { c.to_ascii_uppercase() } else { c }) }).collect()
+}
+
+/// `enum <name> { A, B(..) }` of any text as a serde enum by constant name.
+fn java_enum(texts: &[String], name: &str, rust: &str) -> Option<String> {
+    let (t, at) = texts.iter().find_map(|t| t.match_indices(&format!("enum {name}")).map(|(i, m)| i + m.len()).find(|&e| t[e..].starts_with([' ', '{', '\n', '\r'])).map(|e| (t, e)))?;
+    let (body, _) = braced(t, at + t[at..].find('{')?)?;
+    let list = &body[..constants_end(body)];
+    let mut o = format!("\n#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]\npub enum {rust} {{\n");
+    let mut n = 0;
+    for c in args(list) {
+        // annotations and constructor arguments aside
+        let c = c.split_whitespace().find(|w| !w.starts_with('@')).unwrap_or("");
+        let id: String = c.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        if id.is_empty() {
+            continue;
+        }
+        let r = pascal(&id);
+        o += &if r == id { format!("    {r},\n") } else { format!("    #[serde(rename = \"{id}\")]\n    {r},\n") };
+        n += 1;
+    }
+    (n > 0).then(|| o + "}\n")
+}
+
+/// Where the constants of an enum body end: its first top-level `;`.
+fn constants_end(body: &str) -> usize {
+    let b = body.as_bytes();
+    let mut i = 0;
+    while i < b.len() {
+        match b[i] {
+            b';' => return i,
+            b'(' | b'{' => i = braced(body, i).map_or(b.len(), |x| x.1),
+            _ => i += 1,
+        }
+    }
+    b.len()
+}
+
+/// `OFF_HAND` or `offHand` as `OffHand`.
+fn pascal(s: &str) -> String {
+    let c = camel(&super::snake(s).trim_start_matches('_').to_lowercase());
+    let p = c[..1].to_ascii_uppercase() + &c[1..];
+    if p == "Self" { "Self_".into() } else { p }
+}
+
+/// The type, and the default's Rust text, of a `@SerialEntry` field. An enum's code goes to `enums`.
+fn value(texts: &[String], ty: &str, v: &str, enums: &mut BTreeMap<String, String>) -> Option<(String, String)> {
+    let num = |t: &str| number(v).map(|(_, n)| (t.to_owned(), n));
+    Some(match ty {
+        "boolean" | "Boolean" => ("bool".into(), matches!(v, "true" | "false").then(|| v.to_owned())?),
+        "int" | "Integer" => return num("i32"),
+        "short" | "byte" => return num(if ty == "short" { "i16" } else { "i8" }),
+        "long" | "Long" => return num("i64"),
+        "float" | "Float" | "double" | "Double" => {
+            let t = if ty.eq_ignore_ascii_case("float") { "f32" } else { "f64" };
+            let (n, text) = number(v)?;
+            (t.into(), match n {
+                Num::Int | Num::Long => format!("{text}.0"),
+                Num::Float if t == "f64" => double(v)?,
+                _ => text,
+            })
+        }
+        "String" => ("String".into(), format!("\"{}\".into()", string(v)?)),
+        "Color" | "java.awt.Color" => ("i32".into(), color(v)?),
+        _ if ty.contains('<') => {
+            let inner = ["List<", "ArrayList<", "Set<", "LinkedHashSet<"].iter().find_map(|p| ty.strip_prefix(p))?.strip_suffix('>')?;
+            let items = match v.find('(') {
+                Some(open) if v.starts_with("new ") || ["List.of", "Arrays.asList", "Set.of", "Collections.emptyList"].contains(&&v[..open]) => args(braced(v, open)?.0),
+                _ => return None,
+            };
+            // `new ArrayList<>(List.of(..))`
+            let items = match items[..] {
+                [one] if one.starts_with("List.of(") || one.starts_with("Arrays.asList(") => args(braced(one, one.find('(')?)?.0),
+                _ => items,
+            };
+            let vals: Vec<(String, String)> = items.iter().map(|i| value(texts, inner, i, enums)).collect::<Option<_>>()?;
+            let t = match (vals.first(), inner) {
+                (Some(x), _) => x.0.clone(),
+                (None, "String") => "String".into(),
+                (None, "Integer") => "i32".into(),
+                (None, "Float") => "f32".into(),
+                (None, "Double") => "f64".into(),
+                (None, "Boolean") => "bool".into(),
+                _ => return None,
+            };
+            (format!("Vec<{t}>"), format!("vec![{}]", vals.into_iter().map(|x| x.1).collect::<Vec<_>>().join(", ")))
+        }
+        _ => {
+            let name = ty.rsplit('.').next()?;
+            let constant = v.rsplit('.').next().filter(|_| v.contains('.') && !v.contains('('))?;
+            let rust = pascal(name);
+            let code = java_enum(texts, name, &rust)?;
+            if !code.contains(&format!("\n    {},\n", pascal(constant))) {
+                return None;
+            }
+            enums.insert(rust.clone(), code);
+            (rust.clone(), format!("{rust}::{}", pascal(constant)))
+        }
+    })
+}
+
+/// `class`'s `@SerialEntry` fields as the serde struct and handler of the `yet_another_config_lib_v3` crate.
+fn yacl(texts: &[String], src: &str, class: &str, enums: &mut BTreeMap<String, String>) -> Option<String> {
+    let body = class_body(src, class)?;
+    let (mut decl, mut init, mut comments, mut nullable, mut optional) = (String::new(), String::new(), vec![], vec![], vec![]);
+    for m in members(body).iter().filter(|m| m.starts_with('@') && m.contains("@SerialEntry")) {
+        let (anns, rest) = puzzles::annotations(m);
+        let Some(entry) = anns.iter().find(|a| a.0 == "SerialEntry") else { continue };
+        let (left, v) = rest.split_once('=').map_or((rest.trim(), ""), |(l, v)| (l.trim(), v.trim()));
+        let Some((ty, name)) = left.rsplit_once(char::is_whitespace) else { continue };
+        let ty = ty.split_whitespace().filter(|w| !matches!(*w, "public" | "private" | "protected" | "static" | "final" | "volatile" | "transient")).collect::<Vec<_>>().join(" ");
+        let serial = arg(&entry.1, "value").and_then(string).or_else(|| string(entry.1.trim())).filter(|s| !s.is_empty()).unwrap_or_else(|| name.to_owned());
+        let Some((t, d)) = value(texts, &ty, v, enums) else {
+            decl += &format!("    // TODO(port): `{ty} {name}` (JSON key \"{serial}\"): its type or default is not a literal\n");
+            continue;
+        };
+        let field = super::rust_ident(super::snake(name).trim_start_matches('_'));
+        if camel(field.trim_start_matches("r#")) != serial {
+            decl += &format!("    #[serde(rename = \"{serial}\")]\n");
+        }
+        decl += &format!("    pub {field}: {t},\n");
+        init += &format!("            {field}: {d},\n");
+        if let Some(c) = arg(&entry.1, "comment").and_then(string).filter(|c| !c.is_empty()) {
+            comments.push(format!("(\"{serial}\", \"{c}\")"));
+        }
+        if arg(&entry.1, "nullable") == Some("true") {
+            nullable.push(format!("\"{serial}\""));
+        }
+        if arg(&entry.1, "required") == Some("false") {
+            optional.push(format!("\"{serial}\""));
+        }
+    }
+    if init.is_empty() {
+        return None;
+    }
+    // The handler may sit in another class: `ConfigClassHandler.createBuilder(X.class)...setPath(dir.resolve("x.json5")).setJson5(true)`.
+    let handler = texts.iter().find_map(|t| {
+        let at = t.find(&format!("createBuilder({class}.class)"))?;
+        Some(&t[at..at + t[at..].find(';').unwrap_or(t.len() - at)])
+    });
+    let call = |name: &str| handler.and_then(|h| braced(h, h.find(&format!(".{name}("))? + name.len() + 1)).map(|x| x.0);
+    let file = call("setPath").and_then(|p| literals(p).pop());
+    let json5 = call("setJson5") == Some("true");
+    let todo = if file.is_some() { "" } else { " // TODO(port): the path is no literal in the Java" };
+    let fns: String = [("comments", "(&'static str, &'static str)", comments), ("nullable", "&'static str", nullable), ("optional", "&'static str", optional)]
+        .into_iter()
+        .filter(|x| !x.2.is_empty())
+        .map(|(n, t, v)| format!("    fn {n}() -> &'static [{t}] {{\n        &[{}]\n    }}\n", v.join(", ")))
+        .collect();
+    let fns = if fns.is_empty() { "{}".to_owned() } else { format!("{{\n{fns}}}") };
+    let rust = pascal(class);
+    let handler = format!("{}_HANDLER", super::snake(class).to_uppercase());
+    Some(format!(
+        "/// YACL's `@SerialEntry` fields of `{class}`, in file order (a `Color` is its `getRGB()` int, an enum its constant's name).\n\
+         #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]\n#[serde(rename_all = \"camelCase\")]\npub struct {rust} {{\n{decl}}}\n\n\
+         impl Default for {rust} {{\n    fn default() -> Self {{\n        {rust} {{\n{init}        }}\n    }}\n}}\n\n\
+         impl yet_another_config_lib_v3::ConfigClass for {rust} {fns}\n\n\
+         /// `{handler}.load(files)` once at startup, `.instance()` to read, `.save(files)` after a change (libraries.md \"YetAnotherConfigLib v3\").\n\
+         pub static {handler}: yet_another_config_lib_v3::ConfigClassHandler<{rust}> = yet_another_config_lib_v3::ConfigClassHandler::new({:?}, {json5});{todo}\n",
+        file.unwrap_or_else(|| format!("{}.json", super::snake(class)))
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -430,6 +642,30 @@ mod tests {
         let t = texts(&["import net.neoforged.neoforge.common.ModConfigSpec;\npublic class Config {\n   private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();\n   public static final ModConfigSpec.IntValue N = BUILDER.comment(\"A\", \"B\").defineInRange(\"magicNumber\", 42, 0, Integer.MAX_VALUE);\n   static final ModConfigSpec SPEC = BUILDER.build();\n}"]);
         let s = config_src(&t, "Server", |_| true);
         assert!(s.code.contains(r#"let n = b.comments(&["A", "B"]).define_in_range_int("magicNumber", 42, 0, i32::MAX);"#) && s.code.contains("ConfigKind::Server"), "{}", s.code);
+    }
+
+    #[test]
+    fn a_serial_entry_class_becomes_a_serde_struct() {
+        let t = texts(&[
+            "public class HudConfig {\n   @SerialEntry\n   public static float size = 1.2F;\n   @AutoGen(category = \"a\", group = \"b\")\n   @SerialEntry(comment = \"Tint.\", required = false)\n   private Color tint = new Color(255, 0, 16, 127);\n   @SerialEntry\n   public Color line = Helper.parse(\"14181c\");\n   @SerialEntry\n   private String __comment_x = \"why\";\n   @SerialEntry\n   public HudConfig.Side side = HudConfig.Side.TOP_LEFT;\n   @SerialEntry\n   public List<String> names = new ArrayList<>(List.of(\"a\"));\n   @SerialEntry\n   public Other other = Other.make();\n   public int own = 3;\n   public enum Side {\n      TOP_LEFT(\"tl\"),\n      NONE;\n   }\n}",
+            "public class Handler {\n   static final ConfigClassHandler<HudConfig> H = ConfigClassHandler.createBuilder(HudConfig.class).serializer(c -> GsonConfigSerializerBuilder.create(c).setPath(dir().resolve(\"hud.json5\")).setJson5(true).build()).build();\n}",
+        ]);
+        let s = config_src(&t, "Client", |_| true).code;
+        for want in [
+            "    pub size: f32,\n",
+            "    pub tint: i32,\n",
+            "            size: 1.2,\n            tint: 0x7FFF0010_u32.cast_signed(),\n            line: 0xFF14181C_u32.cast_signed(),\n",
+            "    #[serde(rename = \"__comment_x\")]\n    pub comment_x: String,\n",
+            "            side: Side::TopLeft,\n            names: vec![\"a\".into()],\n",
+            "    // TODO(port): `Other other` (JSON key \"other\")",
+            "    #[serde(rename = \"TOP_LEFT\")]\n    TopLeft,\n    #[serde(rename = \"NONE\")]\n    None,\n",
+            "&[(\"tint\", \"Tint.\")]",
+            "fn optional() -> &'static [&'static str] {\n        &[\"tint\"]",
+            "pub static HUD_CONFIG_HANDLER: yet_another_config_lib_v3::ConfigClassHandler<HudConfig> = yet_another_config_lib_v3::ConfigClassHandler::new(\"hud.json5\", true);\n",
+        ] {
+            assert!(s.contains(want), "{want}\n{s}");
+        }
+        assert!(!s.contains("own"), "{s}");
     }
 
     #[test]
