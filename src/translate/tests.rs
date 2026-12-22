@@ -340,6 +340,10 @@ fn check_quarantines_the_statement_a_rustc_error_points_at() {
     let r = quarantine_text(&mut lines, 1, "E0053", "incompatible");
     assert_eq!(r.map(|x| (x.0, x.1)), Some((0, 1)));
     assert!(lines[1..=10].iter().all(|l| l.trim_start().starts_with("//")), "{lines:#?}");
+    // so does one in the signature of a one-line method whose body is a `todo!` already
+    let mut lines = vec!["trait T {".to_string(), "    fn m(&mut self, a: Bad) { todo!(\"abstract or native method\") }".into(), "}".into()];
+    assert_eq!(quarantine_text(&mut lines, 1, "E0782", "expected a type, found a trait").map(|x| (x.0, x.1)), Some((0, 1)));
+    assert!(lines[1].trim_start().starts_with("//~ quarantined (rustc E0782): fn m("), "{lines:#?}");
 }
 
 #[test]

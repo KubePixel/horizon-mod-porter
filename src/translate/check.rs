@@ -258,7 +258,8 @@ fn quarantine(lines: &mut Vec<String>, e: &Err1) -> Option<(usize, usize, usize,
     }
     if e.line == ms {
         // the signature (or a one-line method): a one-liner keeps its signature, others become comments
-        let duplicate = matches!(e.code.as_str(), "E0592" | "E0428");
+        // a duplicate, or a body that is only a `todo!` already: the signature is wrong, not the body
+        let duplicate = matches!(e.code.as_str(), "E0592" | "E0428") || l.contains(" { todo!(\"");
         if lines[ms].trim_end().ends_with('}')
             && !duplicate
             && ms == me
@@ -376,6 +377,13 @@ pub fn dropped_note(dropped: &[String]) -> String {
 
 /// Runs the check loop in `dir` (a translated crate). Needs `cargo` and the crate's dependencies.
 pub fn run(dir: &Path) -> Result<CheckReport, String> {
+    // each error with the generated line it points at
+    let show = |errs: &[Err1]| {
+        for e in errs {
+            let text = std::fs::read_to_string(dir.join(&e.file)).ok().and_then(|t| t.lines().nth(e.line).map(|l| l.trim().chars().take(220).collect::<String>())).unwrap_or_default();
+            eprintln!("{}:{} {} {} :: {}", e.file, e.line + 1, e.code, e.msg, text);
+        }
+    };
     let mut rep = CheckReport::default();
     let mut last = usize::MAX;
     for round in 0..30 {
@@ -390,13 +398,11 @@ pub fn run(dir: &Path) -> Result<CheckReport, String> {
         rep.remaining = errs.len();
         eprintln!("check: round {}: {} errors", round + 1, errs.len());
         if round == 0 && std::env::var_os("HMP_CHECK_LOG").is_some() {
-            // development aid: each first-round error with the generated line it points at
-            for e in &errs {
-                let text = std::fs::read_to_string(dir.join(&e.file)).ok().and_then(|t| t.lines().nth(e.line).map(|l| l.trim().chars().take(220).collect::<String>())).unwrap_or_default();
-                eprintln!("{} {} :: {}", e.code, e.msg, text);
-            }
+            // development aid: every first-round error
+            show(&errs);
         }
         if errs.is_empty() || errs.len() >= last && round > 3 {
+            show(&errs);
             break;
         }
         last = errs.len();
