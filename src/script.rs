@@ -688,6 +688,9 @@ fn stage_lines(y: i32) -> String {
     )
 }
 
+/// How an `@expect` stands in a client's ctl script.
+pub const CLIENT_EXPECT: &str = "# @expect ";
+
 /// The same steps as a `horizon-ctl script` file; screenshots go to `shots/<name>.png`.
 /// `scale` is the window's GUI scale (for `@click-ui`).
 pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<String, String> {
@@ -721,12 +724,17 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
             Step::Gamemode(m) => out += &format!("command gamemode {m}\nwait 2\n"),
             // the reply's `heard` map is read after the run (`heard_failures`)
             Step::ExpectHeard(_) => out += "status\n",
+            // a comment to horizon-ctl; `pair_replies` keeps its place among the answers (`client_expect_failures`)
+            Step::Expect(text, None) => out += &format!("{CLIENT_EXPECT}{text}\n"),
+            Step::Expect(_, Some(_)) => {
+                return Err("@expect[N] is for server scripts: a client command answers at once; `wait N` and run it again, then `@expect`".into());
+            }
             Step::Stage(_) | Step::AllowError(_) => {}
             Step::World(w) if w == "flat" || w == "normal" => {}
             // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
             Step::Bots(..) | Step::OpenModConfig(_) => return Err("@bots and @open-mod-config must be handled by the client run, not in a ctl script".into()),
-            Step::Expect(..) | Step::Reject(_) | Step::RejectSince(_) | Step::Restart | Step::Count(_) => {
-                return Err("@expect, @reject, @reject-since, @restart and @count are for server scripts".into());
+            Step::Reject(_) | Step::RejectSince(_) | Step::Restart | Step::Count(_) => {
+                return Err("@reject, @reject-since, @restart and @count are for server scripts".into());
             }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => {
                 return Err("@difficulty, @gamerule, @time, @seed and @property are server directives; on a client use `command gamerule ...`, `time N` (`@world flat` and `@stage` build a stone stage)".into());
@@ -751,7 +759,7 @@ pub enum Sync {
 /// A horizon-ctl script cut where the client must catch up (`Sync`), each part with what to wait for after it.
 pub fn sync_points(script: &str) -> Vec<(String, Option<Sync>)> {
     // Lines that may stand between a `give` and its `select`: none of them uses up the item.
-    const IDLE: [&str; 11] = ["give", "xp", "wait", "sleep", "screenshot", "status", "state", "inventory", "look", "look-at", "command"];
+    const IDLE: [&str; 12] = ["#", "give", "xp", "wait", "sleep", "screenshot", "status", "state", "inventory", "look", "look-at", "command"];
     let word = |l: &str| l.split_whitespace().next().unwrap_or("").to_owned();
     let lines: Vec<&str> = script.lines().collect();
     let (mut out, mut part) = (vec![], String::new());
@@ -813,6 +821,29 @@ pub fn heard_failures(steps: &[Step], replies: &[String]) -> Vec<String> {
             _ => None,
         })
         .collect()
+}
+
+/// A failure per client `@expect` whose text is not in the reply of the command before it (`wait`, `sleep` and
+/// `screenshot` do not count as one). `answers`: `<command> -> <reply>` lines with the [`CLIENT_EXPECT`] lines between.
+pub fn client_expect_failures(answers: &[String]) -> Vec<String> {
+    let passive = |l: &str| ["wait ", "sleep ", "screenshot "].iter().any(|w| l.starts_with(w));
+    let mut last: Option<&str> = None;
+    let mut out = vec![];
+    for a in answers {
+        match a.strip_prefix(CLIENT_EXPECT) {
+            // only the reply: the command's own words prove nothing
+            Some(text) => {
+                let (cmd, reply) = last.map_or(("the start of the script", ""), |l| l.split_once(" -> ").unwrap_or(("the last command", l)));
+                // a reply is JSON: a quoted text is written there with its quotes escaped
+                if !reply.contains(text) && !reply.contains(&text.replace('"', "\\\"")) {
+                    out.push(format!("@expect {text:?}: not in the reply of `{cmd}`: {}", if reply.is_empty() { "(no reply)" } else { reply }));
+                }
+            }
+            None if passive(a) => {}
+            None => last = Some(a),
+        }
+    }
+    out
 }
 
 /// Vanilla's answer to a hostile `summon` in a peaceful world (`commands.summon.failed.peaceful`).
@@ -950,7 +981,7 @@ mod tests {
         let steps = parse("give a:b 1\n@wait 1\n@shot s1\n").unwrap();
         let t = ctl_script(&steps, Path::new("out/shots")).unwrap();
         assert_eq!(t, "give a:b 1\nsleep 1\nscreenshot out/shots/s1.png\n");
-        assert!(ctl_script(&parse("@expect x").unwrap(), Path::new(".")).is_err());
+        assert!(ctl_script(&parse("@reject x").unwrap(), Path::new(".")).is_err());
     }
 
     fn cmds(t: &str) -> Vec<String> {
@@ -1015,6 +1046,22 @@ mod tests {
         assert_eq!(parse_count_answer(&["Test failed".into()]), Some(0));
         assert_eq!(parse_count_answer(&["nothing".into()]), None);
         assert!(parse("@click-ui 640 360").is_ok() && parse("@click-ui 1").is_err());
+    }
+
+    #[test]
+    fn a_client_expect_reads_the_last_commands_reply() {
+        let steps = parse("attack\n@shot a\n@expect \"hit\"\n@expect hit\":true").unwrap();
+        let text = ctl_script(&steps, Path::new("s")).unwrap();
+        assert!(text.ends_with("a.png\n# @expect hit\n# @expect hit\":true\n"), "{text}");
+        let answers = |reply: &str| crate::drive::pair_replies(&text, &[reply.to_owned(), "{\"ok\":true}".to_owned()]);
+        assert_eq!(client_expect_failures(&answers("{\"hit\":true}")), [""; 0]);
+        let bad = client_expect_failures(&answers("{\"ok\":true,\"target\":null}"));
+        assert!(bad.len() == 2 && bad[0].contains("not in the reply of `attack`"), "{bad:?}");
+        assert_eq!(client_expect_failures(&["say hit -> {}".into(), "# @expect hit".into()]).len(), 1);
+        assert_eq!(client_expect_failures(&["# @expect hit".into()]).len(), 1);
+        assert!(ctl_script(&parse("@expect[5] x").unwrap(), Path::new("s")).is_err());
+        // an `@expect` between a `give` and its `select` keeps the wait
+        assert_eq!(sync_points("give stone\n# @expect x\nselect 0\n").len(), 3);
     }
 
     #[test]

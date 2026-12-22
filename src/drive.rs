@@ -57,7 +57,12 @@ fn tail(lines: &[String], n: usize) -> String {
 }
 
 /// Runs `cmd` with output into `log`; Ok(()) when it exits 0 within `timeout`.
-fn run_logged(mut cmd: Command, log: &Path, timeout: Duration) -> Result<(), String> {
+fn run_logged(cmd: Command, log: &Path, timeout: Duration) -> Result<(), String> {
+    run_logged_with(cmd, log, timeout, |_| {})
+}
+
+/// [`run_logged`], with `spawned` called on the child as soon as it runs.
+fn run_logged_with(mut cmd: Command, log: &Path, timeout: Duration, spawned: impl Fn(&Child)) -> Result<(), String> {
     fs::create_dir_all(log.parent().unwrap()).map_err(|e| e.to_string())?;
     let out = fs::File::create(log).map_err(|e| format!("{}: {e}", log.display()))?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
@@ -67,6 +72,7 @@ fn run_logged(mut cmd: Command, log: &Path, timeout: Duration) -> Result<(), Str
         .stderr(err)
         .spawn()
         .map_err(|e| format!("cannot start {:?}: {e}", cmd.get_program()))?;
+    spawned(&child);
     let start = Instant::now();
     loop {
         match child.try_wait().map_err(|e| e.to_string())? {
@@ -970,7 +976,7 @@ pub struct ClientRun {
     /// The GUI scale `@click-ui` divided by (and the window it was worked out from).
     pub gui_scale: u32,
     pub window: (u32, u32),
-    /// Failed `@expect-heard` steps, and a hostile `summon` refused under peaceful.
+    /// Failed `@expect` and `@expect-heard` steps, and a hostile `summon` refused under peaceful.
     pub failures: Vec<String>,
 }
 
@@ -1000,7 +1006,9 @@ fn ctl(ctl_exe: &Path, socket: &Path, cwd: &Path, home: &Path, args: &[&str], ti
     let log = socket.with_extension("ctl.out");
     let mut c = Command::new(ctl_exe);
     c.arg("--socket").arg(socket).args(args).current_dir(cwd).env("HORIZON_HOME", home).env("HORIZON_NO_AUDIO", "1");
-    match run_logged(c, &log, timeout) {
+    // `launch` starts the game: it must not outlive a killed porter (it keeps `logs/.lock`, which blocks the next run).
+    let launch = args.contains(&"launch");
+    match run_logged_with(c, &log, timeout, |child| if launch { die_with_porter(child) }) {
         Err(e) if !(tolerate && e.starts_with("exit ")) => {
             return Err(format!("horizon-ctl {}: {e}", args.first().unwrap_or(&"")));
         }
@@ -1008,6 +1016,32 @@ fn ctl(ctl_exe: &Path, socket: &Path, cwd: &Path, home: &Path, args: &[&str], ti
     }
     Ok(read_lines_lossy(&log))
 }
+
+/// Ends `child` and all it starts when this process ends, killed or not.
+#[cfg(windows)]
+fn die_with_porter(child: &Child) {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
+    };
+    // SAFETY: plain Win32 calls on a live child handle and a zeroed plain-data struct of the size given. The job handle is
+    // left open on purpose: Windows closes it when this process ends, which is what ends the job's processes.
+    let ok = unsafe {
+        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        !job.is_null()
+            && SetInformationJobObject(job, JobObjectExtendedLimitInformation, (&raw const info).cast(), size_of_val(&info) as u32) != 0
+            && AssignProcessToJobObject(job, child.as_raw_handle().cast()) != 0
+    };
+    if !ok {
+        eprintln!("the game client is not tied to this process ({}): stop it by hand if you kill this run", std::io::Error::last_os_error());
+    }
+}
+
+/// shortcut: Windows only, a killed porter leaves its game running elsewhere; do it when someone ports on Linux.
+#[cfg(not(windows))]
+fn die_with_porter(_: &Child) {}
 
 /// The `"online"` count of the last progress line horizon-bots printed (`{"attacks":0,...,"online":1,...}`).
 fn bots_online(lines: &[String]) -> usize {
@@ -1191,6 +1225,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         }
     }
     run.failures.extend(script::heard_failures(steps, &run.replies));
+    run.failures.extend(script::client_expect_failures(&run.answers));
     run.failures.extend(script::peaceful_refusal(&run.replies));
     let _ = fs::write(p.test().join("client.log"), run.log.join("\n"));
     // Kept beside the log: the replies are the run's evidence, and the mod's own `log` lines (`[mod_<id>]`) are easy to miss in it.
@@ -1318,11 +1353,19 @@ pub fn mod_lines(log: &[String]) -> Vec<String> {
 /// other than `sleep`); otherwise the replies as they came.
 pub fn pair_replies(script: &str, replies: &[String]) -> Vec<String> {
     let all: Vec<&str> = script.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-    let busy: Vec<&str> = all.iter().copied().filter(|l| !l.starts_with("sleep ")).collect();
-    match [all, busy].into_iter().find(|c| c.len() == replies.len()) {
-        Some(cmds) => cmds.iter().zip(replies).map(|(c, r)| format!("{c} -> {r}")).collect(),
-        None => replies.to_vec(),
+    let expect = |l: &str| l.starts_with(script::CLIENT_EXPECT);
+    let silent = |l: &str| expect(l) || l.starts_with("sleep ");
+    for skip in [&expect as &dyn Fn(&str) -> bool, &silent] {
+        if all.iter().filter(|l| !skip(l)).count() == replies.len() {
+            let mut r = replies.iter();
+            return all
+                .iter()
+                .filter_map(|l| if skip(l) { expect(l).then(|| l.to_string()) } else { r.next().map(|r| format!("{l} -> {r}")) })
+                .collect();
+        }
     }
+    // the lines do not pair: the `@expect`s then read the last reply
+    replies.iter().cloned().chain(all.into_iter().filter(|l| expect(l)).map(str::to_owned)).collect()
 }
 
 #[cfg(test)]
@@ -1453,6 +1496,50 @@ mod boot_timeout_tests {
         assert_eq!(pair_replies("wait 3\nsleep 1\ncommand say x\n", &r), ["wait 3 -> {\"ok\":true,\"ticks\":3}", "command say x -> {\"chat\":[\"x\"]}"]);
         assert_eq!(pair_replies("wait 3\n", &r), r);
         assert_eq!(mod_lines(&["[a] [mod_x] hi".into(), "other".into()]), ["[a] [mod_x] hi"]);
+    }
+
+    /// Run by the next test as the porter that gets killed: ties a long-lived child to itself and prints its id.
+    #[cfg(windows)]
+    #[test]
+    #[allow(clippy::zombie_processes)] // the job object ends it: that is the test
+    #[ignore = "helper process of a_killed_porter_takes_its_game_with_it"]
+    fn helper_starts_a_tied_child() {
+        let Some(out) = std::env::var_os("PORTER_TIED_CHILD") else { return };
+        let child = Command::new("ping").args(["-n", "60", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
+        die_with_porter(&child);
+        fs::write(out, child.id().to_string()).unwrap();
+        std::thread::sleep(Duration::from_secs(60));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_killed_porter_takes_its_game_with_it() {
+        let t = crate::convert::Scratch::new("tied").unwrap();
+        let out = t.0.join("pid");
+        let mut porter = Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "helper_starts_a_tied_child"])
+            .env("PORTER_TIED_CHILD", &out)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let end = Instant::now() + Duration::from_secs(30);
+        let wait = |ok: &dyn Fn() -> bool| {
+            while !ok() && Instant::now() < end {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            ok()
+        };
+        let pid = || fs::read_to_string(&out).unwrap_or_default();
+        let started = wait(&|| !pid().is_empty());
+        let alive = || {
+            let l = Command::new("tasklist").args(["/NH", "/FI", &format!("PID eq {}", pid())]).output().unwrap();
+            String::from_utf8_lossy(&l.stdout).to_ascii_lowercase().contains("ping")
+        };
+        let ran = started && alive();
+        porter.kill().unwrap();
+        porter.wait().unwrap();
+        assert!(ran, "the helper's child never ran");
+        assert!(wait(&|| !alive()), "the child outlived the killed process");
     }
 
     #[test]

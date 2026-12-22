@@ -63,6 +63,7 @@ script, a horizon-ctl command on a client script.
   client:  @shot NAME   @key KEY   @click X Y (GUI pixels at the current GUI scale: 1280x720 = scale 3 = 426x240 GUI px)
            @click-ui X Y (screen pixels, divided by the GUI scale)   @look-block X Y Z (aim at the block centre, re-aimed)
            @stage [Y] or @world flat (a stone stage at Y, default 200; clients cannot make a flat world)
+           @expect TEXT          TEXT in the reply of the previous command (wait, sleep and @shot do not count as one)
            @expect-heard SOUND   the client heard SOUND (`ns:id`, or a prefix ending in `*`) by the end of the run (its `status`
                                  `heard` map); a hostile `summon` refused in the peaceful test world fails with the hint to set a difficulty
            (after `xp`, and before a `select` that follows a `give`, the script waits until the client shows the change), and every horizon-ctl command: give, setblock, fill, tp, look, look-at, time,
