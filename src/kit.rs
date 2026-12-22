@@ -237,9 +237,9 @@ pub fn sync_native_pins(dir: &Path) -> Result<(), String> {
 
 /// The crate's `path` dependencies (ported libraries) whose `Cargo.toml` pins another `horizon-mod-api` rev than the
 /// crate's: both are linked into one runner, and two revs do not build together unless `local` (a Horizon checkout the
-/// kit patches `horizon-mod-api` to) unifies them. A line each (advisory with `local`); with `align`, the
+/// kit patches `horizon-mod-api` to) unifies them. A line each, the advisory `local` one only when `verbose`; with `align`, the
 /// dependency's rev is moved to the crate's (and its `[native]` pins follow).
-pub fn dep_revs(dir: &Path, align: bool, local: Option<&Path>) -> Result<Vec<String>, String> {
+pub fn dep_revs(dir: &Path, align: bool, local: Option<&Path>, verbose: bool) -> Result<Vec<String>, String> {
     let Some(rev) = fs::read_to_string(dir.join("Cargo.toml")).ok().and_then(|c| cargo_rev(&c).map(|r| (c, r))) else {
         return Ok(vec![]);
     };
@@ -258,6 +258,9 @@ pub fn dep_revs(dir: &Path, align: bool, local: Option<&Path>) -> Result<Vec<Str
             sync_native_pins(&dep)?;
             out.push(format!("aligned {}: Horizon {} -> {} (this crate's)", dep.display(), &theirs[..10], &rev[..10]));
         } else if let Some(src) = local {
+            if !verbose {
+                continue;
+            }
             out.push(format!(
                 "note: the path dependency {} pins Horizon {} and this crate {}: fine for this build (the kit patches both to the checkout {}, one horizon-mod-api); \
                  a build from the pins alone (no checkout) needs one rev: --align-deps moves the dependency's to this crate's",
@@ -438,15 +441,17 @@ mod tests {
         fs::write(me.join("Cargo.toml"), format!("{}lib = {{ path = \"../lib\", package = \"mod-lib\", default-features = false }}\n# x = {{ path = \"../none\" }}\n", api(&a))).unwrap();
         fs::write(lib.join("Cargo.toml"), api(&b)).unwrap();
         fs::write(lib.join("horizon-mod.toml"), format!("id = \"lib\"\n[native]\nhorizon = \"{b}\"\n")).unwrap();
-        let w = dep_revs(&me, false, None).unwrap();
+        let w = dep_revs(&me, false, None, false).unwrap();
         assert!(w.len() == 1 && w[0].starts_with("warning:") && w[0].contains("--align-deps") && w[0].contains("bbbbbbbbbb"), "{w:?}");
-        let n = dep_revs(&me, false, Some(Path::new("/nonexistent/hz"))).unwrap();
+        let hz = Some(Path::new("/nonexistent/hz"));
+        assert!(dep_revs(&me, false, hz, false).unwrap().is_empty(), "the advisory note needs --verbose");
+        let n = dep_revs(&me, false, hz, true).unwrap();
         assert!(n.len() == 1 && n[0].starts_with("note:") && n[0].contains("fine for this build") && !n[0].contains("fails"), "{n:?}");
         assert!(fs::read_to_string(lib.join("Cargo.toml")).unwrap().contains(&b), "a warning changes nothing");
-        assert!(dep_revs(&me, true, None).unwrap()[0].starts_with("aligned"));
+        assert!(dep_revs(&me, true, None, false).unwrap()[0].starts_with("aligned"));
         assert!(fs::read_to_string(lib.join("Cargo.toml")).unwrap().contains(&a));
         assert!(fs::read_to_string(lib.join("horizon-mod.toml")).unwrap().contains(&format!("horizon = \"{a}\"")));
-        assert!(dep_revs(&me, false, None).unwrap().is_empty());
+        assert!(dep_revs(&me, false, None, true).unwrap().is_empty());
     }
 
     #[test]

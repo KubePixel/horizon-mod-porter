@@ -102,11 +102,6 @@ pub fn verify_profile(chosen: Option<Profile>) -> Profile {
     chosen.unwrap_or(Profile::Debug)
 }
 
-/// A `dep_revs` line printed by `build`/`verify`: warnings and alignments always, an advisory `note:` only with `--verbose`.
-fn shown(line: &str, verbose: bool) -> bool {
-    verbose || !line.starts_with("note:")
-}
-
 fn parse(args: Vec<String>) -> Result<Args, String> {
     let mut a = Args::default();
     let mut it = args.into_iter();
@@ -195,7 +190,7 @@ pub fn run(command: &str, args: Vec<String>, gate: &dyn Fn() -> Result<(), Strin
     let s = Settings::resolve(&dir, &a.over);
     let started = Instant::now();
     if matches!(command, "build" | "verify") && !in_pack {
-        for l in crate::kit::dep_revs(&p.dir, a.align_deps, match s.horizon() { crate::kit::Horizon::Path(src) => Some(src), crate::kit::Horizon::Git => None }.as_deref())?.into_iter().filter(|l| shown(l, a.verbose)) {
+        for l in crate::kit::dep_revs(&p.dir, a.align_deps, match s.horizon() { crate::kit::Horizon::Path(src) => Some(src), crate::kit::Horizon::Git => None }.as_deref(), a.verbose)? {
             eprintln!("{l}");
         }
     }
@@ -579,7 +574,6 @@ mod kit_tests {
         assert_eq!(st[1], script::Step::Cmd("say hi".into()));
         assert!(parse(vec!["--bots".into(), "0".into()]).is_err());
         assert!(parse(vec!["--verbose".into()]).unwrap().verbose);
-        assert!(!shown("note: the path dependency ../cloth_config pins Horizon a and this crate b", false) && shown("note: x", true) && shown("warning: x", false));
     }
 
     #[test]
