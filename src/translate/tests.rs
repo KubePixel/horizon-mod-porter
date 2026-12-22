@@ -707,4 +707,13 @@ fn a_low_share_keeps_the_classes_that_translate_fully() {
         let t = fs::read_to_string(dir.join(f)).unwrap();
         assert!(t.contains("only the 3 classes that translate fully") && t.contains("`a.Order`"), "{f}: {t}");
     }
+    // `--check` quarantined a statement of Shape: it goes, and Order, which uses it; Broken's inner class stays
+    let before = check::class_files(&dir);
+    assert_eq!(check::drop_changed(&dir, &before).unwrap(), Vec::<String>::new());
+    fs::write(ported.join("a/shape.rs"), read("a/shape.rs") + "// todo!(\"quarantined: rustc E0061: x\")\n").unwrap();
+    assert_eq!(check::drop_changed(&dir, &before).unwrap(), ["a.Order", "a.Shape"]);
+    assert_eq!(read("a/mod.rs"), "pub mod broken;\n");
+    fs::write(ported.join("a/broken.rs"), "changed").unwrap();
+    check::drop_changed(&dir, &before).unwrap();
+    assert!(!ported.exists() && !fs::read_to_string(dir.join("src/lib.rs")).unwrap().contains("mod ported;"), "nothing left: no translation");
 }

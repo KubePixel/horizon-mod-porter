@@ -741,6 +741,8 @@ pub struct Opts {
 /// Under this share of methods translated with no `todo!`, ports rewrote most of the code anyway (batch L: 18-46%), so
 /// `convert --translate` keeps only the classes that translate fully (`fully_translated`); TRANSLATION.md and the candidates stay.
 pub const LOW_SHARE: f64 = 0.5;
+/// How TRANSLATION.md says that `src/ported/` was cut down so.
+const CUT_DOWN: &str = "**Translation cut down:**";
 
 pub fn run_with(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary, String> {
     let (d, m, o) = (dir.to_path_buf(), extra_maps.to_vec(), opts.clone());
@@ -1092,7 +1094,9 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
     .map_err(|e| e.to_string())?;
     wire(dir)?;
     (summary.candidates_placed, summary.candidates_unplaced) = place_candidates(dir, &reports)?;
+    let mut unchecked = vec![];
     if opts.check {
+        let before = check::class_files(dir);
         let c = check::run(dir).inspect_err(|_| {
             let _ = unwire(dir);
         })?;
@@ -1103,6 +1107,9 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
         if c.remaining > 0 {
             // a translation that still does not type-check is no starting point: the crate gets none
             unwire(dir)?;
+        } else if low {
+            unchecked = check::drop_changed(dir, &before)?;
+            summary.kept.retain(|k| !unchecked.iter().any(|d| k.strip_prefix(d.as_str()).is_some_and(|r| r.is_empty() || r.starts_with('.'))));
         }
         summary.check = Some(c);
     }
@@ -1113,7 +1120,8 @@ fn run_inner(dir: &Path, opts: &Opts, extra_maps: &[PathBuf]) -> Result<Summary,
         summary.dropped_low = true;
         let porting = dir.join("PORTING.md");
         if let Ok(t) = fs::read_to_string(&porting) {
-            let note = format!("\n## Pre-translation left out\n\nOnly {} of the methods translated with no `todo!`, so {}: port the rest from `decompiled/` and the candidates in `src/lib.rs` (TRANSLATION.md has the numbers; `horizon-mod-porter translate --force` brings the whole translation back).\n", pct(summary.mech_methods, summary.methods), low_cut(&summary.kept));
+            let gone = if unchecked.is_empty() { String::new() } else { format!(" {}", check::dropped_note(&unchecked)) };
+            let note = format!("\n## Pre-translation left out\n\nOnly {} of the methods translated with no `todo!`, so {}.{gone} Port the rest from `decompiled/` and the candidates in `src/lib.rs` (TRANSLATION.md has the numbers; `horizon-mod-porter translate --force` brings the whole translation back).\n", pct(summary.mech_methods, summary.methods), low_cut(&summary.kept));
             let _ = fs::write(&porting, format!("{}{note}", t.split("\n## Pre-translation left out\n").next().unwrap_or(&t)));
         }
     }
@@ -1399,7 +1407,7 @@ fn report_md(s: &Summary, reps: &[ClassReport], map: &JavaMap, skipped: &[(Strin
         o.push_str(&format!("| `{p}` | {c} | {m} | {mm} | {} | {} | {} |\n", pct(st.stmts_ok, st.stmts), st.todo_total(), top.join(", ")));
     }
     if s.dropped_low {
-        o.push_str(&format!("\n**Translation cut down:** only {} of the methods translated with no `todo!` (under {:.0}%), where ports rewrite most of the code anyway, so {}. The candidates in `src/lib.rs` and this report stay; `translate --force` brings the whole translation back.\n", pct(s.mech_methods, s.methods), LOW_SHARE * 100.0, low_cut(&s.kept)));
+        o.push_str(&format!("\n{CUT_DOWN} only {} of the methods translated with no `todo!` (under {:.0}%), where ports rewrite most of the code anyway, so {}. The candidates in `src/lib.rs` and this report stay; `translate --force` brings the whole translation back.\n", pct(s.mech_methods, s.methods), LOW_SHARE * 100.0, low_cut(&s.kept)));
     }
     if let Some(c) = &s.check {
         o.push_str(&format!(

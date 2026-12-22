@@ -306,6 +306,74 @@ pub fn quarantine_text(lines: &mut Vec<String>, line: usize, code: &str, msg: &s
     quarantine(lines, &Err1 { file: String::new(), line, code: code.into(), msg: msg.into() })
 }
 
+/// The class files of `src/ported/` by module (`crate::ported::a::order`), with their text.
+pub fn class_files(dir: &Path) -> BTreeMap<String, String> {
+    fn walk(dir: &Path, module: &str, out: &mut BTreeMap<String, String>) {
+        for p in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
+            let stem = p.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            if p.is_dir() {
+                walk(&p, &format!("{module}::{stem}"), out);
+            } else if stem != "mod" && !(module == "crate::ported" && matches!(stem.as_str(), "prelude" | "types")) {
+                out.insert(format!("{module}::{stem}"), std::fs::read_to_string(&p).unwrap_or_default());
+            }
+        }
+    }
+    let mut out = BTreeMap::new();
+    walk(&dir.join("src/ported"), "crate::ported", &mut out);
+    out
+}
+
+/// After a check of a translation cut down to the classes that translate fully: removes the class files the check had to change
+/// since `before` (`class_files`), and those that use one of them. The Java classes removed, `a.Order`.
+pub fn drop_changed(dir: &Path, before: &BTreeMap<String, String>) -> Result<Vec<String>, String> {
+    let now = class_files(dir);
+    let mut gone: Vec<&String> = now.iter().filter(|(m, t)| before.get(*m).is_none_or(|b| !b.lines().eq(t.lines()))).map(|(m, _)| m).collect();
+    loop {
+        let users: Vec<&String> = now.iter().filter(|(m, t)| !gone.contains(m) && gone.iter().any(|g| t.contains(&format!("use {g}::")))).map(|(m, _)| m).collect();
+        if users.is_empty() {
+            break;
+        }
+        gone.extend(users);
+    }
+    let mut classes = vec![];
+    for m in &gone {
+        let file = dir.join("src").join(m.trim_start_matches("crate::").replace("::", "/")).with_extension("rs");
+        std::fs::remove_file(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let list = file.with_file_name("mod.rs");
+        let mods = std::fs::read_to_string(&list).map_err(|e| format!("{}: {e}", list.display()))?;
+        std::fs::write(&list, mods.replace(&format!("pub mod {};\n", m.rsplit("::").next().unwrap_or(m)), "")).map_err(|e| format!("{}: {e}", list.display()))?;
+        // the header names the Java file: "Translated from `a/Order.java`"
+        classes.push(now[*m].split('`').nth(1).map_or((*m).clone(), |p| p.trim_end_matches(".java").replace(['/', '\\'], ".")));
+    }
+    classes.sort();
+    if gone.len() == now.len() {
+        super::drop_translation(dir)?;
+    }
+    Ok(classes)
+}
+
+/// `translate --check-only`: `run` on a translated crate. A translation `convert` cut down to the classes that translate fully
+/// (TRANSLATION.md says so) loses those that do not type-check: the second value names them.
+pub fn only(dir: &Path) -> Result<(CheckReport, Vec<String>), String> {
+    let report = dir.join("TRANSLATION.md");
+    let cut = std::fs::read_to_string(&report).is_ok_and(|t| t.contains(super::CUT_DOWN));
+    let before = class_files(dir);
+    let c = run(dir)?;
+    let dropped = if cut && c.remaining == 0 { drop_changed(dir, &before)? } else { vec![] };
+    if !dropped.is_empty() {
+        for f in [report, dir.join("PORTING.md")] {
+            if let Ok(t) = std::fs::read_to_string(&f) {
+                std::fs::write(&f, format!("{t}\n{}\n", dropped_note(&dropped))).map_err(|e| format!("{}: {e}", f.display()))?;
+            }
+        }
+    }
+    Ok((c, dropped))
+}
+
+pub fn dropped_note(dropped: &[String]) -> String {
+    format!("Of the classes `src/ported/` kept, {} did not type-check (or use one that did not) and went too: {}.", dropped.len(), dropped.iter().map(|d| format!("`{d}`")).collect::<Vec<_>>().join(", "))
+}
+
 /// Runs the check loop in `dir` (a translated crate). Needs `cargo` and the crate's dependencies.
 pub fn run(dir: &Path) -> Result<CheckReport, String> {
     let mut rep = CheckReport::default();

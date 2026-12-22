@@ -79,6 +79,7 @@ error becomes `//~ quarantined` comments), then checks again until the crate is 
 `Type-check` section of `TRANSLATION.md` has the first-round error count and what was quarantined; search `quarantined`
 in `src/ported/`. Needs `cargo` and the crate's dependencies. `HMP_CHECK_LOG=1` prints each first-round error with the
 generated line, to find the next translation fix. `--check-only` runs just the check loop on a crate that is already
-translated. rustc reports in phases (resolution and item errors first, then bodies), so a big crate shows its errors in
+translated. On a translation cut down to the classes that translate fully (`convert --translate`, under half mechanical), a class
+the check had to change is removed with those that use it (PORTING.md and TRANSLATION.md name them); `convert --translate --check` does so at once. rustc reports in phases (resolution and item errors first, then bodies), so a big crate shows its errors in
 waves: the first-round count is a lower bound of what quarantining ends up replacing, and the `Type-check` section counts
 every statement replaced in all rounds. When errors are still left after the last round, **`src/ported/` and the `mod ported;` line of `src/lib.rs` are left out** (TRANSLATION.md says so): a translation that does not type-check is no starting point. Port from `decompiled/`, or run `translate --force` without `--check` for the unchecked translation.

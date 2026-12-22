@@ -53,7 +53,8 @@ OPTIONS:
     --decompile-only     only (re)write <out>/<mod id>/decompiled/ (as --decompile makes it); src/ and the rest of
                          an existing crate stay untouched (no --force needed)
     --translate          after --decompile: pre-translate the Java into <out>/<mod id>/src/ported/ (see `translate`;
-                         left out, and PORTING.md says so, when under half the methods translate mechanically)
+                         only the classes that translate fully when under half the methods translate mechanically,
+                         PORTING.md says so; with --check they are type-checked too, which needs cargo)
     --fetch              download jars a modpack lists but does not contain (Modrinth, by hash)
     -h, --help           this text
     -V, --version        the porter's version and the Horizon commit it was built for
@@ -273,13 +274,16 @@ fn run() -> Result<(), String> {
         }
         if check_only {
             // the check loop on a crate that is already translated (the tool's own, or an older one's)
-            let c = horizon_mod_porter::translate::check::run(&dir)?;
+            let (c, dropped) = horizon_mod_porter::translate::check::only(&dir)?;
+            if !dropped.is_empty() {
+                println!("{}", horizon_mod_porter::translate::check::dropped_note(&dropped));
+            }
             println!("check: {} rustc errors, {} rounds, {} statements and {} methods quarantined, {} errors left", c.errors_before, c.rounds, c.quarantined_statements, c.quarantined_methods, c.remaining);
             return Ok(());
         }
         return translate(&dir, &opts, &maps);
     }
-    let (mut translate_after, mut decompile_only) = (false, false);
+    let (mut translate_after, mut translate_check, mut decompile_only) = (false, false, false);
     let mut opts = Options {
         out: PathBuf::from("out"),
         ..Options::default()
@@ -300,6 +304,7 @@ fn run() -> Result<(), String> {
             "--decompile-only" => decompile_only = true,
             "--fetch" => opts.fetch = true,
             "--translate" => translate_after = true,
+            "--check" => translate_check = true,
             "--fetch-source" => opts.fetch_source = true,
             "--allow-licence" | "--allow-license" => opts.allow_licence = true,
             "--no-parchment" => opts.no_parchment = true,
@@ -346,7 +351,7 @@ fn run() -> Result<(), String> {
                 for r in done.rows.iter().filter(|r| r.code) {
                     let dir = opts.out.join(&r.id);
                     if dir.join("decompiled").is_dir() {
-                        translate(&dir, &horizon_mod_porter::translate::Opts { force: opts.force, drop_when_low: true, ..Default::default() }, &[])?;
+                        translate(&dir, &horizon_mod_porter::translate::Opts { force: opts.force, drop_when_low: true, check: translate_check, ..Default::default() }, &[])?;
                     } else {
                         eprintln!("{}: no decompiled/ (add --decompile), nothing to translate", r.id);
                     }
