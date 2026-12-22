@@ -283,7 +283,8 @@ fn sorted_files(dir: &Path, ext: &str) -> Vec<String> {
 fn decompiled_checklist(dir: &Path) -> Vec<String> {
     sorted_files(dir, ".java")
         .into_iter()
-        .filter(|f| !f.starts_with("_jars/") && !crate::porting::in_shaded(f.rsplit_once('/').map_or("", |d| d.0)))
+        // package-info.java holds annotations or Javadoc, nothing to port
+        .filter(|f| !f.starts_with("_jars/") && !f.ends_with("package-info.java") && !crate::porting::in_shaded(f.rsplit_once('/').map_or("", |d| d.0)))
         .map(|f| match empty_loops(&fs::read_to_string(dir.join(&f)).unwrap_or_default())[..] {
             [] => format!("decompiled/{f}"),
             ref lines => format!(
@@ -858,7 +859,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         };
         java_root = Some(root.clone());
         logic.from = format!("your source in `{}` (file by file)", root.display());
-        logic.files = sorted_files(&root, ".java");
+        logic.files = sorted_files(&root, ".java").into_iter().filter(|f| !f.ends_with("package-info.java")).collect();
         if let Some((_, f)) = &fetched {
             logic.from = format!("the official source in `source/` ({}, {}, licence {})", f.repo, f.git_ref, f.licence);
         }
@@ -1154,7 +1155,7 @@ mod src_stamp_tests {
     #[test]
     fn the_checklist_leaves_the_packed_jars_out() {
         let t = Scratch::new("checklist").unwrap();
-        for f in ["a/B.java", "_jars/lib/x/Y.java", "a/c.txt", "a/kotlin_shaded/K.java", "a/ktoml_shaded/T.java", "kotlin/Unit.java"] {
+        for f in ["a/B.java", "_jars/lib/x/Y.java", "a/c.txt", "a/package-info.java", "a/kotlin_shaded/K.java", "a/ktoml_shaded/T.java", "kotlin/Unit.java"] {
             fs::create_dir_all(t.0.join(f).parent().unwrap()).unwrap();
             fs::write(t.0.join(f), "x\n").unwrap();
         }

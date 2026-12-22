@@ -3,6 +3,8 @@
 //! One line per name: a class the dependent imports (files importing it), `Class.method()` static calls,
 //! `Class#method()` instance calls (on a field, local or parameter declared with the library type),
 //! `Class.FIELD` reads and `Class.EVENT.register()` registrations (occurrences), then `crate:count` per dependent.
+use crate::archive;
+use horizon_port_pack::entry::Budget;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -110,19 +112,42 @@ pub fn uses(java: &str, package: &str) -> BTreeMap<String, usize> {
     out
 }
 
-/// Where a dependent's Java is: `Ok(dir)` (a crate's `decompiled/`, `source/` or `java-source/`) or `Err(jar)` to
+/// Whether a class of `jar` names a class of `package` (`a.b`): its constant pool holds `a/b/`.
+fn names_package(jar: &Path, package: &str) -> Result<bool, String> {
+    let path = format!("{}/", package.replace('.', "/")).into_bytes();
+    let mut zip = archive::open(jar)?;
+    let mut budget = Budget::archive();
+    for name in archive::names(&zip)?.into_iter().filter(|n| n.ends_with(".class")) {
+        // a class over the cap may name it
+        if archive::read(&mut zip, &name, &mut budget, (1 << 24) - 1).map_or(true, |b| b.windows(path.len()).any(|w| w == path)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Where a dependent's Java is: `Ok(dir)` (the first of a crate's `decompiled/`, `source/` and `java-source/` with Java) or `Err(jar)` to
 /// decompile (the input itself, or the crate's remapped jar `convert` left in `<out>/.remapped/<id>.jar`).
 fn java_of(input: &Path) -> Result<Result<PathBuf, PathBuf>, String> {
     if input.is_file() {
         return Ok(Err(input.to_owned()));
     }
-    if let Some(dir) = ["decompiled", "source", "java-source"].iter().map(|s| input.join(s)).find(|p| p.is_dir()) {
-        return Ok(Ok(dir));
+    let dirs: Vec<PathBuf> = ["decompiled", "source", "java-source"].iter().map(|s| input.join(s)).filter(|p| p.is_dir()).collect();
+    let has_java = |d: &&PathBuf| {
+        let mut files = vec![];
+        java_files(d, &mut files);
+        !files.is_empty()
+    };
+    if let Some(dir) = dirs.iter().find(has_java) {
+        return Ok(Ok(dir.clone()));
     }
     let id = input.file_name().unwrap_or_default();
     let jar = input.parent().unwrap_or(Path::new(".")).join(".remapped").join(id).with_extension("jar");
     if jar.is_file() {
         return Ok(Err(jar));
+    }
+    if let Some(dir) = dirs.into_iter().next() {
+        return Ok(Ok(dir));
     }
     Err(format!("{}: no decompiled/, source/ or java-source/, and no {}: give the mod's jar instead", input.display(), jar.display()))
 }
@@ -143,6 +168,7 @@ pub fn run(package: &str, crates: &[std::path::PathBuf]) -> Result<String, Strin
     for (i, dir) in crates.iter().enumerate() {
         let (id, java) = match java_of(dir)? {
             Ok(java) => (dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), java),
+            Err(jar) if !names_package(&jar, &package)? => continue,
             Err(jar) => {
                 // A crate keeps its folder name; a jar is named by its mod id.
                 let id = match dir.is_dir() {
@@ -198,7 +224,23 @@ mod tests {
         assert_eq!(super::java_of(&krate).unwrap(), Err(jar.clone()), "the remapped jar convert left");
         assert_eq!(super::java_of(&jar).unwrap(), Err(jar.clone()), "a jar given directly");
         std::fs::create_dir_all(krate.join("decompiled")).unwrap();
-        assert_eq!(super::java_of(&krate).unwrap(), Ok(krate.join("decompiled")));
+        std::fs::create_dir_all(krate.join("source")).unwrap();
+        assert_eq!(super::java_of(&krate).unwrap(), Err(jar.clone()), "folders without Java");
+        std::fs::write(krate.join("source/A.java"), "class A {}").unwrap();
+        assert_eq!(super::java_of(&krate).unwrap(), Ok(krate.join("source")));
+    }
+
+    #[test]
+    fn a_jar_that_does_not_name_the_package_is_not_decompiled() {
+        let t = crate::convert::Scratch::new("surface-pool").unwrap();
+        let jar = t.0.join("m.jar");
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&jar).unwrap());
+        z.start_file("a/M.class", zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut z, b"\xCA\xFE\xBA\xBE Llib/pkg/Api;").unwrap();
+        z.finish().unwrap();
+        assert!(super::names_package(&jar, "lib.pkg").unwrap());
+        assert!(!super::names_package(&jar, "lib.pk").unwrap());
+        assert_eq!(super::run("other.lib", &[jar]).unwrap(), "");
     }
 
     #[test]

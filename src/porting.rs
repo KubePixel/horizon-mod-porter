@@ -42,6 +42,7 @@ pub fn java_measure(root: &std::path::Path) -> (usize, usize) {
                     walk(&p, false, out);
                 }
             } else if p.extension().is_some_and(|x| x == "java")
+                && e.file_name() != "package-info.java"
                 && let Ok(t) = std::fs::read_to_string(&p)
             {
                 let n = t.lines().count();
