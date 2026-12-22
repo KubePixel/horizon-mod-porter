@@ -46,6 +46,8 @@ pub struct BlockClass {
 pub struct Analysis {
     pub overrides: BTreeSet<Override>,
     pub mixins: BTreeSet<Mixin>,
+    /// The Mixin classes (as `Mixin::class`) that name `KeyMapping`: their input handlers match key mappings.
+    pub key_mapping_mixins: BTreeSet<String>,
     pub light_values: BTreeSet<i32>,
     /// Concrete classes whose constructor takes a `BaseContainerType` (SuperMartijn642 core): menus registered through a library, not declared.
     pub library_menus: BTreeSet<String>,
@@ -293,6 +295,9 @@ pub fn analyze(own: &BTreeMap<String, classfile::ClassFile>) -> Analysis {
                         empty.push(m.desc.ends_with(")V") && m.code.as_deref() == Some(&[0xb1][..]));
                     }
                 }
+            }
+            if c.utf8.iter().any(|u| u.contains("net/minecraft/client/KeyMapping")) {
+                a.key_mapping_mixins.insert(c.name.clone());
             }
             a.mixins.insert(Mixin {
                 class: c.name.clone(),

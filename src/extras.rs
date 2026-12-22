@@ -737,7 +737,14 @@ pub fn behaviour(a: &Analysis, mc: &str) -> (Vec<String>, Vec<String>, BTreeMap<
                 let render = method == "render" || method.starts_with("render(");
                 if a.post_chain && render && m.targets.iter().any(|t| t.replace('.', "/").ends_with("/GameRenderer")) { format!("{post}; else {text}") } else { text }
             };
-            inj.push(format!("{kind} `{method}`{} -> {text}", if at.is_empty() { String::new() } else { format!(" at {at}") }));
+            // clientsort: `keyMapping.matches(event)` in the handler; the hooks give the raw key or button.
+            let member = method.split('(').next().unwrap_or(method);
+            let keys = if matches!(member, "keyPressed" | "mouseClicked") && a.key_mapping_mixins.contains(&m.class) && !m.empty.get(i).copied().unwrap_or(false) {
+                "; it matches key mappings: compare the pressed key (`key`; a mouse `button` 0, 1, 2 is `key.mouse.left`, `.right`, `.middle`) with the binding, `host.mod_key(mod_id, id)` for the mod's own mapping (its saved key and modifiers), `host.all_keybinds()` for vanilla's and other mods'"
+            } else {
+                ""
+            };
+            inj.push(format!("{kind} `{method}`{} -> {text}{keys}", if at.is_empty() { String::new() } else { format!(" at {at}") }));
         }
         mixins.push(format!("`{simple}` targets `{targets}`: {}", inj.join("; ")));
     }
@@ -1409,6 +1416,24 @@ mod mixin_names_tests {
         });
         let (_, mixins, _) = behaviour(&a, "1.21.1");
         assert!(mixins.iter().any(|m| m.contains("SodiumMixin") && m.contains("compatibility patch on another mod (`net/caffeinemc/mods/sodium/client/render/chunk/compile/pipeline`)")), "{mixins:?}");
+    }
+
+    #[test]
+    fn input_mixins_that_match_key_mappings_name_the_binding_reads() {
+        let mut a = Analysis::default();
+        let screen = |class: &str| crate::analyze::Mixin {
+            class: class.into(),
+            targets: vec!["net/minecraft/client/gui/screens/inventory/AbstractContainerScreen".into()],
+            injections: ["mouseClicked(Lnet/minecraft/client/input/MouseButtonEvent;Z)Z", "keyPressed", "render"].map(|m| ("Inject".to_owned(), m.to_owned(), "HEAD".to_owned())).into(),
+            empty: vec![false; 3],
+        };
+        a.mixins.extend([screen("p/SortMixin"), screen("p/OtherMixin")]);
+        a.key_mapping_mixins.insert("p/SortMixin".into());
+        let (_, mixins, _) = behaviour(&a, "1.21.11");
+        let row = |c: &str| mixins.iter().find(|m| m.contains(c)).unwrap();
+        assert_eq!(row("SortMixin").matches("`host.mod_key(mod_id, id)`").count(), 2, "both input methods, not render: {}", row("SortMixin"));
+        assert!(row("SortMixin").contains("`host.all_keybinds()`") && row("SortMixin").contains("`screen_key_pressed_pre`"));
+        assert!(!row("OtherMixin").contains("mod_key"), "{}", row("OtherMixin"));
     }
 
     #[test]
