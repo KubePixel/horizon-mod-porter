@@ -47,6 +47,8 @@ pub struct Plan {
     /// A client entry point reads the config folder (`extras::client_config_read`): `client_tick_pre` is generated live,
     /// reading it once behind `Mod::init` (`client_setup` refuses `host.config_files()`).
     pub client_config_read: bool,
+    /// How the main entry point (both sides) reads the config folder (`extras::main_config_read`): `register` reads it.
+    pub main_config_read: Option<&'static str>,
 }
 
 impl Plan {
@@ -618,7 +620,8 @@ pub fn lib_rs(plan: &Plan) -> String {
          {gate}#[mod_api::horizon_mod]\n\
          impl Hooks for Mod {{\n\
          \x20   /// Once, at startup: request the mod's registry keys and attach its Parts.\n\
-         \x20   fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {{\n{keys_set}",
+         \x20   fn register(&self, r: &mut dyn Registrar, {cx}: &RegistrationContext) {{\n{keys_set}",
+        cx = if plan.main_config_read.is_some() { "cx" } else { "_cx" },
         content_mod = if plan.has_content() { "mod content;\n" } else { "" },
         compat_mod = if has_java_compat(plan) { "/// Java behaviours ports need (Gson's empty file, `Float.toString`): see the file.\nmod java_compat;\n" } else { "" },
         data_mod = if plan.data_files.is_empty() { "" } else { "/// The mod's own resources its Java reads (`ResourceManager`), embedded: `data::get(\"ns:path\")`.\nmod data;\n" },
@@ -645,6 +648,14 @@ pub fn lib_rs(plan: &Plan) -> String {
             &plan.loader
         },
     );
+    if let Some(read) = plan.main_config_read {
+        out += &format!(
+            "        // The config the Java's main entry point reads (`{read}`), on the client and the dedicated server.\n\
+             \x20       if let Some(_files) = cx.config_files() {{\n\
+             \x20           // TODO(port): read (or write the defaults of) the config here: `_files.read(..)` / `_files.write(..)`, and keep it in `Mod`.\n\
+             \x20       }}\n"
+        );
+    }
     if !plan.recipe_types.is_empty() {
         out += "        // The mod's own recipe types: Horizon refuses a recipe load with an unregistered\n        // serializer. They are carried raw; read them with `host.recipes_of_type(..)`.\n        for id in content::RECIPE_TYPES {\n            r.register_recipe_type(id);\n            r.register_raw_recipe_serializer(id, id);\n        }\n";
     }
@@ -834,6 +845,17 @@ mod tests {
         let lib = lib_rs(&p);
         assert!(lib.contains("    init: std::sync::Once,\n") && lib.contains("    fn client_tick_pre(&self, host: &mut dyn ClientHost, _event: &mut ClientTickPreEvent) {\n        self.init.call_once(|| {\n            let _files = host.config_files();"), "{lib}");
         assert!(!lib.contains("//~ fn client_tick_pre"), "{lib}");
+    }
+
+    #[test]
+    fn a_main_entry_points_config_is_read_in_register() {
+        let mut p = plan();
+        assert!(lib_rs(&p).contains("_cx: &RegistrationContext") && !lib_rs(&p).contains("cx.config_files()"));
+        p.main_config_read = Some("getConfigDir");
+        let lib = lib_rs(&p);
+        let at = lib.find("fn register(&self, r: &mut dyn Registrar, cx: &RegistrationContext) {").expect("cx is used");
+        let body = &lib[at..at + lib[at..].find("\n    }\n").unwrap()];
+        assert!(body.contains("(`getConfigDir`)") && body.contains("if let Some(_files) = cx.config_files() {"), "{body}");
     }
 
     #[test]

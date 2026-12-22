@@ -232,6 +232,10 @@ Java's option names and comments. Typed client settings with an Options page: `r
 `std::sync::Once` or a flag), not in `client_setup`: setup runs in the load phase and refuses `config_files`. `convert` generates that
 `client_tick_pre` stub when a client entry point's Java reads the config folder.
 
+**A config the main entry point reads** (`onInitialize`, a `@Mod` class: client and dedicated server; ClientSort's `clientsort-server.json`) is
+read in `register`, through `cx.config_files()` (an `Option`: `None` in a wasm guest or a test without a game). `convert` generates that block
+when the classes the main entry point reaches read the config folder; a mod with both kinds gets both.
+
 **Config libraries of Fabric mods** (they recur in every mod of one author; no library port needed, a few lines each):
 
 - **Puzzles Lib (Fuzs) TOML** (`<modid>-server.toml`, `-common`, `-client`; Forge Config API Port format): the same `register_configs` route as

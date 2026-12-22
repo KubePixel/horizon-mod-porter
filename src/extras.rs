@@ -925,15 +925,76 @@ pub fn screen_only_libraries(java: &[String], libs: &[String]) -> Vec<(String, V
         .collect()
 }
 
+/// How `src` reads the config folder (or a config library), if it does.
+fn config_read(src: &str) -> Option<&'static str> {
+    // The config folder built in steps counts too (custom_glow: `gameDirectory.toPath().resolve("config").resolve("x.json")`).
+    const READS: [&str; 12] = ["getConfigDir(", "FMLPaths.CONFIGDIR", "getConfigFolder(", "AutoConfig.register(", "ConfigClassHandler", "MidnightConfig.init(", "resolve(\"config\")", "resolve(\"config/", "Paths.get(\"config\"", "Path.of(\"config\"", "new File(\"config\"", "new File(\"config/"];
+    READS.into_iter().find(|k| src.contains(k)).map(|k| k.trim_end_matches('('))
+}
+
+/// Client code: a client entry point, or a class of a `client` package or importing the game's client classes.
+fn client_code(src: &str) -> bool {
+    ["ClientModInitializer", "onInitializeClient", "FMLClientSetupEvent", "Dist.CLIENT", "import net.minecraft.client."].iter().any(|k| src.contains(k))
+        || src.lines().find_map(|l| l.trim().strip_prefix("package ")).is_some_and(|p| p.trim_end_matches(';').split('.').any(|s| s == "client"))
+}
+
+/// The files a mod's main entry point (Fabric's `onInitialize`, a `@Mod` class: client and dedicated server) reaches through
+/// the mod's own classes, client code left out.
+/// shortcut: by the names a file imports or uses from its package, not by calls; a `ServiceLoader` class is not reached.
+fn reached_from_main(java: &[String]) -> BTreeSet<usize> {
+    let words = |s: &str| -> BTreeSet<String> { s.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.is_empty()).map(str::to_owned).collect() };
+    let package = |s: &str| s.lines().find_map(|l| l.trim().strip_prefix("package ")).map_or(String::new(), |p| p.trim_end_matches(';').to_owned());
+    let class = |s: &str| {
+        s.lines().filter(|l| !l.trim_start().starts_with(['*', '/']) && !l.trim_start().starts_with("import ")).find_map(|l| {
+            let w: Vec<&str> = l.split(|c: char| !(c.is_alphanumeric() || c == '_')).filter(|w| !w.is_empty()).collect();
+            w.windows(2).find(|p| ["class", "interface", "enum", "record"].contains(&p[0])).map(|p| p[1].to_owned())
+        })
+    };
+    let by_name: BTreeMap<String, usize> = java.iter().enumerate().filter_map(|(i, s)| Some((format!("{}.{}", package(s), class(s)?), i))).collect();
+    let client: Vec<bool> = java.iter().map(|s| client_code(s)).collect();
+    let mut todo: Vec<usize> = (0..java.len()).filter(|&i| java[i].contains("void onInitialize()") && java[i].contains(" ModInitializer") || java[i].contains("@Mod(") && !java[i].contains("Dist.CLIENT")).collect();
+    let mut seen = BTreeSet::new();
+    while let Some(i) = todo.pop() {
+        if !seen.insert(i) {
+            continue;
+        }
+        let mut packages = vec![package(&java[i])];
+        let mut next = vec![];
+        for import in java[i].lines().filter_map(|l| l.trim().strip_prefix("import ")) {
+            let mut name = import.trim_start_matches("static ").trim_end_matches(';');
+            if let Some(p) = name.strip_suffix(".*") {
+                packages.push(p.to_owned());
+            }
+            // `import a.B.Inner;` and `import static a.B.X;` name a member of `a.B`
+            loop {
+                next.extend(by_name.get(name));
+                let Some((outer, _)) = name.rsplit_once('.') else { break };
+                name = outer;
+            }
+        }
+        for w in words(&java[i]) {
+            next.extend(packages.iter().filter_map(|p| by_name.get(&format!("{p}.{w}"))));
+        }
+        todo.extend(next.into_iter().copied().filter(|&n| !client[n] && !seen.contains(&n)));
+    }
+    seen
+}
+
+/// How the config folder is read from the main entry point (`onInitialize`, `@Mod`: both sides, clientsort's
+/// `clientsort-server.json`): `register` reads it through `cx.config_files()`.
+pub fn main_config_read(java: &[String]) -> Option<&'static str> {
+    reached_from_main(java).into_iter().find_map(|i| config_read(&java[i]))
+}
+
 /// Why a client mod needs its config read on the first client tick: its Java reads the config folder (or a config
 /// library) from a client entry point, and `client_setup` refuses `host.config_files()` (it runs in the load phase).
+/// A read the main entry point reaches is `main_config_read`'s.
 pub fn client_config_read(java: &[String]) -> Option<String> {
     let client = java.iter().any(|s| ["ClientModInitializer", "onInitializeClient", "FMLClientSetupEvent"].iter().any(|k| s.contains(k)));
-    // The config folder built in steps counts too (custom_glow: `gameDirectory.toPath().resolve("config").resolve("x.json")`).
-    let reads = ["getConfigDir(", "FMLPaths.CONFIGDIR", "getConfigFolder(", "AutoConfig.register(", "ConfigClassHandler", "MidnightConfig.init(", "resolve(\"config\")", "resolve(\"config/", "Paths.get(\"config\"", "Path.of(\"config\"", "new File(\"config\"", "new File(\"config/"];
-    let found = reads.iter().find(|k| java.iter().any(|s| s.contains(*k)))?;
+    let main = reached_from_main(java);
+    let found = (0..java.len()).filter(|i| !main.contains(i)).find_map(|i| config_read(&java[i]))?;
     client.then(|| {
-        format!("the client config the Java reads (`{}`): `client_setup` refuses `host.config_files()`, so read it once here on the first tick (a `std::sync::Once` or a flag)", found.trim_end_matches('('))
+        format!("the client config the Java reads (`{found}`): `client_setup` refuses `host.config_files()`, so read it once here on the first tick (a `std::sync::Once` or a flag)")
     })
 }
 
@@ -1111,6 +1172,38 @@ not an at line
         let steps = "static final Path FILE = Minecraft.getInstance().gameDirectory.toPath().resolve(\"config\").resolve(\"m.json\");";
         assert!(client_config_read(&java("class C implements ClientModInitializer {}", steps)).is_some_and(|w| w.contains("`resolve(\"config\")`")), "custom_glow's stepwise path");
         assert!(client_config_read(&java("ClientModInitializer", "new File(\"config/m.json\")")).is_some());
+    }
+
+    #[test]
+    fn a_config_the_main_entry_point_reads_is_read_in_register() {
+        let all = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        // clientsort: `ClientSortFabric.onInitialize` -> `ClientSort.init` -> `ServerConfig`; the client's own `Config` stays on the tick
+        let server = all(&[
+            "package a;\nimport a.command.Commands;\npublic class SortFabric implements ModInitializer { public void onInitialize() { Sort.init(); } }",
+            "package a;\nimport a.config.ServerConfig;\npublic class Sort { static void init() { ServerConfig.getAndSave(); } }",
+            "package a.config;\npublic class ServerConfig { Path DIR = Services.getConfigDir(); }",
+        ]);
+        assert_eq!(main_config_read(&server), Some("getConfigDir"));
+        assert_eq!(client_config_read(&server), None);
+        let mut both = server.clone();
+        both.extend(all(&[
+            "package a.client;\npublic class SortFabric implements ClientModInitializer { public void onInitializeClient() { Config.load(); } }",
+            "package a.client;\npublic class Config { Path DIR = Services.getConfigDir(); }",
+        ]));
+        assert_eq!(main_config_read(&both), Some("getConfigDir"));
+        assert!(client_config_read(&both).is_some());
+        // read by the client only, also when the main entry point names the client class
+        let client = all(&[
+            "package a;\nimport a.client.Config;\npublic class M implements ModInitializer { public void onInitialize() { if (client()) Config.load(); } }",
+            &both[3],
+            &both[4],
+        ]);
+        assert_eq!(main_config_read(&client), None);
+        assert!(client_config_read(&client).is_some());
+        let neo = all(&["package a;\n@Mod(\"m\")\npublic class M { M() { Path p = FMLPaths.CONFIGDIR.get(); } }"]);
+        assert_eq!(main_config_read(&neo), Some("FMLPaths.CONFIGDIR"));
+        // The first tick still reads it when only a client entry point does.
+        assert_eq!(client_config_read(&neo), None);
     }
 
     #[test]

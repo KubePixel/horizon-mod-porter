@@ -1013,6 +1013,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             .map(|c| (c.clone(), hooks::fabric(c)))
             .collect(),
         client_config_read,
+        main_config_read: extras::main_config_read(own_java),
         data_files: if java_texts.iter().any(|t| t.contains("ResourceManager") || t.contains("getResource(")) { read_resources(&dir, &own_ns) } else { vec![] },
     };
 
