@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `2b0dc69abfedbfc4a199970fbffc3375086d0f59` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `85c7eb22018bea0b6821ead824d8b00c228da328` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -141,6 +141,8 @@ Generated from Horizon `2b0dc69abfedbfc4a199970fbffc3375086d0f59` by `python too
 | `submit_feature` | client | Submit a feature of `feature_type` (see `Hooks::register_feature_renderers`) from an entity renderer, layer, block entity drawing part or `submit_custom_geometry`. |
 | `set_block_render_hidden` | client | Leaves the block at `pos` out of its section's mesh (`hidden`) or puts it back: |
 | `player_skin_sprite` | client | For a client mod drawing another player with that player's skin (`BlockEntityDrawContext::model_part`, as `local_player_arm_skin` gives this window's own): |
+| `skin_pixels` | client | For a client mod building geometry from a skin (`NativeImage.getPixel` of a player's `SkinTextureDownloader` image; 3D skin layers): |
+| `head_item_skin` | client | The atlas sprite of the skin the player head `stack` is drawn with (`PlayerHeadSpecialRenderer.extractArgument`): |
 
 ## client_text
 
@@ -192,6 +194,7 @@ Generated from Horizon `2b0dc69abfedbfc4a199970fbffc3375086d0f59` by `python too
 | `action_bar_message` | client | The action bar line on screen (`Gui.overlayMessageString`, set by `show_action_bar` or a server's overlay message). |
 | `selected_item_name_ticks` | client | Ticks the selected item's name still shows above the hotbar (`Gui.toolHighlightTimer`): |
 | `creative_selected_tab` | client | The creative screen's selected tab (`CreativeModeInventoryScreen.selectedTab`) as the tab's id (`minecraft:inventory` for the survival inventory tab, `minecraft:search`, a mod tab's registered id). |
+| `creative_search_items` | client | Every stack of the creative search tab, in its order (`CreativeModeTabs.searchTab() .getDisplayItems()`), with the stacks mods add to the tabs and the player's own permissions (`tryRebuildTabContents`). |
 | `creative_select_tab` | client | Selects creative tab `tab` of the open creative screen (`CreativeModeInventoryScreen.selectTab`), as a click on it does: |
 | `creative_page` | client | The page of tabs the open creative screen shows, from 0 (Fabric's `FabricCreativeModeInventoryScreen.getCurrentPage`). |
 | `creative_page_count` | client | How many pages of tabs the open creative screen has (`getPageCount`): |
@@ -209,6 +212,7 @@ Generated from Horizon `2b0dc69abfedbfc4a199970fbffc3375086d0f59` by `python too
 | `use_delay` | client | `Minecraft.rightClickDelay`: |
 | `set_use_delay` | client | Sets `Minecraft.rightClickDelay`, as a mod that places for the player does after its own placement (Bridging Mod's `delayPostBridging`). |
 | `set_use_target_block` | client | Replaces `Minecraft.hitResult` for the use key alone, as a mod's Mixin on `startUseItem` turning a miss into its own block hit does (Bridging Mod's assisted placement): |
+| `local_inventory_slot` | client | What slot `slot` of the local player's inventory holds, as this client has it (`Inventory.getItem`): |
 
 ## config
 
@@ -1154,6 +1158,10 @@ Generated from Horizon `2b0dc69abfedbfc4a199970fbffc3375086d0f59` by `python too
 | `is_key_down` | client | Whether a specific key is currently held down. |
 | `request_screenshot` | client | Takes a screenshot as the screenshot key (F2) does (`Screenshot.grab`): |
 | `title_splash` | client | The already selected splash text on the main title screen. |
+| `anvil_name` | client | The text in the open anvil screen's name box (`AnvilScreen.name.getValue`). |
+| `set_anvil_name` | client | Puts `name` in the open anvil screen's name box, as if the player had typed it over what was there (`EditBox` of 50, characters chat refuses left out): |
+| `editing_book_slot` | client | The inventory slot of the book and quill the open book screen edits or signs: |
+| `send_book_edit` | client | Saves `pages` in the book and quill of inventory slot `slot`, or with a `title` signs it, as Done and Sign and Close do (`BookEditScreen.saveChanges`): |
 
 ## services
 

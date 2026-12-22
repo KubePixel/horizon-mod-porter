@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `2b0dc69abfedbfc4a199970fbffc3375086d0f59` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `85c7eb22018bea0b6821ead824d8b00c228da328` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,12 +95,13 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1027 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1036 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
 | `#2308)` | `entity_move` | server | global | One physical `Entity.move` invocation (arismoko/horizon#2414, design arismoko/horizon#2308, the maintainer ruling of the same issue): |
 | `a different point` | `neighbor_changed` | server | block | An authoritative server is about to deliver `neighborChanged`. |
+| `AbstractButton.keyPressed)` | `button_pressed` | client | global | An active button of one of the game's own screens was pressed (`AbstractWidget.onClick`, and `AbstractButton.keyPressed` returning true): |
 | `AddAttributeTooltipsEvent` | `add_attribute_tooltips` | client | global | `AddAttributeTooltipsEvent`: |
 | `AddClientReloadListenersEvent` | `add_client_reload_listeners` | client | global | Register client asset reload listeners before a reload stages its assets (NeoForge's `AddClientReloadListenersEvent`, the client's counterpart of `add_server_reload_listeners`): |
 | `AddPackFindersEvent` | `add_pack_finders` | both | global |  |
@@ -546,6 +547,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (Bukkit's AsyncPlayerPreLoginEvent carries the profile; NeoForge's PlayerNegotiationEvent is not cancellable)` | `player_login_profile` | server | global | A player's game profile at login, before the server sends the login success: |
 | `none (Bukkit's PlayerArmorStandManipulateEvent)` | `armor_stand_manipulate` | server | global | A player takes an item from an armor stand or puts one on it (`ArmorStand.interact`, after the stand's disabled-slot checks and `swapItem`'s take/put locks, before anything moves): |
 | `none (Bukkit's PlayerHandshakeEvent; NeoForge has no handshake event)` | `player_handshake` | server | global |  |
+| `none (Button.OnPress of a ScreenEvent.Init.Post listener)` | `screen_button_pressed` | client | global | A left press landed on the button `mod_id` added to `screen` with `ScreenButton::with_action(.., action)` (`Button.OnPress`), after its click sound. |
 | `none (client mining prediction)` | `client_mining_predict` | client | global | Veto a predicted client dig after the interaction mapping and vanilla eligibility checks. |
 | `none (client mods use a mixin on ClientLevel)` | `sky_environment` | client | global | The time of day and the rain and thunder levels this client draws the world with, `partial` ticks past the last tick: |
 | `none (ClientAdvancements.update fires no event; AdvancementEvent is server side)` | `client_advancements_updated` | client | global | The client's advancements changed (`ClientAdvancements.update`, at RETURN): |
@@ -811,11 +813,14 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (SelectMusicEvent swaps the one track; NeoForge has no layered music)` | `music_layers` | client | global | The tracks to play over (or instead of) the music on this client, asked once a client tick: |
 | `none (static factory ownership for vanilla EntityBlock.newBlockEntity)` | `stateful_block_entity` | both | block_entity |  |
 | `none (the read-only screen hooks cover NeoForge's ScreenEvent)` | `container_mouse_input_pre` | client | global | Real mouse input on an open container screen (the creative screen's inventory tab included, whose `menu` is the inventory menu; not its item tabs), after the matching read-only screen Pre hook let it through and before t |
+| `none (vanilla AbstractButton.extractWidgetRenderState)` | `button_draw` | client | global | A button of one of the game's own screens is about to be drawn (`AbstractButton.extractWidgetRenderState`): |
 | `none (vanilla AbstractContainerMenu.clicked; NeoForge adds no event or extension for it)` | `menu_clicked` | server | global | A click in a menu a mod opened (`native_open_menu`), which moved nothing: |
 | `none (vanilla AbstractContainerMenu.clickMenuButton; NeoForge adds no event)` | `menu_button_clicked` | server | menu | A player pressed button `id` of the mod menu type `menu` they have open as window `window` (`AbstractContainerMenu.clickMenuButton`, sent by `MenuRef::click_button`), on the server. |
 | `none (vanilla AbstractContainerMenu.stillValid` | `menu_still_valid` | server | menu |  |
 | `none (vanilla AbstractContainerScreen.renderSlot / renderFloatingItem)` | `container_item_draw` | client | global | A container screen is about to draw an item: |
 | `none (vanilla AbstractHorse.mobInteract; NeoForge adds no event for it)` | `mount_interact` | server | global | The acting player right-clicks the horse, donkey, mule, llama, trader llama, zombie horse or tamed skeleton horse `entity` of type `kind` with `hand`, holding `stack` (none in an empty hand), and the click reached the sh |
+| `none (vanilla AbstractWidget.onClick` | `button_pressed` | client | global | An active button of one of the game's own screens was pressed (`AbstractWidget.onClick`, and `AbstractButton.keyPressed` returning true): |
+| `none (vanilla AnvilScreen.onNameChanged)` | `anvil_name_changed` | client | global | The open anvil screen's name box changed (`AnvilScreen.onNameChanged`, at RETURN): |
 | `none (vanilla Block.affectNeighborsAfterRemoval; NeoForge adds no event or extension for it)` | `affect_neighbors_after_removal` | server | block | `Block.affectNeighborsAfterRemoval` for a mod's block: |
 | `none (vanilla Block.animateTick; NeoForge adds no event for it)` | `block_animate_tick` | client | global | The client's random display tick picked the block `state` at `pos` (vanilla's `Block.animateTick` of any block, vanilla's included: |
 | `none (vanilla Block.bounceOn; IBlockExtension.getBounceRestitution only returns a factor)` | `bounce_on` | server | block | An entity bounced off a block state this part is attached to (`Block.bounceOn`), after falling `event.fall_distance` blocks. |
@@ -869,6 +874,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla EntityBlock.getTicker; NeoForge adds no event or extension for it)` | `block_entity_ticks` | server | block_entity | Whether block `block`'s block entity ticks (`EntityBlock.getTicker`): |
 | `none (vanilla EntityBlock.newBlockEntity; NeoForge adds no event or extension for it)` | `block_entity` | both | block_entity | Initial saved data for a declared block entity (`EntityBlock.newBlockEntity`), fired inside the write that creates it (`LevelChunk.setBlockState`), on a server and on a client of one. |
 | `none (vanilla EntityModelSet.vanilla)` | `replace_layer_definitions` | client | global | Vanilla entity model layers a mod builds anew (vanilla's `EntityModelSet.vanilla`, where `LayerDefinitions.createRoots` fills the model set): |
+| `none (vanilla EntityRenderDispatcher.submit)` | `entity_draw` | client | global | Before a vanilla entity is drawn, whatever draws it (`EntityRenderDispatcher.submit` with the pose stack moved first, and `EntityRenderer.submit` canceled or replaced): |
 | `none (vanilla ExperienceOrb.canMerge; NeoForge adds no event or extension for it)` | `experience_orb_can_merge` | server | global | Whether the experience orb `into` takes the orb `from` in (vanilla's `ExperienceOrb.canMerge`): |
 | `none (vanilla ExperienceOrb.tryMergeToExisting; NeoForge adds no event or extension for it)` | `experience_orb_merge` | server | global |  |
 | `none (vanilla FenceBlock.connectsTo / WallBlock.connectsTo / IronBarsBlock.attachsTo)` | `connects_to` | server | block | Whether a fence, wall, or iron bars or pane of yours connects a side: |
@@ -880,6 +886,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla hanging entity breaking; NeoForge adds no event or extension for it); AttackEntityEvent fires for players only` | `hanging_break` | server | global | An item frame (`minecraft:item_frame`, `minecraft:glow_item_frame`) or a painting (`minecraft:painting`), `kind` its entity type and `pos` the block it hangs in of the level `dimension` (a `&str`), is about to break: |
 | `none (vanilla HangingEntityItem.useOn; NeoForge adds no event or extension for it); PlayerInteractEvent.RightClickBlock fires before it` | `hanging_place` | server | global | A server player places a hanging entity: |
 | `none (vanilla Hud.extractItemHotbar reads LocalPlayer.getAttackStrengthScale)` | `hotbar_attack_indicator_progress` | client | global | Change the hotbar attack indicator's progress for this frame. |
+| `none (vanilla Hud.extractSlot)` | `hotbar_item_draw` | client | global | A hotbar slot is about to draw its item (`Hud.extractSlot`, from `extractItemHotbar`): |
 | `none (vanilla InventoryChangeTrigger; NeoForge adds no event)` | `inventory_change_trigger` | server | global | `InventoryChangeTrigger.trigger(player, inventory, stack)` is about to test the `inventory_changed` criteria for slot `slot` of the server player `player` (UUID), in `Inventory` numbering: |
 | `none (vanilla InventoryChangeTrigger; NeoForge adds no event)` | `player_inventory_changed` | server | global | `player_inventory_changed(player, stacks)`: |
 | `none (vanilla Item.getUseAnimation; NeoForge adds no event or extension for it)` | `use_animation` | client | item | `Item.getUseAnimation` of `stack` in use, for first- and third-person rendering. |
@@ -888,6 +895,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla Item.inventoryTick; NeoForge adds no event or extension for it); PlayerTickEvent ticks the player` | `inventory_tick` | server | item | A server tick of `stack`, the stack a player carries in `slot`: |
 | `none (vanilla Item.isBarVisible/getBarWidth/getBarColor; RegisterItemDecorationsEvent registers decorators` | `item_bar` | client | item | The small bar `GuiGraphicsExtractor.itemDecorations` draws under an item, wherever the game shows one: |
 | `none (vanilla ItemModel.update of a type RegisterItemModelsEvent registers; NeoForge adds no event for it)` | `item_model_update` | client | global | A node of a type a mod registered (`register_item_models`, vanilla's `ItemModel.update`) is resolved for a stack, in hand, in a screen or on the ground: |
+| `none (vanilla ItemStackRenderState.submit)` | `held_item_draw` | client | global | Before an item in a hand is drawn (`ItemStackRenderState.submit` from `ItemInHandLayer`, `PlayerItemInHandLayer` and `ItemInHandRenderer.renderItem`): |
 | `none (vanilla KeyBindsScreen / KeyBindsList; Controlling replaces the screen with a Mixin)` | `keybinds_list_filter` | client | global | The game's Key Binds screen (`KeyBindsScreen`, Options > Controls > Key Binds) is about to list its rows: |
 | `none (vanilla LeavesBlock.makeFallingLeavesParticles; NeoForge adds no event or extension for it)` | `leaf_particle_chance` | client | global | The chance that the leaves `state` at `pos` drop a falling-leaf particle on this display tick pick (vanilla's `LeavesBlock.makeFallingLeavesParticles`, in 26.3 `FallingParticlesLeavesBlock`; Fabric mods such as Falling L |
 | `none (vanilla Level.removeBlock; no NeoForge event covers this call)` | `remove_block` | server | block | Choose the state left by removing your block. |
@@ -917,6 +925,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla PlayerModel.setupAnim)` | `player_model_pose` | client | global | The pose of a player's model this frame, written by a mod after vanilla's animation (`PlayerModel.setupAnim`'s return, as Player Animation Library animates every player): |
 | `none (vanilla ServerGamePacketListenerImpl.handleSetCreativeModeSlot; NeoForge adds no event or extension for it)` | `creative_slot` | server | global | A creative-mode player sets a slot of their inventory from the creative screen (`ServerGamePacketListenerImpl.handleSetCreativeModeSlot`): |
 | `none (vanilla ServerPlayer.die death message; Fabric mods redirect its showDeathMessages)` | `player_death_message` | server | global | `ServerPlayer.die` with `show_death_messages` on, once the player's death message is built and before anyone is sent it: |
+| `none (vanilla SkullBlockRenderer.submitSkull)` | `skull_draw` | client | global | A skull or head was drawn (`SkullBlockRenderer.submitSkull`): |
 | `none (vanilla SkyRenderer.buildStars)` | `build_stars` | client | global | The engine's deterministic `SkyRenderer.buildStars` positions, as a non-indexed triangle list, before they are uploaded to the GPU. |
 | `none (vanilla SkyRenderer.renderStars)` | `render_stars` | client | global | Before the renderer submits a nonempty stock or `core/stars` draw for the main world view. |
 | `none (vanilla Slot.mayPickup; NeoForge adds no event or extension for it)` | `menu_slot_pickup` | both | menu | Whether a slot of a registered vanilla or mod menu gives up the stack it holds (vanilla's `Slot.mayPickup`, which a mod overrides). |
@@ -924,6 +933,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla SpriteSource.run of a type RegisterSpriteSourcesEvent registers; NeoForge adds no event for it)` | `sprite_source` | client | global | An entry of an atlas definition whose `type` a mod registered (`register_sprite_sources`, vanilla's `SpriteSource.run`), asked at the entry's place in the definition's `sources`, each time the atlas is loaded or reloaded |
 | `none (vanilla StructureTemplate.fillFromWorld; NeoForge adds no event for it)` | `structure_template_capture` | server | global | A structure template is being filled from the box of `size` blocks whose minimum corner is `origin` in `level` (`StructureTemplate.fillFromWorld`: |
 | `none (vanilla StructureTemplate.placeInWorld; NeoForge adds no event for it)` | `structure_template_place` | server | global | A structure template was just placed in `level` with its origin at `at` (`StructureTemplate.placeInWorld`: |
+| `none (vanilla StuckInBodyLayer.submitStuckItem)` | `stuck_in_body_item` | client | global | Before one arrow or bee stinger stuck in a player's body is drawn (`StuckInBodyLayer.submitStuckItem`, of `ArrowLayer` and `BeeStingerLayer`): |
 | `none (vanilla SubmitNodeCollection.submitModel)` | `render_entity_models` | client | global | The models a vanilla entity is about to draw this frame, each as vanilla submits it (`SubmitNodeCollection.submitModel` and `submitModelPart`, drawn by `ModelFeatureRenderer.renderModel` and `ModelPartFeatureRenderer.ren |
 | `none (vanilla TamableAnimal.die owner message; separate from living death)` | `living_death_message` | server | global | `living_death_message` is asked for the death message a tamed mob sends its owner (`TamableAnimal.die`), once the message is built and only when it would be sent (owner online, `show_death_messages` on). |
 | `none (vanilla TemptGoal.stop; NeoForge adds no event for it)` | `tempt_goal_stop` | server | global | A tempt goal of `mob` (a [`MobRef`]) just stopped (vanilla's `TemptGoal.stop`, also its subclasses: |

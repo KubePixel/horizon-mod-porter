@@ -327,6 +327,7 @@ Hooks	advancement_load	server	advancement_load.rs	AdvancementEvents.REPLACE,Adva
 Hooks	allow_bed	server	allow_bed.rs			fn allow_bed(&self, host: &dyn Host, event: &mut AllowBedEvent) { let _ = host;let _ = event;  }
 Hooks	alter_ground	server	alter_ground.rs		AlterGroundEvent	fn alter_ground(&self, context: &dyn WorldgenHost, event: &mut AlterGroundEvent<'_>) { let _ = context;let _ = event;  }
 Hooks	animal_tame	server	animal_tame.rs		AnimalTameEvent	fn animal_tame(&self, host: &mut dyn ServerHost, event: &mut AnimalTameEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
+Hooks	anvil_name_changed	client	anvil_name_changed.rs			fn anvil_name_changed(&self, host: &mut dyn ClientHost, event: &mut AnvilNameChangedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	anvil_update	both	anvil_update.rs		AnvilUpdateEvent	fn anvil_update(&self, host: HostSide, event: &mut AnvilUpdateEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	arm_pose_transform	client	arm_pose_transform.rs		HumanoidModel.ArmPose	fn arm_pose_transform(&self, host: &dyn ClientHost, event: &mut ArmPoseTransformEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	armor_hurt	server	armor_hurt.rs		ArmorHurtEvent	fn armor_hurt(&self, host: &mut dyn ServerHost, event: &mut ArmorHurtEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
@@ -348,6 +349,8 @@ Hooks	bonemeal	both	bonemeal.rs		BonemealEvent	fn bonemeal(&self, host: HostSide
 Hooks	break_block_canceled	server	break_block_canceled.rs			fn break_block_canceled(&self, host: &mut dyn ServerHost, event: &mut BreakBlockCanceledEvent) { let _ = host;let _ = event;  }
 Hooks	build_creative_mode_tab_contents	client	build_creative_mode_tab_contents.rs		BuildCreativeModeTabContentsEvent	fn build_creative_mode_tab_contents(&self, host: &mut dyn ClientHost, event: &mut BuildCreativeModeTabContentsEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	build_stars	client	build_stars.rs			fn build_stars(&self, event: &mut BuildStarsEvent<'_, '_>) { let _ = event;  }
+Hooks	button_draw	client	button_draw.rs			fn button_draw(&self, event: &mut ButtonDrawEvent<'_>) { let _ = event;  }
+Hooks	button_pressed	client	button_pressed.rs			fn button_pressed(&self, event: &mut ButtonPressedEvent<'_>) { let _ = event;  }
 Hooks	calculate_player_turn	client	calculate_player_turn.rs		CalculatePlayerTurnEvent	fn calculate_player_turn(&self, host: &dyn ClientHost, event: &mut CalculatePlayerTurnEvent) { let _ = host;let _ = event;  }
 Hooks	camera_pose	client	camera_pose.rs		ViewportEvent.ComputeCameraAngles	fn camera_pose(&self, host: &dyn ClientHost, event: &mut CameraPoseEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	camera_roll	client	camera_roll.rs		ViewportEvent.ComputeCameraAngles	fn camera_roll(&self, host: &dyn ClientHost, event: &mut CameraRollEvent) { let _ = host;let _ = event;  }
@@ -460,6 +463,7 @@ Hooks	entity_changed_dimension	server	entity_changed_dimension.rs			fn entity_ch
 Hooks	entity_constructing	both	entity_constructing.rs		EntityEvent.EntityConstructing	fn entity_constructing(&self, host: HostSide, event: &mut EntityConstructingEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	entity_custom_glide	server	entity_custom_glide.rs			fn entity_custom_glide(&self, host: &dyn Host, event: &mut EntityCustomGlideEvent) -> Option < bool > { let _ = host;let _ = event; None }
 Hooks	entity_damaged_detail	server	entity_damaged_detail.rs			fn entity_damaged_detail(&self, host: &mut dyn ServerHost, event: &mut EntityDamagedDetailEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	entity_draw	client	entity_draw.rs			fn entity_draw(&self, host: &dyn ClientHost, event: &mut EntityDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	entity_enter_love_mode_pre	server	entity_enter_love_mode_pre.rs			fn entity_enter_love_mode_pre(&self, host: &mut dyn ServerHost, event: &mut EntityEnterLoveModePreEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	entity_entering_section	both	entity_entering_section.rs			fn entity_entering_section(&self, host: HostSide, event: &mut EntityEnteringSectionEvent) { let _ = host;let _ = event;  }
 Hooks	entity_interact_specific	server	entity_interact_specific.rs		PlayerInteractEvent.EntityInteractSpecific	fn entity_interact_specific(&self, host: &mut dyn ServerHost, event: &mut EntityInteractSpecificEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
@@ -504,7 +508,9 @@ Hooks	grindstone_take	server	grindstone_take.rs		GrindstoneEvent.OnTakeItem	fn g
 Hooks	gui_layer_draw	client	gui_layer_draw.rs		RenderGuiLayerEvent.Pre,RenderGuiLayerEvent.Post	fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	gui_render_post	client	gui_render_post.rs		RenderGuiEvent.Post	fn gui_render_post(&self, host: &dyn ClientHost, event: &mut GuiRenderPostEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	health_hearts	client	health_hearts.rs		RenderGuiLayerEvent.Pre	fn health_hearts(&self, host: &mut dyn ClientHost, event: &mut HealthHeartsEvent<'_>) -> Option < Vec < GuiDraw > > { let _ = host;let _ = event; None }
+Hooks	held_item_draw	client	held_item_draw.rs			fn held_item_draw(&self, host: &dyn ClientHost, event: &mut HeldItemDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	hotbar_attack_indicator_progress	client	hotbar_attack_indicator_progress.rs			fn hotbar_attack_indicator_progress(&self, host: &dyn ClientHost, event: &mut HotbarAttackIndicatorProgressEvent) { let _ = host;let _ = event;  }
+Hooks	hotbar_item_draw	client	hotbar_item_draw.rs			fn hotbar_item_draw(&self, host: &dyn ClientHost, event: &mut HotbarItemDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	hotbar_scrolled	client	hotbar_scrolled.rs			fn hotbar_scrolled(&self, host: &mut dyn ClientHost, event: &mut HotbarScrolledEvent) { let _ = host;let _ = event;  }
 Hooks	ingredient_test	both	ingredient_test.rs		ICustomIngredient	fn ingredient_test(&self, context: &dyn LoopContext, event: &mut IngredientTestEvent<'_>) { let _ = context;let _ = event;  }
 Hooks	instantiate_block_state_definition	client	instantiate_block_state_definition.rs			fn instantiate_block_state_definition(&self, context: &RegistrationContext, event: &mut InstantiateBlockStateDefinitionEvent<'_>) { let _ = context;let _ = event;  }
@@ -718,6 +724,7 @@ Hooks	resource_pack_file	client	resource_pack_file.rs			fn resource_pack_file(&s
 Hooks	right_click_empty	client	right_click_empty.rs		PlayerInteractEvent.RightClickEmpty	fn right_click_empty(&self, host: &mut dyn ClientHost, event: &mut RightClickEmptyEvent) { let _ = host;let _ = event;  }
 Hooks	right_click_item	both	right_click_item.rs	ItemEvents.USE,UseItemCallback.EVENT	PlayerInteractEvent.RightClickItem	fn right_click_item(&self, host: HostSide, event: &mut RightClickItemEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	scheduled_task	server	scheduled_task.rs			fn scheduled_task(&self, host: &mut dyn ServerHost, event: &mut ScheduledTaskEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	screen_button_pressed	client	screen_button_pressed.rs			fn screen_button_pressed(&self, host: &mut dyn ClientHost, event: &mut ScreenButtonPressedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	screen_closing	client	screen_closing.rs		ScreenEvent.Closing	fn screen_closing(&self, host: &dyn ClientHost, event: &mut ScreenClosingEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	screen_exclusion_areas	client	screen_exclusion_areas.rs			fn screen_exclusion_areas(&self, host: &dyn ClientHost, event: &mut ScreenExclusionAreasEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	screen_init_post	client	screen_init_post.rs		ScreenEvent.Init.Post	fn screen_init_post(&self, host: &dyn ClientHost, event: &mut ScreenInitPostEvent<'_>) { let _ = host;let _ = event;  }
@@ -745,6 +752,7 @@ Hooks	server_list_row_decorations	client	server_list_row_decorations.rs			fn ser
 Hooks	server_status_received	client	server_status_received.rs			fn server_status_received(&self, host: &dyn ClientHost, event: &mut ServerStatusReceivedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	server_tick_rate_changed	server	server_tick_rate_changed.rs			fn server_tick_rate_changed(&self, host: &mut dyn ServerHost, event: &mut ServerTickRateChangedEvent) { let _ = host;let _ = event;  }
 Hooks	should_cause_reequip_animation_in_slot	client	should_cause_reequip_animation_in_slot.rs		IItemExtension.shouldCauseReequipAnimation	fn should_cause_reequip_animation_in_slot(&self, host: &dyn ClientHost, event: &mut ShouldCauseReequipAnimationInSlotEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	skull_draw	client	skull_draw.rs			fn skull_draw(&self, host: &dyn ClientHost, event: &mut SkullDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	sky_environment	client	sky_environment.rs			fn sky_environment(&self, host: &dyn ClientHost, event: &mut SkyEnvironmentEvent) { let _ = host;let _ = event;  }
 Hooks	sleeping_direction	server	sleeping_direction.rs			fn sleeping_direction(&self, host: &dyn Host, event: &mut SleepingDirectionEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	play_sound	client	sound_events.rs		PlaySoundEvent	fn play_sound(&self, context: &dyn LoopContext, event: &mut PlaySoundEvent<'_>) { let _ = context;let _ = event;  }
@@ -762,6 +770,7 @@ Hooks	structure_template_capture	server	structure_template_capture.rs			fn struc
 Hooks	structure_template_place	server	structure_template_place.rs			fn structure_template_place(&self, host: &mut dyn ServerHost, event: &mut StructureTemplatePlaceEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	structure_template_placed	server	structure_template_placed.rs			fn structure_template_placed(&self, context: &dyn WorldgenHost, event: &mut StructureTemplatePlacedEvent<'_>) { let _ = context;let _ = event;  }
 Hooks	structure_template_placing	server	structure_template_placing.rs			fn structure_template_placing(&self, context: &dyn WorldgenHost, event: &mut StructureTemplatePlacingEvent<'_>) -> Flow { let _ = context;let _ = event; Flow::Continue }
+Hooks	stuck_in_body_item	client	stuck_in_body_item.rs			fn stuck_in_body_item(&self, host: &dyn ClientHost, event: &mut StuckInBodyItemEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	submit_custom_geometry	client	submit_custom_geometry.rs		SubmitCustomGeometryEvent	fn submit_custom_geometry(&self, host: &dyn ClientHost, event: &mut SubmitCustomGeometryEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	sweep_attack	both	sweep_attack.rs		SweepAttackEvent	fn sweep_attack(&self, host: HostSide, event: &mut SweepAttackEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	tab_list_latency_draw	client	tab_list_latency_draw.rs			fn tab_list_latency_draw(&self, host: &dyn ClientHost, event: &mut TabListLatencyDrawEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }

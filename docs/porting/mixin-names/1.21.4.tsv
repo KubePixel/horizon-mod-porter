@@ -85,6 +85,8 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/feature/ShadowFeatureRenderer	render	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemProperties	*	missing	class absent in V's mappings
 			net/minecraft/client/renderer/item/ItemProperties	register	missing	class absent in V's mappings
+			net/minecraft/client/renderer/item/ItemRenderer	*	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/item/ItemRenderer	render	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	submit	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/rendertype/RenderTypes	*	missing	absent in the canonical mappings
@@ -113,6 +115,7 @@ com/mojang/blaze3d/platform/InputConstants	isKeyDown	(JI)Z	com/mojang/blaze3d/pl
 com/mojang/blaze3d/platform/InputConstants$Key	*		com/mojang/blaze3d/platform/InputConstants$Key	*	same	
 com/mojang/blaze3d/platform/InputConstants$Key	getDisplayName	()Lnet/minecraft/network/chat/Component;	com/mojang/blaze3d/platform/InputConstants$Key	getDisplayName	same	
 com/mojang/blaze3d/platform/NativeImage	*		com/mojang/blaze3d/platform/NativeImage	*	same	
+com/mojang/blaze3d/platform/NativeImage	getPixelABGR	(II)I	com/mojang/blaze3d/platform/NativeImage	getPixelRGBA	renamed	
 com/mojang/blaze3d/platform/NativeImage	pixels	J	com/mojang/blaze3d/platform/NativeImage	pixels	same	
 com/mojang/blaze3d/platform/NativeImage	writeToChannel	(Ljava/nio/channels/WritableByteChannel;)Z	com/mojang/blaze3d/platform/NativeImage	writeToChannel	same	
 com/mojang/blaze3d/platform/Window			com/mojang/blaze3d/platform/Window	handle	missing	member absent in the canonical mappings
@@ -307,6 +310,8 @@ net/minecraft/client/gui/GuiGraphics	scissorStack	Lnet/minecraft/client/gui/GuiG
 net/minecraft/client/gui/GuiGraphics$ScissorStack	*		net/minecraft/client/gui/GuiGraphics$ScissorStack	*	same	
 net/minecraft/client/gui/components/AbstractButton			net/minecraft/client/gui/components/AbstractButton	renderDefaultSprite	missing	member absent in the canonical mappings
 net/minecraft/client/gui/components/AbstractButton	*		net/minecraft/client/gui/components/AbstractButton	*	same	
+net/minecraft/client/gui/components/AbstractButton	keyPressed	(III)Z	net/minecraft/client/gui/components/AbstractButton	keyPressed	same	
+net/minecraft/client/gui/components/AbstractButton	renderWidget	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/AbstractButton	renderWidget	same	
 net/minecraft/client/gui/components/AbstractSelectionList	*		net/minecraft/client/gui/components/AbstractSelectionList	*	same	
 net/minecraft/client/gui/components/AbstractSelectionList	children	()Ljava/util/List;	net/minecraft/client/gui/components/AbstractSelectionList	children	same	
 net/minecraft/client/gui/components/AbstractSelectionList	children	Ljava/util/List;	net/minecraft/client/gui/components/AbstractSelectionList	children	same	
@@ -326,6 +331,7 @@ net/minecraft/client/gui/components/AbstractWidget	height	I	net/minecraft/client
 net/minecraft/client/gui/components/AbstractWidget	isHovered	()Z	net/minecraft/client/gui/components/AbstractWidget	isHovered	same	
 net/minecraft/client/gui/components/AbstractWidget	isHovered	Z	net/minecraft/client/gui/components/AbstractWidget	isHovered	same	
 net/minecraft/client/gui/components/AbstractWidget	mouseClicked	(DDI)Z	net/minecraft/client/gui/components/AbstractWidget	mouseClicked	same	
+net/minecraft/client/gui/components/AbstractWidget	onClick	(DD)V	net/minecraft/client/gui/components/AbstractWidget	onClick	same	
 net/minecraft/client/gui/components/AbstractWidget	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/AbstractWidget	render	same	
 net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;II)V	net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	same	
 net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIII)V	net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	same	
@@ -473,6 +479,13 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackStart
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackStartY	I	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackStartY	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackTime	J	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackTime	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	I	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	topPos	same	
+net/minecraft/client/gui/screens/inventory/AnvilScreen	*		net/minecraft/client/gui/screens/inventory/AnvilScreen	*	same	
+net/minecraft/client/gui/screens/inventory/AnvilScreen	name	Lnet/minecraft/client/gui/components/EditBox;	net/minecraft/client/gui/screens/inventory/AnvilScreen	name	same	
+net/minecraft/client/gui/screens/inventory/AnvilScreen	onNameChanged	(Ljava/lang/String;)V	net/minecraft/client/gui/screens/inventory/AnvilScreen	onNameChanged	same	
+net/minecraft/client/gui/screens/inventory/AnvilScreen	subInit	()V	net/minecraft/client/gui/screens/inventory/AnvilScreen	subInit	same	
+net/minecraft/client/gui/screens/inventory/BookEditScreen	*		net/minecraft/client/gui/screens/inventory/BookEditScreen	*	same	
+net/minecraft/client/gui/screens/inventory/BookEditScreen	<init>	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/WritableBookContent;)V	net/minecraft/client/gui/screens/inventory/BookEditScreen	<init>	same	
+net/minecraft/client/gui/screens/inventory/BookEditScreen	saveChanges	(Z)V	net/minecraft/client/gui/screens/inventory/BookEditScreen	saveChanges	same	
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	*		net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	*	same	
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	canScroll	()Z	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	canScroll	same	
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	destroyItemSlot	Lnet/minecraft/world/inventory/Slot;	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	destroyItemSlot	same	
@@ -577,6 +590,7 @@ net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterX	I	net/mine
 net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterZ	I	net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterZ	same	
 net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/ClientLevel	addBreakingBlockEffect	missing	member absent in the canonical mappings
 net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/ClientLevel	addParticle	missing	`addParticle` absent in V's mappings
+net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/ClientLevel	getSeaLevel	missing	member absent in the canonical mappings
 net/minecraft/client/multiplayer/ClientLevel	*		net/minecraft/client/multiplayer/ClientLevel	*	same	
 net/minecraft/client/multiplayer/ClientLevel	<init>	(Lnet/minecraft/client/multiplayer/ClientPacketListener;Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/Holder;IILnet/minecraft/client/renderer/LevelRenderer;ZJI)V	net/minecraft/client/multiplayer/ClientLevel	<init>	same	
 net/minecraft/client/multiplayer/ClientLevel	addEntity	(Lnet/minecraft/world/entity/Entity;)V	net/minecraft/client/multiplayer/ClientLevel	addEntity	same	
@@ -851,10 +865,15 @@ net/minecraft/client/renderer/blockentity/SkullBlockRenderer			net/minecraft/cli
 net/minecraft/client/renderer/blockentity/SkullBlockRenderer			net/minecraft/client/renderer/blockentity/SkullBlockRenderer	submit	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/blockentity/SkullBlockRenderer	*		net/minecraft/client/renderer/blockentity/SkullBlockRenderer	*	same	
 net/minecraft/client/renderer/blockentity/SkullBlockRenderer	getRenderType	(Lnet/minecraft/world/level/block/SkullBlock$Type;Lnet/minecraft/world/item/component/ResolvableProfile;Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/renderer/RenderType;	net/minecraft/client/renderer/blockentity/SkullBlockRenderer	getRenderType	same	
+net/minecraft/client/renderer/blockentity/SkullBlockRenderer	renderSkull	(Lnet/minecraft/core/Direction;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/model/SkullModelBase;Lnet/minecraft/client/renderer/RenderType;)V	net/minecraft/client/renderer/blockentity/SkullBlockRenderer	renderSkull	same	
 net/minecraft/client/renderer/chunk/SectionCompiler	*		net/minecraft/client/renderer/chunk/SectionCompiler	*	same	
 net/minecraft/client/renderer/chunk/SectionCompiler	compile	(Lnet/minecraft/core/SectionPos;Lnet/minecraft/client/renderer/chunk/RenderChunkRegion;Lcom/mojang/blaze3d/vertex/VertexSorting;Lnet/minecraft/client/renderer/SectionBufferBuilderPack;)Lnet/minecraft/client/renderer/chunk/SectionCompiler$Results;	net/minecraft/client/renderer/chunk/SectionCompiler	compile	same	
 net/minecraft/client/renderer/debug/DebugRenderer	*		net/minecraft/client/renderer/debug/DebugRenderer	*	same	
 net/minecraft/client/renderer/debug/DebugRenderer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/culling/Frustum;Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;DDD)V	net/minecraft/client/renderer/debug/DebugRenderer	render	same	
+net/minecraft/client/renderer/entity/ArrowRenderer			net/minecraft/client/renderer/entity/ArrowRenderer	render	missing	`render` absent in V's mappings
+net/minecraft/client/renderer/entity/ArrowRenderer	*		net/minecraft/client/renderer/entity/ArrowRenderer	*	same	
+net/minecraft/client/renderer/entity/ArrowRenderer	render	(Lnet/minecraft/client/renderer/entity/state/ArrowRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/ArrowRenderer	render	same	
+net/minecraft/client/renderer/entity/EndCrystalRenderer			net/minecraft/client/renderer/entity/EndCrystalRenderer	extractRenderState	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/EndCrystalRenderer			net/minecraft/client/renderer/entity/EndCrystalRenderer	submit	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/EndCrystalRenderer	*		net/minecraft/client/renderer/entity/EndCrystalRenderer	*	same	
 net/minecraft/client/renderer/entity/EndCrystalRenderer	END_CRYSTAL_LOCATION	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/client/renderer/entity/EndCrystalRenderer	END_CRYSTAL_LOCATION	same	
@@ -869,6 +888,13 @@ net/minecraft/client/renderer/entity/EntityRenderDispatcher	renderers	Ljava/util
 net/minecraft/client/renderer/entity/EntityRenderer			net/minecraft/client/renderer/entity/EntityRenderer	createRenderState	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/EntityRenderer			net/minecraft/client/renderer/entity/EntityRenderer	extractRenderState	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/EntityRenderer	*		net/minecraft/client/renderer/entity/EntityRenderer	*	same	
+net/minecraft/client/renderer/entity/EntityRenderer	getRenderOffset	(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;)Lnet/minecraft/world/phys/Vec3;	net/minecraft/client/renderer/entity/EntityRenderer	getRenderOffset	same	
+net/minecraft/client/renderer/entity/FallingBlockRenderer			net/minecraft/client/renderer/entity/FallingBlockRenderer	render	missing	`render` absent in V's mappings
+net/minecraft/client/renderer/entity/FallingBlockRenderer	*		net/minecraft/client/renderer/entity/FallingBlockRenderer	*	same	
+net/minecraft/client/renderer/entity/FallingBlockRenderer	render	(Lnet/minecraft/client/renderer/entity/state/FallingBlockRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/FallingBlockRenderer	render	same	
+net/minecraft/client/renderer/entity/FireworkEntityRenderer			net/minecraft/client/renderer/entity/FireworkEntityRenderer	render	missing	`render` absent in V's mappings
+net/minecraft/client/renderer/entity/FireworkEntityRenderer	*		net/minecraft/client/renderer/entity/FireworkEntityRenderer	*	same	
+net/minecraft/client/renderer/entity/FireworkEntityRenderer	render	(Lnet/minecraft/client/renderer/entity/state/FireworkRocketRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/FireworkEntityRenderer	render	same	
 net/minecraft/client/renderer/entity/FishingHookRenderer			net/minecraft/client/renderer/entity/FishingHookRenderer	render	missing	`render` absent in V's mappings
 net/minecraft/client/renderer/entity/FishingHookRenderer	*		net/minecraft/client/renderer/entity/FishingHookRenderer	*	same	
 net/minecraft/client/renderer/entity/FishingHookRenderer	getPlayerHandPos	(Lnet/minecraft/world/entity/player/Player;FF)Lnet/minecraft/world/phys/Vec3;	net/minecraft/client/renderer/entity/FishingHookRenderer	getPlayerHandPos	same	
@@ -894,9 +920,20 @@ net/minecraft/client/renderer/entity/LivingEntityRenderer	setupRotations	(Lnet/m
 net/minecraft/client/renderer/entity/PaintingRenderer			net/minecraft/client/renderer/entity/PaintingRenderer	submit	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/PaintingRenderer	*		net/minecraft/client/renderer/entity/PaintingRenderer	*	same	
 net/minecraft/client/renderer/entity/PaintingRenderer	vertex	(Lcom/mojang/blaze3d/vertex/PoseStack$Pose;Lcom/mojang/blaze3d/vertex/VertexConsumer;FFFFFIIII)V	net/minecraft/client/renderer/entity/PaintingRenderer	vertex	same	
+net/minecraft/client/renderer/entity/ThrownItemRenderer			net/minecraft/client/renderer/entity/ThrownItemRenderer	render	missing	`render` absent in V's mappings
+net/minecraft/client/renderer/entity/ThrownItemRenderer	*		net/minecraft/client/renderer/entity/ThrownItemRenderer	*	same	
+net/minecraft/client/renderer/entity/ThrownTridentRenderer			net/minecraft/client/renderer/entity/ThrownTridentRenderer	render	missing	`render` absent in V's mappings
+net/minecraft/client/renderer/entity/ThrownTridentRenderer	*		net/minecraft/client/renderer/entity/ThrownTridentRenderer	*	same	
+net/minecraft/client/renderer/entity/ThrownTridentRenderer	render	(Lnet/minecraft/client/renderer/entity/state/ThrownTridentRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/ThrownTridentRenderer	render	same	
+net/minecraft/client/renderer/entity/TntRenderer			net/minecraft/client/renderer/entity/TntRenderer	render	missing	`render` absent in V's mappings
+net/minecraft/client/renderer/entity/TntRenderer	*		net/minecraft/client/renderer/entity/TntRenderer	*	same	
+net/minecraft/client/renderer/entity/TntRenderer	render	(Lnet/minecraft/client/renderer/entity/state/TntRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/TntRenderer	render	same	
 net/minecraft/client/renderer/entity/layers/CapeLayer			net/minecraft/client/renderer/entity/layers/CapeLayer	render	missing	`render` absent in V's mappings
 net/minecraft/client/renderer/entity/layers/CapeLayer	*		net/minecraft/client/renderer/entity/layers/CapeLayer	*	same	
 net/minecraft/client/renderer/entity/layers/CapeLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/state/PlayerRenderState;FF)V	net/minecraft/client/renderer/entity/layers/CapeLayer	render	same	
+net/minecraft/client/renderer/entity/layers/CustomHeadLayer			net/minecraft/client/renderer/entity/layers/CustomHeadLayer	render	missing	`render` absent in V's mappings
+net/minecraft/client/renderer/entity/layers/CustomHeadLayer	*		net/minecraft/client/renderer/entity/layers/CustomHeadLayer	*	same	
+net/minecraft/client/renderer/entity/layers/CustomHeadLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;FF)V	net/minecraft/client/renderer/entity/layers/CustomHeadLayer	render	same	
 net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer			net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	model	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	*		net/minecraft/client/renderer/entity/layers/Deadmau5EarsLayer	*	same	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer			net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	render	missing	`render` absent in V's mappings
@@ -907,6 +944,8 @@ net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	renderArmorPiece	
 net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	setPartVisibility	(Lnet/minecraft/client/model/HumanoidModel;Lnet/minecraft/world/entity/EquipmentSlot;)V	net/minecraft/client/renderer/entity/layers/HumanoidArmorLayer	setPartVisibility	same	
 net/minecraft/client/renderer/entity/layers/ItemInHandLayer	*		net/minecraft/client/renderer/entity/layers/ItemInHandLayer	*	same	
 net/minecraft/client/renderer/entity/layers/ItemInHandLayer	renderArmWithItem	(Lnet/minecraft/client/renderer/entity/state/ArmedEntityRenderState;Lnet/minecraft/client/renderer/item/ItemStackRenderState;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/layers/ItemInHandLayer	renderArmWithItem	same	
+net/minecraft/client/renderer/entity/layers/StuckInBodyLayer	*		net/minecraft/client/renderer/entity/layers/StuckInBodyLayer	*	same	
+net/minecraft/client/renderer/entity/layers/StuckInBodyLayer	renderStuckItem	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IFFF)V	net/minecraft/client/renderer/entity/layers/StuckInBodyLayer	renderStuckItem	same	
 net/minecraft/client/renderer/entity/layers/WingsLayer			net/minecraft/client/renderer/entity/layers/ElytraLayer	render	missing	`render` absent in V's mappings
 net/minecraft/client/renderer/entity/layers/WingsLayer	*		net/minecraft/client/renderer/entity/layers/ElytraLayer	*	class_moved	
 net/minecraft/client/renderer/entity/layers/WingsLayer	render	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/state/HumanoidRenderState;FF)V	net/minecraft/client/renderer/entity/layers/ElytraLayer	render	class_moved	
@@ -1384,6 +1423,7 @@ net/minecraft/world/entity/player/Inventory	*		net/minecraft/world/entity/player
 net/minecraft/world/entity/player/Inventory	contains	(Ljava/util/function/Predicate;)Z	net/minecraft/world/entity/player/Inventory	contains	same	
 net/minecraft/world/entity/player/Inventory	contains	(Lnet/minecraft/tags/TagKey;)Z	net/minecraft/world/entity/player/Inventory	contains	same	
 net/minecraft/world/entity/player/Inventory	contains	(Lnet/minecraft/world/item/ItemStack;)Z	net/minecraft/world/entity/player/Inventory	contains	same	
+net/minecraft/world/entity/player/Inventory	getItem	(I)Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/player/Inventory	getItem	same	
 net/minecraft/world/entity/player/Inventory	pickSlot	(I)V	net/minecraft/world/entity/player/Inventory	pickSlot	same	
 net/minecraft/world/entity/player/Inventory	player	Lnet/minecraft/world/entity/player/Player;	net/minecraft/world/entity/player/Inventory	player	same	
 net/minecraft/world/entity/player/Player	*		net/minecraft/world/entity/player/Player	*	same	
@@ -1397,8 +1437,10 @@ net/minecraft/world/entity/player/Player	hurtCurrentlyUsedShield	(F)V	net/minecr
 net/minecraft/world/entity/player/Player	interactOn	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;	net/minecraft/world/entity/player/Player	interactOn	same	
 net/minecraft/world/entity/player/Player	tick	()V	net/minecraft/world/entity/player/Player	tick	same	
 net/minecraft/world/entity/player/Player	updatePlayerPose	()V	net/minecraft/world/entity/player/Player	updatePlayerPose	same	
+net/minecraft/world/entity/projectile/AbstractArrow			net/minecraft/world/entity/projectile/AbstractArrow	inGround	missing	`inGround` absent in V's mappings
 net/minecraft/world/entity/projectile/AbstractArrow	*		net/minecraft/world/entity/projectile/AbstractArrow	*	same	
 net/minecraft/world/entity/projectile/AbstractArrow	getPickupItem	()Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/projectile/AbstractArrow	getPickupItem	same	
+net/minecraft/world/entity/projectile/AbstractArrow	isCritArrow	()Z	net/minecraft/world/entity/projectile/AbstractArrow	isCritArrow	same	
 net/minecraft/world/entity/projectile/AbstractArrow	life	I	net/minecraft/world/entity/projectile/AbstractArrow	life	same	
 net/minecraft/world/entity/projectile/AbstractArrow	piercedAndKilledEntities	Ljava/util/List;	net/minecraft/world/entity/projectile/AbstractArrow	piercedAndKilledEntities	same	
 net/minecraft/world/entity/projectile/AbstractArrow	piercingIgnoreEntityIds	Lit/unimi/dsi/fastutil/ints/IntOpenHashSet;	net/minecraft/world/entity/projectile/AbstractArrow	piercingIgnoreEntityIds	same	
@@ -1461,6 +1503,7 @@ net/minecraft/world/item/CreativeModeTab	buildContents	(Lnet/minecraft/world/ite
 net/minecraft/world/item/CreativeModeTab	displayItems	Ljava/util/Collection;	net/minecraft/world/item/CreativeModeTab	displayItems	same	
 net/minecraft/world/item/CreativeModeTab	displayItemsSearchTab	Ljava/util/Set;	net/minecraft/world/item/CreativeModeTab	displayItemsSearchTab	same	
 net/minecraft/world/item/CreativeModeTab	displayName	Lnet/minecraft/network/chat/Component;	net/minecraft/world/item/CreativeModeTab	displayName	same	
+net/minecraft/world/item/CreativeModeTab	getDisplayItems	()Ljava/util/Collection;	net/minecraft/world/item/CreativeModeTab	getDisplayItems	same	
 net/minecraft/world/item/CreativeModeTab$Output	*		net/minecraft/world/item/CreativeModeTab$Output	*	same	
 net/minecraft/world/item/CreativeModeTab$TabVisibility	*		net/minecraft/world/item/CreativeModeTab$TabVisibility	*	same	
 net/minecraft/world/item/CreativeModeTabs	*		net/minecraft/world/item/CreativeModeTabs	*	same	
