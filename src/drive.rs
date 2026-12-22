@@ -2,10 +2,11 @@
 //! client (through `horizon-ctl`) against a test folder next to the converted crate.
 use crate::{
     kit::{self, Horizon},
-    script::{self, Step},
+    script::{self, Step, Sync},
     settings::{Project, Settings},
 };
 use std::{
+    collections::BTreeMap,
     fs,
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
@@ -1093,6 +1094,34 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     // `@bots`: the world is opened to LAN (`publish`) once, then the bots join it between two parts of the script.
     // `@open-mod-config` needs the game's answers between its commands: it splits the script the same way.
     let split = |x: &Step| matches!(x, Step::Bots(..) | Step::OpenModConfig(_));
+    let call = |a: &[&str]| ctl(&ctl_exe, &socket, &cwd, &home, a, Duration::from_secs(60));
+    // A part's lines, waiting where the client must first show what a `give` or an `xp` did.
+    let play = |text: &str, run: &mut ClientRun| -> Result<(), String> {
+        let sf = script_file.to_string_lossy().into_owned();
+        let mut before = BTreeMap::new();
+        for (part, sync) in script::sync_points(text) {
+            let mut last = String::new();
+            if !part.is_empty() {
+                fs::write(&script_file, &part).map_err(|e| e.to_string())?;
+                match ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "script", &sf, "--keep-going"], Duration::from_secs(3600)) {
+                    Ok(r) => {
+                        last = r.last().cloned().unwrap_or_default();
+                        run.answers.extend(pair_replies(&part, &r));
+                        run.replies.extend(r);
+                    }
+                    Err(e) => {
+                        run.answers.push(format!("script failed: {e}"));
+                        run.replies.push(format!("script failed: {e}"));
+                    }
+                }
+            }
+            if let Some(Err(e)) = sync.map(|s| settle(&s, &mut before, &last, call, SETTLE)) {
+                run.answers.push(e.clone());
+                run.replies.push(e);
+            }
+        }
+        Ok(())
+    };
     let bot_steps: Vec<&Step> = steps.iter().filter(|x| split(x)).collect();
     let (mut bots, mut lan): (Vec<Child>, Option<String>) = (vec![], None);
     for (i, part) in steps.split(split).enumerate() {
@@ -1100,16 +1129,8 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         let next = bot_steps.get(i);
         if let Some(Step::OpenModConfig(id)) = next {
             let name = if *id == p.id && !p.name.is_empty() { p.name.clone() } else { id.replace(['_', '-'], " ") };
-            fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
-            let sf = script_file.to_string_lossy().into_owned();
-            match ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "script", &sf, "--keep-going"], Duration::from_secs(3600)) {
-                Ok(r) => {
-                    run.answers.extend(pair_replies(&ctl_script, &r));
-                    run.replies.extend(r);
-                }
-                Err(e) => run.replies.push(format!("script failed: {e}")),
-            }
-            let lines = open_mod_config(id, &name, |a| ctl(&ctl_exe, &socket, &cwd, &home, a, Duration::from_secs(60)));
+            play(&ctl_script, &mut run)?;
+            let lines = open_mod_config(id, &name, call);
             run.answers.extend(lines.iter().cloned());
             run.replies.extend(lines);
             continue;
@@ -1121,18 +1142,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
             ctl_script += &format!("{}command publish false {port}\nwait 20\n", if staged { "wait 20\n" } else { "" });
             lan = Some(port);
         }
-        fs::write(&script_file, &ctl_script).map_err(|e| e.to_string())?;
-        let sf = script_file.to_string_lossy().into_owned();
-        match ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "script", &sf, "--keep-going"], Duration::from_secs(3600)) {
-            Ok(r) => {
-                run.answers.extend(pair_replies(&ctl_script, &r));
-                run.replies.extend(r);
-            }
-            Err(e) => {
-                run.answers.push(format!("script failed: {e}"));
-                run.replies.push(format!("script failed: {e}"));
-            }
-        }
+        play(&ctl_script, &mut run)?;
         if let (Some(Step::Bots(n, extra)), Some(port)) = (next, &lan) {
             let extra = resolve_interact(extra, |c| ctl(&ctl_exe, &socket, &cwd, &home, &["command", c], Duration::from_secs(60)));
             match extra.and_then(|extra| start_client_bots(s, p, &ctl_exe, &socket, &cwd, &home, port, *n, &extra)) {
@@ -1187,6 +1197,53 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let _ = fs::write(p.test().join("client-replies.txt"), run.answers.join("\n"));
     let _ = fs::write(p.test().join("client-mod.log"), mod_lines(&run.log).join("\n"));
     Ok(run)
+}
+
+/// How long the client may take to show what a `give` or an `xp` did.
+const SETTLE: Duration = Duration::from_secs(30);
+
+/// Waits until the client shows what `sync` names; `last` is the last reply (the `xp`'s, with the server's new level).
+fn settle(sync: &Sync, before: &mut BTreeMap<String, i64>, last: &str, call: impl Fn(&[&str]) -> Result<Vec<String>, String>, max: Duration) -> Result<(), String> {
+    let json = |l: &str| serde_json::from_str::<serde_json::Value>(l.trim()).ok();
+    let ask = |c: &str| call(&[c])?.iter().find_map(|l| json(l)).ok_or(format!("{c} failed: no reply"));
+    let counts = || -> Result<BTreeMap<String, i64>, String> {
+        Ok(ask("inventory")?["counts"].as_object().into_iter().flatten().filter_map(|(k, n)| Some((k.clone(), n.as_i64()?))).collect())
+    };
+    let end = Instant::now() + max;
+    let pause = || std::thread::sleep(Duration::from_millis(100));
+    match sync {
+        Sync::Before => *before = counts()?,
+        Sync::Given(items) => loop {
+            let now = counts()?;
+            let has = |m: &BTreeMap<String, i64>, k: &str| m.get(k).copied().unwrap_or(0);
+            if items.iter().all(|(k, n)| has(&now, k) >= has(before, k) + n) {
+                break;
+            }
+            if Instant::now() >= end {
+                // a stack that only partly fitted can still be selected
+                let absent: Vec<&str> = items.keys().filter(|k| has(&now, k) == 0).map(String::as_str).collect();
+                if absent.is_empty() {
+                    break;
+                }
+                return Err(format!("give {} failed: not in the client's inventory after {} s (inventory full, or the server or a mod took it)", absent.join(", "), max.as_secs()));
+            }
+            pause();
+        },
+        Sync::Level => {
+            let Some(want) = json(last).and_then(|v| v["level"].as_i64()) else { return Ok(()) };
+            loop {
+                let now = ask("state")?["player"]["xp"]["level"].as_i64();
+                if now == Some(want) {
+                    break;
+                }
+                if Instant::now() >= end {
+                    return Err(format!("xp failed: the server set level {want}, the client still shows {} after {} s", now.map_or("none".into(), |n| n.to_string()), max.as_secs()));
+                }
+                pause();
+            }
+        }
+    }
+    Ok(())
 }
 
 /// `@open-mod-config ID`: Options > Mods, the search box (found through `ui`) given `name`, so the lone match is
@@ -1301,6 +1358,35 @@ mod boot_timeout_tests {
         assert!(out[4].starts_with("@open-mod-config tm: click-button Config -> {"), "{out:?}");
         let out = open_mod_config("tm", "Test Mod", |_| Ok(vec![r#"{"widgets":[]}"#.to_owned()]));
         assert!(out.last().unwrap().contains("failed: the Mods screen shows no search field") && crate::verify::looks_failed(out.last().unwrap()));
+    }
+
+    #[test]
+    fn a_give_or_xp_waits_until_the_client_shows_it() {
+        let asked = std::cell::Cell::new(0);
+        // the client shows the change on the third read
+        let call = |a: &[&str]| {
+            asked.set(asked.get() + 1);
+            let seen = asked.get() > 3;
+            Ok(vec![match a[0] {
+                "inventory" => format!(r#"{{"counts":{{"minecraft:stone":{}}}}}"#, if seen { 9 } else { 1 }),
+                _ => format!(r#"{{"player":{{"xp":{{"level":{}}}}}}}"#, if seen { 5 } else { 0 }),
+            }])
+        };
+        let mut before = BTreeMap::new();
+        settle(&Sync::Before, &mut before, "", call, SETTLE).unwrap();
+        assert_eq!(before["minecraft:stone"], 1);
+        let given = |k: &str| Sync::Given([(k.to_owned(), 8)].into());
+        settle(&given("minecraft:stone"), &mut before, "", call, SETTLE).unwrap();
+        assert_eq!(asked.get(), 4, "one read before, two late, one with the stack");
+        asked.set(0);
+        settle(&Sync::Level, &mut before, r#"{"level":5,"ok":true}"#, call, SETTLE).unwrap();
+        assert_eq!(asked.get(), 4);
+        // never: bounded, and a failure the run reports
+        for (sync, last, want) in [(given("a:b"), "", "give a:b failed: not in the client's inventory"), (Sync::Level, r#"{"level":7,"ok":true}"#, "the server set level 7, the client still shows 5")] {
+            let e = settle(&sync, &mut before, last, call, Duration::ZERO).unwrap_err();
+            assert!(e.contains(want) && crate::verify::looks_failed(&e), "{e}");
+        }
+        settle(&Sync::Level, &mut before, r#"{"error":"bad"}"#, call, Duration::ZERO).unwrap();
     }
 
     #[test]

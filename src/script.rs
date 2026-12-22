@@ -701,28 +701,14 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
     if let Some(y) = stage {
         out += &stage_lines(y);
     }
-    // A `give` is not seen in the inventory for ~10 ticks: a `select` right after it waits.
-    let mut fresh_give = false;
     for s in steps {
         match s {
-            Step::Wait(n) => {
-                fresh_give &= *n < 0.6;
-                out += &format!("sleep {n}\n")
-            }
+            Step::Wait(n) => out += &format!("sleep {n}\n"),
             Step::Shot(name) => {
                 out += &format!("screenshot {}\n", shots.join(format!("{name}.png")).to_string_lossy().replace('\\', "/"))
             }
             Step::Cmd(c) => {
                 let word = c.split_whitespace().next().unwrap_or("");
-                match word {
-                    "give" => fresh_give = true,
-                    "select" if fresh_give => {
-                        out += "wait 12\n";
-                        fresh_give = false;
-                    }
-                    "wait" if c.split_whitespace().nth(1).and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| n >= 12) => fresh_give = false,
-                    _ => {}
-                }
                 out += &if word == "type" { type_lines(c) } else { format!("{}\n", protect_snbt(&map_key_line(c))) }
             }
             Step::Click(x, y) => out += &format!("click-at {x} {y}\n"),
@@ -748,6 +734,49 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
         }
     }
     Ok(out)
+}
+
+/// What the client must show before a script goes on: `give` and `xp` answer from the server, the client sees them later
+/// (~10 ticks, seconds on a loaded machine).
+#[derive(Debug, PartialEq)]
+pub enum Sync {
+    /// Read the inventory's counts: `give`s that a `select` follows start here.
+    Before,
+    /// Those gives' items and counts must be in the inventory: the `select` is next.
+    Given(std::collections::BTreeMap<String, i64>),
+    /// The level the `xp` just run answered.
+    Level,
+}
+
+/// A horizon-ctl script cut where the client must catch up (`Sync`), each part with what to wait for after it.
+pub fn sync_points(script: &str) -> Vec<(String, Option<Sync>)> {
+    // Lines that may stand between a `give` and its `select`: none of them uses up the item.
+    const IDLE: [&str; 11] = ["give", "xp", "wait", "sleep", "screenshot", "status", "state", "inventory", "look", "look-at", "command"];
+    let word = |l: &str| l.split_whitespace().next().unwrap_or("").to_owned();
+    let lines: Vec<&str> = script.lines().collect();
+    let (mut out, mut part) = (vec![], String::new());
+    let mut given = std::collections::BTreeMap::new();
+    for (i, l) in lines.iter().enumerate() {
+        let w = word(l);
+        let selected = || lines[i..].iter().map(|l| word(l)).find(|w| !IDLE.contains(&w.as_str())).is_some_and(|w| w == "select");
+        if w == "give" && (!given.is_empty() || selected()) {
+            if given.is_empty() {
+                out.push((std::mem::take(&mut part), Some(Sync::Before)));
+            }
+            let mut args = l.split_whitespace().skip(1);
+            let item = args.next().unwrap_or("");
+            let item = if item.contains(':') { item.to_owned() } else { format!("minecraft:{item}") };
+            *given.entry(item).or_insert(0) += args.next().and_then(|n| n.parse().ok()).unwrap_or(1);
+        } else if w == "select" && !given.is_empty() {
+            out.push((std::mem::take(&mut part), Some(Sync::Given(std::mem::take(&mut given)))));
+        }
+        part += &format!("{l}\n");
+        if w == "xp" {
+            out.push((std::mem::take(&mut part), Some(Sync::Level)));
+        }
+    }
+    out.push((part, None));
+    out
 }
 
 /// The sounds the client heard: the `heard` maps of its `status` replies (counts grow over the run: the largest is kept).
@@ -989,6 +1018,24 @@ mod tests {
     }
 
     #[test]
+    fn a_script_is_cut_where_the_client_must_catch_up() {
+        let given = |v: &[(&str, i64)]| Some(Sync::Given(v.iter().map(|(k, n)| ((*k).to_owned(), *n)).collect()));
+        assert_eq!(
+            sync_points("say x\ngive stone 8\ngive a:b\ngive stone\nwait 5\nselect a:b\nselect 1\n"),
+            [
+                ("say x\n".to_owned(), Some(Sync::Before)),
+                ("give stone 8\ngive a:b\ngive stone\nwait 5\n".to_owned(), given(&[("a:b", 1), ("minecraft:stone", 9)])),
+                ("select a:b\nselect 1\n".to_owned(), None),
+            ]
+        );
+        assert_eq!(sync_points("xp 5\nscreenshot a.png\n"), [("xp 5\n".to_owned(), Some(Sync::Level)), ("screenshot a.png\n".to_owned(), None)]);
+        // the given stack may be used up before the select, or never selected: nothing to wait for
+        for s in ["give stone\nplace 0 80 0\nselect a:b\n", "give stone\nwait 5\n"] {
+            assert_eq!(sync_points(s), [(s.to_owned(), None)]);
+        }
+    }
+
+    #[test]
     fn client_directives_translate() {
         assert_eq!(auto_gui_scale(1280, 720), 3);
         assert_eq!(auto_gui_scale(1920, 1080), 4);
@@ -999,9 +1046,7 @@ mod tests {
         let t = ctl_script(&parse("@look-block 3 64 -2").unwrap(), Path::new(".")).unwrap();
         assert!(t.starts_with("look-at 3.5 64.5 -1.5\n") && t.ends_with("looking-at\n"));
         let t = ctl_script(&parse("give a:b 1\nselect a:b\n@wait 1\ngive a:c 1\nselect 0").unwrap(), Path::new(".")).unwrap();
-        assert_eq!(t, "give a:b 1\nwait 12\nselect a:b\nsleep 1\ngive a:c 1\nwait 12\nselect 0\n");
-        let t = ctl_script(&parse("give a:b 1\n@wait 2\nselect a:b").unwrap(), Path::new(".")).unwrap();
-        assert!(!t.contains("wait 12"));
+        assert_eq!(t, "give a:b 1\nselect a:b\nsleep 1\ngive a:c 1\nselect 0\n");
         let t = ctl_script(&parse("say x\n@stage 100").unwrap(), Path::new(".")).unwrap();
         assert!(t.starts_with("command tp @p 0.5 101 0.5\n") && t.contains("command fill -16 100 -16 16 100 16 minecraft:stone") && t.ends_with("say x\n"));
         // The player is teleported again after the fills: the first teleport's fall left them below the floor.

@@ -65,7 +65,7 @@ script, a horizon-ctl command on a client script.
            @stage [Y] or @world flat (a stone stage at Y, default 200; clients cannot make a flat world)
            @expect-heard SOUND   the client heard SOUND (`ns:id`, or a prefix ending in `*`) by the end of the run (its `status`
                                  `heard` map); a hostile `summon` refused in the peaceful test world fails with the hint to set a difficulty
-           (a `select` right after `give` waits 12 ticks), and every horizon-ctl command: give, setblock, fill, tp, look, look-at, time,
+           (after `xp`, and before a `select` that follows a `give`, the script waits until the client shows the change), and every horizon-ctl command: give, setblock, fill, tp, look, look-at, time,
            summon, effect, enchant, container, command/chat TEXT, interact, use-item, place, break, select, drop, goto, move,
            key, mouse, click-slot, open-inventory, menu, screen, ui, click, type, entities, blocks, block, find-block,
            inventory, messages, state, looking-at, light, wait TICKS, sleep SECONDS ... (docs/porting/cli-contract.md has the list).
