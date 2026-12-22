@@ -312,9 +312,7 @@ pub fn manifest(plan: &Plan) -> String {
     }
     out += &format!("api = {}\nside = \"both\"\n", quote(horizon_mod_package::manifest::API));
     // A mod with no content of its own (a client-only listener) leaves the capability out: Horizon accepts that since 6330da5817.
-    if plan.content.blocks.is_empty() && plan.content.items.is_empty() && plan.recipe_types.is_empty() {
-        out += "# No content found: add `capabilities = [\"registries\"]` if the port registers blocks, items, mob effects or entity types.\n";
-    } else {
+    if !(plan.content.blocks.is_empty() && plan.content.items.is_empty() && plan.recipe_types.is_empty()) {
         out += "# registries: \"May add blocks, items, mob effects and entity types to your worlds\".\ncapabilities = [\"registries\"]\n";
     }
     if !plan.namespaces.is_empty() {
@@ -895,7 +893,7 @@ mod tests {
         let mut p = plan();
         p.content = Content::default();
         let m = manifest(&p);
-        assert!(horizon_mod_package::manifest::Manifest::parse(&m).unwrap().capabilities.is_empty() && !m.lines().any(|l| l.starts_with("capabilities")), "{m}");
+        assert!(horizon_mod_package::manifest::Manifest::parse(&m).unwrap().capabilities.is_empty() && !m.contains("capabilities"), "{m}");
     }
 
     #[test]
