@@ -82,6 +82,71 @@ fn run_logged(mut cmd: Command, log: &Path, timeout: Duration) -> Result<(), Str
     }
 }
 
+/// A build failure another agent's use of the shared target folder causes, not the code.
+#[derive(Debug, PartialEq)]
+enum Shared {
+    /// `LNK1207`: a PDB left by another toolchain or an interrupted link; the linker asks to delete it and rebuild.
+    StalePdb(PathBuf),
+    /// An executable cargo must replace is running (another agent's `porter-bots.exe`).
+    Locked(String),
+}
+
+/// Which of the two shared-folder failures a cargo log shows; None when it holds any other error (a compile error, a failed test).
+fn shared_failure(log: &[String]) -> Option<Shared> {
+    const PART_OF_IT: [&str; 5] = ["error: linking with", "error: could not compile", "error: aborting due to", "error: failed to remove file", "error: failed to link or copy"];
+    if log.iter().any(|l| l.starts_with("error") && !PART_OF_IT.iter().any(|p| l.starts_with(p))) {
+        return None;
+    }
+    // The path between the quotes around `ext`, whatever language the linker speaks.
+    let quoted = |l: &str, ext: &str| {
+        let end = l.to_ascii_lowercase().find(ext)? + ext.len();
+        let start = l[..end].rfind(['\'', '"', '`'])? + 1;
+        Some(l[start..end].to_owned())
+    };
+    if let Some(pdb) = log.iter().filter(|l| l.contains("LNK1207")).find_map(|l| quoted(l, ".pdb")) {
+        return Some(Shared::StalePdb(pdb.into()));
+    }
+    let denied = log.iter().any(|l| l.contains("(os error 5)") || l.contains("(os error 32)"));
+    log.iter().filter(|l| l.contains("LNK1104") || denied && l.starts_with("error: failed to")).find_map(|l| quoted(l, ".exe")).map(Shared::Locked)
+}
+
+/// Retries of a build that fails on the shared target folder, and the wait for a locked executable between them.
+const RETRIES: usize = 6;
+const LOCK_WAIT: Duration = Duration::from_secs(20);
+
+/// `run_logged` for cargo in the shared target folder `target`: a stale PDB is deleted and a locked executable waited for
+/// (`wait` each time), then the command runs again, at most `RETRIES` times. Any other failure is returned at once.
+fn run_cargo(cmd: impl Fn() -> Command, log: &Path, timeout: Duration, target: &Path, wait: Duration) -> Result<(), String> {
+    let mut tries = 0;
+    loop {
+        let Err(e) = run_logged(cmd(), log, timeout) else { return Ok(()) };
+        let Some(cause) = shared_failure(&read_lines_lossy(log)) else { return Err(e) };
+        let what = match &cause {
+            Shared::StalePdb(p) => format!("stale PDB in the shared target folder (LNK1207): {}", p.display()),
+            Shared::Locked(exe) => format!("{exe} is locked: another run is using it in the shared target folder"),
+        };
+        if tries == RETRIES {
+            return Err(format!("{what}; still so after {RETRIES} retries, not an error of this crate: run again later\n{e}"));
+        }
+        tries += 1;
+        match cause {
+            Shared::StalePdb(p) => {
+                if !p.starts_with(target) || p.components().any(|c| c == std::path::Component::ParentDir) {
+                    return Err(format!("{what}: outside {}, delete it by hand\n{e}", target.display()));
+                }
+                eprintln!("{what}: deleting it and building again (retry {tries} of {RETRIES})");
+                if fs::remove_file(&p).is_err() {
+                    std::thread::sleep(wait);
+                }
+            }
+            Shared::Locked(_) => {
+                eprintln!("{what}: trying again in {} s (retry {tries} of {RETRIES})", wait.as_secs());
+                std::thread::sleep(wait);
+            }
+        }
+    }
+}
+
 /// `--config` arguments that point the pinned git dependency at a local Horizon checkout.
 pub fn patch_args(h: &Horizon) -> Vec<String> {
     match h {
@@ -97,15 +162,18 @@ pub fn patch_args(h: &Horizon) -> Vec<String> {
 
 /// `cargo test` in the converted crate.
 pub fn crate_tests(p: &Project, s: &Settings) -> Result<(), String> {
-    let mut c = Command::new("cargo");
-    // The shared target folder: Horizon is already compiled there (a second target costs a cold ~4 min build).
-    c.arg("test").args(patch_args(&s.horizon())).env("CARGO_TARGET_DIR", &s.target_dir).current_dir(&p.dir);
     // The runner's features for optional library dependencies, so `if_installed!` code is tested as it runs.
     let features = kit::linked_features(&p.dir);
-    if !features.is_empty() {
-        c.arg("--features").arg(features.join(","));
-    }
-    run_logged(c, &p.test().join("cargo-test.log"), Duration::from_secs(3600))
+    let cmd = || {
+        let mut c = Command::new("cargo");
+        // The shared target folder: Horizon is already compiled there (a second target costs a cold ~4 min build).
+        c.arg("test").args(patch_args(&s.horizon())).env("CARGO_TARGET_DIR", &s.target_dir).current_dir(&p.dir);
+        if !features.is_empty() {
+            c.arg("--features").arg(features.join(","));
+        }
+        c
+    };
+    run_cargo(cmd, &p.test().join("cargo-test.log"), Duration::from_secs(3600), &s.target_dir, LOCK_WAIT)
 }
 
 /// Builds the runner crate (rewriting its generated files first) and returns the executable.
@@ -119,19 +187,21 @@ pub fn build_runner(p: &Project, s: &Settings, profile: Profile) -> Result<PathB
 /// `cargo build` of the runner already written in `<p>/target/kit/runner` (also the pack's).
 pub fn cargo_build_runner(p: &Project, s: &Settings, profile: Profile) -> Result<PathBuf, String> {
     let target = &s.target_dir;
-    let mut c = Command::new("cargo");
-    c.arg("build")
-        .args(profile.args())
-        .arg("--manifest-path")
-        .arg(kit::kit_dir(&p.dir).join("runner/Cargo.toml"))
-        .env("CARGO_TARGET_DIR", target);
+    let cmd = || {
+        let mut c = Command::new("cargo");
+        c.arg("build")
+            .args(profile.args())
+            .arg("--manifest-path")
+            .arg(kit::kit_dir(&p.dir).join("runner/Cargo.toml"))
+            .env("CARGO_TARGET_DIR", target);
+        c
+    };
     eprintln!("building the runner ({} profile) in {} (first build ~6-15 min, later 20-45 s); log: {}", profile.dir(), target.display(), p.test().join("build-runner.log").display());
-    run_logged(c, &p.test().join("build-runner.log"), Duration::from_secs(7200))?;
+    run_cargo(cmd, &p.test().join("build-runner.log"), Duration::from_secs(7200), target, LOCK_WAIT)?;
     // `client` needs horizon-ctl: a bin of horizon-client-lib, already compiled here, so this costs one link.
     if s.ctl().is_err() && matches!(s.horizon(), kit::Horizon::Path(_)) {
-        let mut c = Command::new("cargo");
-        c.arg("build").args(profile.args()).arg("--manifest-path").arg(kit::kit_dir(&p.dir).join("runner/Cargo.toml"));
-        c.args(["-p", "horizon-client-lib", "--bin", "horizon-ctl"]).env("CARGO_TARGET_DIR", target);
+        let mut c = cmd();
+        c.args(["-p", "horizon-client-lib", "--bin", "horizon-ctl"]);
         run_logged(c, &p.test().join("build-ctl.log"), Duration::from_secs(3600))?;
     }
     let exe = target.join(profile.dir()).join(format!("{}-runner{}", p.id, std::env::consts::EXE_SUFFIX));
@@ -1288,6 +1358,53 @@ mod tests {
 
     fn lines(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    const LOCKED: &str = "   Compiling a-runner v0.1.0 (E:\\a)\nerror: failed to remove file `E:/build/t\\debug\\porter-bots.exe`\n\nCaused by:\n  Acceso denegado. (os error 5)\nwarning: build failed, waiting for other jobs to finish...";
+
+    #[test]
+    fn shared_folder_failures_are_told_from_compile_errors() {
+        let of = |t: &str| shared_failure(&t.lines().map(str::to_owned).collect::<Vec<_>>());
+        assert_eq!(of(LOCKED), Some(Shared::Locked("E:/build/t\\debug\\porter-bots.exe".into())));
+        let pdb = "error: linking with `link.exe` failed: exit code: 1207\n  = note: LINK : fatal error LNK1207: formato de PDB incompatible en 'E:\\build\\t\\debug\\deps\\mod_a.pdb'; elimine y recompile\nerror: could not compile `mod-a` (lib test) due to 1 previous error";
+        assert_eq!(of(pdb), Some(Shared::StalePdb("E:\\build\\t\\debug\\deps\\mod_a.pdb".into())));
+        assert_eq!(of("error: linking with `link.exe` failed: exit code: 1104\n  = note: LINK : fatal error LNK1104: cannot open file 'E:\\t\\porter_bots.exe'"), Some(Shared::Locked("E:\\t\\porter_bots.exe".into())));
+        for real in ["error[E0308]: mismatched types", "error: expected `;`, found `}`", "error: test failed, to rerun pass `--lib`"] {
+            assert_eq!(of(&format!("{real}\n{LOCKED}")), None, "{real}");
+            assert_eq!(of(real), None);
+        }
+        assert_eq!(of("error: linking with `link.exe` failed: exit code: 1120\n  = note: a.o : error LNK2019: unresolved external symbol x"), None);
+    }
+
+    #[test]
+    fn a_shared_folder_failure_is_retried_a_bounded_number_of_times() {
+        let t = crate::convert::Scratch::new("retry").unwrap();
+        let (log, runs) = (t.0.join("out.log"), std::cell::Cell::new(0));
+        // Prints `text` and exits 1, except on run `ok_at`.
+        let run = |text: &str, ok_at: usize| {
+            fs::write(t.0.join("fail.txt"), text).unwrap();
+            runs.set(0);
+            let cmd = || {
+                runs.set(runs.get() + 1);
+                let code = if runs.get() == ok_at { 0 } else { 1 };
+                let mut c = if cfg!(windows) { Command::new("cmd") } else { Command::new("sh") };
+                if cfg!(windows) { c.args(["/C", &format!("type fail.txt & exit {code}")]) } else { c.args(["-c", &format!("cat fail.txt; exit {code}")]) };
+                c.current_dir(&t.0);
+                c
+            };
+            (run_cargo(cmd, &log, Duration::from_secs(60), &t.0, Duration::ZERO), runs.get())
+        };
+        assert_eq!(run(LOCKED, 3), (Ok(()), 3));
+        let (r, n) = run(LOCKED, 0);
+        assert_eq!(n, RETRIES + 1);
+        assert!(r.unwrap_err().starts_with("E:/build/t\\debug\\porter-bots.exe is locked"));
+        assert_eq!(run("error[E0308]: mismatched types", 0).1, 1, "a compile error is not retried");
+        let pdb = t.0.join("old.pdb");
+        fs::write(&pdb, "").unwrap();
+        assert_eq!(run(&format!("LINK : fatal error LNK1207: incompatible PDB format in '{}'; delete and rebuild", pdb.display()), 2), (Ok(()), 2));
+        assert!(!pdb.exists(), "the stale PDB is deleted");
+        let (r, n) = run("LINK : fatal error LNK1207: incompatible PDB format in 'Z:\\other\\x.pdb'; delete and rebuild", 0);
+        assert!(n == 1 && r.unwrap_err().contains("delete it by hand"), "nothing outside the target folder is touched");
     }
 
     #[test]
