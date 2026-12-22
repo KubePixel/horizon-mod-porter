@@ -659,7 +659,6 @@ pub fn walk(dir: &Path, out: &mut Vec<String>) {
     }
 }
 
-/// Reads every `.java` file under `root` (nested library folders included).
 /// Registrations through a helper method and key constants, in one file (seamlesssleep):
 /// `X_ID = Identifier.fromNamespaceAndPath("ns", "name")`, `X_KEY = ResourceKey.create(Registries.BLOCK, X_ID)`,
 /// `block = createX(X_KEY)` and `static Block createX(ResourceKey<Block> key) { return new C(Properties.of()...); }`:
@@ -720,6 +719,26 @@ fn helper_regs(src: &str) -> Vec<Reg> {
     out
 }
 
+/// The `.java` files under `root` and how many of them, the first ones, are the mod's own: those of the packed jars
+/// (`_jars/<name>/`, libraries and bundled mods) come after.
+pub fn own_then_packed(root: &Path) -> (Vec<String>, usize) {
+    let (mut own, mut packed) = (vec![], vec![]);
+    for e in fs::read_dir(root).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            walk(&p, if e.file_name() == "_jars" { &mut packed } else { &mut own });
+        } else if p.extension().is_some_and(|x| x == "java")
+            && let Ok(t) = fs::read_to_string(&p)
+        {
+            own.push(t);
+        }
+    }
+    let n = own.len();
+    own.append(&mut packed);
+    (own, n)
+}
+
+/// Reads every `.java` file under `root` (nested library folders included).
 pub fn scan(root: &Path) -> Registry {
     let mut files = vec![];
     walk(root, &mut files);

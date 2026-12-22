@@ -874,12 +874,11 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         (logic.java_lines, logic.client_lines) = crate::porting::java_measure(r);
     }
     findings.java_registry = java_root.is_some();
-    let mut java_texts = vec![];
-    if let Some(r) = &java_root {
-        registry::walk(r, &mut java_texts);
-    }
+    let (java_texts, own) = java_root.as_ref().map(|r| registry::own_then_packed(r)).unwrap_or_default();
+    // The mod's own classes: a packed library's strings and config reads (skinlayers3d's sentry, trender) are not the mod's.
+    let own_java = &java_texts[..own];
     findings.builtin_packs = extras::builtin_packs(&dir, &java_texts);
-    findings.refused_configs = extras::refused_config_names(&java_texts, &id);
+    findings.refused_configs = extras::refused_config_names(own_java, &id);
     let vanilla_data = crate::settings::Settings::resolve(&dir, &Default::default()).resources.map(|r| r.join("data"));
     findings.fixes.extend(crate::structfix::vanilla_structures(&dir, &info.mod_id, vanilla_data.as_deref())?);
     let reg = java_root.as_ref().map(|_| registry::scan_sources(&java_texts));
@@ -907,7 +906,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             extra_stubs.entry(h.into()).or_default().push(format!("menu `{c}`"));
         }
     }
-    let client_config_read = extras::client_config_read(&java_texts).map(|why| extra_stubs.entry("client_tick_pre".into()).or_default().push(why)).is_some();
+    let client_config_read = extras::client_config_read(own_java).map(|why| extra_stubs.entry("client_tick_pre".into()).or_default().push(why)).is_some();
     let content = Content::read(&dir, &id);
     // A pure library: code, no blocks or items, and another mod of the input needs it, or its metadata or name says so.
     let library = opts.library

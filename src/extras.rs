@@ -859,7 +859,7 @@ pub fn builtin_packs(dir: &Path, java: &[String]) -> Vec<String> {
 /// Config file names Horizon's `ConfigPath::owned_by` would refuse to give the mod, each with the name to use: a name
 /// must be `<id>.<ext>`, `<id>-<rest>`, `<id>_<digits>[.<ext>]` or under `<id>/` (the id matched without regard to
 /// ASCII case). From the Java's string literals ending in a config extension, and names built from a stem
-/// (`resolve(name + ".json")` in a class built as `new Helper("stem", ..)`).
+/// (`resolve(name + ".json")` in a class built as `new Helper("stem", ..)`). `java` is the mod's own code, no packed jar's.
 pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
     const EXT: [&str; 8] = [".properties", ".toml", ".json", ".json5", ".cfg", ".conf", ".yml", ".yaml"];
     let mut out = BTreeSet::new();
@@ -869,6 +869,10 @@ pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
         }
     };
     for src in java {
+        // Library code shaded into the mod names its own files, not the mod's config.
+        if src.lines().find_map(|l| l.trim().strip_prefix("package ")).is_some_and(|p| crate::porting::in_shaded(p.trim_end_matches(';'))) {
+            continue;
+        }
         let pieces: Vec<&str> = src.split('"').collect();
         // `configDir.resolve("<id>")` in the file: its other `.resolve("x.json")` calls are inside the mod's own folder.
         let own_folder = src.contains(&format!("resolve(\"{mod_id}\")"));
@@ -1064,6 +1068,25 @@ not an at line
             "static final Identifier MAP = PresenceFootsteps.id(\"config/blockmap.json\"); String U = \"https://x.org/latest.json\"; a = ResourceLocation.fromNamespaceAndPath(ID,\n \"acoustics.json\"); c(\"pf.toml\");".to_owned(),
         ];
         assert_eq!(refused_config_names(&java, "presencefootsteps"), ["`pf.toml` (a string in the Java): Horizon's ConfigPath refuses it for `presencefootsteps`; use `presencefootsteps/pf.toml`"]);
+    }
+
+    #[test]
+    fn config_names_of_packed_and_shaded_libraries_are_not_the_mods() {
+        // skinlayers3d: 26 names of the packed sentry and trender, one of its own
+        let t = crate::convert::Scratch::new("packed-config").unwrap();
+        for (f, text) in [
+            ("dev/m/ModBase.java", "package dev.m;\nclass ModBase { File f = new File(\"config\", \"skinlayers.json\"); }"),
+            ("_jars/transition-1/dev/sentry/Loader.java", "package dev.sentry;\nclass Loader { String F = \"sentry.properties\"; }"),
+            ("dev/m/kotlin_shaded/K.java", "package dev.m.kotlin_shaded;\nclass K { String F = \"kotlin-meta.json\"; }"),
+        ] {
+            let p = t.0.join(f);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, text).unwrap();
+        }
+        let (java, own) = crate::registry::own_then_packed(&t.0);
+        assert_eq!((java.len(), own), (3, 2));
+        let v = refused_config_names(&java[..own], "skinlayers3d");
+        assert!(v.len() == 1 && v[0].starts_with("`skinlayers.json`"), "{v:?}");
     }
 
     #[test]
