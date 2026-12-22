@@ -717,3 +717,12 @@ fn a_low_share_keeps_the_classes_that_translate_fully() {
     check::drop_changed(&dir, &before).unwrap();
     assert!(!ported.exists() && !fs::read_to_string(dir.join("src/lib.rs")).unwrap().contains("mod ported;"), "nothing left: no translation");
 }
+
+#[test]
+fn a_translatable_with_arguments_takes_them_as_texts() {
+    let java = "package a;\nimport net.minecraft.network.chat.Component;\npublic class L {\n   static Component one(String k) { return Component.translatable(k); }\n   static Component some(String k, int n, Component c) { return Component.translatable(k, n, \"x\", c); }\n   static Component passed(String k, Object... args) { return Component.translatable(k, args); }\n}\n";
+    let (rs, _, _) = translate(&[("a/L.java", java)], None);
+    assert!(rs.contains("mod_api::Text::translate(k") && rs.contains(", vec![])"), "{rs}");
+    assert!(rs.contains("vec![mod_api::Text::literal((n).to_string()), mod_api::Text::literal((\"x\".to_string()).to_string()), c"), "{rs}");
+    assert_eq!(rs.matches("Text::translate(").count(), 2, "an array passed on is a todo: {rs}");
+}

@@ -274,7 +274,7 @@ field	InteractionResult	FAIL		mod_api::InteractionResult::Fail
 field	InteractionResult	CONSUME		mod_api::InteractionResult::Consume
 field	InteractionResult	SUCCESS_NO_ITEM_USED		mod_api::InteractionResult::Success
 # --- Minecraft: text, logging, ids
-call	Component	translatable		mod_api::Text::translate($*, vec![])
+call	Component	translatable	1	mod_api::Text::translate($1, vec![])
 call	Component	literal	1	mod_api::Text::literal($1)
 call	Logger	info		host.messages().console_log("mod", mod_api::ConsoleLevel::Info, &format!($*))
 call	Logger	warn		host.messages().console_log("mod", mod_api::ConsoleLevel::Warn, &format!($*))

@@ -135,6 +135,17 @@ fn esc(s: &str) -> String {
     s.replace('{', "{{").replace('}', "}}")
 }
 
+/// A translation argument as a `mod_api::Text`: text as it is, a string, number or boolean as literal text.
+fn as_text(ty: &JType, code: &str) -> Option<String> {
+    match ty.name.as_str() {
+        _ if ty.dims > 0 => None,
+        "Component" | "MutableComponent" => Some(code.to_owned()),
+        "boolean" | "Boolean" => Some(format!("mod_api::Text::literal(({code}).to_string())")),
+        _ if ty.is_string() || ty.rank().is_some() => Some(format!("mod_api::Text::literal(({code}).to_string())")),
+        _ => None,
+    }
+}
+
 /// An argument as a receiver-safe expression: a cast must not be followed by a method call.
 fn arg_code(a: &Ex) -> String {
     if a.code.contains(" as ") { format!("({})", a.code) } else { a.code.clone() }
@@ -788,6 +799,13 @@ impl<'a> Ctx<'a> {
         if r.ty.is_unknown() {
             let g = self.guess(name, argc);
             return self.todo(&format!("?.{name}"), text, &g);
+        }
+        // `Component.translatable(key, args..)`: each argument as a `Text`; an `Object...` array passed on has no such form (a todo)
+        if owner == "Component" && name == "translatable" && argc > 1
+            && let Some(texts) = args[1..].iter().zip(&argcode[1..]).map(|(a, code)| as_text(&a.ty, code)).collect::<Option<Vec<_>>>()
+        {
+            self.mapped("Component.translatable");
+            return Ex { code: format!("mod_api::Text::translate({}, vec![{}])", argcode[0], texts.join(", ")), ty: JType::named("MutableComponent"), ..Default::default() };
         }
         let usable = |row: &&super::map::Row| !row.template.contains("format!($*)") || args.first().is_some_and(|f| f.is_str_lit);
         // an overload picked by its argument types (`is(TagKey)`) before the row of that arity
