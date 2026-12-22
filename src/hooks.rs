@@ -179,8 +179,10 @@ fn fabric_map_rows(name: &str) -> Vec<(&'static str, &'static str, &'static str)
                 return near;
             }
             if is_library(&o) {
-                // a library member the map does not name: the row of the class itself, no guess from its other members
-                return rows.into_iter().filter(|(n, _, _)| *n == o).collect();
+                // a library member the map does not name: the row of its (nested) class, no guess from the other members
+                let nested = i.rsplit_once('.').map(|(class, _)| format!("{o}.{class}"));
+                let of = |class: &str| rows.iter().filter(|(n, _, _)| *n == class).copied().collect::<Vec<_>>();
+                return nested.map(|n| of(&n)).filter(|r| !r.is_empty()).unwrap_or_else(|| of(&o));
             }
         }
         return rows;
@@ -413,6 +415,7 @@ mod event_tests {
         assert_eq!(fabric("PlayerInteractEvents.USE_ENTITY").0.iter().map(|h| h.name).collect::<Vec<_>>(), ["entity_interact"]);
         assert_eq!(fabric("Platform.getConfigFolder").1, "host:config_files");
         assert!(is_library("EventResult") && !is_library("ServerTickEvents"));
+        assert!(fabric("ServerboundPlayMessage.Context.player").1.contains("server_host"), "a nested class's member");
         // a class row answers its members, a member without any row stays open
         assert_eq!(fabric("EventPhase.AFTER").1, "#[listener(priority = ..)]");
         assert_eq!(fabric("MenuScreensContext.registerMenuScreen").0.iter().map(|h| h.name).collect::<Vec<_>>(), ["menu_screen"]);
