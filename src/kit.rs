@@ -162,8 +162,21 @@ pub fn write_runner(dir: &Path, id: &str, version: &str, horizon: &Horizon) -> R
 }
 
 /// The ported libraries the crate links (`path` dependencies with `default-features = false` to a converted crate):
-/// its `horizon-mod.toml` declares them, so the kit stages each as its own mod beside it.
+/// its `horizon-mod.toml` declares them, so the kit stages each as its own mod beside it. With the libraries those link.
 pub fn linked_libraries(dir: &Path) -> Vec<crate::pack::Member> {
+    let mut out: Vec<crate::pack::Member> = vec![];
+    let mut todo = direct_libraries(dir);
+    while let Some(m) = todo.pop() {
+        if !out.iter().any(|o| o.id == m.id) {
+            todo.extend(direct_libraries(&m.dir));
+            out.push(m);
+        }
+    }
+    out.sort_by(|a, b| a.id.cmp(&b.id));
+    out
+}
+
+fn direct_libraries(dir: &Path) -> Vec<crate::pack::Member> {
     let Some(cargo) = fs::read_to_string(dir.join("Cargo.toml")).ok().and_then(|t| t.parse::<toml::Table>().ok()) else {
         return vec![];
     };
@@ -509,15 +522,16 @@ mod tests {
     #[test]
     fn a_declared_library_is_linked_registered_and_staged_as_its_own_mod() {
         let t = crate::convert::Scratch::new("kitlib").unwrap();
-        let (me, lib, run) = (t.0.join("me"), t.0.join("lib"), t.0.join("run"));
-        for (d, id) in [(&me, "me"), (&lib, "lib")] {
+        let (me, lib, base, run) = (t.0.join("me"), t.0.join("lib"), t.0.join("base"), t.0.join("run"));
+        for (d, id) in [(&me, "me"), (&lib, "lib"), (&base, "base")] {
             fs::create_dir_all(d.join(format!("data/{id}"))).unwrap();
             fs::write(d.join(format!("data/{id}/x.json")), "{}").unwrap();
             fs::write(d.join("horizon-mod.toml"), format!("id = \"{id}\"\nversion = \"1.0\"\n")).unwrap();
         }
         fs::write(me.join("Cargo.toml"), "[package]\nname = \"mod-me\"\n[dependencies]\nlib = { path = \"../lib\", package = \"mod-lib\", default-features = false, optional = true }\nserde = \"1\"\n").unwrap();
-        fs::write(lib.join("Cargo.toml"), "[package]\nname = \"mod-lib\"\n[features]\ndefault = [\"standalone\"]\nstandalone = []\n").unwrap();
-        assert_eq!(linked_libraries(&me).iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["lib"]);
+        fs::write(lib.join("Cargo.toml"), "[package]\nname = \"mod-lib\"\n[dependencies]\nbase = { path = \"../base\", package = \"mod-base\", default-features = false }\n[features]\ndefault = [\"standalone\"]\nstandalone = []\n").unwrap();
+        fs::write(base.join("Cargo.toml"), "[package]\nname = \"mod-base\"\n[features]\ndefault = [\"standalone\"]\nstandalone = []\n").unwrap();
+        assert_eq!(linked_libraries(&me).iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["base", "lib"], "a library's own library too");
         assert_eq!(linked_features(&me), ["lib"]);
         write_runner(&me, "me", "1.0", &Horizon::Git).unwrap();
         let r = kit_dir(&me).join("runner");
@@ -528,10 +542,10 @@ mod tests {
         let exe = t.0.join("exe");
         fs::write(&exe, b"exe").unwrap();
         assemble(&me, &run, "me", "Me", &exe, None).unwrap();
-        for id in ["me", "lib"] {
+        for id in ["me", "lib", "base"] {
             assert!(run.join(format!("horizon-native-mods/{id}/data/{id}/x.json")).is_file(), "{id}");
         }
-        assert!(linked_libraries(&lib).is_empty());
+        assert!(linked_libraries(&base).is_empty());
     }
 
     #[test]

@@ -984,9 +984,16 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     });
 
     // Dependencies with a ported library crate: path dependencies, not re-ports.
-    let ported = crate::depdup::ported_libraries(include_str!("../docs/porting/libraries.md"));
+    let mut ported = crate::depdup::ported_libraries(include_str!("../docs/porting/libraries.md"));
+    // A library packed in the jar that has a crate in the output folder (`input::with_packed` converts it first).
+    let packed: Vec<String> = extras::packed_libraries(jar, &work.0.join("packed"))?.into_iter().map(|p| p.0).collect();
+    for p in packed.iter().filter(|p| opts.out.join(p).join("horizon-mod.toml").is_file()) {
+        if !ported.iter().any(|(l, _)| l == p) {
+            ported.push((p.clone(), opts.out.join(p)));
+        }
+    }
     // Named by any alias (`cloth-config2`), recommended, or only imported (`me.shedaniel.autoconfig`): `depdup::LIBRARY_ALIASES`.
-    let named: std::collections::BTreeSet<String> = info.depends.iter().chain(&meta.recommends).map(|d| crate::depdup::library_id(d)).chain(refs.libraries.iter().cloned()).collect();
+    let named: std::collections::BTreeSet<String> = info.depends.iter().chain(&meta.recommends).map(|d| crate::depdup::library_id(d)).chain(refs.libraries.iter().cloned()).chain(packed).collect();
     let libraries = named
         .iter()
         .filter(|d| **d != id)

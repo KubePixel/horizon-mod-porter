@@ -197,9 +197,9 @@ pub fn convert(input: &Path, opts: &Options) -> Result<Converted, String> {
             if let Some(i) = &inner {
                 eprintln!("{}: a wrapper of one mod for several Minecraft versions; converting {}", input.display(), i.file_name().unwrap_or_default().to_string_lossy());
             }
-            let row = convert::convert(inner.as_deref().unwrap_or(input), opts.source.as_deref(), opts)?;
+            let rows = with_packed(inner.as_deref().unwrap_or(input), opts.source.as_deref(), opts)?;
             Ok(Converted {
-                rows: vec![row],
+                rows,
                 summary: None,
             })
         }
@@ -334,15 +334,17 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
     for id in order {
         let mut mod_opts = opts.clone();
         mod_opts.dep_sources.extend(depends[id].iter().filter(|d| **d != *id).filter_map(|d| by_id.get(d)).cloned());
-        match convert::convert(
+        match with_packed(
             &by_id[id],
             source_of(source.as_deref(), id).as_deref(),
             &mod_opts,
         ) {
-            Ok(mut row) => {
-                row.layer = layers.get(id).copied().unwrap_or(0);
-                eprintln!("converted {id} -> {}", opts.out.join(id).display());
-                rows.push(row);
+            Ok(converted) => {
+                for mut row in converted {
+                    row.layer = layers.get(id).copied().unwrap_or(0);
+                    eprintln!("converted {} -> {}", row.id, opts.out.join(&row.id).display());
+                    rows.push(row);
+                }
             }
             Err(e) => failed.push((id.clone(), e)),
         }
@@ -358,6 +360,28 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
         rows,
         summary: Some(summary),
     })
+}
+
+/// Converts the mod in `jar`, and before it the libraries packed in it that it calls and that have no crate yet (neither ported,
+/// nor in the output folder, nor a mod of the same input): the mod's crate links them.
+fn with_packed(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Vec<Row>, String> {
+    let scratch = Scratch::new("packed")?;
+    let ported = crate::depdup::ported_libraries(include_str!("../docs/porting/libraries.md"));
+    let mut rows = vec![];
+    for (id, inner) in crate::extras::packed_libraries(jar, &scratch.0)? {
+        if ported.iter().any(|p| p.0 == id) || opts.pack_mods.contains(&id) || opts.out.join(&id).join("horizon-mod.toml").is_file() {
+            continue;
+        }
+        eprintln!("{id}: a library packed in {}, converted first", jar.file_name().unwrap_or_default().to_string_lossy());
+        let library = Options { library: true, source: None, fetch_source: false, ..opts.clone() };
+        match with_packed(&inner, None, &library) {
+            Ok(r) => rows.extend(r),
+            // the mod is converted without it, as before
+            Err(e) => eprintln!("warning ({id}): the packed library was not converted: {e}"),
+        }
+    }
+    rows.push(convert::convert(jar, source, opts)?);
+    Ok(rows)
 }
 
 #[cfg(test)]
@@ -421,6 +445,47 @@ mod tests {
         outer.push(("y/B.class", vec![0xCA, 0xFE]));
         jar(&wrapper, &outer);
         assert!(version_wrapper_pick(&wrapper, None, &t.0.join("c")).unwrap().is_none());
+    }
+
+    #[test]
+    fn a_packed_library_the_mod_calls_is_converted_first_and_linked() {
+        use std::io::Write;
+        let t = Scratch::new("packed-test").unwrap();
+        let jar = |files: &[(&str, Vec<u8>)]| {
+            let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+            for (n, b) in files {
+                z.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(b).unwrap();
+            }
+            z.finish().unwrap().into_inner()
+        };
+        // a class `name` that names `other`
+        let class = |name: &str, other: &str| {
+            let mut b = vec![0xCA, 0xFE, 0xBA, 0xBE, 0, 0, 0, 65, 0, 7];
+            for (i, n) in [name, "java/lang/Object", other].iter().enumerate() {
+                b.extend([1, 0, n.len() as u8]);
+                b.extend(n.bytes());
+                b.extend([7, 0, i as u8 * 2 + 1]);
+            }
+            b.extend([0, 0x21, 0, 2, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0]);
+            b
+        };
+        let meta = |id: &str, more: &str| format!(r#"{{"schemaVersion":1,"id":"{id}","version":"1.0","depends":{{"minecraft":"1.21.11"}}{more}}}"#).into_bytes();
+        let lib = jar(&[("fabric.mod.json", meta("glow-lib", "")), ("lib/Api.class", class("lib/Api", "lib/Api"))]);
+        let plain = jar(&[("fabric.mod.json", meta("toml", r#","custom":{"fabric-loom:generated":true}"#)), ("toml/T.class", class("toml/T", "toml/T"))]);
+        let unused = jar(&[("fabric.mod.json", meta("other", "")), ("other/O.class", class("other/O", "other/O"))]);
+        let input = t.0.join("lamp.jar");
+        let files = [("fabric.mod.json", meta("lamp", "")), ("x/Main.class", class("x/Main", "lib/Api")), ("x/Conf.class", class("x/Conf", "toml/T")), ("META-INF/jars/glow-lib-1.0.jar", lib), ("META-INF/jars/toml-1.0.jar", plain), ("META-INF/jars/other-1.0.jar", unused)];
+        fs::write(&input, jar(&files)).unwrap();
+        let opts = Options { out: t.0.join("out"), no_remap: true, ..Options::default() };
+        let done = convert(&input, &opts).unwrap();
+        assert_eq!(done.rows.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(), ["glow_lib", "lamp"]);
+        let read = |f: &str| fs::read_to_string(opts.out.join(f)).unwrap();
+        assert!(read("lamp/Cargo.toml").contains(r#"glow_lib = { path = ""#) && read("lamp/horizon-mod.toml").contains("glow_lib = \"*\""), "{}", read("lamp/Cargo.toml"));
+        assert!(read("glow_lib/Cargo.toml").contains("standalone"));
+        // a second run keeps the library's crate
+        let again = convert(&input, &Options { force: true, ..opts.clone() }).unwrap();
+        assert_eq!(again.rows.len(), 1);
     }
 
     #[test]

@@ -1,12 +1,13 @@
 //! Everything the converter derives beside the stubs: `c:` convention tags used, the mod's own
 //! recipe types, creative tab / menu / config declarations, vanilla-method and Mixin mappings,
 //! nested libraries and junk assets. Each function returns what PORTING.md reports.
-use crate::{analyze::Analysis, hooks};
+use crate::{analyze::Analysis, archive, hooks};
+use horizon_port_pack::entry::Budget;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 fn json_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
@@ -288,10 +289,10 @@ pub fn override_answer(vanilla: &str, method: &str) -> Answer {
         ("blockentity", "clientTick") => Hook(&["block_entity_client_tick", "block_entity_client_ticks"]),
         ("blockentity", "saveAdditional" | "loadAdditional") => Data("`event.entity.nbt` in the `BlockEntityPart` hooks, under the Java's keys"),
         ("entity", "tick") => Hook(&["general_entity_tick"]),
-        _ => None("no Horizon answer yet"),
         ("entity", "startSeenByPlayer") => Hook(&["send_pairing_data"]),
         ("entity", "addAdditionalSaveData" | "readAdditionalSaveData") => Data("an `AttachmentType` with a codec on the entity"),
         ("entity", "defineSynchedData" | "onSyncedDataUpdated") => Data("an `AttachmentType` with `sync` on the entity"),
+        _ => None("no Horizon answer yet"),
     }
 }
 
@@ -796,6 +797,39 @@ pub fn remove_junk(dir: &Path) -> Vec<String> {
     walk(&dir.join("assets"), dir, &mut removed);
     removed.sort();
     removed
+}
+
+/// The mods packed in `jar` whose classes its own classes name (a library the port has to link), written to `to`:
+/// (Horizon mod id, jar). Not a Java library Loom gave generated metadata, nor what the loader itself brings.
+pub fn packed_libraries(jar: &Path, to: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+    let mut zip = archive::open(jar)?;
+    let names = archive::names(&zip)?;
+    let nested = nested_jars(&names);
+    if nested.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut budget = Budget::archive();
+    let mut refs = BTreeSet::new();
+    for n in names.iter().filter(|n| n.ends_with(".class")) {
+        if let Some(c) = archive::read(&mut zip, n, &mut budget, (1 << 24) - 1).ok().and_then(|b| horizon_port_pack::classes::parse(&b)) {
+            refs.extend(c.refs);
+        }
+    }
+    fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    let mut out = vec![];
+    for n in nested {
+        let file = to.join(n.rsplit('/').next().unwrap_or(&n));
+        fs::write(&file, archive::read(&mut zip, &n, &mut budget, archive::MAX_JAR)?).map_err(|e| format!("{}: {e}", file.display()))?;
+        let Ok(mut inner) = archive::open(&file) else { continue };
+        let brought = ["net/fabricmc/", "com/llamalad7/mixinextras/"];
+        let used = archive::names(&inner)?.iter().filter_map(|c| c.strip_suffix(".class")).any(|c| refs.contains(c) && !brought.iter().any(|b| c.starts_with(b)));
+        let generated = archive::read(&mut inner, "fabric.mod.json", &mut budget, 1 << 20).is_ok_and(|b| String::from_utf8_lossy(&b).contains("fabric-loom:generated"));
+        let is_mod = horizon_port_pack::jar::read(&file).is_ok_and(|i| !i.loader.is_empty() && !i.mod_id.is_empty());
+        if used && !generated && is_mod {
+            out.push((crate::convert::mod_id(&file)?, file));
+        }
+    }
+    Ok(out)
 }
 
 /// The jars packed inside: NeoForge's `META-INF/jarjar/`, Fabric's `META-INF/jars/`.
