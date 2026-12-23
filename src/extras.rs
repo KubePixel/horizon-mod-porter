@@ -832,12 +832,13 @@ pub fn packed_libraries(jar: &Path, to: &Path) -> Result<Vec<(String, PathBuf)>,
     Ok(out)
 }
 
-/// The jars packed inside: NeoForge's `META-INF/jarjar/`, Fabric's `META-INF/jars/`.
+/// The jars packed inside: NeoForge's `META-INF/jarjar/`, Fabric's `META-INF/jars/`. Callers unpack them under
+/// their own names, so one that could leave the folder is not listed.
 pub fn nested_jars(names: &[String]) -> Vec<String> {
     names
         .iter()
         .filter(|n| {
-            (n.starts_with("META-INF/jarjar/") || n.starts_with("META-INF/jars/")) && n.ends_with(".jar")
+            (n.starts_with("META-INF/jarjar/") || n.starts_with("META-INF/jars/")) && n.ends_with(".jar") && archive::safe_name(n)
         })
         .cloned()
         .collect()
@@ -1103,6 +1104,12 @@ fn merge_tree(from: &Path, to: &Path) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_packed_jar_whose_name_leaves_the_folder_is_not_listed() {
+        let names = ["META-INF/jars/lib.jar", r"META-INF/jars/..\..\evil.jar", "META-INF/jars/../evil.jar"].map(str::to_owned);
+        assert_eq!(nested_jars(&names), ["META-INF/jars/lib.jar"]);
+    }
 
     #[test]
     fn a_lang_key_alone_makes_no_creative_tab() {
