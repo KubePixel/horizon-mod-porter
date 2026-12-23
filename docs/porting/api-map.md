@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `5f29aaea68bb962c4803571439f91fbe8b079a10` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `431e98b87e9efea87c6c025d3d13f7ce7ae2a5c6` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1049 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1050 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -879,6 +879,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla EntityBlock.getTicker with the client level; NeoForge adds no event or extension for it)` | `block_entity_client_ticks` | client | block_entity | Whether block `block`'s block entity ticks on the client (`EntityBlock.getTicker` asked with the client level): |
 | `none (vanilla EntityBlock.getTicker; NeoForge adds no event or extension for it)` | `block_entity_ticks` | server | block_entity | Whether block `block`'s block entity ticks (`EntityBlock.getTicker`): |
 | `none (vanilla EntityBlock.newBlockEntity; NeoForge adds no event or extension for it)` | `block_entity` | both | block_entity | Initial saved data for a declared block entity (`EntityBlock.newBlockEntity`), fired inside the write that creates it (`LevelChunk.setBlockState`), on a server and on a client of one. |
+| `none (vanilla EntityHitboxDebugRenderer.showHitboxes)` | `entity_hitbox` | client | global | An entity's hitbox is about to be drawn, with F3 + B on (`EntityHitboxDebugRenderer.showHitboxes`): |
 | `none (vanilla EntityModelSet.vanilla)` | `replace_layer_definitions` | client | global | Vanilla entity model layers a mod builds anew (vanilla's `EntityModelSet.vanilla`, where `LayerDefinitions.createRoots` fills the model set): |
 | `none (vanilla EntityRenderDispatcher.submit)` | `entity_draw` | client | global | Before a vanilla entity is drawn, whatever draws it (`EntityRenderDispatcher.submit` with the pose stack moved first, and `EntityRenderer.submit` canceled or replaced): |
 | `none (vanilla ExperienceOrb.canMerge; NeoForge adds no event or extension for it)` | `experience_orb_can_merge` | server | global | Whether the experience orb `into` takes the orb `from` in (vanilla's `ExperienceOrb.canMerge`): |

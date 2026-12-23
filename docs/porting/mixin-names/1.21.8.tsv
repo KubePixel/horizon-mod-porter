@@ -86,6 +86,8 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/blockentity/AbstractSignRenderer	translateSignText	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/chunk/ChunkSectionsToRender	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/chunk/ChunkSectionsToRender	renderGroup	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/debug/EntityHitboxDebugRenderer	*	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/debug/EntityHitboxDebugRenderer	showHitboxes	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/entity/player/AvatarRenderer	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/entity/player/AvatarRenderer	<init>	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/entity/player/AvatarRenderer	<init>*	missing	absent in the canonical mappings
@@ -614,6 +616,8 @@ net/minecraft/client/multiplayer/ClientLevel	getEntities	()Lnet/minecraft/world/
 net/minecraft/client/multiplayer/ClientLevel	playLocalSound	(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZ)V	net/minecraft/client/multiplayer/ClientLevel	playLocalSound	same	
 net/minecraft/client/multiplayer/ClientLevel	playLocalSound	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V	net/minecraft/client/multiplayer/ClientLevel	playLocalSound	same	
 net/minecraft/client/multiplayer/ClientLevel	tickNonPassenger	(Lnet/minecraft/world/entity/Entity;)V	net/minecraft/client/multiplayer/ClientLevel	tickNonPassenger	same	
+net/minecraft/client/multiplayer/ClientLevel$ClientLevelData	*		net/minecraft/client/multiplayer/ClientLevel$ClientLevelData	*	same	
+net/minecraft/client/multiplayer/ClientLevel$ClientLevelData	setDayTime	(J)V	net/minecraft/client/multiplayer/ClientLevel$ClientLevelData	setDayTime	same	
 net/minecraft/client/multiplayer/ClientPacketListener			net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	missing	`recipeManager` absent in V's mappings
 net/minecraft/client/multiplayer/ClientPacketListener			net/minecraft/client/multiplayer/ClientPacketListener	sendUnsignedCommand	missing	`sendUnsignedCommand` absent in V's mappings
 net/minecraft/client/multiplayer/ClientPacketListener	*		net/minecraft/client/multiplayer/ClientPacketListener	*	same	
@@ -713,6 +717,7 @@ net/minecraft/client/renderer/GameRenderer	renderLevel	(Lnet/minecraft/client/De
 net/minecraft/client/renderer/GameRenderer	resize	(II)V	net/minecraft/client/renderer/GameRenderer	resize	same	
 net/minecraft/client/renderer/ItemBlockRenderTypes	*		net/minecraft/client/renderer/ItemBlockRenderTypes	*	same	
 net/minecraft/client/renderer/ItemBlockRenderTypes	TYPE_BY_BLOCK	Ljava/util/Map;	net/minecraft/client/renderer/ItemBlockRenderTypes	TYPE_BY_BLOCK	same	
+net/minecraft/client/renderer/ItemBlockRenderTypes	getChunkRenderType	(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/client/renderer/chunk/ChunkSectionLayer;	net/minecraft/client/renderer/ItemBlockRenderTypes	getChunkRenderType	same	
 net/minecraft/client/renderer/ItemInHandRenderer	*		net/minecraft/client/renderer/ItemInHandRenderer	*	same	
 net/minecraft/client/renderer/ItemInHandRenderer	calculateMapTilt	(F)F	net/minecraft/client/renderer/ItemInHandRenderer	calculateMapTilt	same	
 net/minecraft/client/renderer/ItemInHandRenderer	mainHandItem	Lnet/minecraft/world/item/ItemStack;	net/minecraft/client/renderer/ItemInHandRenderer	mainHandItem	same	
@@ -1848,6 +1853,9 @@ net/minecraft/world/level/block/entity/BrushableBlockEntity	lootTableSeed	J	net/
 net/minecraft/world/level/block/entity/ChestBlockEntity	*		net/minecraft/world/level/block/entity/ChestBlockEntity	*	same	
 net/minecraft/world/level/block/entity/ChestBlockEntity	lidAnimateTick	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/ChestBlockEntity;)V	net/minecraft/world/level/block/entity/ChestBlockEntity	lidAnimateTick	same	
 net/minecraft/world/level/block/entity/ChestBlockEntity	triggerEvent	(II)Z	net/minecraft/world/level/block/entity/ChestBlockEntity	triggerEvent	same	
+net/minecraft/world/level/block/entity/ChestLidController	*		net/minecraft/world/level/block/entity/ChestLidController	*	same	
+net/minecraft/world/level/block/entity/ChestLidController	shouldBeOpen	(Z)V	net/minecraft/world/level/block/entity/ChestLidController	shouldBeOpen	same	
+net/minecraft/world/level/block/entity/ChestLidController	shouldBeOpen	Z	net/minecraft/world/level/block/entity/ChestLidController	shouldBeOpen	same	
 net/minecraft/world/level/block/entity/DecoratedPotPatterns	*		net/minecraft/world/level/block/entity/DecoratedPotPatterns	*	same	
 net/minecraft/world/level/block/entity/DecoratedPotPatterns	getPatternFromItem	(Lnet/minecraft/world/item/Item;)Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/level/block/entity/DecoratedPotPatterns	getPatternFromItem	same	
 net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity	*		net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity	*	same	

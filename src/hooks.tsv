@@ -363,7 +363,7 @@ Hooks	cem_animation_start	client	cem_animation_start.rs			fn cem_animation_start
 Hooks	chat_history_capacity	client	chat_history_capacity.rs			fn chat_history_capacity(&self, host: &dyn ClientHost, event: &mut ChatHistoryCapacityEvent) -> Option < u32 > { let _ = host;let _ = event; None }
 Hooks	chat_input_offset	client	chat_input_offset.rs			fn chat_input_offset(&self, host: &mut dyn ClientHost, event: &mut ChatInputOffsetEvent) { let _ = host;let _ = event;  }
 Hooks	chat_line_added	client	chat_line_added.rs			fn chat_line_added(&self, event: &mut ChatLineAddedEvent<'_>) { let _ = event;  }
-Hooks	chat_line_draw	client	chat_line_draw.rs			fn chat_line_draw(&self, event: &mut ChatLineDrawEvent) { let _ = event;  }
+Hooks	chat_line_draw	client	chat_line_draw.rs			fn chat_line_draw(&self, event: &mut ChatLineDrawEvent<'_>) { let _ = event;  }
 Hooks	chat_recipient	server	chat_recipient.rs			fn chat_recipient(&self, host: &mut dyn ServerHost, event: &mut ChatRecipientEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	chat_suggestion_applied	client	chat_suggestion_applied.rs			fn chat_suggestion_applied(&self, host: &dyn ClientHost, event: &mut ChatSuggestionAppliedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	chat_suggestions	client	chat_suggestions.rs			fn chat_suggestions(&self, host: &dyn ClientHost, event: &mut ChatSuggestionsEvent<'_>) { let _ = host;let _ = event;  }
@@ -470,6 +470,7 @@ Hooks	entity_damaged_detail	server	entity_damaged_detail.rs			fn entity_damaged_
 Hooks	entity_draw	client	entity_draw.rs			fn entity_draw(&self, host: &dyn ClientHost, event: &mut EntityDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	entity_enter_love_mode_pre	server	entity_enter_love_mode_pre.rs			fn entity_enter_love_mode_pre(&self, host: &mut dyn ServerHost, event: &mut EntityEnterLoveModePreEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	entity_entering_section	both	entity_entering_section.rs			fn entity_entering_section(&self, host: HostSide, event: &mut EntityEnteringSectionEvent) { let _ = host;let _ = event;  }
+Hooks	entity_hitbox	client	entity_hitbox.rs			fn entity_hitbox(&self, host: &dyn ClientHost, event: &mut EntityHitboxEvent) { let _ = host;let _ = event;  }
 Hooks	entity_interact_specific	server	entity_interact_specific.rs		PlayerInteractEvent.EntityInteractSpecific	fn entity_interact_specific(&self, host: &mut dyn ServerHost, event: &mut EntityInteractSpecificEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	entity_invulnerability_check	both	entity_invulnerability_check.rs		EntityInvulnerabilityCheckEvent	fn entity_invulnerability_check(&self, level: LevelSide, event: &mut EntityInvulnerabilityCheckEvent<'_>) { let _ = level;let _ = event;  }
 Hooks	entity_load_data	server	entity_load_data.rs			fn entity_load_data(&self, host: &mut dyn ServerHost, event: &mut EntityLoadDataEvent<'_>) { let _ = host;let _ = event;  }

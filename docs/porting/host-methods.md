@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `5f29aaea68bb962c4803571439f91fbe8b079a10` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `431e98b87e9efea87c6c025d3d13f7ce7ae2a5c6` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -175,6 +175,7 @@ Generated from Horizon `5f29aaea68bb962c4803571439f91fbe8b079a10` by `python too
 | `set_camera_type` | client | Request the window's camera type without cycling, also from shared-host callbacks. |
 | `is_paused` | client | The applied client pause state, not whether a pause screen is open. |
 | `clock` | client | The clock of the world this window shows, for client mods: |
+| `set_client_day_time` | client | Sets the time of day of this client's copy of the level, in ticks (the clock its dimension goes by): |
 | `raycast` | client | The first block along the view within `distance` (at most 1024), past the loaded chunks over the distant terrain. |
 | `view_hit` | client | The first block along the view within `RAYCAST_MAX`, and its distance. |
 | `first_person_item_tip` | client | Where a point of the item held in `hand` showed in the last drawn frame's first-person view, as a world position (a mod drawing a fishing line from the drawn rod's tip): |
@@ -393,6 +394,7 @@ Generated from Horizon `5f29aaea68bb962c4803571439f91fbe8b079a10` by `python too
 |---|---|---|
 | `muffle_sounds` |  | Muffles the game's sounds for a while, as ears ringing after a close blast hear them: |
 | `flame_particle` | client | A small local vanilla particle; caller should rate-limit emission. |
+| `set_lid_open` | client | Opens or closes the lid of the chest at `pos` as this player sees it (`ChestLidController.shouldBeOpen`: |
 | `play_local_sound` | client | Plays `sound` for this player only (`SoundPlay`'s event: |
 | `play_local_pcm` | client | Plays the mod's own samples for this player only, as `play_local_sound` plays a sound event: |
 | `play_local_stream` | client | Plays audio the mod makes or decodes as it goes, for this player only (Fabric's `FabricSoundInstance.getAudioStream`): |
@@ -661,7 +663,7 @@ Generated from Horizon `5f29aaea68bb962c4803571439f91fbe8b079a10` by `python too
 | `chunk_resend` | server | Sends the loaded chunk whole again, with its light, block entities and biomes as they are at the end of the tick, to every player watching it (`chunk_watchers`), as a chunk `edit_blocks` changed is sent: |
 | `level_regenerate_chunks` | server | Generate the terrain of each loaded chunk of `chunks` again from the level's own generator and seed, as a fresh world would (noise, surface, carvers, structures, then the features, which may spill into the eight chunks a |
 | `level_play_sound` | server | Plays sound event `sound` at `at` for the players in this level within range (16 blocks, times the volume above 1), as `ServerLevel.playSound(null, ...)` does, under `source`'s volume slider. |
-| `level_play_sound_except` | server | `level_play_sound` leaving out the player `except` (`Level.playSound(except, ...)`), by UUID. |
+| `level_play_sound_except` | server | `level_play_sound` leaving out the player `except` (`Level.playSound(except, ...)`), by UUID: |
 | `level_arm_village_siege` | server | Arms the level's village siege the way `VillageSiege` does when a night is chosen for one (`siegeState = SIEGE_TONIGHT`, `hasSetupSiege = false`): |
 | `level_send_particles` | server | Sends `count` particles around `at` to the players in this level within 32 blocks, as `ServerLevel.sendParticles` does: |
 | `level_send_particles_at` | server | `level_send_particles` around each of `positions`, in order, in one call: |
@@ -1152,6 +1154,7 @@ Generated from Horizon `5f29aaea68bb962c4803571439f91fbe8b079a10` by `python too
 | `request_client_quit` |  | Queues the primary window's normal Quit Game action after the current hook dispatch. |
 | `preview_loading_overlay` |  | Shows the branded loading overlay over the current screen for `desired_ms` milliseconds starting with its first frame. |
 | `open_inventory` | client | Opens the player's inventory as the inventory key does: |
+| `open_player_inventory` | client | Opens the player's own inventory (the creative screen in creative), on a horse or a chest boat too, where `open_inventory` and the key open the vehicle's (`setScreen(new InventoryScreen(player))`). |
 | `sign_editor` | client | The sign the sign editor is on, its block position and side; None when no sign editor is open or outside a world. |
 | `editor_overlay` |  | Copies the active book or sign overlay's client-visible contents. |
 | `mod_screen` | client | The mod whose own screen is open, if one is (Escape, or another screen replacing it, closes it). |
