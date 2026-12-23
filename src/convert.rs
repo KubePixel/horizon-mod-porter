@@ -941,7 +941,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         write(&list, &format!("# What the mod's assets name and lack on purpose: `<path or lang key>: <reason>` a line. `verify` does not report it.\n{lines}"))?;
         findings.fixes.push(format!("{} models or textures the mod's assets name are not in the original jar either: `{}` lists them, and `verify` does not report them", gone.len(), crate::scenario::KNOWN_MISSING));
     }
-    findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis);
+    findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis, own_java);
     findings.menus = extras::menus(&dir, &id, &analysis);
     // An addon does not own its parent's recipe types: it keeps those recipes as data, the parent registers the types.
     let type_owners = extras::recipe_type_owners(&own_ns, &info.depends, &id);

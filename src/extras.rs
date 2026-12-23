@@ -124,7 +124,7 @@ fn snake(s: &str) -> String {
 /// Writes `data/<id>/horizon/creative_tab/<name>.json` when the jar registers a tab (its classes name `CreativeModeTab`), titled
 /// by the lang's `itemGroup.<id>[.<name>]` key when there is one; returns a PORTING.md line. A lang key alone is no tab: the
 /// Java may add its items to vanilla tabs (seamlesssleep's `itemGroup.seamlesssleep.general` names none).
-pub fn creative_tab(dir: &Path, id: &str, title: &str, lang: &[String], a: &Analysis) -> Option<String> {
+pub fn creative_tab(dir: &Path, id: &str, title: &str, lang: &[String], a: &Analysis, java: &[String]) -> Option<String> {
     if !a.creative_tab {
         return None;
     }
@@ -161,10 +161,34 @@ pub fn creative_tab(dir: &Path, id: &str, title: &str, lang: &[String], a: &Anal
     let v = json!({"title": title_key, "icon": icon, "items": items});
     fs::create_dir_all(file.parent()?).ok()?;
     fs::write(&file, serde_json::to_string_pretty(&v).ok()?).ok()?;
+    let only_if = tab_condition(java).map_or(String::new(), |c| {
+        format!(" The Java builds the tab only when `{c}`, and a declared tab is always there: give it no `items`, and add them in `build_creative_mode_tab_contents` when that holds (an empty tab is not shown).")
+    });
     Some(format!(
-        "`creative_tab/{name}.json`: title `{title_key}`, icon `{icon}` (its first item: a guess), all {} items in declaration order. Set the icon and order from the original's `displayItems`.",
+        "`creative_tab/{name}.json`: title `{title_key}`, icon `{icon}` (its first item: a guess), all {} items in declaration order. Set the icon and order from the original's `displayItems`.{only_if}",
         items.len()
     ))
+}
+
+/// The condition of the innermost `if` around the statement that builds the mod's creative tab.
+/// shortcut: read in the method that builds it; an `if` around that method's call is not seen.
+fn tab_condition(java: &[String]) -> Option<String> {
+    let (src, at) = java.iter().find_map(|s| Some((s, s.find("ItemGroup.builder(").or_else(|| s.find("CreativeModeTab.builder("))?)))?;
+    let mut depth = 0;
+    for (i, c) in src[..at].char_indices().rev() {
+        match c {
+            '}' => depth += 1,
+            '{' if depth > 0 => depth -= 1,
+            '{' => {
+                let header = src[..i].rsplit([';', '{', '}']).next()?.trim();
+                if let Some(c) = header.strip_prefix("if (").and_then(|h| h.strip_suffix(')')) {
+                    return Some(c.split_whitespace().collect::<Vec<_>>().join(" "));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Writes `data/<id>/horizon/menu/<name>.json` for each menu class; returns a line each.
@@ -1225,10 +1249,10 @@ mod tests {
         fs::write(&decl, "{}").unwrap();
         let lang = vec!["itemGroup.m.general".to_owned()];
         let mut a = Analysis::default();
-        assert_eq!(creative_tab(&t.0, "m", "M", &lang, &a), None);
+        assert_eq!(creative_tab(&t.0, "m", "M", &lang, &a, &[]), None);
         assert!(!t.0.join("data/m/horizon/creative_tab").exists());
         a.creative_tab = true;
-        assert!(creative_tab(&t.0, "m", "M", &lang, &a).is_some());
+        assert!(creative_tab(&t.0, "m", "M", &lang, &a, &[]).is_some());
         assert!(t.0.join("data/m/horizon/creative_tab/general.json").is_file());
     }
 
@@ -1315,6 +1339,13 @@ not an at line
         assert!(!find("unnamed").on && lines.iter().any(|l| l.contains("unnamed") && l.contains("does not tell")), "{lines:?}");
         assert!(lines.iter().any(|l| l.contains("/dark/") && l.contains("1 files the game refuses")), "{lines:?}");
         assert!(t.0.join("assets/m/resourcepacks/dark/assets/minecraft/textures/x.png").is_file() && t.0.join("data/m/datapacks/data_too/data/m/x.json").is_file());
+    }
+
+    #[test]
+    fn a_creative_tab_built_under_a_condition_says_so() {
+        let of = |body: &str| tab_condition(&[format!("class A {{ void f() {{ {body} }} }}")]);
+        assert_eq!(of("if (CONF.get(TAB)) { if (x) { y(); } TAB = Registry.register(R, id, FabricItemGroup.builder().build()); }").as_deref(), Some("CONF.get(TAB)"));
+        assert_eq!(of("if (x) { y(); } TAB = CreativeModeTab.builder().build();"), None);
     }
 
     #[test]
