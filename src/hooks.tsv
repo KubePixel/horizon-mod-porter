@@ -345,6 +345,8 @@ Hooks	block_overlay_pose	client	block_overlay_pose.rs			fn block_overlay_pose(&s
 Hooks	block_pattern_cell	server	block_pattern_cell.rs			fn block_pattern_cell(&self, host: &dyn Host, event: &mut BlockPatternCellEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	block_screen_effect_draw	client	block_screen_effect_draw.rs		CustomBlockScreenEffectRenderer	fn block_screen_effect_draw(&self, host: &dyn ClientHost, event: &mut BlockScreenEffectDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	block_tool_modification	both	block_tool_modification.rs		BlockEvent.BlockToolModificationEvent	fn block_tool_modification(&self, host: &dyn Host, event: &mut BlockToolModificationEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
+Hooks	boat_has_space_for	server	boat_has_space_for.rs			fn boat_has_space_for(&self, host: &dyn Host, event: &mut BoatHasSpaceForEvent) { let _ = host;let _ = event;  }
+Hooks	boat_step_height	both	boat_step_height.rs			fn boat_step_height(&self, host: &dyn Host, event: &mut BoatStepHeightEvent) { let _ = host;let _ = event;  }
 Hooks	bonemeal	both	bonemeal.rs		BonemealEvent	fn bonemeal(&self, host: HostSide, event: &mut BonemealEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	break_block_canceled	server	break_block_canceled.rs			fn break_block_canceled(&self, host: &mut dyn ServerHost, event: &mut BreakBlockCanceledEvent) { let _ = host;let _ = event;  }
 Hooks	build_creative_mode_tab_contents	client	build_creative_mode_tab_contents.rs		BuildCreativeModeTabContentsEvent	fn build_creative_mode_tab_contents(&self, host: &mut dyn ClientHost, event: &mut BuildCreativeModeTabContentsEvent<'_>) { let _ = host;let _ = event;  }
@@ -514,6 +516,7 @@ Hooks	grindstone_place	server	grindstone_place.rs		GrindstoneEvent.OnPlaceItem	f
 Hooks	grindstone_take	server	grindstone_take.rs		GrindstoneEvent.OnTakeItem	fn grindstone_take(&self, host: &mut dyn ServerHost, event: &mut GrindstoneTakeEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	gui_layer_draw	client	gui_layer_draw.rs		RenderGuiLayerEvent.Pre,RenderGuiLayerEvent.Post	fn gui_layer_draw(&self, host: &dyn ClientHost, event: &mut GuiLayerDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	gui_render_post	client	gui_render_post.rs		RenderGuiEvent.Post	fn gui_render_post(&self, host: &dyn ClientHost, event: &mut GuiRenderPostEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	hands_busy	client	hands_busy.rs			fn hands_busy(&self, host: &dyn ClientHost, event: &mut HandsBusyEvent) { let _ = host;let _ = event;  }
 Hooks	health_hearts	client	health_hearts.rs		RenderGuiLayerEvent.Pre	fn health_hearts(&self, host: &mut dyn ClientHost, event: &mut HealthHeartsEvent<'_>) -> Option < Vec < GuiDraw > > { let _ = host;let _ = event; None }
 Hooks	held_item_draw	client	held_item_draw.rs			fn held_item_draw(&self, host: &dyn ClientHost, event: &mut HeldItemDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	hotbar_attack_indicator_progress	client	hotbar_attack_indicator_progress.rs			fn hotbar_attack_indicator_progress(&self, host: &dyn ClientHost, event: &mut HotbarAttackIndicatorProgressEvent) { let _ = host;let _ = event;  }
@@ -806,6 +809,7 @@ Hooks	vanilla_block_shapes	both	vanilla_block_shapes.rs			fn vanilla_block_shape
 Hooks	vanilla_game_event	server	vanilla_game_event.rs		VanillaGameEvent	fn vanilla_game_event(&self, host: &mut dyn ServerHost, event_: &mut VanillaGameEventEvent<'_>) -> Flow { let _ = host;let _ = event_; Flow::Continue }
 Hooks	vehicle_can_add_passenger	server	vehicle_can_add_passenger.rs			fn vehicle_can_add_passenger(&self, host: &dyn Host, event: &mut VehicleCanAddPassengerEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	vehicle_can_jump	both	vehicle_can_jump.rs			fn vehicle_can_jump(&self, host: &dyn Host, event: &mut VehicleCanJumpEvent) { let _ = host;let _ = event;  }
+Hooks	vehicle_can_sprint	client	vehicle_can_sprint.rs			fn vehicle_can_sprint(&self, host: &dyn ClientHost, event: &mut VehicleCanSprintEvent) { let _ = host;let _ = event;  }
 Hooks	vehicle_jump_released	client	vehicle_jump_released.rs			fn vehicle_jump_released(&self, host: &mut dyn ClientHost, event: &mut VehicleJumpReleasedEvent) { let _ = host;let _ = event;  }
 Hooks	vehicle_riding_jump	server	vehicle_riding_jump.rs			fn vehicle_riding_jump(&self, host: &mut dyn ServerHost, event: &mut VehicleRidingJumpEvent) { let _ = host;let _ = event;  }
 Hooks	viewed_level_sound	client	viewed_level_sound.rs			fn viewed_level_sound(&self, host: &mut dyn ClientHost, event: &mut ViewedLevelSoundEvent<'_>) { let _ = host;let _ = event;  }
@@ -1040,6 +1044,9 @@ EntityPart	entity_can_swim_in_fluid	both	entity_can_swim_in_fluid.rs		ILivingEnt
 EntityPart	entity_can_trample	server	entity_can_trample.rs		IEntityExtension.canTrample	fn entity_can_trample(&self, context: &dyn LoopContext, event: &mut EntityCanTrampleEvent<'_>) { let _ = context;let _ = event;  }
 EntityPart	entity_fluid_travel	both	entity_fluid_travel.rs		ILivingEntityExtension.moveInFluid	fn entity_fluid_travel(&self, context: &dyn LoopContext, event: &mut EntityFluidTravelEvent<'_>) { let _ = context;let _ = event;  }
 EntityPart	entity_fluid_vertical	both	entity_fluid_vertical.rs		IEntityExtension.jumpInFluid,IEntityExtension.sinkInFluid	fn entity_fluid_vertical(&self, context: &dyn LoopContext, event: &mut EntityFluidVerticalEvent<'_>) { let _ = context;let _ = event;  }
+EntityPart	entity_pick_result	both	entity_pick_result.rs		IEntityExtension.getPickedResult	fn entity_pick_result(&self, host: &dyn Host, event: &mut EntityPickResultEvent<'_>) { let _ = host;let _ = event;  }
+EntityPart	entity_pickable	both	entity_pickable.rs			fn entity_pickable(&self, host: &dyn Host, event: &mut EntityPickableEvent<'_>) { let _ = host;let _ = event;  }
+EntityPart	entity_solid	both	entity_solid.rs			fn entity_solid(&self, host: &dyn Host, event: &mut EntitySolidEvent<'_>) { let _ = host;let _ = event;  }
 EntityPart	fluid_motion_scale	server	fluid_motion_scale.rs		IEntityExtension.getFluidMotionScale	fn fluid_motion_scale(&self, host: &dyn Host, event: &mut FluidMotionScaleEvent<'_>) { let _ = host;let _ = event;  }
 EntityPart	general_entity_tick	server	general_entity_tick.rs			fn general_entity_tick(&self, host: &mut dyn ServerHost, event: &mut GeneralEntityTickEvent<'_>) { let _ = host;let _ = event;  }
 EntityPart	on_damage_taken	server	on_damage_taken.rs		ILivingEntityExtension.onDamageTaken	fn on_damage_taken(&self, level: &mut dyn LevelRandomHost, event: &mut OnDamageTakenEvent<'_>) { let _ = level;let _ = event;  }

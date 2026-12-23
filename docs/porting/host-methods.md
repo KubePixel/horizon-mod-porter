@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `8bce4fb46eef2a5fb9fc0d516de711c5d0342a52` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `8e853978c5c00623d0946bf7c21db60fcfbaf5ad` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -195,6 +195,8 @@ Generated from Horizon `8bce4fb46eef2a5fb9fc0d516de711c5d0342a52` by `python too
 | `set_targeting` | client | Set the window's targeting controls for subsequent picks. |
 | `visible_sections` | client | The chunk sections the last drawn frame's camera sees (`LevelRenderer.visibleSections`): |
 | `action_bar_message` | client | The action bar line on screen (`Gui.overlayMessageString`, set by `show_action_bar` or a server's overlay message). |
+| `action_bar_ticks` | client | The action bar line's ticks left (`overlayMessageTime`: |
+| `contextual_bar` | client | The bar vanilla puts above the hotbar now (`Hud.nextContextualInfoState`): |
 | `selected_item_name_ticks` | client | Ticks the selected item's name still shows above the hotbar (`Gui.toolHighlightTimer`): |
 | `creative_selected_tab` | client | The creative screen's selected tab (`CreativeModeInventoryScreen.selectedTab`) as the tab's id (`minecraft:inventory` for the survival inventory tab, `minecraft:search`, a mod tab's registered id). |
 | `creative_search_items` | client | Every stack of the creative search tab, in its order (`CreativeModeTabs.searchTab() .getDisplayItems()`), with the stacks mods add to the tabs and the player's own permissions (`tryRebuildTabContents`). |
@@ -208,6 +210,7 @@ Generated from Horizon `8bce4fb46eef2a5fb9fc0d516de711c5d0342a52` by `python too
 | `screen_post_effect` | client | The chain `set_screen_post_effect` set (`GameRenderer.postEffect`), None when none is set. |
 | `set_screen_post_effect_uniforms` | client | Writes the uniform block `block` of the post chains drawn from the next frame on, as a Java mod writes a `PostPass`'s `customUniforms` buffer every frame (Kairos Vibrance's sliders): |
 | `map_colors` | client | The colour bytes of map `id` as this client has them (`MapItemSavedData.colors`, what `MapRenderer.MapInstance.data` holds): |
+| `map_decorations` | client | What map `id` marks as this client has it (`MapItemSavedData.getDecorations`), in drawing order: |
 | `advancement_progress` | client | How far the local player is through advancement `id`, as the client knows it (`ClientAdvancements.progress`, from the server's `ClientboundUpdateAdvancements`; the player's own state in single player): |
 | `set_crosshair_block` | client | Replaces this client tick's crosshair block (`Minecraft.hitResult`) with one the mod traced itself, as a mod handing `GameRenderer.pick` its own `BlockHitResult` does (a block only the mod knows, such as an overlay drawn |
 | `destroy_delay` | client | `MultiPlayerGameMode.destroyDelay`: |
@@ -426,6 +429,7 @@ Generated from Horizon `8bce4fb46eef2a5fb9fc0d516de711c5d0342a52` by `python too
 | `set_experience_orb` | server | Writes the experience orb `id`'s `value` (the points a pickup gives), `count` (orbs merged into it, each worth `value`) and `age` (ticks lived; an orb despawns at 6000); a `None` is left as it is. |
 | `experience_orbs` | server | The experience orbs of the server level `dimension` whose box meets the box `min`..`max`, in the level's order: |
 | `spawn_falling_block` | server | Throws a falling block of `state` from `pos` (its bottom centre) at `velocity` (blocks a tick) in the level in place, `dimension`: |
+| `entity_refresh_dimensions` | server | Works the entity's size out again (`Entity.refreshDimensions`): |
 | `entity_nbt` | server | The entity's data as `/data get entity` shows it (`Entity.saveWithoutId`): |
 | `entity_merge_nbt` | server | Merges `nbt` into the entity's data and loads the entity from it, as `/data merge entity` does (`EntityDataAccessor.setData`): |
 | `entity_set_saved` | server | Keeps the entity out of the level's saves (`saved` false) or puts it back in (true, what every entity starts as): |
@@ -570,6 +574,7 @@ Generated from Horizon `8bce4fb46eef2a5fb9fc0d516de711c5d0342a52` by `python too
 | `dispense_with_remainder` | server | `DefaultDispenseItemBehavior.consumeWithRemainder`: |
 | `give` | client | Creative mode only: gives the player `count` of `item` (`minecraft:diamond`) as taking it from the creative inventory does (`ServerboundSetCreativeModeSlot`): |
 | `hover_name` | client | `ItemStack.getHoverName()` as plain text: |
+| `hover_name_text` | client | `ItemStack.getStyledHoverName()`, the first line of the tooltip and the name over the hotbar: |
 | `enchantments` | client | Registered enchantments, in registry order. |
 | `enchantment_min_cost` | client | `Enchantment.getMinCost(level)`: |
 | `enchantment_supports` | client | Whether enchantment `id` can go on `item` (`Enchantment.isSupportedItem`). |
@@ -936,6 +941,9 @@ Generated from Horizon `8bce4fb46eef2a5fb9fc0d516de711c5d0342a52` by `python too
 | `push_player` | client | For a client mod: a push added to the local player's velocity, in blocks a tick, as an explosion's knockback is (the window's player moves itself, as vanilla's client does). |
 | `select_hotbar_slot` | client | For a client mod: chooses the local player's hotbar slot, `slot` (0 to 8), as `Inventory.setSelectedSlot` does for a number key. |
 | `set_collision_exclusions` | client | For a client mod: the local player's collision exclusions, the client half of `EntityRef::set_collision_exclusions`, with the same boxes, rules and refusals (a client with no player of its own answers `Stale`). |
+| `set_vehicle_collision_exclusions` | client | For a client mod: the collision exclusions of the mount its player steers (a saddled horse, a camel, a pig with its stick), which this client moves: |
+| `set_vehicle_carried_boxes` | client | For a client mod: more boxes that stop the mount or boat its player steers, as its own does (`Entity.collide`): |
+| `make_vehicle_stuck_in_block` | client | For a client mod: `Entity.makeStuckInBlock` on the mount its player steers: |
 | `cross_passage` |  | Moves the window's player through `passage` (arismoko/horizon#3775), one its server told it of, as Immersive Portals' client does: |
 | `last_passage_refusal` | client | The server's refusal of the window's last crossing ([`Self::cross_passage`]) and the passage it named, until the next crossing; None when it was not refused or no answer came yet. |
 | `set_local_player_velocity` | client | For a client mod: sets the local player's velocity, in blocks a tick, without sending any network packet (for predicted pushes such as conveyor belts and hover boots, typically called from `player_tick_pre`). |
@@ -976,6 +984,7 @@ Generated from Horizon `8bce4fb46eef2a5fb9fc0d516de711c5d0342a52` by `python too
 | `player_set_warden_warning_cooldown` | server | Sets the player's `WardenSpawnTracker.cooldownTicks`: |
 | `player_trigger_criterion` | server | Fires the mod's criteria trigger `trigger` (`mymod:pipe_connected`) for `player`: |
 | `player_trigger_summoned_entity` | server | Fires vanilla's `minecraft:summoned_entity` trigger for `player` with `entity` as the summoned one (`SummonedEntityTrigger.trigger`): |
+| `player_trigger_sheared_equipment` | server | Fires vanilla's `minecraft:player_sheared_equipment` trigger (`CriteriaTriggers.PLAYER_SHEARED_EQUIPMENT`) for the player, who sheared `stack` off `entity`: |
 | `player_trigger_block_use` | server | The engine fires `any_block_use` once when the enclosing block use consumes. |
 | `player_trigger_item_used_on_block` | server | `original` is copied after a before-block PASS and before block/item effects. |
 | `player_trigger_consume_item` | server | (`CriteriaTriggers.CONSUME_ITEM.trigger`). |
@@ -1137,6 +1146,7 @@ Generated from Horizon `8bce4fb46eef2a5fb9fc0d516de711c5d0342a52` by `python too
 | `preset_editor_dimensions` |  | A copy of the open preset editor's working dimension stems. |
 | `set_preset_editor_dimensions` |  | Replace the open editor's working dimension stems. |
 | `screen_pos` | client | The block of the mod screen that is open (`screen`), as the server named it when the block opened its menu type; None when no mod screen is open. |
+| `screen_entity` | client | The mob whose inventory screen is open (`AbstractMountInventoryScreen.mount`): |
 | `screen_extra_data` | client | What the block's mod wrote for the mod screen that is open (`menu_extra_data` on the server), empty when it wrote nothing; None when no mod screen is open. |
 | `dimension_transition_cause` |  | What started this level load, while `screen` is its selected registered transition screen. |
 | `screen_exclusion` | client | Where the open screen draws outside its `rect`, and where mods draw over it: |

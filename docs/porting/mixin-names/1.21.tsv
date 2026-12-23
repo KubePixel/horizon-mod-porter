@@ -16,6 +16,8 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/gui/screens/ManageServerScreen	*	missing	absent in the canonical mappings
 			net/minecraft/client/gui/screens/ManageServerScreen	ipEdit	missing	absent in the canonical mappings
 			net/minecraft/client/gui/screens/ManageServerScreen	serverData	missing	absent in the canonical mappings
+			net/minecraft/client/gui/screens/inventory/AbstractMountInventoryScreen	*	missing	absent in the canonical mappings
+			net/minecraft/client/gui/screens/inventory/AbstractMountInventoryScreen	mount	missing	absent in the canonical mappings
 			net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen	*	missing	absent in the canonical mappings
 			net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen	recipeBookComponent	missing	absent in the canonical mappings
 			net/minecraft/client/gui/screens/inventory/EffectsInInventory	*	missing	absent in the canonical mappings
@@ -85,6 +87,9 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/util/Util$OS	openUri	missing	absent in the canonical mappings
 			net/minecraft/world/entity/projectile/throwableitemprojectile/Snowball	*	missing	absent in the canonical mappings
 			net/minecraft/world/entity/projectile/throwableitemprojectile/Snowball	handleEntityEvent	missing	absent in the canonical mappings
+			net/minecraft/world/entity/vehicle/AbstractBoat	*	missing	absent in the canonical mappings
+			net/minecraft/world/entity/vehicle/AbstractBoat	hasEnoughSpaceFor	missing	absent in the canonical mappings
+			net/minecraft/world/entity/vehicle/AbstractBoat	maxUpStep	missing	absent in the canonical mappings
 			net/minecraft/world/level/ServerExplosion	*	missing	absent in the canonical mappings
 			net/minecraft/world/level/ServerExplosion	level	missing	absent in the canonical mappings
 			net/neoforged/fml/config/ModConfig	*	missing	absent in the canonical mappings
@@ -138,6 +143,8 @@ net/minecraft/SystemReport	<init>	()V	net/minecraft/SystemReport	<init>	same
 net/minecraft/Util	*		net/minecraft/Util	*	same	
 net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;)V	net/minecraft/Util	logAndPauseIfInIde	same	
 net/minecraft/Util	logAndPauseIfInIde	(Ljava/lang/String;Ljava/lang/Throwable;)V	net/minecraft/Util	logAndPauseIfInIde	same	
+net/minecraft/advancements/CriteriaTriggers			net/minecraft/advancements/CriteriaTriggers	PLAYER_SHEARED_EQUIPMENT	missing	member absent in the canonical mappings
+net/minecraft/advancements/CriteriaTriggers	*		net/minecraft/advancements/CriteriaTriggers	*	same	
 net/minecraft/advancements/critereon/InventoryChangeTrigger	*		net/minecraft/advancements/critereon/InventoryChangeTrigger	*	same	
 net/minecraft/advancements/critereon/InventoryChangeTrigger	trigger	(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/ItemStack;)V	net/minecraft/advancements/critereon/InventoryChangeTrigger	trigger	same	
 net/minecraft/advancements/critereon/InventoryChangeTrigger	trigger	(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/ItemStack;III)V	net/minecraft/advancements/critereon/InventoryChangeTrigger	trigger	same	
@@ -233,6 +240,7 @@ net/minecraft/client/gui/Font	*		net/minecraft/client/gui/Font	*	same
 net/minecraft/client/gui/Font	fonts	Ljava/util/function/Function;	net/minecraft/client/gui/Font	fonts	same	
 net/minecraft/client/gui/Font	getFontSet	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/gui/font/FontSet;	net/minecraft/client/gui/Font	getFontSet	same	
 net/minecraft/client/gui/Font$StringRenderOutput	*		net/minecraft/client/gui/Font$StringRenderOutput	*	same	
+net/minecraft/client/gui/Gui			net/minecraft/client/gui/Gui	nextContextualInfoState	missing	member absent in the canonical mappings
 net/minecraft/client/gui/Gui	*		net/minecraft/client/gui/Gui	*	same	
 net/minecraft/client/gui/Gui	debugOverlay	Lnet/minecraft/client/gui/components/DebugScreenOverlay;	net/minecraft/client/gui/Gui	debugOverlay	same	
 net/minecraft/client/gui/Gui	displayHealth	I	net/minecraft/client/gui/Gui	displayHealth	same	
@@ -671,7 +679,9 @@ net/minecraft/client/player/LocalPlayer	*		net/minecraft/client/player/LocalPlay
 net/minecraft/client/player/LocalPlayer	aiStep	()V	net/minecraft/client/player/LocalPlayer	aiStep	same	
 net/minecraft/client/player/LocalPlayer	drop	(Z)Z	net/minecraft/client/player/LocalPlayer	drop	same	
 net/minecraft/client/player/LocalPlayer	input	Lnet/minecraft/client/player/Input;	net/minecraft/client/player/LocalPlayer	input	same	
+net/minecraft/client/player/LocalPlayer	isHandsBusy	()Z	net/minecraft/client/player/LocalPlayer	isHandsBusy	same	
 net/minecraft/client/player/LocalPlayer	respawn	()V	net/minecraft/client/player/LocalPlayer	respawn	same	
+net/minecraft/client/player/LocalPlayer	vehicleCanSprint	(Lnet/minecraft/world/entity/Entity;)Z	net/minecraft/client/player/LocalPlayer	vehicleCanSprint	same	
 net/minecraft/client/player/LocalPlayer	xRotLast	F	net/minecraft/client/player/LocalPlayer	xRotLast	same	
 net/minecraft/client/player/LocalPlayer	yRotLast	F	net/minecraft/client/player/LocalPlayer	yRotLast	same	
 net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	*		net/minecraft/client/renderer/BlockEntityWithoutLevelRenderer	*	same	
@@ -1266,6 +1276,7 @@ net/minecraft/world/entity/Entity	blockPosition	()Lnet/minecraft/core/BlockPos;	
 net/minecraft/world/entity/Entity	blockPosition	Lnet/minecraft/core/BlockPos;	net/minecraft/world/entity/Entity	blockPosition	same	
 net/minecraft/world/entity/Entity	boardingCooldown	I	net/minecraft/world/entity/Entity	boardingCooldown	same	
 net/minecraft/world/entity/Entity	canAddPassenger	(Lnet/minecraft/world/entity/Entity;)Z	net/minecraft/world/entity/Entity	canAddPassenger	same	
+net/minecraft/world/entity/Entity	canBeCollidedWith	()Z	net/minecraft/world/entity/Entity	canBeCollidedWith	same	
 net/minecraft/world/entity/Entity	collide	(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	collide	same	
 net/minecraft/world/entity/Entity	createHoverEvent	()Lnet/minecraft/network/chat/HoverEvent;	net/minecraft/world/entity/Entity	createHoverEvent	same	
 net/minecraft/world/entity/Entity	dimensions	Lnet/minecraft/world/entity/EntityDimensions;	net/minecraft/world/entity/Entity	dimensions	same	
@@ -1274,10 +1285,12 @@ net/minecraft/world/entity/Entity	fallDistance	F	net/minecraft/world/entity/Enti
 net/minecraft/world/entity/Entity	fluidHeight	Lit/unimi/dsi/fastutil/objects/Object2DoubleMap;	net/minecraft/world/entity/Entity	fluidHeight	same	
 net/minecraft/world/entity/Entity	getBoundingBox	()Lnet/minecraft/world/phys/AABB;	net/minecraft/world/entity/Entity	getBoundingBox	same	
 net/minecraft/world/entity/Entity	getDeltaMovement	()Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	getDeltaMovement	same	
+net/minecraft/world/entity/Entity	getDismountLocationForPassenger	(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	getDismountLocationForPassenger	same	
 net/minecraft/world/entity/Entity	getEncodeId	()Ljava/lang/String;	net/minecraft/world/entity/Entity	getEncodeId	same	
 net/minecraft/world/entity/Entity	getOnPos	()Lnet/minecraft/core/BlockPos;	net/minecraft/world/entity/Entity	getOnPos	same	
 net/minecraft/world/entity/Entity	getOnPos	(F)Lnet/minecraft/core/BlockPos;	net/minecraft/world/entity/Entity	getOnPos	same	
 net/minecraft/world/entity/Entity	getPassengers	()Ljava/util/List;	net/minecraft/world/entity/Entity	getPassengers	same	
+net/minecraft/world/entity/Entity	getPickResult	()Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/Entity	getPickResult	same	
 net/minecraft/world/entity/Entity	getPose	()Lnet/minecraft/world/entity/Pose;	net/minecraft/world/entity/Entity	getPose	same	
 net/minecraft/world/entity/Entity	getRopeHoldPosition	(F)Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	getRopeHoldPosition	same	
 net/minecraft/world/entity/Entity	getTeam	()Lnet/minecraft/world/scores/PlayerTeam;	net/minecraft/world/entity/Entity	getTeam	same	
@@ -1294,9 +1307,11 @@ net/minecraft/world/entity/Entity	isCrouching	()Z	net/minecraft/world/entity/Ent
 net/minecraft/world/entity/Entity	isInRain	()Z	net/minecraft/world/entity/Entity	isInRain	same	
 net/minecraft/world/entity/Entity	isInWater	()Z	net/minecraft/world/entity/Entity	isInWater	same	
 net/minecraft/world/entity/Entity	isOnFire	()Z	net/minecraft/world/entity/Entity	isOnFire	same	
+net/minecraft/world/entity/Entity	isPickable	()Z	net/minecraft/world/entity/Entity	isPickable	same	
 net/minecraft/world/entity/Entity	isSprinting	()Z	net/minecraft/world/entity/Entity	isSprinting	same	
 net/minecraft/world/entity/Entity	level	()Lnet/minecraft/world/level/Level;	net/minecraft/world/entity/Entity	level	same	
 net/minecraft/world/entity/Entity	level	Lnet/minecraft/world/level/Level;	net/minecraft/world/entity/Entity	level	same	
+net/minecraft/world/entity/Entity	makeStuckInBlock	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;)V	net/minecraft/world/entity/Entity	makeStuckInBlock	same	
 net/minecraft/world/entity/Entity	move	(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V	net/minecraft/world/entity/Entity	move	same	
 net/minecraft/world/entity/Entity	onGround	()Z	net/minecraft/world/entity/Entity	onGround	same	
 net/minecraft/world/entity/Entity	onGround	Z	net/minecraft/world/entity/Entity	onGround	same	
@@ -1306,6 +1321,7 @@ net/minecraft/world/entity/Entity	position	Lnet/minecraft/world/phys/Vec3;	net/m
 net/minecraft/world/entity/Entity	positionRider	(Lnet/minecraft/world/entity/Entity;)V	net/minecraft/world/entity/Entity	positionRider	same	
 net/minecraft/world/entity/Entity	positionRider	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity$MoveFunction;)V	net/minecraft/world/entity/Entity	positionRider	same	
 net/minecraft/world/entity/Entity	random	Lnet/minecraft/util/RandomSource;	net/minecraft/world/entity/Entity	random	same	
+net/minecraft/world/entity/Entity	refreshDimensions	()V	net/minecraft/world/entity/Entity	refreshDimensions	same	
 net/minecraft/world/entity/Entity	setLevel	(Lnet/minecraft/world/level/Level;)V	net/minecraft/world/entity/Entity	setLevel	same	
 net/minecraft/world/entity/Entity	setLevelCallback	(Lnet/minecraft/world/level/entity/EntityInLevelCallback;)V	net/minecraft/world/entity/Entity	setLevelCallback	same	
 net/minecraft/world/entity/Entity	setRemainingFireTicks	(I)V	net/minecraft/world/entity/Entity	setRemainingFireTicks	same	
@@ -1415,6 +1431,8 @@ net/minecraft/world/entity/animal/armadillo/Armadillo	scuteTime	I	net/minecraft/
 net/minecraft/world/entity/animal/horse/AbstractHorse	*		net/minecraft/world/entity/animal/horse/AbstractHorse	*	same	
 net/minecraft/world/entity/animal/horse/AbstractHorse	isStanding	()Z	net/minecraft/world/entity/animal/horse/AbstractHorse	isStanding	same	
 net/minecraft/world/entity/animal/horse/AbstractHorse	mobInteract	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;	net/minecraft/world/entity/animal/horse/AbstractHorse	mobInteract	same	
+net/minecraft/world/entity/boss/enderdragon/EndCrystal	*		net/minecraft/world/entity/boss/enderdragon/EndCrystal	*	same	
+net/minecraft/world/entity/boss/enderdragon/EndCrystal	time	I	net/minecraft/world/entity/boss/enderdragon/EndCrystal	time	same	
 net/minecraft/world/entity/decoration/BlockAttachedEntity	*		net/minecraft/world/entity/decoration/BlockAttachedEntity	*	same	
 net/minecraft/world/entity/decoration/BlockAttachedEntity	readAdditionalSaveData	(Lnet/minecraft/nbt/CompoundTag;)V	net/minecraft/world/entity/decoration/BlockAttachedEntity	readAdditionalSaveData	same	
 net/minecraft/world/entity/decoration/ItemFrame	*		net/minecraft/world/entity/decoration/ItemFrame	*	same	
@@ -1577,6 +1595,7 @@ net/minecraft/world/item/ItemCooldowns	cooldowns	Ljava/util/Map;	net/minecraft/w
 net/minecraft/world/item/ItemCooldowns	tickCount	I	net/minecraft/world/item/ItemCooldowns	tickCount	same	
 net/minecraft/world/item/ItemCooldowns$CooldownInstance	*		net/minecraft/world/item/ItemCooldowns$CooldownInstance	*	same	
 net/minecraft/world/item/ItemCooldowns$CooldownInstance	startTime	I	net/minecraft/world/item/ItemCooldowns$CooldownInstance	startTime	same	
+net/minecraft/world/item/ItemStack			net/minecraft/world/item/ItemStack	getStyledHoverName	missing	member absent in the canonical mappings
 net/minecraft/world/item/ItemStack	*		net/minecraft/world/item/ItemStack	*	same	
 net/minecraft/world/item/ItemStack	<init>	(Ljava/lang/Void;)V	net/minecraft/world/item/ItemStack	<init>	same	
 net/minecraft/world/item/ItemStack	<init>	(Lnet/minecraft/core/Holder;)V	net/minecraft/world/item/ItemStack	<init>	same	
@@ -1897,6 +1916,8 @@ net/minecraft/world/level/block/state/BlockBehaviour	properties	Lnet/minecraft/w
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	*		net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	*	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	asState	()Lnet/minecraft/world/level/block/state/BlockState;	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	asState	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getBlock	()Lnet/minecraft/world/level/block/Block;	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getBlock	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getCollisionShape	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getCollisionShape	same	
+net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getCollisionShape	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getCollisionShape	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getDestroyProgress	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getDestroyProgress	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getShape	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getShape	same	
 net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getShape	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;	net/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase	getShape	same	
@@ -2097,6 +2118,7 @@ net/minecraft/world/level/saveddata/maps/MapItemSavedData	<init>	(IIBZZZLnet/min
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerX	I	net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerX	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerZ	I	net/minecraft/world/level/saveddata/maps/MapItemSavedData	centerZ	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	decorations	Ljava/util/Map;	net/minecraft/world/level/saveddata/maps/MapItemSavedData	decorations	same	
+net/minecraft/world/level/saveddata/maps/MapItemSavedData	getDecorations	()Ljava/lang/Iterable;	net/minecraft/world/level/saveddata/maps/MapItemSavedData	getDecorations	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	load	(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;	net/minecraft/world/level/saveddata/maps/MapItemSavedData	load	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	removeDecoration	(Ljava/lang/String;)V	net/minecraft/world/level/saveddata/maps/MapItemSavedData	removeDecoration	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData	save	(Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/nbt/CompoundTag;	net/minecraft/world/level/saveddata/maps/MapItemSavedData	save	same	
