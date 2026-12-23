@@ -232,7 +232,7 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
     match drive::run_client(p, s, &steps, &shots_dir) {
         Err(e) => checks.push(check("client boots and runs the scenario", false, e, t)),
         Ok(run) => {
-            let failed: Vec<String> = run.replies.iter().filter(|l| looks_failed(l)).cloned().collect();
+            let failed: Vec<String> = script::failed_replies(&run.answers);
             checks.push(check(
                 "client boots and runs the scenario",
                 failed.is_empty() && run.shots.len() == sc.shots.len(),
@@ -325,7 +325,7 @@ fn user_scenarios(p: &Project, s: &Settings, ns: &[String], o: &Options) -> Vec<
             match drive::run_client(p, s, &steps, &dir) {
                 Err(e) => (false, e),
                 Ok(run) => {
-                    let mut bad: Vec<String> = run.replies.iter().filter(|l| looks_failed(l)).cloned().collect();
+                    let mut bad: Vec<String> = script::failed_replies(&run.answers);
                     bad.extend(run.failures.iter().cloned());
                     for shot in &run.shots {
                         if let Ok(r) = texcheck::analyze_png(shot, None)

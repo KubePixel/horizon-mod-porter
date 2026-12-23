@@ -252,7 +252,7 @@ pub fn run(command: &str, args: Vec<String>, gate: &dyn Fn() -> Result<(), Strin
             run.answers.iter().for_each(|l| println!("{l}"));
             println!("gui scale {} (window {}x{}): @click and click-at take GUI pixels, @click-ui screen pixels", run.gui_scale, run.window.0, run.window.1);
             let mut bad = 0;
-            for l in run.replies.iter().filter(|l| verify::looks_failed(l)).chain(&run.failures) {
+            for l in script::failed_replies(&run.answers).iter().chain(&run.failures) {
                 eprintln!("FAIL: {l}");
                 bad += 1;
             }
@@ -385,7 +385,7 @@ fn verify_pack(a: Args, started: Instant) -> Result<i32, String> {
         } else {
             let shots = out.join("verify/screenshots").join(format!("{id}-{}", name.trim_end_matches(".client")));
             drive::run_client(&p, &s, &st, &shots).map(|run| {
-                fails.extend(run.replies.iter().filter(|l| verify::looks_failed(l)).cloned());
+                fails.extend(script::failed_replies(&run.answers));
                 fails.extend(run.failures.iter().cloned());
                 fails.extend(run.shots.iter().filter(|f| png_region(f).is_ok_and(|r| r.flagged)).map(|f| format!("missing texture in {}", f.display())));
                 run.log

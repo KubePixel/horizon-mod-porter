@@ -827,10 +827,14 @@ pub fn heard_failures(steps: &[Step], replies: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// An answer that an `@expect` after it does not read.
+fn passive(answer: &str) -> bool {
+    ["wait ", "sleep ", "screenshot "].iter().any(|w| answer.starts_with(w))
+}
+
 /// A failure per client `@expect` whose text is not in the reply of the command before it (`wait`, `sleep` and
 /// `screenshot` do not count as one). `answers`: `<command> -> <reply>` lines with the [`CLIENT_EXPECT`] lines between.
 pub fn client_expect_failures(answers: &[String]) -> Vec<String> {
-    let passive = |l: &str| ["wait ", "sleep ", "screenshot "].iter().any(|w| l.starts_with(w));
     let mut last: Option<&str> = None;
     let mut out = vec![];
     for a in answers {
@@ -848,6 +852,24 @@ pub fn client_expect_failures(answers: &[String]) -> Vec<String> {
         }
     }
     out
+}
+
+/// The client's answers that say a command did not work ([`crate::verify::looks_failed`]), but for the words an `@expect` after
+/// it waits for (`execute if block ..`, `@expect "Test failed"`).
+pub fn failed_replies(answers: &[String]) -> Vec<String> {
+    // each answer with its reply, less what was expected of it
+    let mut left: Vec<(&String, String)> = vec![];
+    for a in answers {
+        match a.strip_prefix(CLIENT_EXPECT) {
+            Some(text) => {
+                if let Some((_, reply)) = left.iter_mut().rev().find(|(a, _)| !passive(a)).filter(|_| crate::verify::looks_failed(text)) {
+                    *reply = reply.replace(text, "").replace(&text.replace('"', "\\\""), "");
+                }
+            }
+            None => left.push((a, a.split_once(" -> ").map_or(a.as_str(), |x| x.1).to_owned())),
+        }
+    }
+    left.into_iter().filter(|(_, reply)| crate::verify::looks_failed(reply)).map(|(a, _)| a.clone()).collect()
 }
 
 /// Vanilla's answer to a hostile `summon` in a peaceful world (`commands.summon.failed.peaceful`).
@@ -1071,6 +1093,19 @@ mod tests {
         assert_eq!(parse_count_answer(&["Test failed".into()]), Some(0));
         assert_eq!(parse_count_answer(&["nothing".into()]), None);
         assert!(parse("@click-ui 640 360").is_ok() && parse("@click-ui 1").is_err());
+    }
+
+    #[test]
+    fn an_expected_failure_does_not_fail_a_client_run() {
+        let run = |s: &str| failed_replies(&s.lines().map(str::to_owned).collect::<Vec<_>>());
+        let answer = r#"command execute if block 0 0 0 stone -> {"chat":["Test failed"],"ok":true}"#;
+        assert_eq!(run(answer), [answer]);
+        assert!(run(&format!("{answer}\nwait 2 -> {{\"ok\":true}}\n# @expect Test failed")).is_empty());
+        assert_eq!(run(&format!("{answer}\n# @expect ok")).len(), 1, "another text excuses nothing");
+        assert_eq!(run(&format!("{answer}\n{answer}\n# @expect Test failed")).len(), 1, "only the command before it");
+        assert_eq!(run("say x -> {\"chat\":[\"Test failed\",\"Unknown item 'm:x'\"],\"ok\":true}\n# @expect Test failed").len(), 1);
+        assert!(run("give m:x -> {\"error\":\"Unknown item \\\"m:x\\\"\"}\n# @expect Unknown item \"m:x\"").is_empty());
+        assert_eq!(run("script failed: no socket"), ["script failed: no socket"]);
     }
 
     #[test]
