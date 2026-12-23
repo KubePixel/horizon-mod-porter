@@ -132,6 +132,7 @@ Client scenario directives (besides `@shot`, `@key`, `@wait`):
 | Directive | Effect |
 |---|---|
 | `@click X Y [right\|middle]` (= `click-at X Y [right\|middle]`) | **GUI pixels at the current GUI scale**: the window's pixels divided by the scale (a 1280x720 window has scale 3, so 426x240 GUI pixels; `ui`/`screen` bounds are in GUI pixels; a mod screen's click hook gets coordinates relative to the screen). `middle` clicks the centre of the smallest enabled widget or slot of `ui` there (the game's `click-at` has no middle button) and fails where there is none; in the world use `mouse middle click` |
+| `@shots NAME N [TICKS]` | N pictures of the world (2 to 100) TICKS game ticks apart (1 as given) as `NAME-1.png`...: an animation or a swing frame by frame. A `@shot` stops the game until its PNG is written (up to a second in a debug build); this is the game's `export`, whose clock waits for the pictures. Not over an open screen, nor after a `@bots` |
 | `@hover X Y` | moves the pointer there without a click (a `scroll-at X Y 0`): tooltips and hovered buttons, in GUI pixels |
 | `@click-ui X Y [right\|middle]` | the same click given in **screen pixels** of the window; the driver divides by the GUI scale (auto scale: the largest whole number leaving 320x240 GUI pixels, 3 at 1280x720) |
 | `@look-block X Y Z` | aims at the block's centre (`look-at X+.5 Y+.5 Z+.5`), waits, aims again (retries) and prints `looking-at`; reliable for small blocks where `look-at block` says "no face visible" |

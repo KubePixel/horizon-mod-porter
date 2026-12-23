@@ -34,6 +34,8 @@ pub enum Step {
     Restart,
     /// Client: a click at GUI pixel x y with the left button (empty), `right` or `middle`.
     Click(String, String, String),
+    /// Client: N pictures of the world, the given ticks apart (`shots_of`).
+    Shots(String, u32, u32),
     /// Client: the mouse pointer to GUI pixel x y.
     Hover(String, String),
     /// Client: tap a key.
@@ -83,6 +85,18 @@ fn click_args(arg: &str) -> Option<(String, String, String)> {
         _ => return None,
     };
     at.iter().all(|n| n.parse::<f64>().is_ok()).then(|| (at[0].into(), at[1].into(), button.into()))
+}
+
+/// `NAME N [TICKS]` of an `@shots`: 2 to 100 pictures 1 (as given) to 20 ticks apart.
+fn shots_of(arg: &str) -> Option<(String, u32, u32)> {
+    let t: Vec<&str> = arg.split_whitespace().collect();
+    let (name, n, ticks) = match t[..] {
+        [name, n] => (name, n, "1"),
+        [name, n, ticks] => (name, n, ticks),
+        _ => return None,
+    };
+    let (n, ticks) = (n.parse().ok()?, ticks.parse().ok()?);
+    (name.chars().all(|c| c.is_ascii_alphanumeric() || "_-".contains(c)) && (2..=100).contains(&n) && (1..=20).contains(&ticks)).then(|| (name.to_owned(), n, ticks))
 }
 
 /// `a`..`b` (inclusive corners) cut in boxes of at most `REGION_LIMIT` blocks, halving the longest axis.
@@ -486,6 +500,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 Step::Shot(arg.to_owned())
             }
             "shot" | "screenshot" => return Err(at("@shot needs a name of letters, digits, _ - .")),
+            "shots" => shots_of(arg).map(|(name, n, ticks)| Step::Shots(name, n, ticks)).ok_or_else(|| at("@shots needs NAME N [TICKS]: 2..100 pictures, 1..20 ticks apart"))?,
             "expect" if !arg.is_empty() => Step::Expect(unquote(arg), expect_secs),
             "allow-error" if !arg.is_empty() => Step::AllowError(unquote(arg)),
             "config" if !arg.is_empty() && arg.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) => Step::Config(arg.into()),
@@ -717,6 +732,9 @@ fn stage_lines(y: i32) -> String {
 /// How an `@expect` stands in a client's ctl script.
 pub const CLIENT_EXPECT: &str = "# @expect ";
 
+/// How an `@shots` stands in a client's ctl script, for [`sync_points`].
+const CLIENT_SHOTS: &str = "# @shots ";
+
 /// The same steps as a `horizon-ctl script` file; screenshots go to `shots/<name>.png`.
 /// `scale` is the window's GUI scale (for `@click-ui`).
 pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<String, String> {
@@ -742,6 +760,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
             }
             Step::Click(x, y, b) => out += &format!("{}\n", format!("click-at {x} {y} {b}").trim_end()),
             Step::ClickUi(x, y, b) => out += &format!("{}\n", format!("click-at {} {} {b}", gui_pixel(x, scale), gui_pixel(y, scale)).trim_end()),
+            Step::Shots(name, n, ticks) => out += &format!("{CLIENT_SHOTS}{name} {n} {ticks}\n"),
             // no turn of the wheel: only the pointer moves
             Step::Hover(x, y) => out += &format!("scroll-at {x} {y} 0\n"),
             Step::LookBlock(x, y, z) => {
@@ -784,6 +803,8 @@ pub enum Sync {
     Level,
     /// A middle click at this GUI pixel, in place of the line: `click-at` has none ([`middle_click`]).
     Middle(f64, f64),
+    /// These pictures, in place of the line: name, how many and the ticks between two.
+    Shots(String, u32, u32),
 }
 
 /// The `click` of the widget at GUI pixel `x y` in a `ui` reply, with the middle button: the smallest one there.
@@ -825,6 +846,10 @@ pub fn sync_points(script: &str) -> Vec<(String, Option<Sync>)> {
             && let (Ok(x), Ok(y)) = (x.parse(), y.parse())
         {
             out.push((std::mem::take(&mut part), Some(Sync::Middle(x, y))));
+            continue;
+        }
+        if let Some((name, n, ticks)) = l.strip_prefix(CLIENT_SHOTS).and_then(shots_of) {
+            out.push((std::mem::take(&mut part), Some(Sync::Shots(name, n, ticks))));
             continue;
         }
         part += &format!("{l}\n");
@@ -964,6 +989,18 @@ mod tests {
         // already protected by hand, and an argument of the porter's own words
         for same in [r#"command datapack enable '"mod/m:data/m/x"'"#, r#"click-button "Key Binds""#] {
             assert_eq!(protect_snbt(same), same);
+        }
+    }
+
+    #[test]
+    fn shots_are_the_drivers_part_of_a_script() {
+        let text = ctl_script(&parse("wait 1\n@shots swing 5 2\n@shots a 3\nui").unwrap(), Path::new("s")).unwrap();
+        let parts = sync_points(&text);
+        assert_eq!(parts[0], ("wait 1\n".to_owned(), Some(Sync::Shots("swing".into(), 5, 2))));
+        assert_eq!(parts[1], (String::new(), Some(Sync::Shots("a".into(), 3, 1))));
+        assert_eq!(parts[2], ("ui\n".to_owned(), None));
+        for bad in ["@shots a", "@shots a 1", "@shots a/b 3", "@shots a 3 0"] {
+            assert!(parse(bad).is_err(), "{bad}");
         }
     }
 

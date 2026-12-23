@@ -1009,7 +1009,7 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                 }
                 run.results.push(CmdResult { cmd: format!("@count {}", c.what), lines });
             }
-            Step::Shot(_) | Step::Click(..) | Step::Hover(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) | Step::OpenModConfig(_) | Step::Gamemode(_) | Step::ExpectHeard(_) => {
+            Step::Shot(_) | Step::Click(..) | Step::Hover(..) | Step::Shots(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) | Step::OpenModConfig(_) | Step::Gamemode(_) | Step::ExpectHeard(_) => {
                 return Err("@shot, @click, @click-ui, @key, @look-block, @stage, @gamemode, @expect-heard and @open-mod-config are for client scripts (a server's players: `gamemode survival Bot0`)".into());
             }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => unreachable!("split_setup took them"),
@@ -1255,6 +1255,18 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
                 run.replies.push(reply);
                 continue;
             }
+            if let Some(Sync::Shots(name, n, ticks)) = &sync {
+                let reply = match take_shots(name, *n, *ticks, window, &cwd.join("exports").join(name), &shots, call) {
+                    Ok(files) => {
+                        run.shots.extend(files);
+                        format!("{n} pictures")
+                    }
+                    Err(e) => format!("failed: {e}"),
+                };
+                run.answers.push(format!("@shots {name} {n} {ticks} -> {reply}"));
+                run.replies.push(reply);
+                continue;
+            }
             if let Some(Err(e)) = sync.map(|s| settle(&s, &mut before, &last, call, SETTLE)) {
                 run.answers.push(e.clone());
                 run.replies.push(e);
@@ -1340,6 +1352,38 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     Ok(run)
 }
 
+/// `n` pictures `ticks` apart as `<shots>/<name>-<i>.png`: the game's export on a fixed clock, which draws on while a file is
+/// written (a `screenshot` stops the game for as long as its PNG takes). `folder`: where the export goes.
+fn take_shots(name: &str, n: u32, ticks: u32, window: (u32, u32), folder: &Path, shots: &Path, call: impl Fn(&[&str]) -> Result<Vec<String>, String>) -> Result<Vec<PathBuf>, String> {
+    let _ = fs::remove_dir_all(folder);
+    let (size, fps, frames) = (format!("{}x{}", window.0, window.1), format!("20/{ticks}"), n.to_string());
+    let started = call(&["export", "start", name, "--size", &size, "--fps", &fps, "--frames", &frames, "--hud", "--no-settle"])?.join(" ");
+    if !started.contains("\"ok\":true") {
+        return Err(started);
+    }
+    let end = Instant::now() + Duration::from_secs(120);
+    while !call(&["export", "status"])?.join(" ").contains("\"active\":false") {
+        if Instant::now() > end {
+            return Err(format!("the export of {name} is not done after 2 min"));
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    let mut files: Vec<PathBuf> = fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "png")).collect();
+    files.sort();
+    if files.len() != n as usize {
+        return Err(format!("{} pictures in {}, not {n}", files.len(), folder.display()));
+    }
+    files
+        .iter()
+        .enumerate()
+        .map(|(i, f)| {
+            let to = shots.join(format!("{name}-{}.png", i + 1));
+            fs::copy(f, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+            Ok(to)
+        })
+        .collect()
+}
+
 /// How long the client may take to show what a `give` or an `xp` did.
 const SETTLE: Duration = Duration::from_secs(30);
 
@@ -1353,7 +1397,7 @@ fn settle(sync: &Sync, before: &mut BTreeMap<String, i64>, last: &str, call: imp
     let end = Instant::now() + max;
     let pause = || std::thread::sleep(Duration::from_millis(100));
     match sync {
-        Sync::Middle(..) => {}
+        Sync::Middle(..) | Sync::Shots(..) => {}
         Sync::Before => *before = counts()?,
         Sync::Given(items) => loop {
             let now = counts()?;
@@ -1508,6 +1552,32 @@ mod boot_timeout_tests {
         assert!(out[4].starts_with("@open-mod-config tm: click-button Config -> {"), "{out:?}");
         let out = open_mod_config("tm", "Test Mod", |_| Ok(vec![r#"{"widgets":[]}"#.to_owned()]));
         assert!(out.last().unwrap().contains("failed: the Mods screen shows no search field") && crate::verify::looks_failed(out.last().unwrap()));
+    }
+
+    #[test]
+    fn shots_are_the_frames_of_an_export() {
+        let t = crate::convert::Scratch::new("shots").unwrap();
+        let (folder, shots) = (t.0.join("exports/swing"), t.0.join("shots"));
+        fs::create_dir_all(&shots).unwrap();
+        let polls = std::cell::Cell::new(0);
+        let call = |a: &[&str]| {
+            if a[1] == "start" {
+                assert_eq!(a[2..9], ["swing", "--size", "1280x720", "--fps", "20/2", "--frames", "3"]);
+                fs::create_dir_all(&folder).unwrap();
+                return Ok(vec![r#"{"active":true,"ok":true}"#.to_owned()]);
+            }
+            polls.set(polls.get() + 1);
+            if polls.get() == 2 {
+                (0..3).for_each(|i| fs::write(folder.join(format!("{i:08}.png")), i.to_string()).unwrap());
+                return Ok(vec![r#"{"active":false,"ok":true,"state":"idle"}"#.to_owned()]);
+            }
+            Ok(vec![r#"{"active":true,"ok":true}"#.to_owned()])
+        };
+        let files = take_shots("swing", 3, 2, (1280, 720), &folder, &shots, call).unwrap();
+        assert_eq!(files.iter().map(|f| f.strip_prefix(&shots).unwrap().to_string_lossy().into_owned()).collect::<Vec<_>>(), ["swing-1.png", "swing-2.png", "swing-3.png"]);
+        assert_eq!(fs::read_to_string(&files[2]).unwrap(), "2");
+        let refused = |_: &[&str]| Ok(vec![r#"{"error":"export needs a world in play"}"#.to_owned()]);
+        assert!(take_shots("swing", 3, 2, (1280, 720), &folder, &shots, refused).unwrap_err().contains("in play"));
     }
 
     #[test]
