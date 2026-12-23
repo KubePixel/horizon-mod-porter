@@ -512,6 +512,7 @@ net/minecraft/client/particle/DripParticle$FallAndLandParticle	*		net/minecraft/
 net/minecraft/client/particle/DripParticle$FallAndLandParticle	<init>		net/minecraft/client/particle/DripParticle$FallAndLandParticle	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/DripParticle$FallAndLandParticle	postMoveUpdate		net/minecraft/client/particle/DripParticle$FallAndLandParticle	postMoveUpdate	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/Particle	*		net/minecraft/client/particle/Particle	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/particle/Particle	<init>		net/minecraft/client/particle/Particle	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/Particle	gravity		net/minecraft/client/particle/Particle	gravity	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/Particle	level		net/minecraft/client/particle/Particle	level	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/particle/Particle	setAlpha		net/minecraft/client/particle/Particle	setAlpha	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -749,6 +750,7 @@ net/minecraft/client/renderer/blockentity/BellRenderer	submit		net/minecraft/cli
 net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	*		net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	render		net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	submit		net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	submit	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	tryExtractRenderState		net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	tryExtractRenderState	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*		net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register		net/minecraft/client/renderer/blockentity/BlockEntityRenderers	register	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/blockentity/DecoratedPotRenderer	*		net/minecraft/client/renderer/blockentity/DecoratedPotRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1116,6 +1118,9 @@ net/minecraft/util/SimpleBitStorage	data		net/minecraft/util/SimpleBitStorage	da
 net/minecraft/util/SimpleBitStorage	mask		net/minecraft/util/SimpleBitStorage	mask	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/util/SimpleBitStorage	size		net/minecraft/util/SimpleBitStorage	size	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/util/SimpleBitStorage	valuesPerLong		net/minecraft/util/SimpleBitStorage	valuesPerLong	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/util/Util$OS	*		net/minecraft/util/Util$OS	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/util/Util$OS	openFile		net/minecraft/util/Util$OS	openFile	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/util/Util$OS	openUri		net/minecraft/util/Util$OS	openUri	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	*		net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	fixItemStack		net/minecraft/util/datafix/fixes/ItemStackComponentizationFix	fixItemStack	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/util/datafix/fixes/ItemStackComponentizationFix$ItemStackData	*		net/minecraft/util/datafix/fixes/ItemStackComponentizationFix$ItemStackData	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

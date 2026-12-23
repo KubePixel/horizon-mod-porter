@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `d815b91994830d86bae88be052f97155ce836d9e` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `5f29aaea68bb962c4803571439f91fbe8b079a10` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -109,6 +109,8 @@ Generated from Horizon `d815b91994830d86bae88be052f97155ce836d9e` by `python too
 | `fullbright` | client | Whether fullbright is on as the player sees it: |
 | `set_fullbright` | client | Turns fullbright on or off, saved with the rest of the settings as the Video settings' switch does; the next frame draws it. |
 | `set_render_distance` | client | Sets the Render Distance option to `chunks` (`Options.renderDistance().set`), applied at once as the Video Settings slider applies it: |
+| `open_link` | client | Opens a web page in the player's browser, for a button on a mod's own screen (`Util.getPlatform().openUri`). |
+| `open_config_file` | client | Opens one of the calling mod's own config files in the player's editor for it, for an "Edit manually" button (`Util.getPlatform().openFile`). |
 
 ## client_render
 
@@ -383,6 +385,7 @@ Generated from Horizon `d815b91994830d86bae88be052f97155ce836d9e` by `python too
 | `draw_sprite` |  | Draw a quad textured with the `uv` rectangle (u0, v0, u1, v1, texels of 16 per side) of the atlas sprite `sprite` (`block/stone`, `item/diamond`, `mymod:block/casing`) times the 0xRRGGBB `tint`, its `corners` under `tran |
 | `draw_text` |  | Draw `text` in the game's font with its styles in the transform's x-y plane, one unit a font pixel, y down, its left end at the origin (`BlockEntityDrawContext::text`); the 0xRRGGBB `color` colours unstyled spans, and `o |
 | `draw_entity` |  | Draw a living entity as `DrawContext::entity` does (its type's renderer or a mod's, with layers), standing in `view.rect` in this context's x-y coordinates, `view.size` units a block, turned as `view.look` says, lit by t |
+| `draw_block_entity` |  | Draw at `pos`, lit by the level there, what the block-entity renderer of a block in `state` draws of one just placed (`BlockEntityRenderDispatcher.submit` of an entity the level does not hold): |
 
 ## effects
 
@@ -994,6 +997,7 @@ Generated from Horizon `d815b91994830d86bae88be052f97155ce836d9e` by `python too
 | `player_give_experience_points` | server | `ExperienceOrb.playerTouch`: |
 | `player_give_levels` | server | `Player.giveExperienceLevels`: |
 | `player_add_experience_points` | server | `Player.giveExperiencePoints` as it is: |
+| `player_repair_items` | server | `ExperienceOrb.repairPlayerItems`: |
 | `player_stop_sound` | server | `StopSoundCommand` for one player: |
 | `player_play_sound` | server | `PlaySoundCommand` for one player: |
 | `player_set_chunk_areas` | server | The calling mod's chunk areas for this player, in place of the ones it asked before; an empty slice withdraws them, and other mods' areas stay. |

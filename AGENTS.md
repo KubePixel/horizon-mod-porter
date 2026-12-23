@@ -227,10 +227,9 @@ codex exec --sandbox danger-full-access "Port path/to/mod.jar to Horizon: follow
   ```
 - `cargo test` runs the unit and fixture tests. `cargo test -- --ignored` also `cargo check`s generated
   crates against `HORIZON_SRC` (default `../horizon-src`) and downloads Vineflower.
-- Moving to a newer Horizon: update the `rev` in `Cargo.toml` and `src/horizon_rev.txt` (it must be a commit on `KubePixel/kuberizon`), build any crate
-  that depends on `horizon-mod-api` from that checkout, then
-  `cargo run --example snapshot_hooks -- <checkout> <target>/debug/build/horizon-mod-vocab/*/out/mod_api_generated.rs` (the newest one)
-  and run `cargo test -- --ignored every_hook_stub_cargo_checks`. `python tools/gen_api_map.py <checkout>` pins the same rev at the top of the docs; a test checks they agree. Remapping, Parchment and `--fetch-source` need the network
+- Moving to a newer Horizon: `python tools/pin_horizon.py <checkout>` (a clean checkout of a commit pushed to `KubePixel/kuberizon`) rewrites the
+  `rev`, `src/hooks.tsv`, the API map, the Mixin and Fabric tables copied from the fork and `mixin-names/`. Then run the tests and
+  `cargo test -- --ignored every_hook_stub_cargo_checks`. Remapping, Parchment and `--fetch-source` need the network
   (`cargo test -- --ignored` runs those tests); the remapper jars are pinned by SHA-256 in `src/remap.rs`, the rest is checked against the servers' published hashes.
 - Mixin targets: `docs/porting/mixin-targets.tsv` is a copy of the fork's `docs/mod-api/mixin-targets.tsv`. Refresh it with
   `cp <horizon-src>/docs/mod-api/mixin-targets.tsv docs/porting/mixin-targets.tsv`, then run the tests. `docs/porting/mixin-aliases.tsv`

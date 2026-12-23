@@ -161,6 +161,9 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/texture/SpriteContents$AnimationState	frame	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/texture/SpriteContents$AnimationState	tick	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/texture/SpriteContents$Ticker	*	missing	class absent in V's mappings
+			net/minecraft/util/Util$OS	*	missing	absent in the canonical mappings
+			net/minecraft/util/Util$OS	openFile	missing	absent in the canonical mappings
+			net/minecraft/util/Util$OS	openUri	missing	absent in the canonical mappings
 			net/minecraft/world/entity/projectile/throwableitemprojectile/Snowball	*	missing	absent in the canonical mappings
 			net/minecraft/world/entity/projectile/throwableitemprojectile/Snowball	handleEntityEvent	missing	absent in the canonical mappings
 			net/minecraft/world/item/crafting/Ingredient$Value	*	missing	class absent in V's mappings
@@ -693,6 +696,8 @@ net/minecraft/client/particle/DripParticle$FallAndLandParticle	<init>	(Lnet/mine
 net/minecraft/client/particle/DripParticle$FallAndLandParticle	postMoveUpdate	()V	net/minecraft/client/particle/DripParticle$FallAndLandParticle	postMoveUpdate	same	
 net/minecraft/client/particle/Particle			net/minecraft/client/particle/Particle	setAlpha	missing	`setAlpha` absent in V's mappings
 net/minecraft/client/particle/Particle	*		net/minecraft/client/particle/Particle	*	same	
+net/minecraft/client/particle/Particle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDD)V	net/minecraft/client/particle/Particle	<init>	same	
+net/minecraft/client/particle/Particle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDD)V	net/minecraft/client/particle/Particle	<init>	same	
 net/minecraft/client/particle/Particle	gravity	F	net/minecraft/client/particle/Particle	gravity	same	
 net/minecraft/client/particle/Particle	level	Lnet/minecraft/client/multiplayer/ClientLevel;	net/minecraft/client/particle/Particle	level	same	
 net/minecraft/client/particle/Particle	setSize	(FF)V	net/minecraft/client/particle/Particle	setSize	same	
@@ -847,6 +852,7 @@ net/minecraft/client/renderer/blockentity/BellRenderer			net/minecraft/client/re
 net/minecraft/client/renderer/blockentity/BellRenderer			net/minecraft/client/renderer/blockentity/BellRenderer	submit	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/blockentity/BellRenderer	*		net/minecraft/client/renderer/blockentity/BellRenderer	*	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher			net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	submit	missing	member absent in the canonical mappings
+net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher			net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	tryExtractRenderState	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	*		net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	*	same	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	submit	(Lnet/minecraft/client/renderer/blockentity/state/BlockEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/CameraRenderState;)V	net/minecraft/client/renderer/blockentity/BlockEntityRenderDispatcher	render	renamed	
 net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*		net/minecraft/client/renderer/blockentity/BlockEntityRenderers	*	same	

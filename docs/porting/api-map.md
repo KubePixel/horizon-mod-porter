@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `d815b91994830d86bae88be052f97155ce836d9e` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `5f29aaea68bb962c4803571439f91fbe8b079a10` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1048 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1049 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -813,7 +813,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (see screen)` | `screen_tooltip` | client | block_entity | The tooltip at `at` (as in `screen_click`) on block `block`'s screen, a mod's, over no item: |
 | `none (SelectMusicEvent swaps the one track; NeoForge has no layered music)` | `music_layers` | client | global | The tracks to play over (or instead of) the music on this client, asked once a client tick: |
 | `none (static factory ownership for vanilla EntityBlock.newBlockEntity)` | `stateful_block_entity` | both | block_entity |  |
-| `none (the read-only screen hooks cover NeoForge's ScreenEvent)` | `container_mouse_input_pre` | client | global | Real mouse input on an open container screen (the creative screen's inventory tab included, whose `menu` is the inventory menu; not its item tabs), after the matching read-only screen Pre hook let it through and before t |
+| `none (the read-only screen hooks cover NeoForge's ScreenEvent)` | `container_mouse_input_pre` | client | global | Real mouse input on an open container screen (the creative screen included, whose `menu` is the inventory menu, only its hotbar shown on an item tab), after the matching read-only screen Pre hook let it through and befor |
 | `none (vanilla AbstractButton.extractWidgetRenderState)` | `button_draw` | client | global | A button of one of the game's own screens is about to be drawn (`AbstractButton.extractWidgetRenderState`): |
 | `none (vanilla AbstractContainerMenu.clicked; NeoForge adds no event or extension for it)` | `menu_clicked` | server | global | A click in a menu a mod opened (`native_open_menu`), which moved nothing: |
 | `none (vanilla AbstractContainerMenu.clickMenuButton; NeoForge adds no event)` | `menu_button_clicked` | server | menu | A player pressed button `id` of the mod menu type `menu` they have open as window `window` (`AbstractContainerMenu.clickMenuButton`, sent by `MenuRef::click_button`), on the server. |
@@ -873,6 +873,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla DispenserBlock.getDispenseMethod; NeoForge adds no event or extension for it)` | `dispenser_acts` | server | global | A dispenser at `pos` in `dimension`, facing `facing`, is about to act on `stack` (`DispenserBlock.getDispenseMethod`), once per dispenser action on the authoritative server (not droppers). |
 | `none (vanilla Entity.doWaterSplashEffect)` | `entity_water_splash` | client | global | A living entity `entity` of type `kind` splashed into water on this client (`Entity.doWaterSplashEffect`, where the bubble and splash particles play): |
 | `none (vanilla Entity.handleEntityEvent; NeoForge adds no event for it)` | `client_entity_event` | client | global | The client is about to handle entity event `event` of `entity`, of type `kind` (vanilla's `Entity.handleEntityEvent` and its overrides, such as `Snowball` and `ThrownEgg`'s event 3 crumbs, which Fabric mods such as Subtl |
+| `none (vanilla Entity.load; NeoForge adds no event)` | `entity_load_data` | server | global | An entity is about to load in `dimension` from a saved record (`Entity.load`, before `readAdditionalSaveData`), one read from disk or a `/summon`'s: |
 | `none (vanilla Entity.startRiding; EntityMountEvent is the server's here)` | `client_riding_changed` | client | global | A server's `ClientboundSetPassengersPacket` changed what an entity rides on this client (`Entity.startRiding`, `Entity.stopRiding`), single player included: |
 | `none (vanilla Entity.tick has no part-scoped counterpart; NeoForge's EntityTickEvent is the global pre/post pair)` | `general_entity_tick` | server | entity | The authoritative tick of one general entity row of type `kind` (`mymod:robot`), with ID `entity`, in the server level's entity phase: |
 | `none (vanilla EntityBlock.getTicker with the client level; NeoForge adds no event or extension for it)` | `block_entity_client_ticks` | client | block_entity | Whether block `block`'s block entity ticks on the client (`EntityBlock.getTicker` asked with the client level): |

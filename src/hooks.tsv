@@ -472,6 +472,7 @@ Hooks	entity_enter_love_mode_pre	server	entity_enter_love_mode_pre.rs			fn entit
 Hooks	entity_entering_section	both	entity_entering_section.rs			fn entity_entering_section(&self, host: HostSide, event: &mut EntityEnteringSectionEvent) { let _ = host;let _ = event;  }
 Hooks	entity_interact_specific	server	entity_interact_specific.rs		PlayerInteractEvent.EntityInteractSpecific	fn entity_interact_specific(&self, host: &mut dyn ServerHost, event: &mut EntityInteractSpecificEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	entity_invulnerability_check	both	entity_invulnerability_check.rs		EntityInvulnerabilityCheckEvent	fn entity_invulnerability_check(&self, level: LevelSide, event: &mut EntityInvulnerabilityCheckEvent<'_>) { let _ = level;let _ = event;  }
+Hooks	entity_load_data	server	entity_load_data.rs			fn entity_load_data(&self, host: &mut dyn ServerHost, event: &mut EntityLoadDataEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	entity_mob_griefing	server	entity_mob_griefing.rs		EntityMobGriefingEvent	fn entity_mob_griefing(&self, host: &dyn Host, event: &mut EntityMobGriefingEvent) { let _ = host;let _ = event;  }
 Hooks	entity_move	server	entity_move.rs			fn entity_move(&self, context: &dyn LoopContext, event: &mut EntityMoveEvent<'_>) -> Flow { let _ = context;let _ = event; Flow::Continue }
 Hooks	entity_outline	client	entity_outline.rs			fn entity_outline(&self, host: &dyn ClientHost, event: &mut EntityOutlineEvent<'_>) { let _ = host;let _ = event;  }
