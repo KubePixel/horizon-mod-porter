@@ -433,8 +433,22 @@ fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str
     let mut namespaces = std::collections::BTreeSet::new();
     let mut moved: std::collections::BTreeMap<String, usize> = Default::default();
     let mut kept = Vec::new();
+    let mut empty = vec![];
     for f in std::mem::take(outside) {
         let parts: Vec<&str> = f.splitn(3, '/').collect();
+        // Java too gets no tag from a file without a byte, and refuses what names the tag: one without values is what was meant.
+        if let ["data", ns, rest] = parts[..]
+            && !["minecraft", "c"].contains(&ns)
+            && rest.starts_with("tags/")
+            && fs::read(dir.join("outside").join(&f)).is_ok_and(|b| b.trim_ascii().is_empty())
+            && !dir.join(&f).exists()
+        {
+            fs::create_dir_all(dir.join(&f).parent().unwrap()).map_err(|e| e.to_string())?;
+            write(&dir.join(&f), "{\"values\": []}\n")?;
+            fs::remove_file(dir.join("outside").join(&f)).map_err(|e| format!("{f}: {e}"))?;
+            empty.push(format!("`{f}` is an empty file in the jar, which Java refuses with all that names the tag: carried as a tag without values"));
+            continue;
+        }
         let to = match parts[..] {
             [root @ ("assets" | "data"), "minecraft", rest] if !data_only && mod_read(root, rest) => format!("{root}/{id}/{rest}"),
             ["assets", ns, _]
@@ -467,7 +481,7 @@ fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str
         *moved.entry(key).or_default() += 1;
     }
     *outside = kept;
-    let notes = moved.into_iter().map(|(k, n)| format!("{k} ({n} files) carried from `outside/`: the mod reads it (a namespace of its own, or files vanilla does not read)")).collect();
+    let notes = moved.into_iter().map(|(k, n)| format!("{k} ({n} files) carried from `outside/`: the mod reads it (a namespace of its own, or files vanilla does not read)")).chain(empty).collect();
     Ok((namespaces.into_iter().collect(), notes))
 }
 
@@ -1325,6 +1339,21 @@ mod namespace_tests {
         assert!(t.0.join("assets/pfmono/sounds/a.ogg").is_file() && t.0.join("assets/pf/config/blockmaps/entity/cow.json").is_file());
         assert!(!t.0.join("outside/assets/pfmono").exists() && !t.0.join("outside/assets/minecraft/config").exists());
         assert_eq!(notes.len(), 5, "{notes:?}");
+    }
+
+    #[test]
+    fn an_empty_tag_file_becomes_a_tag_without_values() {
+        let t = super::Scratch::new("emptytag").unwrap();
+        let mut outside = vec!["data/fall/tags/block/none.json".to_owned(), "data/fall/tags/block/bad.json".to_owned(), "data/minecraft/tags/block/x.json".to_owned()];
+        for (f, text) in outside.iter().zip(["", "{", ""]) {
+            std::fs::create_dir_all(t.0.join("outside").join(f).parent().unwrap()).unwrap();
+            std::fs::write(t.0.join("outside").join(f), text).unwrap();
+        }
+        let (_, notes) = super::reclaim_outside(&t.0, &mut outside, "m", "m", &Default::default(), true).unwrap();
+        let tag: serde_json::Value = serde_json::from_slice(&std::fs::read(t.0.join("data/fall/tags/block/none.json")).unwrap()).unwrap();
+        assert_eq!(tag, serde_json::json!({"values": []}));
+        assert_eq!(outside, ["data/fall/tags/block/bad.json", "data/minecraft/tags/block/x.json"]);
+        assert!(notes.len() == 1 && !t.0.join("outside/data/fall/tags/block/none.json").exists(), "{notes:?}");
     }
 
     #[test]
