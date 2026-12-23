@@ -50,6 +50,11 @@ pub fn formats_now() -> (Format, Format) {
     (now.data, now.assets)
 }
 
+/// Whether `mc` is the Minecraft Horizon runs: its files need no upgrade.
+pub fn is_now(mc: &str) -> bool {
+    release(mc) == RELEASES.last()
+}
+
 fn version(s: &str) -> Vec<u32> {
     s.split('.').map(|p| p.parse().unwrap_or(0)).collect()
 }

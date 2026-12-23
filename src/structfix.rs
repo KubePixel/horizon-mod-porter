@@ -105,6 +105,21 @@ fn write_meta(pack: &Path, name: &str) -> Result<(), String> {
     fs::write(pack.join("pack.mcmeta"), meta.to_string()).map_err(|e| e.to_string())
 }
 
+/// Writes the data files of `jar`, made for the Minecraft Horizon runs, over the ones carried from it: the carry's upgrades take
+/// the fields of a 26.3 feature for a mistake and drop them. Only for a mod without code, whose files need nothing else.
+pub(crate) fn keep_data(jar: &Path, carried: &Path, id: &str) -> Result<(), String> {
+    let mut zip = crate::archive::open(jar)?;
+    let mut budget = horizon_port_pack::entry::Budget::archive();
+    let pack = carried.join(format!("data/{id}/{OVERRIDES}"));
+    for name in crate::archive::names(&zip)?.iter().filter(|n| n.starts_with("data/") && !n.ends_with('/') && crate::archive::safe_name(n)) {
+        for to in [carried.join(name), pack.join(name)].into_iter().filter(|p| p.is_file()) {
+            let bytes = crate::archive::read(&mut zip, name, &mut budget, horizon_port_pack::entry::MAX_FILE)?;
+            fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+    }
+    Ok(())
+}
+
 /// Whether `rest` of `data/minecraft/<rest>` replaces a file of vanilla's (its tags add to them, and the carry keeps those).
 fn replaces_vanilla(rest: &str) -> bool {
     rest.contains('/') && !rest.starts_with("tags/") && !crate::convert::mod_read("data", rest)

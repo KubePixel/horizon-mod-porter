@@ -422,12 +422,13 @@ fn qualify(ns: &str, s: &str) -> String {
 }
 
 /// Models of the mod's own namespaces that no blockstate, item definition or other model reaches
-/// and that name a missing texture or parent: left over from blocks the Java does not register.
-pub fn remove_orphan_models(assets: &Path, own: &[String]) -> Vec<String> {
+/// and that name a missing texture or parent: left over from blocks the Java does not register. `pack`: the assets of the
+/// mod's resource pack, whose files reach models too.
+pub fn remove_orphan_models(assets: &Path, pack: &Path, own: &[String]) -> Vec<String> {
     let mut removed = vec![];
     let mut referenced: BTreeSet<String> = BTreeSet::new();
     let mut models: Vec<(String, PathBuf, Value)> = vec![];
-    for ns in fs::read_dir(assets).into_iter().flatten().flatten() {
+    for ns in [assets, pack].into_iter().flat_map(fs::read_dir).flatten().flatten() {
         let name = ns.file_name().to_string_lossy().into_owned();
         for sub in ["blockstates", "items"] {
             for p in json_files(&ns.path().join(sub)) {
@@ -564,7 +565,11 @@ mod tests {
         put(&t.0, "t/models/block/spare.json", r#"{"parent":"minecraft:block/cube_all","textures":{"all":"t:block/ok"}}"#);
         put(&t.0, "t/models/entity/rope/hemp.json", r#"{"model":"t:square","textures":{"side":"t:entity/nope"}}"#);
         put(&t.0, "t/textures/block/ok.png", "x");
-        let gone = remove_orphan_models(&t.0, &["t".into()]);
+        // reached by the mod's replacement of a vanilla blockstate
+        put(&t.0, "t/models/block/packed.json", r#"{"parent":"minecraft:block/cube_all","textures":{"all":"t:block/pale"}}"#);
+        let pack = tmp();
+        put(&pack.0, "minecraft/blockstates/stone.json", r#"{"variants":{"":{"model":"t:block/packed"}}}"#);
+        let gone = remove_orphan_models(&t.0, &pack.0, &["t".into()]);
         assert_eq!(gone, ["t:block/pale_oak_x"]);
         assert!(t.0.join("t/models/block/a.json").exists() && t.0.join("t/models/block/spare.json").exists());
         assert!(t.0.join("t/models/entity/rope/hemp.json").exists(), "the mod's own reloader reads it");

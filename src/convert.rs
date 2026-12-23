@@ -546,6 +546,7 @@ fn complement_assets(jar: &Path, dir: &Path, own: &[String]) -> Vec<String> {
 fn tidy(dir: &Path, id: &str, own: &[String], stats: &blockfix::Stats, gui: &std::collections::BTreeSet<String>) -> Vec<String> {
     let mut out = vec![];
     let assets = dir.join("assets");
+    let pack = dir.join("data").join(dir.file_name().unwrap_or_default()).join(crate::structfix::OVERRIDES).join("assets");
     out.extend(assetfix::fix_root_layout(&assets, own, gui));
     let n = assetfix::lang_aliases(dir, own);
     if n > 0 {
@@ -559,7 +560,7 @@ fn tidy(dir: &Path, id: &str, own: &[String], stats: &blockfix::Stats, gui: &std
     if n > 0 {
         out.push(format!("{n} models: `blocks/` and `items/` texture references rewritten to `block/` and `item/`"));
     }
-    let n = assetfix::fix_map_tints(&assets) + assetfix::fix_map_tints(&dir.join("data").join(dir.file_name().unwrap_or_default()).join(crate::structfix::OVERRIDES).join("assets"));
+    let n = assetfix::fix_map_tints(&assets) + assetfix::fix_map_tints(&pack);
     if n > 0 {
         out.push(format!("{n} item definitions with the tint `minecraft:map_color`, which 26.3 refuses: its default colour in its place"));
     }
@@ -569,7 +570,7 @@ fn tidy(dir: &Path, id: &str, own: &[String], stats: &blockfix::Stats, gui: &std
     }
     out.extend(left.into_iter().map(|f| format!("blockstate `{f}` is a Forge marker the converter cannot rewrite (per-variant textures or submodels): rewrite it by hand")));
     out.extend(assetfix::remove_unported(dir).into_iter().map(|p| format!("`{p}` not carried (a book of Patchouli, which is not ported)")));
-    let gone = assetfix::remove_orphan_models(&assets, own);
+    let gone = assetfix::remove_orphan_models(&assets, &pack, own);
     assetfix::remove_empty_namespaces(&assets);
     if !gone.is_empty() {
         out.push(format!("{} models nothing reaches and with a missing texture or parent removed: {}", gone.len(), gone.join(", ")));
@@ -689,6 +690,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     }
     check.loader = info.loader.clone();
     if data_only {
+        if intake::is_now(&info.minecraft) {
+            crate::structfix::keep_data(jar, &work.0.join("carry"), &id)?;
+        }
         read_notes.extend(undeclare(&work.0.join("carry"), &jar_names, &mut check.ports, &mut check.summary));
     }
     let catalog = hooks::catalog();

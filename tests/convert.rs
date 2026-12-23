@@ -382,6 +382,26 @@ fn a_packs_overlays_win_over_its_root_files() {
     assert!(notes.contains("Minecraft 26.2") && notes.contains("`f107/data/` (2 files) lies over `data/`"), "{notes}");
 }
 
+/// The data of a mod made for the Minecraft Horizon runs is carried as it is.
+#[test]
+fn a_26_3_data_jars_files_are_not_upgraded() {
+    let tmp = Scratch::new("now").unwrap();
+    let jar = tmp.0.join("spikes-1.0.jar");
+    let feature = r#"{"feature":{"type":"minecraft:simple_block","to_place":{"type":"minecraft:simple","state":{"id":"minecraft:packed_ice"}}},"placement":[]}"#;
+    jar_of(&jar, &[
+        ("fabric.mod.json", r#"{"schemaVersion":1,"id":"spikes","version":"1.0","depends":{"minecraft":">=1.21.11"}}"#),
+        ("pack.mcmeta", r#"{"pack":{"min_format":94,"max_format":[121,0]},"overlays":{"entries":[{"directory":"old","min_format":94,"max_format":[107,1]}]}}"#),
+        ("data/other/worldgen/placed_feature/small.json", feature),
+        ("data/minecraft/worldgen/placed_feature/ice_spike.json", feature),
+        ("old/data/other/worldgen/placed_feature/small.json", "{}"),
+    ]);
+    let out = tmp.0.join("out");
+    convert(&jar, &out, Options { no_remap: true, ..Options::default() });
+    let dir = out.join("spikes");
+    assert_eq!(read(dir.join("data/other/worldgen/placed_feature/small.json")), feature);
+    assert_eq!(read(dir.join("data/spikes/vanilla_overrides/data/minecraft/worldgen/placed_feature/ice_spike.json")), feature);
+}
+
 /// 1.21 renamed the data folders: under the old names a file is read by an older game only.
 #[test]
 fn a_1_21_jars_plural_folders_are_left_out_and_an_older_ones_renamed() {
