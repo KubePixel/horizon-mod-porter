@@ -216,11 +216,19 @@ fn json_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-/// Problems found in the crate's assets: missing lang keys, models and textures it references.
-/// A missing model or texture of a namespace that is not in `own` (a base mod this one adds to,
-/// e.g. `bibliocraft:block/template/*`) goes to the second map, keyed by that namespace.
-pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>, std::collections::BTreeMap<String, Vec<String>>) {
-    let mut missing_dep: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+/// A file of the crate's assets (`file`) names another (`reference`) that should be at `want`, and nothing is there.
+#[derive(Debug)]
+pub struct Missing {
+    pub file: String,
+    pub reference: String,
+    pub want: String,
+}
+
+/// The folders of `assets/<namespace>/` whose JSON names models and textures; any other holds a format of its own.
+const MODEL_FOLDERS: [&str; 5] = ["blockstates", "equipment", "items", "models", "particles"];
+
+/// The models and textures the crate's assets name and lack, and the files there that are no JSON.
+pub fn missing_references(dir: &Path) -> (Vec<Missing>, Vec<String>) {
     let assets = dir.join("assets");
     let namespaces: BTreeSet<String> = fs::read_dir(&assets)
         .into_iter()
@@ -231,9 +239,55 @@ pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>,
         // what a mod lacks there is vanilla's
         .filter(|ns| ns != "minecraft")
         .collect();
+    let mut files = Vec::new();
+    for e in fs::read_dir(&assets).into_iter().flatten().flatten() {
+        MODEL_FOLDERS.iter().for_each(|f| json_files(&e.path().join(f), &mut files));
+    }
+    files.sort();
+    let (mut missing, mut invalid) = (vec![], vec![]);
+    for f in files {
+        let rel = f.strip_prefix(dir).unwrap_or(&f).to_string_lossy().replace('\\', "/");
+        // `models/entity/` holds formats of the mod's own (its "model" is a shape name), no block or item models.
+        if rel.contains("/models/entity/") {
+            continue;
+        }
+        let Some(v) = fs::read(&f).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else {
+            invalid.push(rel);
+            continue;
+        };
+        let mut refs = Vec::new();
+        collect(&v, None, false, &mut refs);
+        for (texture, r) in refs {
+            if r.starts_with('#') {
+                continue;
+            }
+            let (ns, path) = split(&r);
+            if !namespaces.contains(ns) {
+                continue; // vanilla or another mod: not ours to check
+            }
+            let want = if texture {
+                // A particle definition names sprites of the particle atlas, under textures/particle/.
+                let folder = if rel.contains("/particles/") { "particle/" } else { "" };
+                format!("assets/{ns}/textures/{folder}{}.png", path.trim_end_matches(".png"))
+            } else {
+                format!("assets/{ns}/models/{path}.json")
+            };
+            if !dir.join(&want).exists() {
+                missing.push(Missing { file: rel.clone(), reference: r, want });
+            }
+        }
+    }
+    (missing, invalid)
+}
+
+/// Problems found in the crate's assets: missing lang keys, models and textures it references.
+/// A missing model or texture of a namespace that is not in `own` (a base mod this one adds to,
+/// e.g. `bibliocraft:block/template/*`) goes to the second map, keyed by that namespace.
+pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>, BTreeMap<String, Vec<String>>) {
+    let mut missing_dep: BTreeMap<String, Vec<String>> = Default::default();
     let mut problems = Vec::new();
     let lang = |ns: &str| -> BTreeSet<String> {
-        fs::read(assets.join(ns).join("lang/en_us.json"))
+        fs::read(dir.join("assets").join(ns).join("lang/en_us.json"))
             .ok()
             .and_then(|b| serde_json::from_slice::<serde_json::Map<String, Value>>(&b).ok())
             .map(|m| m.keys().cloned().collect())
@@ -250,42 +304,12 @@ pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>,
             }
         }
     }
-    let mut files = Vec::new();
-    json_files(&assets, &mut files);
-    files.sort();
-    for f in files {
-        let rel = f.strip_prefix(dir).unwrap_or(&f).to_string_lossy().replace('\\', "/");
-        // `models/entity/` holds formats of the mod's own (its "model" is a shape name), no block or item models.
-        if rel.contains("/lang/") || rel.contains("/atlases/") || rel.contains("/font/") || rel.contains("/sounds") || rel.contains("/models/entity/") {
-            continue;
-        }
-        let Some(v) = fs::read(&f).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else {
-            problems.push(format!("{rel}: not valid JSON"));
-            continue;
-        };
-        let mut refs = Vec::new();
-        collect(&v, None, false, &mut refs);
-        for (texture, r) in refs {
-            if r.starts_with('#') {
-                continue;
-            }
-            let (ns, path) = split(&r);
-            if !namespaces.contains(ns) {
-                continue; // vanilla or another mod: not ours to check
-            }
-            let want = if texture && rel.contains("/particles/") {
-                // A particle definition names sprites of the particle atlas, under textures/particle/.
-                format!("assets/{ns}/textures/particle/{path}.png")
-            } else if texture {
-                format!("assets/{ns}/textures/{path}.png")
-            } else {
-                format!("assets/{ns}/models/{path}.json")
-            };
-            if !dir.join(&want).exists() {
-                let line = format!("{rel}: references {r}, but {want} does not exist");
-                if own.iter().any(|o| o == ns) { problems.push(line) } else { missing_dep.entry(ns.to_owned()).or_default().push(line) }
-            }
-        }
+    let (missing, invalid) = missing_references(dir);
+    problems.extend(invalid.into_iter().map(|f| format!("{f}: not valid JSON")));
+    for m in missing {
+        let line = format!("{}: references {}, but {} does not exist", m.file, m.reference, m.want);
+        let ns = split(&m.reference).0;
+        if own.iter().any(|o| o == ns) { problems.push(line) } else { missing_dep.entry(ns.to_owned()).or_default().push(line) }
     }
     (problems, missing_dep)
 }
@@ -390,6 +414,27 @@ mod tests {
         let c = Content { blocks: vec!["m:a".into(), "m:c/d".into(), "m:e/f".into()], ..Content::default() };
         w("assets/m/lang/en_us.json", r#"{"block.m.a":"A","block.m.c/d":"C","block.m.e.f":"E"}"#);
         assert!(static_problems(&t.0, &c, &own).0.iter().all(|x| !x.starts_with("lang:")));
+    }
+
+    #[test]
+    fn only_the_games_model_files_are_read_and_a_png_is_named_once() {
+        let t = crate::convert::Scratch::new("scn-own").unwrap();
+        let w = |p: &str, text: &str| {
+            let f = t.0.join(p);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(f, text).unwrap();
+        };
+        let problems = || static_problems(&t.0, &Content::default(), &["m".to_string()]).0;
+        // another mod's format, one that is no strict JSON either
+        w("assets/m/sky/dark.json", r#"{"textures":{"north":"m:sky/5.png","south":"m:sky/none"}}"#);
+        w("assets/m/config/a.json", "{ // a comment\n}");
+        assert_eq!(problems(), [""; 0]);
+        w("assets/m/models/block/a.json", r#"{"textures":{"all":"m:block/a.png"}}"#);
+        assert!(problems()[0].ends_with("but assets/m/textures/block/a.png does not exist"));
+        w("assets/m/textures/block/a.png", "x");
+        assert_eq!(problems(), [""; 0]);
+        w("assets/m/models/block/b.json", "{");
+        assert_eq!(problems(), ["assets/m/models/block/b.json: not valid JSON"]);
     }
 
     #[test]
