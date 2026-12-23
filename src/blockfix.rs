@@ -485,10 +485,10 @@ pub fn prepare(dir: &Path, own_ns: &[String], reg: Option<&Registry>, notes: &mu
                     }
                     let item = dir.join(format!("data/{ns}/horizon/item/{name}.json"));
                     if !item.exists() {
-                        write_json(&item, &json!({"template": "minecraft:stick"}));
+                        write_json(&item, &json!({"template": PLAIN_ITEM}));
                     }
                     st.items_only.push(id.clone());
-                    notes.push(format!("`{id}`: an item, not a block: the Java registers it as an item (declared as `minecraft:stick`; its blockstate was dropped)"));
+                    notes.push(format!("`{id}`: an item, not a block: the Java registers it as an item (declared as `{PLAIN_ITEM}`; its blockstate was dropped)"));
                     continue;
                 }
                 if !reg.may_register_block(&name) {
@@ -567,7 +567,11 @@ pub fn recipes_back(dir: &Path) -> usize {
     n
 }
 
-/// Item declarations: `stacksTo` as a top-level `max_stack_size`, fuel as a component.
+/// The template of an item with no behaviour of its own: vanilla's plainest, in no tag. horizon-port-pack's `minecraft:stick` is
+/// fuel, and differs in nothing else.
+const PLAIN_ITEM: &str = "minecraft:clay_ball";
+
+/// Item declarations: the plain template, `stacksTo` as a top-level `max_stack_size`, fuel as a component.
 pub fn fix_items(dir: &Path, reg: Option<&Registry>, notes: &mut Vec<String>) {
     let mut seen = std::collections::BTreeSet::new();
     for ns in fs::read_dir(dir.join("data")).into_iter().flatten().flatten() {
@@ -594,9 +598,13 @@ pub fn fix_items(dir: &Path, reg: Option<&Registry>, notes: &mut Vec<String>) {
                     changed = true;
                 }
             }
-            if changed {
+            let plain = top.get("template").is_some_and(|t| t == "minecraft:stick");
+            if plain {
+                top.insert("template".into(), json!(PLAIN_ITEM));
+            }
+            if changed || plain {
                 write_json(&path, &decl);
-                if seen.insert(format!("{ns}:{name}")) {
+                if changed && seen.insert(format!("{ns}:{name}")) {
                     notes.push(format!("`{ns}:{name}` (item): stack size and fuel from the Java registration"));
                 }
             }
@@ -770,7 +778,7 @@ mod tests {
         put(&t.0, "data/t/horizon/item/coal.json", r#"{"template":"minecraft:stick"}"#);
         let reg = scan_sources(&["ITEMS.register(\"coal\", () -> new Item(new Item.Properties().stacksTo(16)));".to_owned()]);
         fix_items(&t.0, Some(&reg), &mut vec![]);
-        assert_eq!(get(&t.0, "data/t/horizon/item/gem.json"), json!({"template": "minecraft:stick", "max_stack_size": 8, "components": {}}));
+        assert_eq!(get(&t.0, "data/t/horizon/item/gem.json"), json!({"template": "minecraft:clay_ball", "max_stack_size": 8, "components": {}}), "a stick is fuel");
         assert_eq!(get(&t.0, "data/t/horizon/item/coal.json")["max_stack_size"], 16);
     }
 
