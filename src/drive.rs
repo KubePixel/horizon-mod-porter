@@ -862,6 +862,20 @@ fn scenario_config(p: &Project, steps: &[Step], game_dir: &Path) -> Result<(), S
     Ok(())
 }
 
+/// Turns the tutorial off in a client's `options.txt`, unless the scenario's own says otherwise: its toast (`Move with W, A, S
+/// and D`) covers a corner of every screenshot.
+fn no_tutorial(game_dir: &Path) -> Result<(), String> {
+    let file = game_dir.join("options.txt");
+    let mut text = fs::read_to_string(&file).unwrap_or_default();
+    if text.lines().any(|l| l.starts_with("tutorialStep:")) {
+        return Ok(());
+    }
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    fs::write(&file, text + "tutorialStep:none\n").map_err(|e| format!("{}: {e}", file.display()))
+}
+
 /// Starts the packaged dedicated server in `<crate>/test/server`, runs `steps`, stops it.
 /// `server.log` is written as lines arrive, so it can be read (or waited on) while the scenario runs.
 pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Duration) -> Result<ServerRun, String> {
@@ -1173,6 +1187,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let _ = fs::remove_dir_all(cwd.join("saves").join(world));
     fs::create_dir_all(&cwd).map_err(|e| e.to_string())?;
     scenario_config(p, steps, &cwd)?;
+    no_tutorial(&cwd)?;
     fs::create_dir_all(shots).map_err(|e| e.to_string())?;
     let shots = kit::canon(shots).map_err(|e| e.to_string())?;
     // Unix-domain socket paths are short: keep it in the test folder, or the temp folder when that is deep.
@@ -1687,6 +1702,19 @@ mod boot_timeout_tests {
             drop(first);
             second.join().unwrap();
         });
+    }
+
+    #[test]
+    fn a_client_shows_no_tutorial_unless_the_scenario_asks() {
+        let t = crate::convert::Scratch::new("tutorial").unwrap();
+        let options = t.0.join("options.txt");
+        for (own, want) in [(None, "tutorialStep:none\n"), (Some("fov:90"), "fov:90\ntutorialStep:none\n"), (Some("tutorialStep:movement\n"), "tutorialStep:movement\n")] {
+            if let Some(own) = own {
+                fs::write(&options, own).unwrap();
+            }
+            no_tutorial(&t.0).unwrap();
+            assert_eq!(fs::read_to_string(&options).unwrap(), want);
+        }
     }
 
     #[test]
