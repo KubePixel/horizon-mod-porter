@@ -83,7 +83,7 @@ time query day                     # 26.x: "Timeline minecraft:day is at N tick(
 
 Natural-spawn recipe: `@world normal`, `@difficulty hard`, `@gamerule doMobSpawning true`, `@time midnight`. With any of `@world`, `@difficulty`, `@seed`, `@property` the test server's `server.properties` is rewritten from the kit defaults plus your keys; without them a hand-edited file is kept.
 
-**Client script vocabulary.** A `.client` script is run by `horizon-ctl script --keep-going`: after the `@` directives above (`@shot`, `@click`, `@key`, `@wait`; `@wait N` becomes `sleep N`) every line is passed to the `horizon-ctl` command of that name, so everything `horizon-ctl help` lists works. The groups, with the commands a port uses most:
+**Client script vocabulary.** A `.client` script is run by `horizon-ctl script --keep-going`: after the `@` directives above (`@shot`, `@click`, `@key`, `@wait`; `@wait N` becomes `sleep N`) every line is passed to the `horizon-ctl` command of that name, so everything `horizon-ctl help` lists works. A `command` or `chat` line keeps its quotes (`command title @p actionbar "Mana  11"`); in any other line a quoted text is one argument (`click-button "Key Binds"`). The groups, with the commands a port uses most:
 
 | Group | Commands |
 |---|---|

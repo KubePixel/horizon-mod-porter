@@ -660,9 +660,23 @@ fn type_lines(c: &str) -> String {
     out + "key key.keyboard.end tap\n"
 }
 
+/// A `command` or `chat` line goes to the game as text, so there a double-quoted string keeps its quotes and all in it
+/// (`command title @p actionbar "Mana  11"`); in any other line it is one argument (`click-button "Key Binds"`).
 fn protect_snbt(c: &str) -> String {
+    let text = c.starts_with("command ") || c.starts_with("chat ");
     let (mut depth, mut quote, mut out) = (0u32, None::<char>, String::new());
+    // in a string kept as it is, and after a backslash of it
+    let (mut kept, mut escaped) = (false, false);
     for ch in c.chars() {
+        if kept || (text && ch == '"' && depth == 0 && quote.is_none()) {
+            if matches!(ch, '"' | '\'' | '\\' | '#') || ch.is_whitespace() {
+                out.push('\\');
+            }
+            out.push(ch);
+            kept = !kept || ch != '"' || escaped;
+            escaped = ch == '\\' && !escaped;
+            continue;
+        }
         match ch {
             '{' | '[' if quote.is_none() => depth += 1,
             '}' | ']' if quote.is_none() => depth = depth.saturating_sub(1),
@@ -941,6 +955,16 @@ mod tests {
         assert_eq!(at_located(cmd, &[found.clone(), "x".into()]).unwrap(), "execute positioned -32 70 96 run forceload add ~ ~");
         assert!(at_located(cmd, &[found, none]).is_err());
         assert_eq!(at_located("list", &[]).unwrap(), "list");
+    }
+
+    #[test]
+    fn a_commands_own_quotes_are_kept() {
+        assert_eq!(protect_snbt(r#"command title @p actionbar "Mana  #1""#), r#"command title @p actionbar \"Mana\ \ \#1\""#);
+        assert_eq!(protect_snbt(r#"command say "a \"b" c {t:"d"}"#), r#"command say \"a\ \\\"b\" c {t:\"d\"}"#);
+        // already protected by hand, and an argument of the porter's own words
+        for same in [r#"command datapack enable '"mod/m:data/m/x"'"#, r#"click-button "Key Binds""#] {
+            assert_eq!(protect_snbt(same), same);
+        }
     }
 
     #[test]
