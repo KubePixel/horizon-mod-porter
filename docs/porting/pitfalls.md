@@ -211,7 +211,7 @@ Found in the 2026-12 pack ports (about 30 NeoForge 1.21.1 mods). The converter n
     - A client scenario's world starts at noon: a summoned zombie, skeleton, drowned or other undead burns in the sun and is gone (or a corpse in the screenshot) before the check. Use `command time set night` (or `time 18000`) before the summon, a helmet, or `command effect give @e[type=minecraft:zombie] minecraft:fire_resistance infinite 0 true`.
     - A boat (any vehicle the client steers) ignores server-side velocity and teleports while a player rides it: a server push only works on an empty boat.
     - `@count` boxes for spawn proofs must stay inside the area the mod affects: caves below a torch's cube hold unaffected monsters.
-    - `horizon-ctl key` cannot press backslash, F7 or F9: rebind the mod's key in `target/kit/test/client/horizon-mods.txt` for the scenario.
+    - `horizon-ctl key` cannot press backslash, F7 or F9: rebind the mod's key in the crate's `scenarios/gamedir/horizon-mods.txt`, or with `options-set key_<mod>:<id> <key>` in the scenario (each run starts without the bindings of the last).
     - `open-inventory` in the kit's creative world opens the creative screen, which inventory mods skip: switch to survival first.
     - Long client replies are cut in the kit's output: assert on a short `data get` instead.
     - Adding a crate dependency makes the next build rebuild Horizon (about 150 s); run that build in the background, not under a 180 s tool limit.
