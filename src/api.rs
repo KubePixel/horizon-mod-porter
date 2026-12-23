@@ -889,7 +889,26 @@ pub fn run_in(src: &Path, query: &str, extra: &[PathBuf]) -> Result<String, Stri
         items.extend(core);
     }
     let head = format!("# Horizon checkout {} @ {}\n\n", src.display(), rev.as_deref().map_or("unknown rev", |r| &r[..r.len().min(12)]));
-    Ok(head + &with_event_fields(src, &items, answer(&items, query, 20)))
+    let tags = fs::read_to_string(src.join("docs/modding/src/how-to/world/block-class-tags.md")).map_or(String::new(), |t| class_tags(&t, query));
+    let mut text = answer(&items, query, 20);
+    if !tags.is_empty() && text.starts_with("nothing named") {
+        text.clear();
+    }
+    Ok(head + &tags + &with_event_fields(src, &items, text))
+}
+
+/// The `horizon:class/*` block tags the game makes of Java's classes (`table`: their list in the docs) that `query` names, by
+/// tag or by class (`horizon:class/fence`, `FenceBlock`); a part of a tag's name finds all that have it.
+fn class_tags(table: &str, query: &str) -> String {
+    let q = query.trim_start_matches('#');
+    let rows: Vec<(&str, &str)> = table.lines().filter_map(|l| Some((l.strip_prefix("| `")?.split_once("` | `")?.0, l.split_once("` | `")?.1.strip_suffix("` |")?))).filter(|r| r.0.starts_with("horizon:class/")).collect();
+    let is = |r: &&(&str, &str)| r.0 == q || r.1 == q;
+    let exact = rows.iter().any(|r| is(&r));
+    let part = q.strip_prefix("horizon:").unwrap_or(q).strip_prefix("class/");
+    rows.iter()
+        .filter(|r| if exact { is(r) } else { part.is_some_and(|p| r.0["horizon:class/".len()..].contains(p.trim_end_matches('*'))) })
+        .map(|(tag, class)| format!("== block tag #{tag}   [docs/modding/src/how-to/world/block-class-tags.md]\n   every block that is a `{class}` in Java (`instanceof {class}`), other mods' included\n\n"))
+        .collect()
 }
 
 /// After each hook printed as `fn name();` (its source declaration names no parameters: the event fields are the
@@ -955,6 +974,14 @@ impl LevelRef {
 }
 fn free() {}
 "#;
+
+    #[test]
+    fn block_class_tags_are_found_by_tag_and_by_class() {
+        let table = "| Tag | Vanilla class |\n| --- | --- |\n| `horizon:class/fence` | `FenceBlock` |\n| `horizon:class/fence_gate` | `FenceGateBlock` |\n| `horizon:class/air` | `AirBlock` |\n";
+        let found = |q: &str| class_tags(table, q).matches("== block tag").count();
+        assert!(class_tags(table, "#horizon:class/fence").starts_with("== block tag #horizon:class/fence   ["));
+        assert_eq!([found("horizon:class/fence"), found("FenceGateBlock"), found("class/fence_"), found("horizon:class/*"), found("fence"), found("horizon:class/x")], [1, 1, 1, 3, 0, 0]);
+    }
 
     #[test]
     fn a_hook_without_parameters_prints_the_game_functions_as_event_fields() {
