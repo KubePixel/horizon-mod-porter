@@ -1014,19 +1014,6 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             (l.clone(), path, package, optional)
         })
         .collect::<Vec<(String, String, String, bool)>>();
-    // A library only the config screen uses stays out of Cargo.toml and horizon-mod.toml until the screen is ported.
-    let screen_only = extras::screen_only_libraries(&java_texts, &libraries.iter().map(|l| l.0.clone()).collect::<Vec<_>>());
-    let libraries: Vec<(String, String, String, bool)> = libraries
-        .into_iter()
-        .filter(|(l, path, package, _)| {
-            let Some((_, classes)) = screen_only.iter().find(|(s, _)| s == l) else { return true };
-            findings.fixes.push(format!(
-                "`{l}` left out of Cargo.toml and horizon-mod.toml: only the config screen uses it ({}). When you port the screen, add `{l} = {{ path = \"{path}\", package = \"{package}\", default-features = false }}` to Cargo.toml and `{l} = \"*\"` to horizon-mod.toml's `[dependencies]`",
-                classes.iter().map(|c| format!("`{c}`")).collect::<Vec<_>>().join(", ")
-            ));
-            false
-        })
-        .collect();
     // The config classes as Rust: live code only when the crate always has the library it uses.
     let config_src = crate::translate::config_src::config_src(own_java, config.as_ref().map_or("Common", |c| c.kind.as_str()), |l| libraries.iter().any(|x| x.0 == l && !x.3));
     if let Some(c) = config.as_mut().filter(|_| !config_src.options.is_empty()) {

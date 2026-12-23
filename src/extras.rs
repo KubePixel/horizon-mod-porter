@@ -1093,23 +1093,6 @@ fn names_a_resource(before: &str) -> bool {
         || stmt.match_indices("id(").any(|(i, _)| !stmt[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_'))
 }
 
-/// The libraries (`depdup::LIBRARY_ALIASES` ids) of `libs` whose packages only config-screen classes use (crystalglow: YACL
-/// in `CrystalFXScreen` alone, its file read with Gson), with those classes: the crate builds without them until the screen
-/// is ported. A library no Java file names, or the library's own (packed) classes, decide nothing.
-pub fn screen_only_libraries(java: &[String], libs: &[String]) -> Vec<(String, Vec<String>)> {
-    let class_of = |t: &str| t.split(" class ").nth(1).or_else(|| t.split(" interface ").nth(1)).and_then(|r| r.split(|c: char| !(c.is_alphanumeric() || c == '_')).next()).unwrap_or("").to_owned();
-    let screen = |t: &str, c: &str| ["Screen", "ModMenu", "Gui"].iter().any(|k| c.contains(k)) || t.contains("implements ModMenuApi");
-    libs.iter()
-        .filter_map(|id| {
-            let pkgs: Vec<String> = crate::depdup::LIBRARY_ALIASES.iter().filter(|(l, _)| l == id).flat_map(|(_, n)| n.iter().filter(|n| n.contains('/')).map(|n| n.replace('/', "."))).collect();
-            let own = |t: &str| t.lines().find_map(|l| l.trim().strip_prefix("package ")).is_some_and(|p| pkgs.iter().any(|k| format!("{p}.").starts_with(k.as_str())));
-            let users: Vec<&String> = java.iter().filter(|t| !own(t) && pkgs.iter().any(|k| t.contains(k.as_str()))).collect();
-            let classes: Vec<String> = users.iter().map(|t| class_of(t)).collect();
-            (!users.is_empty() && users.iter().zip(&classes).all(|(t, c)| screen(t, c))).then(|| (id.clone(), classes))
-        })
-        .collect()
-}
-
 /// How `src` reads the config folder (or a config library), if it does.
 fn config_read(src: &str) -> Option<&'static str> {
     // The config folder built in steps counts too (custom_glow: `gameDirectory.toPath().resolve("config").resolve("x.json")`).
@@ -1380,18 +1363,6 @@ not an at line
         assert_eq!((java.len(), own), (3, 2));
         let v = refused_config_names(&java[..own], "skinlayers3d");
         assert!(v.len() == 1 && v[0].starts_with("`skinlayers.json`"), "{v:?}");
-    }
-
-    #[test]
-    fn libraries_only_the_config_screen_uses_are_found() {
-        let java = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        let libs = vec!["yet_another_config_lib_v3".to_owned(), "cloth_config".to_owned()];
-        // crystalglow: YACL in the screen only, Cloth nowhere
-        let crystal = java(&["package me.c.config;\nimport dev.isxander.yacl3.api.YetAnotherConfigLib;\npublic class CrystalFXScreen { }", "package me.c;\nimport com.google.gson.Gson;\npublic class CrystalFXConfigManager { }", "package dev.isxander.yacl3.api;\npublic class YetAnotherConfigLib { }"]);
-        assert_eq!(screen_only_libraries(&crystal, &libs), [("yet_another_config_lib_v3".to_owned(), vec!["CrystalFXScreen".to_owned()])]);
-        // twod_projectiles: Cloth's AutoConfig in the config class too: kept
-        let twod = java(&["package t;\nimport me.shedaniel.autoconfig.ConfigData;\npublic class TwoDProjectilesConfig implements ConfigData { }", "package t;\nimport me.shedaniel.autoconfig.AutoConfig;\npublic class ModMenuIntegration implements ModMenuApi { }"]);
-        assert!(screen_only_libraries(&twod, &libs).is_empty());
     }
 
     #[test]

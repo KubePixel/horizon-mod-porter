@@ -338,6 +338,35 @@ fn a_replaced_vanilla_block_keeps_its_template() {
     assert_eq!(block["template"], "minecraft:crafting_table");
 }
 
+/// A library with a crate is declared though only the config screen uses it: its port draws screens too.
+#[test]
+fn a_ported_library_only_the_config_screen_uses_is_declared() {
+    let tmp = Scratch::new("screen-library").unwrap();
+    if fixture_jar(&tmp.0).is_none() {
+        return;
+    }
+    let file = |name: &str, text: &str| {
+        let p = tmp.0.join(name);
+        fs::write(&p, text).unwrap();
+        p
+    };
+    let class = ("com/example/fixturemod/FixtureMod.class".to_owned(), tmp.0.join("classes/com/example/fixturemod/FixtureMod.class"));
+    let library = tmp.0.join("cloth-config.jar");
+    zip(&library, &[("fabric.mod.json".into(), file("library.json", r#"{"schemaVersion":1,"id":"cloth-config","version":"1"}"#)), class.clone()]);
+    let jar = tmp.0.join("glow-1.0.jar");
+    let meta = file("glow.json", r#"{"schemaVersion":1,"id":"glow","version":"1.0","depends":{"minecraft":"26.3","cloth-config":"*"}}"#);
+    zip(&jar, &[("fabric.mod.json".into(), meta), class, ("META-INF/jars/cloth-config.jar".into(), library)]);
+    let (source, out) = (tmp.0.join("java"), tmp.0.join("out"));
+    fs::create_dir_all(&source).unwrap();
+    fs::write(source.join("GlowScreen.java"), "package glow;\nimport me.shedaniel.clothconfig2.api.ConfigBuilder;\npublic class GlowScreen { }").unwrap();
+    fs::create_dir_all(out.join("cloth_config")).unwrap();
+    fs::write(out.join("cloth_config/horizon-mod.toml"), "id = \"cloth_config\"\n").unwrap();
+    convert(&jar, &out, Options { no_remap: true, source: Some(source), ..Options::default() });
+    let manifest: toml::Table = read(out.join("glow/horizon-mod.toml")).parse().unwrap();
+    assert_eq!(manifest["dependencies"]["cloth_config"].as_str(), Some("*"));
+    assert!(read(out.join("glow/Cargo.toml")).contains("\ncloth_config = { path = "));
+}
+
 /// A jar at `path` of `files` (name, contents).
 fn jar_of(path: &Path, files: &[(&str, &str)]) {
     let mut zip = zip::ZipWriter::new(fs::File::create(path).unwrap());
