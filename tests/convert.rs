@@ -310,6 +310,50 @@ fn a_data_pack_zip_converts_as_a_data_only_mod() {
     assert!(read(dir.join("PORTING.md")).contains("None: the jar references no NeoForge"));
 }
 
+#[test]
+fn a_data_only_jar_keeps_its_self_contained_worldgen_namespace() {
+    let tmp = Scratch::new("worldgen-namespace").unwrap();
+    let jar = tmp.0.join("fixture-mansion-1.0.jar");
+    let mut zip = zip::ZipWriter::new(fs::File::create(&jar).unwrap());
+    let files = [
+        ("fabric.mod.json", r#"{"schemaVersion":1,"id":"fixture_mansion","version":"1.0","depends":{"minecraft":"1.21.11"}}"#),
+        ("data/structure_/worldgen/structure_set/mansion.json", r#"{"structures":[{"structure":"structure_:mansion","weight":1}],"placement":{"type":"minecraft:random_spread","spacing":32,"separation":8,"salt":1}}"#),
+        ("data/structure_/worldgen/structure/mansion.json", r#"{"type":"minecraft:jigsaw","start_pool":"structure_:mansion"}"#),
+        ("data/structure_/worldgen/template_pool/mansion.json", r#"{"fallback":"minecraft:empty","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"structure_:mansion"}}]}"#),
+        ("data/structure_/structure/mansion.nbt", "\x0a\x00\x00\x00"),
+        ("data/structure_/worldgen/structure_set/incomplete.json", r#"{"structures":[{"structure":"structure_:missing","weight":1}]}"#),
+        ("data/other_mod/worldgen/structure_set/compat.json", r#"{"structures":[{"structure":"structure_:mansion","weight":1}]}"#),
+    ];
+    for (name, contents) in files {
+        zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(contents.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+    let out = tmp.0.join("out");
+    let opts = Options { no_remap: true, ..Options::default() };
+    let done = convert(&jar, &out, opts.clone());
+    assert!(!done.rows[0].code);
+    assert_eq!(done.rows[0].carried, 4);
+
+    let dir = out.join("fixture_mansion");
+    assert!(read(dir.join("horizon-mod.toml")).contains(r#"namespaces = ["structure_"]"#));
+    for (path, _) in &files[1..5] {
+        assert!(dir.join(path).is_file(), "missing {path}");
+    }
+    for (path, _) in &files[5..] {
+        assert!(dir.join("outside").join(path).is_file(), "claimed {path}");
+    }
+
+    let out = tmp.0.join("with-namespace-owner");
+    convert(&jar, &out, Options {
+        pack_mods: ["structure_".to_owned()].into(),
+        ..opts
+    });
+    let dir = out.join("fixture_mansion");
+    assert!(!dir.join("data/structure_").exists());
+    assert!(dir.join("outside").join(files[1].0).is_file());
+}
+
 /// The cached Vineflower jar, when a previous `--decompile` downloaded it.
 fn cached_vineflower() -> Option<PathBuf> {
     let p = decompile::cache_dir()?.join(format!("vineflower-{}.jar", decompile::VERSION));

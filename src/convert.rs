@@ -446,10 +446,15 @@ fn class_mentions(jar: &Path, namespaces: &BTreeSet<String>) -> Result<BTreeSet<
     Ok(found)
 }
 
-/// Moves back from `outside/` what the carry left there but the mod reads: its own asset namespaces (`keep`, see
-/// [`own_namespace`]; another mod's compat files stay outside), and the [`mod_read`] files under `assets/minecraft/` and
-/// `data/minecraft/` (`config/blockmaps/`), which go to the mod's namespace. Returns the namespaces and PORTING.md notes.
-fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str, keep: &BTreeSet<String>) -> Result<(Vec<String>, Vec<String>), String> {
+/// Returns the namespaces and PORTING.md notes for reclaimed assets, structure data and mod-read files.
+fn reclaim_outside(
+    dir: &Path,
+    outside: &mut Vec<String>,
+    id: &str,
+    mod_id: &str,
+    keep: &BTreeSet<String>,
+    structures: &BTreeSet<String>,
+) -> Result<(Vec<String>, Vec<String>), String> {
     let mut namespaces = std::collections::BTreeSet::new();
     let mut moved: std::collections::BTreeMap<String, usize> = Default::default();
     let mut kept = Vec::new();
@@ -457,8 +462,8 @@ fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str
         let parts: Vec<&str> = f.splitn(3, '/').collect();
         let to = match parts[..] {
             [root @ ("assets" | "data"), "minecraft", rest] if mod_read(root, rest) => format!("{root}/{id}/{rest}"),
-            ["assets", ns, _]
-                if keep.contains(ns)
+            [root @ ("assets" | "data"), ns, _]
+                if ((root == "assets" && keep.contains(ns)) || structures.contains(&f))
                     && ![id, mod_id, "minecraft", "c", "horizon", "realms", "forge", "neoforge", "fabric"].contains(&ns)
                     && ns.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-".contains(&b))
                     && !ns.starts_with('.')
@@ -760,7 +765,14 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         .chain(crate::depdup::LIBRARY_ALIASES.iter().flat_map(|(lib, names)| std::iter::once(*lib).chain(names.iter().copied()).filter(|n| !n.contains('/')).map(|n| n.replace('-', "_"))))
         .collect();
     let keep: BTreeSet<String> = candidates.into_iter().filter(|ns| own_namespace(ns, &[&id, &info.mod_id], &known, &mentioned)).collect();
-    let (reclaimed_ns, reclaimed) = reclaim_outside(&dir, &mut outside, &id, &info.mod_id, &keep)?;
+    let structures = if !meta.entrypoints && !jar_names.iter().any(|name| name.ends_with(".class") || name.ends_with(".jar")) {
+        crate::structfix::standalone_structure_files(&outside_dir, &outside, &known)
+    } else {
+        BTreeSet::new()
+    };
+    let quarantined = outside.len();
+    let (reclaimed_ns, reclaimed) = reclaim_outside(&dir, &mut outside, &id, &info.mod_id, &keep, &structures)?;
+    copied += quarantined - outside.len();
     // Not-carried files (Patchouli books) go first, so they neither get listed nor keep a namespace alive.
     let unported: Vec<String> = assetfix::remove_unported(&dir).into_iter().map(|p| format!("`{p}` not carried (a book of Patchouli, which is not ported)")).collect();
     let dedup = crate::depdup::apply(&dir, &[id.clone(), info.mod_id.clone()], &dep_srcs);
@@ -1308,7 +1320,7 @@ mod namespace_tests {
             ["pfmono", "othermod", "stranger"].iter().filter(|ns| super::own_namespace(ns, &["pf"], &known, &Default::default())).map(|s| s.to_string()).collect();
         assert_eq!(keep, ["pfmono".to_owned()].into(), "othermod is a known mod's, stranger is not named");
         assert!(super::own_namespace("stranger", &["pf"], &known, &["stranger".to_owned()].into()), "a namespace the classes name is the mod's");
-        let (ns, notes) = super::reclaim_outside(&t.0, &mut outside, "pf", "pf", &keep).unwrap();
+        let (ns, notes) = super::reclaim_outside(&t.0, &mut outside, "pf", "pf", &keep, &Default::default()).unwrap();
         assert_eq!(ns, ["pfmono"]);
         assert_eq!(
             outside,

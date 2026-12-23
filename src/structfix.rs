@@ -74,6 +74,57 @@ fn pool_locations(pool: &Value) -> Vec<String> {
     v
 }
 
+/// Files linked by a complete structure set in one namespace. Unrelated or incomplete sets stay outside.
+pub(crate) fn standalone_structure_files(
+    outside: &Path,
+    paths: &[String],
+    known: &BTreeSet<String>,
+) -> BTreeSet<String> {
+    let available: BTreeSet<&str> = paths.iter().map(String::as_str).collect();
+    paths.iter().filter_map(|path| {
+        let (ns, rest) = path.strip_prefix("data/")?.split_once('/')?;
+        if known.contains(&ns.replace('-', "_")) || !rest.starts_with("worldgen/structure_set/") || !rest.ends_with(".json") {
+            return None;
+        }
+        standalone_structure_set(outside, path, ns, &available)
+    }).flatten().collect()
+}
+
+fn standalone_structure_set(
+    outside: &Path,
+    set_path: &str,
+    ns: &str,
+    available: &BTreeSet<&str>,
+) -> Option<BTreeSet<String>> {
+    let read = |path: &str| serde_json::from_slice::<Value>(&fs::read(outside.join(path)).ok()?).ok();
+    let resource = |key: &str, folder: &str, ext: &str| {
+        let (namespace, id) = key.split_once(':')?;
+        let path = format!("data/{ns}/{folder}/{id}.{ext}");
+        (namespace == ns && available.contains(path.as_str())).then_some(path)
+    };
+    let set = read(set_path)?;
+    let structures = set["structures"].as_array()?.as_slice();
+    if structures.is_empty() {
+        return None;
+    }
+    let mut files = BTreeSet::from([set_path.to_owned()]);
+    for entry in structures {
+        let structure = resource(entry["structure"].as_str()?, "worldgen/structure", "json")?;
+        let pool = resource(read(&structure)?["start_pool"].as_str()?, "worldgen/template_pool", "json")?;
+        let pool_data = read(&pool)?;
+        let locations = pool_locations(&pool_data);
+        // shortcut: only direct template pools with the empty fallback, traverse linked pools when a pack needs them.
+        if pool_data["fallback"].as_str()? != "minecraft:empty" || locations.is_empty() {
+            return None;
+        }
+        for location in locations {
+            files.insert(resource(&location, "structure", "nbt")?);
+        }
+        files.extend([structure, pool]);
+    }
+    Some(files)
+}
+
 fn write_json(path: &Path, v: &Value) -> Result<(), String> {
     fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
     fs::write(path, serde_json::to_string_pretty(v).unwrap()).map_err(|e| format!("{}: {e}", path.display()))
