@@ -330,10 +330,13 @@ fn run_pack(command: &str, a: Args, started: Instant) -> Result<i32, String> {
     }
     let out = a.out.unwrap_or_else(|| "pack".into());
     let s = Settings::resolve(&out, &a.over);
-    let exe = crate::pack::build(&crates, &out, &s, a.profile.unwrap_or(Profile::Debug), a.force)?;
-    println!("built {} mods in {:.0}s: {}", crates.len(), started.elapsed().as_secs_f64(), exe.display());
+    let (exe, left) = crate::pack::build(&crates, &out, &s, a.profile.unwrap_or(Profile::Debug), a.force)?;
+    println!("built {} mods in {:.0}s: {}", crates.len() - left.len(), started.elapsed().as_secs_f64(), exe.display());
     println!("run with `horizon-mod-porter server-pack {}` / `client-pack`, or {} (Servidor.bat, Jugar.bat)", out.display(), crate::pack::project(&out).run().display());
-    Ok(0)
+    if !left.is_empty() {
+        eprintln!("FAIL: left out of the pack: {}", crate::pack::left_out(&left));
+    }
+    Ok(i32::from(!left.is_empty()))
 }
 
 /// The scenarios of `crates` in the order given, `(crate id, scenario file)`, servers before clients per crate.
@@ -356,7 +359,7 @@ fn verify_pack(a: Args, started: Instant) -> Result<i32, String> {
     let first = crates.first().ok_or("which crates? (verify-pack <library> <dependent>...)")?;
     let out = a.out.unwrap_or_else(|| first.join("target/kit/with-dependents"));
     let s = Settings::resolve(&out, &a.over);
-    crate::pack::build(&crates, &out, &s, a.profile.unwrap_or(Profile::Debug), a.force)?;
+    let (_, left) = crate::pack::build(&crates, &out, &s, a.profile.unwrap_or(Profile::Debug), a.force)?;
     let p = crate::pack::project(&out);
     let ids = crate::pack::ids(&p);
     // Every crate's scenario configs (`@config` folders too) and game-folder files, in list order (a later crate's file wins).
@@ -367,8 +370,9 @@ fn verify_pack(a: Args, started: Instant) -> Result<i32, String> {
             crate::decompile::copy_tree(&sub.path(), &staged.join(sub.file_name()))?;
         }
     }
-    let mut rows = vec![];
-    for (id, file) in pack_scenarios(&crates, !a.verify.no_client) {
+    let row = |id: &str, name: &str, status: &str, secs: f64, why: &str| format!("| {id} | {name} | {status} | {secs:.0} s | {} |", why.replace('|', "\\|").replace('\n', " ").chars().take(300).collect::<String>());
+    let mut rows: Vec<String> = left.iter().map(|(id, why)| row(id, "left out of the pack", "FAIL", 0.0, why)).collect();
+    for (id, file) in pack_scenarios(&crates, !a.verify.no_client).into_iter().filter(|(id, _)| !left.iter().any(|l| l.0 == *id)) {
         let t = Instant::now();
         let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let mut st = script::parse(&fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?)?;
@@ -398,7 +402,7 @@ fn verify_pack(a: Args, started: Instant) -> Result<i32, String> {
         let status = if fails.is_empty() { "PASS" } else { "FAIL" };
         println!("{status:5} {id}/{name} {:.0}s", t.elapsed().as_secs_f64());
         fails.iter().take(5).for_each(|f| eprintln!("  {f}"));
-        rows.push(format!("| {id} | `{name}` | {status} | {:.0} s | {} |", t.elapsed().as_secs_f64(), fails.first().map_or(String::new(), |f| f.replace('|', "\\|").chars().take(300).collect())));
+        rows.push(row(&id, &format!("`{name}`"), status, t.elapsed().as_secs_f64(), fails.first().map_or("", String::as_str)));
     }
     let failed = rows.iter().filter(|r| r.contains("| FAIL |")).count();
     let md = format!(

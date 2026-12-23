@@ -198,7 +198,8 @@ pub fn cargo_build_runner(p: &Project, s: &Settings, profile: Profile) -> Result
     let target = &s.target_dir;
     let cmd = || {
         let mut c = Command::new("cargo");
-        c.arg("build")
+        // a pack hears of every crate that does not compile at once
+        c.args(["build", "--keep-going"])
             .args(profile.args())
             .arg("--manifest-path")
             .arg(kit::kit_dir(&p.dir).join("runner/Cargo.toml"))

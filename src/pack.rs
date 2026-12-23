@@ -27,6 +27,8 @@ pub struct Member {
     /// Cargo package name (`mod-<id>`).
     pub package: String,
     pub library: bool,
+    /// The packages of its `path` dependencies that are not optional.
+    pub needs: Vec<String>,
 }
 
 pub fn load(dir: &Path) -> Result<Member, String> {
@@ -39,7 +41,13 @@ pub fn load(dir: &Path) -> Result<Member, String> {
         .map_err(|e| format!("{}/Cargo.toml: {e}", dir.display()))?;
     let package = cargo.get("package").and_then(|p| p.get("name")).and_then(|n| n.as_str()).map_or_else(|| format!("mod-{}", p.id), str::to_owned);
     let library = cargo.get("features").and_then(|f| f.get("standalone")).is_some();
-    Ok(Member { dir: dir.to_owned(), id: p.id, version: p.version, side, package, library })
+    let deps = cargo.get("dependencies").and_then(|d| d.as_table()).cloned().unwrap_or_default();
+    let needs = deps
+        .iter()
+        .filter(|(_, d)| d.get("path").is_some() && d.get("optional").and_then(|v| v.as_bool()) != Some(true))
+        .map(|(k, d)| d.get("package").and_then(|p| p.as_str()).unwrap_or(k).to_owned())
+        .collect();
+    Ok(Member { dir: dir.to_owned(), id: p.id, version: p.version, side, package, library, needs })
 }
 
 /// Libraries first (a dependent may look them up at registration), then by id.
@@ -130,9 +138,34 @@ pub fn timing_summary(times: &[(&str, f64)], total: f64) -> String {
     format!("packaged {} crates in {total:.0}s; slowest: {}", times.len(), slow.join(", "))
 }
 
-/// Checks, packages every crate, builds the runner and lays out the pack folder. Returns the exe.
-pub fn build(crates: &[PathBuf], out: &Path, s: &Settings, profile: Profile, force: bool) -> Result<PathBuf, String> {
-    let mods = ordered(crates.iter().map(|d| load(d)).collect::<Result<_, _>>()?);
+/// Takes the crates `failed` names (package, reason) out of `mods`, and those that need one of them. Returns the ids taken out,
+/// with the reason.
+fn leave_out(mods: &mut Vec<Member>, failed: &[(String, String)]) -> Vec<(String, String)> {
+    let mut why: Vec<(String, String)> = failed.to_vec();
+    let mut out = vec![];
+    while let Some(i) = mods.iter().position(|m| why.iter().any(|(p, _)| *p == m.package || m.needs.contains(p))) {
+        let m = mods.remove(i);
+        let reason = match why.iter().find(|(p, _)| *p == m.package) {
+            Some((_, r)) => r.clone(),
+            None => format!("needs {}, which is left out", m.needs.iter().filter(|n| why.iter().any(|(p, _)| p == *n)).cloned().collect::<Vec<_>>().join(", ")),
+        };
+        why.push((m.package, reason.clone()));
+        out.push((m.id, reason));
+    }
+    out
+}
+
+/// The packages cargo says it could not compile (`error: could not compile `mod-x` (lib) due to 2 previous errors`).
+fn not_compiled(log: &str) -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = log.lines().filter_map(|l| Some((l.strip_prefix("error: could not compile `")?.split('`').next()?.to_owned(), l["error: ".len()..].to_owned()))).collect();
+    v.dedup_by(|a, b| a.0 == b.0);
+    v
+}
+
+/// Checks, packages every crate, builds the runner and lays out the pack folder. Returns the exe and the crates left out of it,
+/// each with why: one that does not package or compile, and those that need it.
+pub fn build(crates: &[PathBuf], out: &Path, s: &Settings, profile: Profile, force: bool) -> Result<(PathBuf, Vec<(String, String)>), String> {
+    let mut mods = ordered(crates.iter().map(|d| load(d)).collect::<Result<_, _>>()?);
     let report = packcheck::check(crates)?;
     packcheck::print(&report);
     if !report.conflicts.is_empty() && !force {
@@ -143,27 +176,52 @@ pub fn build(crates: &[PathBuf], out: &Path, s: &Settings, profile: Profile, for
     let natives = run.join("horizon-native-mods");
     let _ = fs::remove_dir_all(&natives);
     let (packing, mut times) = (std::time::Instant::now(), Vec::new());
+    let mut failed = vec![];
     for (i, m) in mods.iter().enumerate() {
         eprintln!("[{}/{}] packaging {}", i + 1, mods.len(), m.id);
         let t = std::time::Instant::now();
-        let hmod = kitcli::pack(&Project::open(&m.dir)?, None).map_err(|e| format!("{}: {e}", m.id))?;
-        unzip(&hmod, &natives.join(&m.id))?;
+        if let Err(e) = Project::open(&m.dir).and_then(|p| kitcli::pack(&p, None)).and_then(|hmod| unzip(&hmod, &natives.join(&m.id))) {
+            eprintln!("[{}/{}] {} left out: {e}", i + 1, mods.len(), m.id);
+            failed.push((m.package.clone(), e));
+            continue;
+        }
         eprintln!("[{}/{}] {} packaged in {:.1}s", i + 1, mods.len(), m.id, t.elapsed().as_secs_f64());
         times.push((m.id.as_str(), t.elapsed().as_secs_f64()));
     }
     eprintln!("{}", timing_summary(&times, packing.elapsed().as_secs_f64()));
+    drop(times);
+    let mut left = leave_out(&mut mods, &failed);
     let horizon = s.horizon();
     let r = kit::kit_dir(out).join("runner");
     fs::create_dir_all(r.join("src")).map_err(|e| e.to_string())?;
     let w = |f: &str, t: &str| fs::write(r.join(f), t).map_err(|e| format!("{}: {e}", r.join(f).display()));
-    w("Cargo.toml", &runner_cargo_toml(&mods, &horizon))?;
-    w("src/main.rs", &runner_main_rs(&mods))?;
     w("build.rs", kit::RUNNER_BUILD_RS)?;
     if matches!(horizon, Horizon::Path(_)) {
         fs::create_dir_all(r.join("src/bin")).map_err(|e| e.to_string())?;
         w("src/bin/porter-bots.rs", "fn main() {\n    std::process::exit(horizon_bots::run(std::env::args().skip(1)));\n}\n")?;
     }
-    let exe = drive::cargo_build_runner(&p, s, profile)?;
+    // A crate that does not compile is left out, and the rest built.
+    let exe = loop {
+        if mods.is_empty() {
+            return Err(format!("no crate is left to build: {}", left_out(&left)));
+        }
+        w("Cargo.toml", &runner_cargo_toml(&mods, &horizon))?;
+        w("src/main.rs", &runner_main_rs(&mods))?;
+        match drive::cargo_build_runner(&p, s, profile) {
+            Ok(exe) => break exe,
+            Err(e) => {
+                let gone = leave_out(&mut mods, &not_compiled(&fs::read_to_string(p.test().join("build-runner.log")).unwrap_or_default()));
+                if gone.is_empty() {
+                    return Err(e);
+                }
+                eprintln!("building again without the crates that do not compile: {}", left_out(&gone));
+                left.extend(gone);
+            }
+        }
+    };
+    for (id, _) in &left {
+        let _ = fs::remove_dir_all(natives.join(id));
+    }
     let to = p.exe();
     fs::copy(&exe, &to).map_err(|e| format!("{} -> {}: {e}", exe.display(), to.display()))?;
     for sub in ["home", "server", "client"] {
@@ -172,7 +230,12 @@ pub fn build(crates: &[PathBuf], out: &Path, s: &Settings, profile: Profile, for
     for (f, server) in [("Jugar.bat", false), ("Servidor.bat", true)] {
         fs::write(run.join(f), kit::bat("pack", server, s.resources.as_deref())).map_err(|e| e.to_string())?;
     }
-    Ok(to)
+    Ok((to, left))
+}
+
+/// `a (why), b (why)`.
+pub fn left_out(left: &[(String, String)]) -> String {
+    left.iter().map(|(id, why)| format!("{id} ({why})")).collect::<Vec<_>>().join(", ")
 }
 
 #[cfg(test)]
@@ -180,7 +243,23 @@ mod tests {
     use super::*;
 
     fn m(id: &str, library: bool, side: &'static str) -> Member {
-        Member { dir: PathBuf::from("/nonexistent/x").join(id), id: id.into(), version: "1.0".into(), side, package: format!("mod-{id}"), library }
+        Member { dir: PathBuf::from("/nonexistent/x").join(id), id: id.into(), version: "1.0".into(), side, package: format!("mod-{id}"), library, needs: vec![] }
+    }
+
+    #[test]
+    fn a_crate_that_fails_goes_with_those_that_need_it() {
+        let log = "error[E0425]: cannot find value `x`\nerror: could not compile `mod-lib` (lib) due to 1 previous error\nwarning: build failed, waiting for other jobs to finish...\nerror: could not compile `mod-lib` (lib) due to 1 previous error\n";
+        let failed = not_compiled(log);
+        assert_eq!(failed, [("mod-lib".to_owned(), "could not compile `mod-lib` (lib) due to 1 previous error".to_owned())]);
+        let mut mods = vec![m("lib", true, "Both"), m("user", false, "Both"), m("other", false, "Both"), m("addon", false, "Both")];
+        mods[1].needs = vec!["mod-lib".into()];
+        mods[3].needs = vec!["mod-user".into()];
+        let left = leave_out(&mut mods, &failed);
+        assert_eq!(left.iter().map(|l| l.0.as_str()).collect::<Vec<_>>(), ["lib", "user", "addon"]);
+        assert!(left[2].1.contains("needs mod-user"), "{left:?}");
+        assert_eq!(mods.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["other"]);
+        // the engine itself does not compile: no crate's fault
+        assert!(leave_out(&mut mods, &not_compiled("error: could not compile `horizon-world` (lib) due to 3 previous errors")).is_empty());
     }
 
     #[test]
