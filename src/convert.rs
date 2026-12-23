@@ -690,9 +690,6 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     }
     check.loader = info.loader.clone();
     if data_only {
-        if intake::is_now(&info.minecraft) {
-            crate::structfix::keep_data(jar, &work.0.join("carry"), &id)?;
-        }
         read_notes.extend(undeclare(&work.0.join("carry"), &jar_names, &mut check.ports, &mut check.summary));
     }
     let catalog = hooks::catalog();
