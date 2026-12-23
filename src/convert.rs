@@ -1043,6 +1043,14 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     if !config_src.code.is_empty() {
         findings.config.push("`src/config.rs` has the Java's config classes as Rust (keys, defaults, ranges, comments): check each `TODO(port)` in it.".into());
     }
+    let (mut packs, lines) = extras::jar_packs(jar, &dir, &id, &java_texts)?;
+    findings.builtin_packs.extend(lines);
+    let overrides = format!("data/{id}/{}", crate::structfix::OVERRIDES);
+    let kinds: Vec<&str> = [("data", "ServerData"), ("assets", "ClientResources")].into_iter().filter(|(top, _)| dir.join(&overrides).join(top).is_dir()).map(|x| x.1).collect();
+    if !kinds.is_empty() {
+        let title = format!("Text::literal({})", generate::quote(if info.name.is_empty() { &id } else { &info.name }));
+        packs.insert(0, extras::Pack { path: overrides, kinds, title, on: true });
+    }
     let mut plan = Plan {
         libraries,
         horizon_rev: String::new(),
@@ -1084,7 +1092,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         client_config_read,
         main_config_read: extras::main_config_read(own_java),
         conversion,
-        overrides: [("data", "ServerData"), ("assets", "ClientResources")].into_iter().filter(|(top, _)| dir.join(format!("data/{id}/{}/{top}", crate::structfix::OVERRIDES)).is_dir()).map(|x| x.1).collect(),
+        packs,
         entity_types: reg.as_ref().map(|r| registry::entity_types(own_java, r)).unwrap_or_default(),
         data_files: if java_texts.iter().any(|t| t.contains("ResourceManager") || t.contains("getResource(")) { read_resources(&dir, &own_ns) } else { vec![] },
     };

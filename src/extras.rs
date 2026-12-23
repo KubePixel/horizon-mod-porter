@@ -918,6 +918,129 @@ pub fn builtin_packs(dir: &Path, java: &[String]) -> Vec<String> {
     lines
 }
 
+/// A pack of the mod's own that `add_pack_finders` in `src/lib.rs` registers.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pack {
+    /// Its folder in the crate (`assets/m/resourcepacks/dark`).
+    pub path: String,
+    /// The `PackType`s it is one of.
+    pub kinds: Vec<&'static str>,
+    /// Its name on the pack screen, as Rust.
+    pub title: String,
+    /// Always on, below the player's packs; else the player turns it on.
+    pub on: bool,
+}
+
+/// The text from each `"name"` or `"<ns>:name"` in `java` to the end of its statement, and the Java files it is in.
+fn statements_naming<'a>(java: &'a [String], name: &str) -> (Vec<&'a str>, Vec<&'a String>) {
+    let (mut after, mut files) = (vec![], vec![]);
+    for src in java {
+        let n = after.len();
+        for (i, m) in src.match_indices(&format!("{name}\"")) {
+            let before = src[..i].rsplit('"').next().unwrap_or("");
+            if before.is_empty() || (before.ends_with(':') && !before.contains([' ', '\n'])) {
+                after.push(src[i + m.len()..].split(';').next().unwrap_or(""));
+            }
+        }
+        if after.len() > n {
+            files.push(src);
+        }
+    }
+    (after, files)
+}
+
+/// The first `Component` in `code` as the Rust of a `Text`: a literal, or a key of `lang` (`"m.pack." + name`, a variable
+/// standing for the pack's `name`).
+fn component(code: &str, name: &str, lang: &BTreeSet<String>) -> Option<String> {
+    let (at, call) = ["Component.literal(", "Component.nullToEmpty(", "Component.translatable("].iter().filter_map(|c| Some((code.find(c)?, *c))).min()?;
+    let arg = code[at + call.len()..].split([')', ',']).next()?.trim();
+    if !call.contains("translatable") {
+        return arg.strip_prefix('"')?.strip_suffix('"').map(|t| format!("Text::literal({})", crate::generate::quote(t)));
+    }
+    let key: String = arg.split('+').map(str::trim).map(|p| p.strip_prefix('"').and_then(|p| p.strip_suffix('"')).unwrap_or(name)).collect();
+    lang.contains(&key).then(|| format!("Text::translate({}, vec![])", crate::generate::quote(&key)))
+}
+
+/// Copies the packs a Fabric jar holds at `resourcepacks/<name>/` (`ResourceLoader.registerBuiltinPack`) to the crate, and
+/// reads their titles and whether they start on from the Java. With a line for PORTING.md each.
+pub fn jar_packs(jar: &Path, dir: &Path, id: &str, java: &[String]) -> Result<(Vec<Pack>, Vec<String>), String> {
+    let mut zip = crate::archive::open(jar)?;
+    let mut budget = horizon_port_pack::entry::Budget::archive();
+    let mut packs: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for n in crate::archive::names(&zip)? {
+        if let Some((pack, file)) = n.strip_prefix("resourcepacks/").and_then(|r| r.split_once('/')).filter(|(_, f)| !f.is_empty() && !f.ends_with('/')) {
+            packs.entry(pack.to_owned()).or_default().push(file.to_owned());
+        }
+    }
+    // Without its metadata neither game loads one.
+    packs.retain(|_, files| files.iter().any(|f| f == "pack.mcmeta"));
+    let lang: BTreeSet<String> = fs::read(dir.join(format!("assets/{id}/lang/en_us.json")))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(&b).ok())
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    let registers = |t: &&String| t.contains(".registerBuiltin");
+    let calls = |files: &mut dyn Iterator<Item = &String>| -> String {
+        files.flat_map(|t| t.split(".registerBuiltin").skip(1)).map(|r| r.split(';').next().unwrap_or("")).collect::<Vec<_>>().join("\n")
+    };
+    let default_on = |t: &str| (t.contains("DEFAULT_ENABLED") || t.contains("ALWAYS_ENABLED"), t.contains(".NORMAL"));
+    let (mut out, mut lines) = (vec![], vec![]);
+    let alone = packs.len() == 1;
+    for (name, files) in packs {
+        let has = |top: &str| files.iter().any(|f| f.starts_with(top));
+        let mut kinds = vec![];
+        if has("assets/") {
+            kinds.push("ClientResources");
+        }
+        if has("data/") {
+            kinds.push("ServerData");
+        }
+        let path = if has("data/") { format!("data/{id}/datapacks/{name}") } else { format!("assets/{id}/resourcepacks/{name}") };
+        let mut left = 0;
+        for f in &files {
+            let to = format!("{path}/{f}");
+            let bytes = crate::archive::read(&mut zip, &format!("resourcepacks/{name}/{f}"), &mut budget, horizon_mod_package::content::MAX_FILE)?;
+            if horizon_mod_package::content::check_path(&to).and_then(|()| horizon_mod_package::content::check_bytes(&to, &bytes)).is_err() {
+                left += 1;
+                continue;
+            }
+            let to = dir.join(to);
+            fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+            fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+        // The statement that names the pack, then the registrations of its file, then all of them.
+        let (statements, sources) = statements_naming(java, &name);
+        let places = [statements.join("\n"), calls(&mut sources.into_iter().filter(registers)), calls(&mut java.iter())];
+        let title = places.iter().find_map(|p| component(p, &name, &lang)).or_else(|| {
+            let named: Vec<&String> = lang.iter().filter(|k| k.to_lowercase().starts_with("resourcepack.") && !["desc", "description"].iter().any(|d| k.ends_with(d))).collect();
+            (alone && named.len() == 1).then(|| format!("Text::translate({}, vec![])", crate::generate::quote(named[0])))
+        });
+        let on = match places.iter().map(|p| default_on(p)).find(|x| *x != (false, false)) {
+            Some((true, false)) => Some(true),
+            Some((false, true)) => Some(false),
+            // a helper with a flag (`optionalPack(id("x"), title, true)`)
+            _ => statements.iter().find_map(|s| Some(s.trim_end().strip_suffix(')')?.rsplit(',').next()?.trim()).and_then(|a| a.parse().ok())),
+        };
+        let mut line = format!(
+            "`resourcepacks/{name}/`: carried to `{path}/`, registered by `add_pack_finders` in `src/lib.rs`, {}",
+            match on {
+                Some(true) => "always on as the original enables it by default (Horizon has no pack that starts on and can be turned off)",
+                Some(false) => "off until the player turns it on, as in the original",
+                None => "off until the player turns it on; the Java read does not tell whether the original enables it by default: check, and set `on`",
+            }
+        );
+        if title.is_none() {
+            line += "; its title was not found in the Java: check it";
+        }
+        if left > 0 {
+            line += &format!("; {left} files the game refuses (their name or kind) left out");
+        }
+        lines.push(line);
+        out.push(Pack { path, kinds, title: title.unwrap_or_else(|| format!("Text::literal({})", crate::generate::quote(&name))), on: on == Some(true) });
+    }
+    Ok((out, lines))
+}
+
 /// Config file names Horizon's `ConfigPath::owned_by` would refuse to give the mod, each with the name to use: a name
 /// must be `<id>.<ext>`, `<id>-<rest>`, `<id>_<digits>[.<ext>]` or under `<id>/` (the id matched without regard to
 /// ASCII case). From the Java's string literals ending in a config extension, and names built from a stem
@@ -1168,6 +1291,47 @@ not an at line
         assert_eq!(lines.len(), 3, "{lines:?}");
         assert!(lines.iter().any(|l| l.contains("name_tag_recipe/` (enabled by default") && l.contains("(1 files)")), "{lines:?}");
         assert!(lines.iter().any(|l| l.contains("map/` (optional")) && lines.iter().any(|l| l.contains("other/`: not loaded")), "{lines:?}");
+    }
+
+    #[test]
+    fn packs_of_a_fabric_jar_are_carried_and_registered() {
+        use std::io::Write;
+        let t = crate::convert::Scratch::new("jarpacks").unwrap();
+        let jar = t.0.join("m.jar");
+        let mut z = zip::ZipWriter::new(fs::File::create(&jar).unwrap());
+        let packs = ["dark", "loop_a", "helper", "data_too", "flag", "unnamed"];
+        for p in packs {
+            for f in ["pack.mcmeta", "assets/minecraft/textures/x.png"] {
+                z.start_file(format!("resourcepacks/{p}/{f}"), zip::write::SimpleFileOptions::default()).unwrap();
+                z.write_all(b"{}").unwrap();
+            }
+        }
+        for f in ["resourcepacks/data_too/data/m/x.json", "resourcepacks/dark/Read Me.txt", "resourcepacks/no_meta/assets/m/x.json"] {
+            z.start_file(f, zip::write::SimpleFileOptions::default()).unwrap();
+        }
+        z.finish().unwrap();
+        fs::create_dir_all(t.0.join("assets/m/lang")).unwrap();
+        fs::write(t.0.join("assets/m/lang/en_us.json"), r#"{"m.pack.loop_a":"A","m.pack.helper.name":"H"}"#).unwrap();
+        let java: Vec<String> = [
+            r#"class A { void f() { ResourceLoader.registerBuiltinPack(Identifier.fromNamespaceAndPath("m", "dark"), c, Component.literal("Dark!"), PackActivationType.DEFAULT_ENABLED); } }"#,
+            r#"class B { void f() { for (String p : new String[]{"loop_a"}) { ResourceLoader.registerBuiltinPack(id(p), c, Component.translatable("m.pack." + p), PackActivationType.NORMAL); } } }"#,
+            r#"class C { void f() { this.registerBuiltinPack("helper"); }
+               void registerBuiltinPack(String id) { P.registerBuiltinResourcePack(rl(id), Component.translatable("m.pack." + id + ".name")); } }"#,
+            r#"class D { void f() { optional(res("flag"), Component.nullToEmpty("Flag"), true); optional(D.res("data_too"), Component.nullToEmpty("Data"), false); } }"#,
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        let (got, lines) = jar_packs(&jar, &t.0, "m", &java).unwrap();
+        let find = |n: &str| got.iter().find(|p| p.path.ends_with(n)).unwrap();
+        assert_eq!(got.len(), packs.len(), "{lines:?}");
+        assert_eq!(*find("dark"), Pack { path: "assets/m/resourcepacks/dark".into(), kinds: vec!["ClientResources"], title: r#"Text::literal("Dark!")"#.into(), on: true });
+        assert_eq!((find("loop_a").title.as_str(), find("loop_a").on), (r#"Text::translate("m.pack.loop_a", vec![])"#, false));
+        assert_eq!(find("helper").title, r#"Text::translate("m.pack.helper.name", vec![])"#);
+        assert!(find("flag").on && !find("data_too").on);
+        assert_eq!((find("data_too").path.as_str(), &find("data_too").kinds), ("data/m/datapacks/data_too", &vec!["ClientResources", "ServerData"]));
+        assert!(!find("unnamed").on && lines.iter().any(|l| l.contains("unnamed") && l.contains("does not tell")), "{lines:?}");
+        assert!(lines.iter().any(|l| l.contains("/dark/") && l.contains("1 files the game refuses")), "{lines:?}");
+        assert!(t.0.join("assets/m/resourcepacks/dark/assets/minecraft/textures/x.png").is_file() && t.0.join("data/m/datapacks/data_too/data/m/x.json").is_file());
     }
 
     #[test]

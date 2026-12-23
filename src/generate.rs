@@ -55,8 +55,8 @@ pub struct Plan {
     pub entity_types: Vec<String>,
     /// The vanilla block the mod replaces with its own (`src/block_conversion.rs`).
     pub conversion: Option<crate::blockconv::Conversion>,
-    /// The mod replaces files of vanilla's: the `PackType`s of the pack `data/<id>/vanilla_overrides/` (`structfix::OVERRIDES`).
-    pub overrides: Vec<&'static str>,
+    /// The mod's packs: its replacements of vanilla's files (`structfix::OVERRIDES`) and those built into the jar.
+    pub packs: Vec<crate::extras::Pack>,
 }
 
 impl Plan {
@@ -612,7 +612,7 @@ pub fn lib_rs(plan: &Plan) -> String {
     if plan.conversion.is_some() {
         stubs.remove("right_click_block");
     }
-    if !plan.overrides.is_empty() {
+    if !plan.packs.is_empty() {
         stubs.remove("add_pack_finders");
     }
     let config_mod = if plan.config.is_some() || !plan.config_src.is_empty() { "mod config;\n" } else { "" };
@@ -691,24 +691,28 @@ pub fn lib_rs(plan: &Plan) -> String {
     if plan.conversion.is_some() {
         out += "\n    // `BlockConversionHandler.onUseBlock`; port the mod's other block use listeners after it.\n    fn right_click_block(&self, host: HostSide, event: &mut RightClickBlockEvent<'_>) -> Flow {\n        block_conversion::use_block(host, event);\n        Flow::Continue\n    }\n";
     }
-    if !plan.overrides.is_empty() {
+    if !plan.packs.is_empty() {
+        let rows: String = plan
+            .packs
+            .iter()
+            .flat_map(|p| p.kinds.iter().map(move |k| format!("            ({}, PackType::{k}, {}, {}),\n", quote(&p.path), p.title, p.on)))
+            .collect();
         out += &format!(
-            "\n    /// The files the mod replaces of vanilla's, as packs that are always on, below the player's own.\n\
+            "\n    /// The mod's own packs. One that is `on` is always so, below the player's; the player turns the others on.\n\
              \x20   fn add_pack_finders(&self, _host: HostSide, event: &mut AddPackFindersEvent<'_>) {{\n\
-             \x20       for kind in [{kinds}] {{\n\
-             \x20           let location = Identifier::from_parts({id}, {path}).expect(\"a valid id\");\n\
-             \x20           let mut pack = PackRegistration::new(location, kind, Text::literal({name}));\n\
-             \x20           pack.always_active = true;\n\
-             \x20           pack.position = PackPosition::Bottom;\n\
+             \x20       for (path, kind, title, on) in [\n{rows}\x20       ] {{\n\
+             \x20           let location = Identifier::from_parts({id}, path).expect(\"a valid id\");\n\
+             \x20           let mut pack = PackRegistration::new(location, kind, title);\n\
+             \x20           pack.always_active = on;\n\
+             \x20           if on {{\n\
+             \x20               pack.position = PackPosition::Bottom;\n\
+             \x20           }}\n\
              \x20           if let Err(e) = event.packs.add_pack_finders(pack) {{\n\
-             \x20               log::error!(\"{raw}: its pack was refused: {{e:?}}\");\n\
+             \x20               log::error!(\"{raw}: its pack {{path}} was refused: {{e:?}}\");\n\
              \x20           }}\n\
              \x20       }}\n\
              \x20   }}\n",
-            kinds = plan.overrides.iter().map(|k| format!("PackType::{k}")).collect::<Vec<_>>().join(", "),
             id = quote(&plan.id),
-            path = quote(&format!("data/{}/{}", plan.id, crate::structfix::OVERRIDES)),
-            name = quote(if plan.name.is_empty() { &plan.id } else { &plan.name }),
             raw = plan.id,
         );
     }

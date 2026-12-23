@@ -520,7 +520,7 @@ fn replacements_of_vanilla_data_become_a_registered_data_pack() {
     assert_eq!(outside.into_iter().map(|f| f.0).collect::<Vec<_>>(), ["data/library/worldgen/processor_list/moss.json", "data/stranger/loot_table/a.json"]);
     assert!(read(dir.join("horizon-mod.toml")).contains(r#"namespaces = ["keeps"]"#));
     let lib = read(dir.join("src/lib.rs"));
-    assert!(lib.contains(r#"Identifier::from_parts("keep_overhaul", "data/keep_overhaul/vanilla_overrides")"#) && lib.contains("PackPosition::Bottom") && lib.contains("[PackType::ServerData, PackType::ClientResources]"), "{lib}");
+    assert!(["ServerData", "ClientResources"].iter().all(|k| lib.contains(&format!(r#"("data/keep_overhaul/vanilla_overrides", PackType::{k}, Text::literal("#))) && lib.contains("PackPosition::Bottom"), "{lib}");
     assert!(read(dir.join("PORTING.md")).contains("1 worldgen/noise, 1 worldgen/noise_settings, 1 worldgen/structure"));
     assert!(!read(dir.join("PORTING.md")).contains("porter_vanilla"));
 }
