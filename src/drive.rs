@@ -716,6 +716,12 @@ fn console(live: &mut Live, log: &mut Vec<String>, n: &mut usize, c: &str) -> Re
     Ok(from)
 }
 
+/// Whether the only answer in a command's `lines` is vanilla's `argument.pos.unloaded`.
+fn not_loaded_yet(lines: &[String]) -> bool {
+    let mut answers = lines.iter().filter(|l| l.contains("System chat: ")).peekable();
+    answers.peek().is_some() && answers.all(|l| l.ends_with("System chat: That position is not loaded"))
+}
+
 /// The `horizon-bots` arguments for `@bots n extra...`: the server's address, the mod-list echo the
 /// kit's mod needs, a long run (the kit kills the bots), a report, and `stand` unless a behaviour is asked for.
 /// The UUIDs in `lines` written as NBT int arrays (`data get entity .. UUID` answers `[I; a, b, c, d]`).
@@ -977,7 +983,15 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                         continue;
                     }
                 };
-                let from = console(&mut live, &mut run.log, &mut n, c)?;
+                let mut from = console(&mut live, &mut run.log, &mut n, c)?;
+                // A slow machine may still be loading the chunks round the spawn: such a command did nothing, so say it again.
+                for _ in 0..40 {
+                    if !not_loaded_yet(&run.log[from..]) {
+                        break;
+                    }
+                    drain(&live.rx, &mut run.log, Duration::from_millis(500), |_| false);
+                    from = console(&mut live, &mut run.log, &mut n, c)?;
+                }
                 (window, after) = (from, Some(c.clone()));
                 let lines: Vec<String> = run.log[from..].iter().filter(|l| !l.contains("@@done")).cloned().collect();
                 let refused = script::peaceful_refusal(&lines);
@@ -1611,6 +1625,15 @@ mod boot_timeout_tests {
         });
         assert_eq!(*order.lock().unwrap(), [1, 2, 3], "the slowest to look came first");
         assert_eq!(queue_position(&t.0, ""), (0, 0));
+    }
+
+    #[test]
+    fn only_a_command_refused_for_an_unloaded_place_is_said_again() {
+        let line = |s: &str| format!("[03:20:19] [Server thread/INFO]: System chat: {s}");
+        let (late, unloaded) = ("[03:20:19] [Server thread/WARN]: Can't keep up!".to_owned(), line("That position is not loaded"));
+        assert!(not_loaded_yet(&[late.clone(), unloaded.clone()]));
+        assert!(!not_loaded_yet(&[late]));
+        assert!(!not_loaded_yet(&[line("Changed the block at 1, 2, 3"), unloaded]));
     }
 
     #[test]
