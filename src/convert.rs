@@ -934,6 +934,13 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         c.write_data(&dir, &id)?;
         findings.fixes.push(format!("`{id}:minecraft/{0}` in place of `minecraft:{0}` (`BlockConversionHandler`): its data files and `src/block_conversion.rs` are generated; its block entity, menu and renderer are not", c.block));
     }
+    let gone = crate::scenario::missing_in_the_original(&dir, jar)?;
+    let list = dir.join(crate::scenario::KNOWN_MISSING);
+    if !gone.is_empty() && !list.exists() {
+        let lines: String = gone.iter().map(|f| format!("{f}: the original jar lacks it too\n")).collect();
+        write(&list, &format!("# What the mod's assets name and lack on purpose: `<path or lang key>: <reason>` a line. `verify` does not report it.\n{lines}"))?;
+        findings.fixes.push(format!("{} models or textures the mod's assets name are not in the original jar either: `{}` lists them, and `verify` does not report them", gone.len(), crate::scenario::KNOWN_MISSING));
+    }
     findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis);
     findings.menus = extras::menus(&dir, &id, &analysis);
     // An addon does not own its parent's recipe types: it keeps those recipes as data, the parent registers the types.

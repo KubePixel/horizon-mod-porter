@@ -280,10 +280,45 @@ pub fn missing_references(dir: &Path) -> (Vec<Missing>, Vec<String>) {
     (missing, invalid)
 }
 
-/// Problems found in the crate's assets: missing lang keys, models and textures it references.
+/// The crate's list of what its assets lack on purpose: `<path or lang key>: <reason>` a line.
+pub const KNOWN_MISSING: &str = "known-missing.txt";
+
+/// [`KNOWN_MISSING`] by path or key, with the reasons; and a problem for each line without one.
+pub fn known_missing(dir: &Path) -> (BTreeMap<String, String>, Vec<String>) {
+    let (mut known, mut bad) = (BTreeMap::new(), vec![]);
+    let text = fs::read_to_string(dir.join(KNOWN_MISSING)).unwrap_or_default();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        match line.split_once(": ").filter(|(_, why)| !why.trim().is_empty()) {
+            Some((what, why)) => drop(known.insert(what.trim().to_owned(), why.trim().to_owned())),
+            None => bad.push(format!("{KNOWN_MISSING}: `{line}` gives no reason (`<path>: <reason>`)")),
+        }
+    }
+    (known, bad)
+}
+
+/// The missing models and textures the original jar lacks too, so Java draws the same: the file that names one is the jar's,
+/// with that name in it, and the jar has no file so called in the namespace.
+pub fn missing_in_the_original(dir: &Path, jar: &Path) -> Result<Vec<String>, String> {
+    let mut zip = crate::archive::open(jar)?;
+    let names = crate::archive::names(&zip)?;
+    let mut budget = horizon_port_pack::entry::Budget::archive();
+    let mut out = BTreeSet::new();
+    for m in missing_references(dir).0 {
+        let (space, name) = (m.want.split('/').take(2).collect::<Vec<_>>().join("/") + "/", format!("/{}", m.want.rsplit('/').next().unwrap_or("")));
+        if names.contains(&m.file)
+            && !names.iter().any(|n| n.starts_with(&space) && n.ends_with(&name))
+            && crate::archive::read(&mut zip, &m.file, &mut budget, 1 << 24).is_ok_and(|b| String::from_utf8_lossy(&b).contains(split(&m.reference).1))
+        {
+            out.insert(m.want);
+        }
+    }
+    Ok(out.into_iter().collect())
+}
+
+/// Problems found in the crate's assets: missing lang keys, models and textures it references, but for those `known`.
 /// A missing model or texture of a namespace that is not in `own` (a base mod this one adds to,
 /// e.g. `bibliocraft:block/template/*`) goes to the second map, keyed by that namespace.
-pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>, BTreeMap<String, Vec<String>>) {
+pub fn static_problems(dir: &Path, c: &Content, own: &[String], known: &BTreeMap<String, String>) -> (Vec<String>, BTreeMap<String, Vec<String>>) {
     let mut missing_dep: BTreeMap<String, Vec<String>> = Default::default();
     let mut problems = Vec::new();
     let lang = |ns: &str| -> BTreeSet<String> {
@@ -299,14 +334,14 @@ pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>,
             let keys = lang(ns);
             // Horizon keeps a `/` of the id in the description id (`block.m.a/b`); vanilla's Java turned it into `.`
             let found = [path.to_owned(), path.replace('/', ".")].iter().any(|p| keys.contains(&format!("{kind}.{ns}.{p}")) || keys.contains(&format!("block.{ns}.{p}")));
-            if !found {
+            if !found && !known.contains_key(&format!("{kind}.{ns}.{path}")) {
                 problems.push(format!("lang: no `{kind}.{ns}.{path}` in assets/{ns}/lang/en_us.json"));
             }
         }
     }
     let (missing, invalid) = missing_references(dir);
     problems.extend(invalid.into_iter().map(|f| format!("{f}: not valid JSON")));
-    for m in missing {
+    for m in missing.into_iter().filter(|m| !known.contains_key(&m.want)) {
         let line = format!("{}: references {}, but {} does not exist", m.file, m.reference, m.want);
         let ns = split(&m.reference).0;
         if own.iter().any(|o| o == ns) { problems.push(line) } else { missing_dep.entry(ns.to_owned()).or_default().push(line) }
@@ -396,24 +431,24 @@ mod tests {
         w("assets/m/models/block/a.json", r##"{"parent":"minecraft:block/cube_all","textures":{"all":"m:block/a","p":"#all"}}"##);
         let c = Content { blocks: vec!["m:a".into(), "m:b".into()], ..Content::default() };
         let own = ["m".to_string()];
-        let (p, _) = static_problems(&t.0, &c, &own);
+        let (p, _) = static_problems(&t.0, &c, &own, &BTreeMap::new());
         assert!(p.iter().any(|x| x.contains("block.m.b")), "{p:?}");
         assert!(p.iter().any(|x| x.contains("textures/block/a.png")), "{p:?}");
         w("assets/m/textures/block/a.png", "x");
-        let (p, dep) = static_problems(&t.0, &c, &own);
+        let (p, dep) = static_problems(&t.0, &c, &own, &BTreeMap::new());
         assert_eq!(p.len(), 1, "{p:?}");
         assert!(dep.is_empty());
         // A particle definition's sprite lives under textures/particle/.
         w("assets/m/particles/spark.json", r#"{"textures":["m:spark"]}"#);
         w("assets/m/textures/particle/spark.png", "x");
-        assert_eq!(static_problems(&t.0, &c, &own).0.len(), 1);
+        assert_eq!(static_problems(&t.0, &c, &own, &BTreeMap::new()).0.len(), 1);
         // an entity model format of the mod's own: its "model" names a shape
         w("assets/m/models/entity/rope/hemp.json", r#"{"model":"m:square","textures":{"side":"m:nowhere"}}"#);
-        assert_eq!(static_problems(&t.0, &c, &own).0.len(), 1);
+        assert_eq!(static_problems(&t.0, &c, &own, &BTreeMap::new()).0.len(), 1);
         // an id with `/`: the game's key keeps it (`block.m.c/d`); the Java's dotted key is accepted too
         let c = Content { blocks: vec!["m:a".into(), "m:c/d".into(), "m:e/f".into()], ..Content::default() };
         w("assets/m/lang/en_us.json", r#"{"block.m.a":"A","block.m.c/d":"C","block.m.e.f":"E"}"#);
-        assert!(static_problems(&t.0, &c, &own).0.iter().all(|x| !x.starts_with("lang:")));
+        assert!(static_problems(&t.0, &c, &own, &BTreeMap::new()).0.iter().all(|x| !x.starts_with("lang:")));
     }
 
     #[test]
@@ -424,7 +459,7 @@ mod tests {
             fs::create_dir_all(f.parent().unwrap()).unwrap();
             fs::write(f, text).unwrap();
         };
-        let problems = || static_problems(&t.0, &Content::default(), &["m".to_string()]).0;
+        let problems = || static_problems(&t.0, &Content::default(), &["m".to_string()], &BTreeMap::new()).0;
         // another mod's format, one that is no strict JSON either
         w("assets/m/sky/dark.json", r#"{"textures":{"north":"m:sky/5.png","south":"m:sky/none"}}"#);
         w("assets/m/config/a.json", "{ // a comment\n}");
@@ -435,6 +470,35 @@ mod tests {
         assert_eq!(problems(), [""; 0]);
         w("assets/m/models/block/b.json", "{");
         assert_eq!(problems(), ["assets/m/models/block/b.json: not valid JSON"]);
+    }
+
+    #[test]
+    fn what_the_original_lacks_too_is_no_problem() {
+        use std::io::Write;
+        let t = crate::convert::Scratch::new("scn-known").unwrap();
+        let (dir, jar) = (t.0.join("m"), t.0.join("m.jar"));
+        let model = |texture: &str| format!(r#"{{"textures":{{"all":"m:block/{texture}"}}}}"#);
+        let mut z = zip::ZipWriter::new(fs::File::create(&jar).unwrap());
+        for (name, text) in [("a", model("gone")), ("b", model("moved")), ("c", model("other"))] {
+            let name = format!("assets/m/models/block/{name}.json");
+            z.start_file(&name, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(text.as_bytes()).unwrap();
+            let f = dir.join(name);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            // the converter's own change to the last one is its own fault
+            fs::write(f, text.replace("other", "renamed")).unwrap();
+        }
+        z.start_file("assets/m/textures/blocks/moved.png", zip::write::SimpleFileOptions::default()).unwrap();
+        z.finish().unwrap();
+        let gone = "assets/m/textures/block/gone.png";
+        assert_eq!(missing_in_the_original(&dir, &jar).unwrap(), [gone]);
+        fs::write(dir.join(KNOWN_MISSING), format!("# why\n{gone}: the original jar lacks it too\nitem.m.x: no name in Java\nassets/m/x.png\n")).unwrap();
+        let (known, bad) = known_missing(&dir);
+        assert_eq!((known.len(), bad.len()), (2, 1), "{bad:?}");
+        let c = Content { items: vec!["m:x".into(), "m:y".into()], ..Content::default() };
+        let left = static_problems(&dir, &c, &["m".to_string()], &known).0;
+        assert_eq!(left.len(), 3, "{left:?}");
+        assert!(!left.iter().any(|l| l.contains("gone") || l.contains("item.m.x")));
     }
 
     #[test]
@@ -449,12 +513,12 @@ mod tests {
         w("assets/bibliocraft/models/block/shelf_oak.json", r#"{"parent":"bibliocraft:block/template/shelf"}"#);
         w("assets/m/models/block/a.json", r#"{"parent":"bibliocraft:block/template/shelf"}"#);
         let c = Content { blocks: vec!["m:a".into()], ..Content::default() };
-        let (own, dep) = static_problems(&t.0, &c, &["m".to_string()]);
+        let (own, dep) = static_problems(&t.0, &c, &["m".to_string()], &BTreeMap::new());
         assert!(own.is_empty(), "{own:?}");
         assert_eq!(dep["bibliocraft"].len(), 2, "{dep:?}");
         // a mod that has files in vanilla's folder still finds vanilla's models
         w("assets/minecraft/atlases/blocks.json", r#"{"sources":[]}"#);
         w("assets/m/models/block/b.json", r#"{"parent":"minecraft:block/cube_all"}"#);
-        assert_eq!(static_problems(&t.0, &c, &["m".to_string()]).1.keys().collect::<Vec<_>>(), ["bibliocraft"]);
+        assert_eq!(static_problems(&t.0, &c, &["m".to_string()], &BTreeMap::new()).1.keys().collect::<Vec<_>>(), ["bibliocraft"]);
     }
 }

@@ -153,12 +153,16 @@ pub fn run(p: &Project, s: &Settings, o: &Options) -> Result<Vec<Check>, String>
     }
 
     let t = Instant::now();
-    let (problems, from_dep) = scenario::static_problems(&p.dir, &content, &ns);
+    let (known, unexplained) = scenario::known_missing(&p.dir);
+    let (mut problems, from_dep) = scenario::static_problems(&p.dir, &content, &ns, &known);
+    problems.extend(unexplained);
     checks.push(check(
         "assets: lang keys, models, textures",
         problems.is_empty(),
         if problems.is_empty() {
-            format!("{} blocks and {} items: lang keys present, every model and texture reference resolves", content.blocks.len(), content.items.len())
+            let listed: String = known.iter().map(|(what, why)| format!("\n- `{what}`: {why}")).collect();
+            let but = if known.is_empty() { String::new() } else { format!(", but for those `{}` explains:{listed}", scenario::KNOWN_MISSING) };
+            format!("{} blocks and {} items: lang keys present, every model and texture reference resolves{but}", content.blocks.len(), content.items.len())
         } else {
             some(&problems, 30)
         },
