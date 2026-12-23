@@ -167,9 +167,11 @@ pub fn worldgen(packs: &[PathBuf]) -> Option<String> {
             } else {
                 "0 70 0"
             };
-            // It is only placed where all of its box is loaded; 16 x 16 chunks are the most one command forces.
+            // It is only placed where all of its box is loaded: its reach from the start piece's centre, which is up to 48
+            // blocks off. 16 x 16 chunks are the most one command forces.
             let reach = &structures[*id]["max_distance_from_center"];
-            let reach = reach.as_i64().or_else(|| reach["horizontal"].as_i64()).unwrap_or(if structures[*id]["start_pool"].is_string() { 80 } else { 128 }).min(128);
+            let reach = reach.as_i64().or_else(|| reach["horizontal"].as_i64()).unwrap_or(if structures[*id]["start_pool"].is_string() { 80 } else { 128 });
+            let reach = (reach + 48).min(128);
             let (to, chunks) = ((reach + 15).min(127), (reach / 8 + 1).pow(2));
             out += &format!(
                 "execute in {dim} positioned {at} run forceload add ~-{reach} ~-{reach} ~{to} ~{to}\n@wait {}\n\
@@ -320,7 +322,7 @@ mod tests {
         for want in [
             "@seed 4242\n",
             "execute in minecraft:overworld run locate structure m:camp\n@expect \"The nearest m:camp is at\"\n",
-            "execute in minecraft:overworld positioned {located} run forceload add ~-80 ~-80 ~95 ~95\n",
+            "execute in minecraft:overworld positioned {located} run forceload add ~-128 ~-128 ~127 ~127\n",
             "execute in minecraft:overworld positioned {located} run place structure m:camp ~ ~ ~\n@expect \"Generated structure\"\n",
             "execute in minecraft:the_nether positioned 0 70 0 run place structure m:pit ~ ~ ~\n",
             "execute in m:garden positioned 0 70 0 run place structure m:isle ~ ~ ~\n",
