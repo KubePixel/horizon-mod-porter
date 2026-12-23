@@ -117,23 +117,25 @@ fn shared_failure(log: &[String]) -> Option<Shared> {
     log.iter().filter(|l| l.contains("LNK1104") || denied && l.starts_with("error: failed to")).find_map(|l| quoted(l, ".exe")).map(Shared::Locked)
 }
 
-/// Retries of a build that fails on the shared target folder, and the wait for a locked executable between them.
-const RETRIES: usize = 6;
+/// Retries of a build that fails on the shared target folder: a deleted stale PDB is soon rebuilt, a locked executable stays
+/// so while another agent's scenario runs (15 min, `LOCK_WAIT` between two).
+const PDB_RETRIES: usize = 6;
+const LOCK_RETRIES: usize = 45;
 const LOCK_WAIT: Duration = Duration::from_secs(20);
 
 /// `run_logged` for cargo in the shared target folder `target`: a stale PDB is deleted and a locked executable waited for
-/// (`wait` each time), then the command runs again, at most `RETRIES` times. Any other failure is returned at once.
+/// (`wait` each time), then the command runs again, a bounded number of times. Any other failure is returned at once.
 fn run_cargo(cmd: impl Fn() -> Command, log: &Path, timeout: Duration, target: &Path, wait: Duration) -> Result<(), String> {
     let mut tries = 0;
     loop {
         let Err(e) = run_logged(cmd(), log, timeout) else { return Ok(()) };
         let Some(cause) = shared_failure(&read_lines_lossy(log)) else { return Err(e) };
-        let what = match &cause {
-            Shared::StalePdb(p) => format!("stale PDB in the shared target folder (LNK1207): {}", p.display()),
-            Shared::Locked(exe) => format!("{exe} is locked: another run is using it in the shared target folder"),
+        let (what, retries) = match &cause {
+            Shared::StalePdb(p) => (format!("stale PDB in the shared target folder (LNK1207): {}", p.display()), PDB_RETRIES),
+            Shared::Locked(exe) => (format!("{exe} is locked: another run is using it in the shared target folder"), LOCK_RETRIES),
         };
-        if tries == RETRIES {
-            return Err(format!("{what}; still so after {RETRIES} retries, not an error of this crate: run again later\n{e}"));
+        if tries >= retries {
+            return Err(format!("{what}; still so after {retries} retries, not an error of this crate: run again later\n{e}"));
         }
         tries += 1;
         match cause {
@@ -141,13 +143,13 @@ fn run_cargo(cmd: impl Fn() -> Command, log: &Path, timeout: Duration, target: &
                 if !p.starts_with(target) || p.components().any(|c| c == std::path::Component::ParentDir) {
                     return Err(format!("{what}: outside {}, delete it by hand\n{e}", target.display()));
                 }
-                eprintln!("{what}: deleting it and building again (retry {tries} of {RETRIES})");
+                eprintln!("{what}: deleting it and building again (retry {tries} of {retries})");
                 if fs::remove_file(&p).is_err() {
                     std::thread::sleep(wait);
                 }
             }
             Shared::Locked(_) => {
-                eprintln!("{what}: trying again in {} s (retry {tries} of {RETRIES})", wait.as_secs());
+                eprintln!("{what}: trying again in {} s (retry {tries} of {retries})", wait.as_secs());
                 std::thread::sleep(wait);
             }
         }
@@ -783,10 +785,18 @@ pub fn bots_args(port: &str, n: u32, extra: &[String], report: &Path) -> Vec<Str
     a
 }
 
+/// This crate's own copy of the bots' executable, to run in place of `exe`: cargo cannot replace a running one, so bots in the
+/// shared target folder fail the build of another crate there.
+fn own_bots(p: &Project, exe: &Path) -> Result<PathBuf, String> {
+    let copy = p.test().join(exe.file_name().unwrap_or_default());
+    fs::copy(exe, &copy).map_err(|e| format!("{} -> {}: {e}", exe.display(), copy.display()))?;
+    Ok(copy)
+}
+
 /// Starts `n` bots against the running server and waits until the server logged their joins
 /// (a bot that exits early is started again, up to 3 tries).
 fn start_bots(p: &Project, s: &Settings, live: &mut Live, log: &mut Vec<String>, port: &str, n: u32, extra: &[String]) -> Result<(), String> {
-    let exe = s.bots()?;
+    let exe = own_bots(p, &s.bots()?)?;
     let (report, out) = (p.test().join("bots.json"), p.test().join("bots.log"));
     let mut why = String::new();
     for attempt in 1..=3 {
@@ -1125,7 +1135,7 @@ fn start_client_bots(s: &Settings, p: &Project, ctl_exe: &Path, socket: &Path, c
     let before = joined();
     let (report, out) = (p.test().join("bots.json"), p.test().join("bots.log"));
     let f = fs::File::create(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    let mut child = Command::new(s.bots()?)
+    let mut child = Command::new(own_bots(p, &s.bots()?)?)
         .args(bots_args(port, n, extra, &report))
         .stdin(Stdio::null())
         .stdout(f.try_clone().map_err(|e| e.to_string())?)
@@ -1751,6 +1761,20 @@ mod tests {
     }
 
     #[test]
+    fn bots_run_from_the_crates_own_copy() {
+        let t = crate::convert::Scratch::new("ownbots").unwrap();
+        let p = Project { dir: t.0.clone(), id: "m".into(), name: "M".into(), version: "1".into() };
+        fs::create_dir_all(p.test()).unwrap();
+        let shared = t.0.join("porter-bots.exe");
+        for build in ["old", "new"] {
+            fs::write(&shared, build).unwrap();
+            let own = own_bots(&p, &shared).unwrap();
+            assert!(own.starts_with(p.test()));
+            assert_eq!(fs::read_to_string(own).unwrap(), build);
+        }
+    }
+
+    #[test]
     fn a_shared_folder_failure_is_retried_a_bounded_number_of_times() {
         let t = crate::convert::Scratch::new("retry").unwrap();
         let (log, runs) = (t.0.join("out.log"), std::cell::Cell::new(0));
@@ -1770,7 +1794,7 @@ mod tests {
         };
         assert_eq!(run(LOCKED, 3), (Ok(()), 3));
         let (r, n) = run(LOCKED, 0);
-        assert_eq!(n, RETRIES + 1);
+        assert_eq!(n, LOCK_RETRIES + 1);
         assert!(r.unwrap_err().starts_with("E:/build/t\\debug\\porter-bots.exe is locked"));
         assert_eq!(run("error[E0308]: mismatched types", 0).1, 1, "a compile error is not retried");
         let pdb = t.0.join("old.pdb");
