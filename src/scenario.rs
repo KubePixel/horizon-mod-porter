@@ -148,7 +148,7 @@ pub fn worldgen(packs: &[PathBuf]) -> Option<String> {
     let mut out = format!(
         "# Written by horizon-mod-porter: {} of the mod's {} structures and {} of its {} loot tables. What they build and drop is\n\
          # still to compare with Java: add `@expect` lines for it.\n\
-         @world normal\n@seed 4242\n@property generate-structures true\n@bots 1\n",
+         @world normal\n@seed 4242\n@property generate-structures true\n# A far `locate` can take longer than the watchdog lets one tick last.\n@property max-tick-time -1\n@bots 1\n",
         structures.len().min(MOST),
         structures.len(),
         loot.len().min(MOST),
@@ -320,6 +320,7 @@ mod tests {
         }
         let s = worldgen(std::slice::from_ref(&tmp.0)).unwrap();
         for want in [
+            "@property max-tick-time -1\n",
             "@seed 4242\n",
             "execute in minecraft:overworld run locate structure m:camp\n@expect \"The nearest m:camp is at\"\n",
             "execute in minecraft:overworld positioned {located} run forceload add ~-128 ~-128 ~127 ~127\n",
