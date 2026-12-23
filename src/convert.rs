@@ -48,6 +48,8 @@ pub struct Options {
     pub pack_loader: Option<String>,
     /// The mod ids of a zip or pack's jars: an asset namespace equal to one is that mod's (compat files), never claimed.
     pub pack_mods: std::collections::BTreeSet<String>,
+    /// Only the mod itself, not the libraries packed in it (`--decompile-only`: they are in its `decompiled/_jars/`).
+    pub no_packed: bool,
 }
 
 /// Packages (dotted) of a multi-loader jar that belong to the loaders other than `loader`: a package

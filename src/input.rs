@@ -132,7 +132,7 @@ fn source_of(source: Option<&Path>, id: &str) -> Option<PathBuf> {
 /// Returns the folders written.
 pub fn decompile_only(input: &Path, opts: &Options) -> Result<Vec<PathBuf>, String> {
     let scratch = Scratch::new("decompile-only")?;
-    let o = Options { out: scratch.0.clone(), force: true, decompile: true, source: None, fetch_source: false, ..opts.clone() };
+    let o = Options { out: scratch.0.clone(), force: true, decompile: true, source: None, fetch_source: false, no_packed: true, ..opts.clone() };
     let mut written = Vec::new();
     for r in convert(input, &o)?.rows {
         let from = o.out.join(&r.id).join("decompiled");
@@ -362,14 +362,16 @@ fn many(input: &Path, modpack: bool, opts: &Options) -> Result<Converted, String
     })
 }
 
-/// Converts the mod in `jar`, and before it the libraries packed in it that it calls and that have no crate yet (neither ported,
-/// nor in the output folder, nor a mod of the same input): the mod's crate links them.
+/// Converts the mod in `jar`, and before it the libraries packed in it that it calls and that have no crate yet and need one (neither ported,
+/// nor in the output folder, nor a mod of the same input, nor marked in libraries.md as needing none): the mod's crate links them.
 fn with_packed(jar: &Path, source: Option<&Path>, opts: &Options) -> Result<Vec<Row>, String> {
     let scratch = Scratch::new("packed")?;
     let ported = crate::depdup::ported_libraries(include_str!("../docs/porting/libraries.md"));
     let mut rows = vec![];
-    for (id, inner) in crate::extras::packed_libraries(jar, &scratch.0)? {
-        if ported.iter().any(|p| p.0 == id) || opts.pack_mods.contains(&id) || opts.out.join(&id).join("horizon-mod.toml").is_file() {
+    let packed = if opts.no_packed { vec![] } else { crate::extras::packed_libraries(jar, &scratch.0)? };
+    for (id, inner) in packed {
+        let crateless = crate::porting::library_status(&id).is_some_and(|(s, _)| matches!(s.as_str(), "built-in" | "not needed"));
+        if crateless || ported.iter().any(|p| p.0 == id) || opts.pack_mods.contains(&id) || opts.out.join(&id).join("horizon-mod.toml").is_file() {
             continue;
         }
         eprintln!("{id}: a library packed in {}, converted first", jar.file_name().unwrap_or_default().to_string_lossy());
@@ -474,8 +476,22 @@ mod tests {
         let lib = jar(&[("fabric.mod.json", meta("glow-lib", "")), ("lib/Api.class", class("lib/Api", "lib/Api"))]);
         let plain = jar(&[("fabric.mod.json", meta("toml", r#","custom":{"fabric-loom:generated":true}"#)), ("toml/T.class", class("toml/T", "toml/T"))]);
         let unused = jar(&[("fabric.mod.json", meta("other", "")), ("other/O.class", class("other/O", "other/O"))]);
+        // called too, but no crate of ours: another loader's mod, and a library libraries.md says no port needs
+        let forge = jar(&[("META-INF/neoforge.mods.toml", b"modLoader=\"javafml\"\nloaderVersion=\"*\"\nlicense=\"MIT\"\n[[mods]]\nmodId=\"forgelib\"\nversion=\"1.0\"\n".to_vec()), ("fl/F.class", class("fl/F", "fl/F"))]);
+        let crateless = jar(&[("fabric.mod.json", meta("architectury", "")), ("arch/A.class", class("arch/A", "arch/A"))]);
         let input = t.0.join("lamp.jar");
-        let files = [("fabric.mod.json", meta("lamp", "")), ("x/Main.class", class("x/Main", "lib/Api")), ("x/Conf.class", class("x/Conf", "toml/T")), ("META-INF/jars/glow-lib-1.0.jar", lib), ("META-INF/jars/toml-1.0.jar", plain), ("META-INF/jars/other-1.0.jar", unused)];
+        let files = [
+            ("fabric.mod.json", meta("lamp", "")),
+            ("x/Main.class", class("x/Main", "lib/Api")),
+            ("x/Conf.class", class("x/Conf", "toml/T")),
+            ("x/Forge.class", class("x/Forge", "fl/F")),
+            ("x/Arch.class", class("x/Arch", "arch/A")),
+            ("META-INF/jars/glow-lib-1.0.jar", lib),
+            ("META-INF/jars/toml-1.0.jar", plain),
+            ("META-INF/jars/other-1.0.jar", unused),
+            ("META-INF/jars/forgelib-1.0.jar", forge),
+            ("META-INF/jars/architectury-1.0.jar", crateless),
+        ];
         fs::write(&input, jar(&files)).unwrap();
         let opts = Options { out: t.0.join("out"), no_remap: true, ..Options::default() };
         let done = convert(&input, &opts).unwrap();

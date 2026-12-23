@@ -800,7 +800,7 @@ pub fn remove_junk(dir: &Path) -> Vec<String> {
 }
 
 /// The mods packed in `jar` whose classes its own classes name (a library the port has to link), written to `to`:
-/// (Horizon mod id, jar). Not a Java library Loom gave generated metadata, nor what the loader itself brings.
+/// (Horizon mod id, jar). Not a Java library Loom gave generated metadata, a mod of another loader, nor Fabric API or a Mixin tool.
 pub fn packed_libraries(jar: &Path, to: &Path) -> Result<Vec<(String, PathBuf)>, String> {
     let mut zip = archive::open(jar)?;
     let names = archive::names(&zip)?;
@@ -821,10 +821,10 @@ pub fn packed_libraries(jar: &Path, to: &Path) -> Result<Vec<(String, PathBuf)>,
         let file = to.join(n.rsplit('/').next().unwrap_or(&n));
         fs::write(&file, archive::read(&mut zip, &n, &mut budget, archive::MAX_JAR)?).map_err(|e| format!("{}: {e}", file.display()))?;
         let Ok(mut inner) = archive::open(&file) else { continue };
-        let brought = ["net/fabricmc/", "com/llamalad7/mixinextras/"];
+        let brought = ["net/fabricmc/", "com/llamalad7/mixinextras/", "com/bawnorton/mixinsquared/", "me/fallenbreath/conditionalmixin/"];
         let used = archive::names(&inner)?.iter().filter_map(|c| c.strip_suffix(".class")).any(|c| refs.contains(c) && !brought.iter().any(|b| c.starts_with(b)));
         let generated = archive::read(&mut inner, "fabric.mod.json", &mut budget, 1 << 20).is_ok_and(|b| String::from_utf8_lossy(&b).contains("fabric-loom:generated"));
-        let is_mod = horizon_port_pack::jar::read(&file).is_ok_and(|i| !i.loader.is_empty() && !i.mod_id.is_empty());
+        let is_mod = horizon_port_pack::jar::read(&file).is_ok_and(|i| !i.mod_id.is_empty() && crate::analyze::loader_metadata(&i.loader).iter().any(|m| names.iter().any(|n| n == m)));
         if used && !generated && is_mod {
             out.push((crate::convert::mod_id(&file)?, file));
         }

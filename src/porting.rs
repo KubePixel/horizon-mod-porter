@@ -179,7 +179,7 @@ pub fn built_in_library(id: &str) -> Option<String> {
 }
 
 /// The status and note of the `libraries.md` row whose Horizon mod id is `id` (the dependency's `-` spelled `_`).
-fn library_status(id: &str) -> Option<(String, String)> {
+pub fn library_status(id: &str) -> Option<(String, String)> {
     let id = crate::depdup::library_id(id);
     include_str!("../docs/porting/libraries.md").lines().find_map(|l| {
         let f: Vec<&str> = l.split('|').map(str::trim).collect();
