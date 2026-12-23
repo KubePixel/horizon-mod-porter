@@ -622,10 +622,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     {
         info.minecraft = v.clone();
     }
-    // A pack with overlays holds the files of several versions, of which one is carried.
-    let files = intake::Files::read(jar_in)?;
-    if let Some(r) = files.newest_release().filter(|_| !files.code()) {
-        info.minecraft = r.minecraft.to_owned();
+    if let Some(v) = intake::Files::read(jar_in)?.release(&info.minecraft).filter(|v| admits(&declared, v)) {
+        info.minecraft = v.to_owned();
     }
     let jar_has = |l: &str| {
         let names = archive::open(jar_in).ok().and_then(|z| archive::names(&z).ok()).unwrap_or_default();

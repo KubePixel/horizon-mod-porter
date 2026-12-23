@@ -110,11 +110,6 @@ impl Files {
         Ok(Files { names, pack: Range::of(&meta["pack"], "supported_formats"), overlays })
     }
 
-    /// Whether the jar runs code: its version is then the one its classes are built for.
-    pub fn code(&self) -> bool {
-        self.names.iter().any(|n| n.ends_with(".class") || n.ends_with(".jar"))
-    }
-
     /// The folders of `root` (`data/`, `assets/`) laid over the jar's in a game of release `r`, each with its files.
     fn applied(&self, r: &Release) -> Vec<(&str, &'static str, usize)> {
         let mut out = vec![];
@@ -129,14 +124,29 @@ impl Files {
         out
     }
 
-    /// The release a pack with overlays is made for: the newest it supports, or the older one since which its files are the
-    /// same. That form needs the fewest upgrades, and it is what the pack's author keeps for the current game. `None` without overlays.
-    pub fn newest_release(&self) -> Option<&'static Release> {
-        let any = RELEASES.iter().any(|r| !self.applied(r).is_empty());
-        let supported = |r: &&Release| self.pack.new.is_none() && self.pack.old.is_none() || self.pack.has(r.data, LAST_DATA) || self.pack.has(r.assets, LAST_ASSETS);
-        let newest = RELEASES.iter().rposition(|r| supported(&r)).filter(|_| any)?;
-        let same = |i: &usize| supported(&&RELEASES[*i]) && self.applied(&RELEASES[*i]) == self.applied(&RELEASES[newest]);
-        (0..=newest).rev().take_while(same).last().map(|i| &RELEASES[i])
+    /// The version to read a jar without code by, where `mc`, the oldest it names, is not the one its files are for:
+    /// - With overlays, the newest release the pack supports, or the older one since which its files are the same: that form
+    ///   needs the fewest upgrades, and it is what the author keeps for the current game.
+    /// - Else the oldest release its formats allow and that reads its folders (`recipe/`, not `recipes/`, says 1.21).
+    pub fn release(&self, mc: &str) -> Option<&'static str> {
+        if self.names.iter().any(|n| n.ends_with(".class") || n.ends_with(".jar")) {
+            return None;
+        }
+        let data = self.names.iter().any(|n| n.starts_with("data/"));
+        let any_folder = |new: fn(&str) -> bool| self.names.iter().any(|n| new(n));
+        let singular = any_folder(|n| n.split('/').nth(2).is_some_and(|f| n.starts_with("data/") && ["recipe", "loot_table", "structure", "advancement", "function"].contains(&f)))
+            && !any_folder(|n| carry::renamed_in_1_21(n).is_some());
+        let fits = |r: &Release| {
+            let formats = self.pack.new.is_none() && self.pack.old.is_none() || if data { self.pack.has(r.data, LAST_DATA) } else { self.pack.has(r.assets, LAST_ASSETS) };
+            formats && (!singular || r.data >= (48, 0))
+        };
+        if RELEASES.iter().any(|r| !self.applied(r).is_empty()) {
+            let newest = RELEASES.iter().rposition(fits)?;
+            let same = |r: &&Release| fits(r) && self.applied(r) == self.applied(&RELEASES[newest]);
+            return RELEASES[..=newest].iter().rev().take_while(same).last().map(|r| r.minecraft);
+        }
+        let stated = release(mc);
+        RELEASES.iter().find(|r| fits(r)).filter(|_| !stated.is_some_and(fits)).map(|r| r.minecraft)
     }
 }
 
@@ -323,13 +333,27 @@ mod tests {
 
     #[test]
     fn a_pack_with_overlays_is_made_for_the_release_its_newest_files_began_with() {
-        let newest = |meta: &str| files(meta, &["data/a/x.json", "o/data/a/x.json", "p/data/a/x.json"]).newest_release().map(|r| r.minecraft);
+        let newest = |meta: &str| files(meta, &["data/a/x.json", "o/data/a/x.json", "p/data/a/x.json"]).release("1.20");
         // the newest overlay stays for every later game
         assert_eq!(newest(r#"{"pack":{"min_format":71,"max_format":9999},"overlays":{"entries":[{"directory":"o","min_format":88,"max_format":9999},{"directory":"p","min_format":94,"max_format":9999}]}}"#), Some("1.21.11"));
         // the pack ends at 26.2
         assert_eq!(newest(r#"{"pack":{"pack_format":15,"supported_formats":[15,107],"min_format":15,"max_format":107},"overlays":{"entries":[{"directory":"o","formats":[26,512],"min_format":26,"max_format":512},{"directory":"p","formats":[107,512],"min_format":107,"max_format":512}]}}"#), Some("26.2"));
         // the overlays are for older games: the root's files are 26.3's
         assert_eq!(newest(r#"{"pack":{"min_format":84,"max_format":999},"overlays":{"entries":[{"directory":"o","min_format":[94,1],"max_format":[107,1]}]}}"#), Some("26.3"));
-        assert_eq!(newest(r#"{"pack":{"min_format":48,"max_format":107},"overlays":{"entries":[]}}"#), None);
+        assert_eq!(newest(r#"{"pack":{"min_format":48,"max_format":107},"overlays":{"entries":[]}}"#), Some("1.21"));
+    }
+
+    #[test]
+    fn a_pack_without_overlays_is_read_by_a_release_its_files_are_for() {
+        let of = |meta: &str, file: &str, mc: &str| files(meta, &[file]).release(mc);
+        // 1.21's folder names, in a pack whose range begins before
+        let wide = r#"{"pack":{"pack_format":15,"supported_formats":{"min_inclusive":14,"max_inclusive":100}}}"#;
+        assert_eq!(of(wide, "data/a/loot_table/x.json", "1.20"), Some("1.21"));
+        assert_eq!(of(wide, "data/a/loot_table/x.json", "1.21.11"), None);
+        assert_eq!(of(wide, "data/a/loot_tables/x.json", "1.20"), None);
+        // a version its formats leave out
+        let late = r#"{"pack":{"min_format":[101,1],"max_format":[107,1]}}"#;
+        assert_eq!(of(late, "data/a/loot_table/x.json", "1.21.11"), Some("26.1"));
+        assert_eq!(of(late, "a/B.class", "1.21.11"), None);
     }
 }
