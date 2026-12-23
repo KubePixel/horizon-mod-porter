@@ -236,6 +236,7 @@ pub fn build(p: &Project, s: &Settings, profile: Profile) -> Result<(), String> 
     let stamp = built_stamp(p);
     let started = std::time::SystemTime::now();
     let exe = build_runner(p, s, profile)?;
+    let _lock = run_lock(p)?;
     kit::assemble(&p.dir, &p.run(), &p.id, &p.name, &exe, s.resources.as_deref())?;
     // Dated at the build's start, so a file edited while it ran counts as newer.
     let io = |e: std::io::Error| format!("{}: {e}", stamp.display());
@@ -319,16 +320,25 @@ fn properties(setup: &script::Setup) -> String {
     lines.join("\n") + "\n"
 }
 
-/// Held while a server or client runs in the crate's test folder: a second run there would wipe the first one's world.
+/// Held while a server or client runs in the crate's test folder, or its package is replaced: a second run there would wipe
+/// the first one's world, so it waits. The system frees the lock of a run that died.
 fn run_lock(p: &Project) -> Result<fs::File, String> {
     fs::create_dir_all(p.test()).map_err(|e| e.to_string())?;
     let path = p.test().join("run.lock");
-    let f = fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let io = |e: std::io::Error| format!("{}: {e}", path.display());
+    let f = open_lock(&path)?;
     match f.try_lock() {
-        Ok(()) => Ok(f),
-        Err(fs::TryLockError::WouldBlock) => Err(format!("another server or client run is using {}: wait for it to end", p.test().display())),
-        Err(fs::TryLockError::Error(e)) => Err(format!("{}: {e}", path.display())),
+        Ok(()) => return Ok(f),
+        Err(fs::TryLockError::WouldBlock) => {}
+        Err(fs::TryLockError::Error(e)) => return Err(io(e)),
     }
+    eprintln!("another run of this crate is using {}: waiting for it to end", p.test().display());
+    f.lock().map_err(io)?;
+    Ok(f)
+}
+
+fn open_lock(path: &Path) -> Result<fs::File, String> {
+    fs::OpenOptions::new().create(true).truncate(false).write(true).open(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Held while a game client runs: one client per machine (window, graphics memory, ports), so a client run of
@@ -336,56 +346,82 @@ fn run_lock(p: &Project) -> Result<fs::File, String> {
 fn client_lock() -> Result<fs::File, String> {
     let dir = crate::decompile::cache_dir().ok_or("no cache folder (set LOCALAPPDATA, XDG_CACHE_HOME or HOME)")?;
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let path = dir.join("client-run.lock");
-    let f = fs::OpenOptions::new().create(true).truncate(false).write(true).open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    match f.try_lock() {
-        Ok(()) => {}
-        Err(fs::TryLockError::WouldBlock) => {
-            // A ticket per waiter (its start time, rewritten each minute so a killed waiter's ticket goes stale) gives the queue.
-            let me = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
-            let ticket = dir.join(format!("client-wait-{}.ticket", std::process::id()));
-            let started = Instant::now();
-            let mut said = None;
-            loop {
-                if said.is_none_or(|t: Instant| t.elapsed() >= Duration::from_secs(60)) {
-                    let _ = fs::write(&ticket, me.to_string());
-                    let (pos, n) = queue_position(&dir, me);
-                    eprintln!(
-                        "another game client is running on this machine: queue position {pos} of {n} waiting, {:.0} min waited so far ({})",
-                        started.elapsed().as_secs_f64() / 60.0,
-                        path.display()
-                    );
-                    said = Some(Instant::now());
-                }
-                match f.try_lock() {
-                    Ok(()) => break,
-                    Err(fs::TryLockError::WouldBlock) => std::thread::sleep(Duration::from_secs(2)),
-                    Err(fs::TryLockError::Error(e)) => {
-                        let _ = fs::remove_file(&ticket);
-                        return Err(format!("{}: {e}", path.display()));
-                    }
-                }
-            }
-            let _ = fs::remove_file(&ticket);
-            eprintln!("the game client is free after {:.0} s of waiting", started.elapsed().as_secs_f64());
-        }
-        Err(fs::TryLockError::Error(e)) => return Err(format!("{}: {e}", path.display())),
-    }
-    Ok(f)
+    queue_lock(&dir, Duration::from_secs(2))
 }
 
-/// The place of the waiter that started at `me` (ms since the epoch) among the fresh `client-wait-*.ticket` files in
-/// `dir` (written in the last 3 minutes), and how many there are.
-fn queue_position(dir: &Path, me: u128) -> (usize, usize) {
-    let fresh = |e: &fs::DirEntry| e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|a| a < Duration::from_secs(180)));
-    let starts: Vec<u128> = fs::read_dir(dir)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.file_name().to_string_lossy().starts_with("client-wait-") && fresh(e))
-        .filter_map(|e| fs::read_to_string(e.path()).ok()?.trim().parse().ok())
+/// `client-run.lock` in `dir`, in order of arrival: each run holds a lock on a ticket file of its own, named by its start time,
+/// and only the one with no live ticket before it tries (every `poll`).
+fn queue_lock(dir: &Path, poll: Duration) -> Result<fs::File, String> {
+    let path = dir.join("client-run.lock");
+    let f = open_lock(&path)?;
+    let (ticket, name) = take_ticket(dir)?;
+    let started = Instant::now();
+    let mut said = None;
+    let got = loop {
+        let (before, waiting) = queue_position(dir, &name);
+        if before == 0 {
+            match f.try_lock() {
+                Ok(()) => break Ok(f),
+                Err(fs::TryLockError::WouldBlock) => {}
+                Err(fs::TryLockError::Error(e)) => break Err(format!("{}: {e}", path.display())),
+            }
+        }
+        if said.is_none_or(|t: Instant| t.elapsed() >= Duration::from_secs(60)) {
+            eprintln!(
+                "another game client is running on this machine: queue position {} of {waiting} waiting, {:.0} min waited so far ({})",
+                before + 1,
+                started.elapsed().as_secs_f64() / 60.0,
+                path.display()
+            );
+            said = Some(Instant::now());
+        }
+        std::thread::sleep(poll);
+    };
+    drop(ticket);
+    let _ = fs::remove_file(dir.join(name));
+    if said.is_some() {
+        eprintln!("the game client is free after {:.0} s of waiting", started.elapsed().as_secs_f64());
+    }
+    got
+}
+
+const TICKET: &str = "client-wait-";
+
+fn now_ms() -> u128 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis())
+}
+
+/// A new ticket in `dir`, locked while its owner lives, and its file name (they sort by start time).
+fn take_ticket(dir: &Path) -> Result<(fs::File, String), String> {
+    let mut ms = now_ms();
+    loop {
+        let name = format!("{TICKET}{ms:020}-{}.lock", std::process::id());
+        match fs::OpenOptions::new().create_new(true).write(true).open(dir.join(&name)) {
+            Ok(f) => {
+                f.lock().map_err(|e| format!("{name}: {e}"))?;
+                return Ok((f, name));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => ms += 1,
+            Err(e) => return Err(format!("{}: {e}", dir.join(name).display())),
+        }
+    }
+}
+
+/// How many live tickets of `dir` come before `me`, and how many live ones there are. A ticket nobody holds is of a run that
+/// died: not counted, and deleted once it is a minute old (a younger one may be between its creation and its lock).
+fn queue_position(dir: &Path, me: &str) -> (usize, usize) {
+    let names = fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned());
+    let live: Vec<String> = names
+        .filter(|n| {
+            let Some(ms) = n.strip_prefix(TICKET).filter(|r| r.ends_with(".lock")).and_then(|r| r.split('-').next()?.parse::<u128>().ok()) else { return false };
+            let held = n == me || fs::File::open(dir.join(n)).is_ok_and(|f| matches!(f.try_lock(), Err(fs::TryLockError::WouldBlock)));
+            if !held && ms + 60_000 < now_ms() {
+                let _ = fs::remove_file(dir.join(n));
+            }
+            held
+        })
         .collect();
-    (starts.iter().filter(|s| **s <= me).count().max(1), starts.len().max(1))
+    (live.iter().filter(|n| n.as_str() < me).count(), live.len())
 }
 
 /// A port no one listens on now (the OS picks it). shortcut: another process may take it before the server binds, rare enough for test runs.
@@ -1543,14 +1579,50 @@ mod boot_timeout_tests {
     }
 
     #[test]
-    fn client_queue_position_counts_older_fresh_tickets() {
+    fn the_client_goes_to_the_first_in_line_and_a_dead_waiter_holds_nobody() {
         let t = crate::convert::Scratch::new("queue").unwrap();
-        for (pid, start) in [(1, 100u128), (2, 200), (3, 300)] {
-            fs::write(t.0.join(format!("client-wait-{pid}.ticket")), start.to_string()).unwrap();
-        }
-        fs::write(t.0.join("other.txt"), "5").unwrap();
-        assert_eq!(queue_position(&t.0, 200), (2, 3));
-        assert_eq!(queue_position(&t.0, 50), (1, 3));
+        // a run that died: its ticket, first in line, is held by nobody
+        let dead = t.0.join(format!("{TICKET}{:020}-1.lock", 5));
+        fs::write(&dead, "").unwrap();
+        let running = queue_lock(&t.0, Duration::from_millis(1)).unwrap();
+        assert!(!dead.exists());
+        let order = Mutex::new(vec![]);
+        std::thread::scope(|s| {
+            for (n, poll) in [(1, 40), (2, 1), (3, 1)] {
+                let (dir, order) = (&t.0, &order);
+                s.spawn(move || {
+                    let held = queue_lock(dir, Duration::from_millis(poll)).unwrap();
+                    order.lock().unwrap().push(n);
+                    drop(held);
+                });
+                // the next one arrives when this one has its ticket
+                while queue_position(&t.0, "").1 < n {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
+            drop(running);
+        });
+        assert_eq!(*order.lock().unwrap(), [1, 2, 3], "the slowest to look came first");
+        assert_eq!(queue_position(&t.0, ""), (0, 0));
+    }
+
+    #[test]
+    fn a_second_run_of_a_crate_waits_for_the_first() {
+        let t = crate::convert::Scratch::new("runlock").unwrap();
+        fs::write(t.0.join("horizon-mod.toml"), "id = \"m\"\nversion = \"1\"\nname = \"M\"\n").unwrap();
+        let p = Project::open(&t.0).unwrap();
+        let first = run_lock(&p).unwrap();
+        let done = AtomicBool::new(false);
+        std::thread::scope(|s| {
+            let second = s.spawn(|| {
+                let _held = run_lock(&p).unwrap();
+                assert!(done.load(Ordering::SeqCst), "it did not wait");
+            });
+            std::thread::sleep(Duration::from_millis(100));
+            done.store(true, Ordering::SeqCst);
+            drop(first);
+            second.join().unwrap();
+        });
     }
 
     #[test]
