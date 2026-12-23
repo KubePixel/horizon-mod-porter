@@ -32,11 +32,7 @@ pub struct Member {
 pub fn load(dir: &Path) -> Result<Member, String> {
     let p = Project::open(dir)?;
     let text = fs::read_to_string(dir.join("horizon-mod.toml")).map_err(|e| e.to_string())?;
-    let side = match kit::manifest_field(&text, "side").as_deref() {
-        Some("client") => "Client",
-        Some("server") => "Server",
-        _ => "Both",
-    };
+    let side = kit::manifest_side(&text);
     let cargo: toml::Table = fs::read_to_string(dir.join("Cargo.toml"))
         .map_err(|e| format!("{}/Cargo.toml: {e}", dir.display()))?
         .parse()

@@ -99,12 +99,12 @@ pub fn runner_cargo_toml_with(what: &str, name: &str, horizon: &Horizon, mod_dep
     out
 }
 
-pub fn runner_main_rs(id: &str, version: &str) -> String {
+pub fn runner_main_rs(id: &str, version: &str, side: &str) -> String {
     format!(
         "//! Horizon with the {id} port compiled in, the way the launcher's generated `main` builds a game;\n\
          //! needs `horizon-native-mods/{id}/` beside the executable (`horizon-mod-porter build` makes it).\n\
          use mod_api::__private::native::BuiltMod;\nuse mod_api::{{ModEntry, Side}};\n\n\
-         const BUILT: &[BuiltMod] = &[BuiltMod {{ id: {id:?}, version: {version:?}, side: Side::Both }}];\n\n\
+         const BUILT: &[BuiltMod] = &[BuiltMod {{ id: {id:?}, version: {version:?}, side: Side::{side} }}];\n\n\
          fn main() {{\n    horizon_mod_host::exit_if_compile_child();\n    let startup = horizon_client::entry::prepare();\n    \
          horizon_mod_host::main_with(\n        vec![ModEntry::new({id:?}, Box::new(modcrate::Mod::default()))],\n        &[],\n        BUILT,\n        startup,\n    );\n}}\n"
     )
@@ -141,8 +141,9 @@ pub fn write_runner(dir: &Path, id: &str, version: &str, horizon: &Horizon) -> R
     let r = kit_dir(dir).join("runner");
     let libs = linked_libraries(dir);
     if libs.is_empty() {
+        let manifest = fs::read_to_string(dir.join("horizon-mod.toml")).map_err(|e| format!("{}/horizon-mod.toml: {e}", dir.display()))?;
         write(&r.join("Cargo.toml"), &runner_cargo_toml(id, horizon))?;
-        write(&r.join("src/main.rs"), &runner_main_rs(id, version))?;
+        write(&r.join("src/main.rs"), &runner_main_rs(id, version, manifest_side(&manifest)))?;
     } else {
         // The libraries it declares run as their own mods too, as the launcher installs them (`[dependencies]`).
         let mut mods = libs;
@@ -439,6 +440,15 @@ pub fn manifest_field(manifest: &str, key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// The `Side` variant of the manifest's `side`: the game refuses a mod built for another side than its package declares.
+pub fn manifest_side(manifest: &str) -> &'static str {
+    match manifest_field(manifest, "side").as_deref() {
+        Some("client") => "Client",
+        Some("server") => "Server",
+        _ => "Both",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -516,7 +526,18 @@ mod tests {
         assert!(p.contains("[patch.\"https://github.com/KubePixel/kuberizon\"]") && p.contains("[patch.\"https://github.com/KubePixel/horizon\"]"));
         assert!(p.contains("horizon-bots = { path = \"/nonexistent/horizon-src/crates/horizon-bots\" }") && !g.contains("horizon-bots"));
         toml::from_str::<toml::Table>(&p).unwrap();
-        assert!(runner_main_rs("tm", "1.0").contains("modcrate::Mod::default()"));
+        assert!(runner_main_rs("tm", "1.0", "Both").contains("modcrate::Mod::default()"));
+    }
+
+    #[test]
+    fn the_runner_builds_the_mod_for_the_side_its_manifest_declares() {
+        let t = crate::convert::Scratch::new("kitside").unwrap();
+        for (line, side) in [("side = \"client\"", "Client"), ("side = \"server\"", "Server"), ("side = \"both\"", "Both"), ("", "Both")] {
+            fs::write(t.0.join("horizon-mod.toml"), format!("id = \"me\"\nversion = \"1.0\"\n{line}\n")).unwrap();
+            write_runner(&t.0, "me", "1.0", &Horizon::Git).unwrap();
+            let main = fs::read_to_string(kit_dir(&t.0).join("runner/src/main.rs")).unwrap();
+            assert!(main.contains(&format!("side: Side::{side} }}")), "{line}: {main}");
+        }
     }
 
     #[test]
