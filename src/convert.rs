@@ -325,6 +325,28 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// Takes out of `carried` the blocks and items horizon-port-pack declared after the models of a jar without code, with the item
+/// definitions it wrote for them: nothing registers them, vanilla's items draw the models (`minecraft:item_model`).
+fn undeclare(carried: &Path, jar_names: &[String], ports: &mut Vec<String>, summary: &mut String) -> Option<String> {
+    let mut files = vec![];
+    files_under(carried, carried, &mut files);
+    let of_carry = |f: &&String| {
+        let mut parts = f.split('/');
+        matches!((parts.next(), parts.nth(1)), (Some("data"), Some("horizon")) | (Some("assets"), Some("items"))) && !jar_names.contains(*f)
+    };
+    let gone: Vec<&String> = files.iter().filter(of_carry).collect();
+    let declared = gone.iter().filter(|f| f.starts_with("data/")).count();
+    gone.iter().for_each(|f| drop(fs::remove_file(carried.join(f))));
+    ports.retain(|p| {
+        let kept = ![" block", " blocks", " item", " items"].iter().any(|end| p.ends_with(end));
+        if !kept {
+            *summary = summary.replace(&format!("{p}, "), "").replace(p, "no items");
+        }
+        kept
+    });
+    (declared > 0).then(|| format!("{declared} models are not items of the mod, which has no code to register one: vanilla's items draw them"))
+}
+
 /// The folders vanilla has in `assets/minecraft/`: a jar's other folders there are its own data.
 const VANILLA_ASSET_DIRS: [&str; 15] = [
     "atlases", "blockstates", "equipment", "font", "items", "lang", "models", "particles", "post_effect", "shaders", "sounds", "texts", "textures", "waypoint_style", "icons",
@@ -647,7 +669,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     let work = Scratch::new("work")?;
     // horizon-port-pack's carry reads the version again, and the jar's files as they stand: hand it the jar as the game reads it.
     let as_read = work.0.join("as-read").join(jar.file_name().unwrap_or_default());
-    let read_notes = intake::read_as(jar, &intake::Files::read(jar)?, &as_read, &info.mod_id, &info.minecraft)?;
+    let mut read_notes = intake::read_as(jar, &intake::Files::read(jar)?, &as_read, &info.mod_id, &info.minecraft)?;
     if !read_notes.is_empty() || info.minecraft != stated {
         jar = &as_read;
     }
@@ -668,6 +690,9 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         check = again;
     }
     check.loader = info.loader.clone();
+    if data_only {
+        read_notes.extend(undeclare(&work.0.join("carry"), &jar_names, &mut check.ports, &mut check.summary));
+    }
     let catalog = hooks::catalog();
     let refs = scan::scan(jar, &catalog)?;
     let mut analysis = analyze::read(jar)?;
@@ -1298,6 +1323,21 @@ mod namespace_tests {
         assert!(t.0.join("assets/pfmono/sounds/a.ogg").is_file() && t.0.join("assets/pf/config/blockmaps/entity/cow.json").is_file());
         assert!(!t.0.join("outside/assets/pfmono").exists() && !t.0.join("outside/assets/minecraft/config").exists());
         assert_eq!(notes.len(), 5, "{notes:?}");
+    }
+
+    #[test]
+    fn a_mod_without_code_declares_no_items() {
+        let t = super::Scratch::new("undeclare").unwrap();
+        let files = ["data/pf/horizon/item/hat.json", "assets/pf/items/hat.json", "assets/pf/items/cap.json", "assets/pf/models/item/hat.json", "data/pf/recipe/items/a.json"];
+        for f in files {
+            std::fs::create_dir_all(t.0.join(f).parent().unwrap()).unwrap();
+            std::fs::write(t.0.join(f), "{}").unwrap();
+        }
+        let (mut ports, mut summary) = (vec!["1 item".to_owned(), "2 recipes".to_owned()], "1 item, 2 recipes port.".to_owned());
+        let note = super::undeclare(&t.0, &files[2..].iter().map(|f| f.to_string()).collect::<Vec<_>>(), &mut ports, &mut summary);
+        assert!(note.unwrap().starts_with("1 models"));
+        assert_eq!(files.map(|f| t.0.join(f).exists()), [false, false, true, true, true]);
+        assert_eq!((ports, summary.as_str()), (vec!["2 recipes".to_owned()], "2 recipes port."));
     }
 
     #[test]
