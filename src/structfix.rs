@@ -1,5 +1,5 @@
 //! What a mod's jar holds outside its own namespace though the game reads it as the mod's: the files under
-//! `data/minecraft/` that replace vanilla's, and structure sets under a namespace no file of the mod's own names.
+//! `data/minecraft/` that replace vanilla's, and all of a data pack's, whose id is only its file's name.
 //! horizon-port-pack leaves both in `outside/`, not upgraded. [`recarry`] has it carry them as the mod's own files.
 use horizon_port_pack::{check, upgrade, worldgen::renamed_in_26_3};
 use serde_json::{Value, json};
@@ -18,14 +18,6 @@ fn files(dir: &Path, ext: &str, base: &Path, out: &mut Vec<String>) {
         } else if let Some(rel) = p.strip_prefix(base).ok().and_then(|r| r.to_str()).and_then(|r| r.strip_suffix(ext)) {
             out.push(rel.replace('\\', "/"));
         }
-    }
-}
-
-/// Every template location of a pool element (a list element's elements included).
-fn locations(el: &Value) -> Vec<&str> {
-    match el["elements"].as_array() {
-        Some(list) if el["element_type"].as_str().is_some_and(|t| t.ends_with("list_pool_element")) => list.iter().flat_map(locations).collect(),
-        _ => el["location"].as_str().into_iter().collect(),
     }
 }
 
@@ -63,64 +55,6 @@ fn namespace(file: &str) -> &str {
     file.split('/').nth(1).unwrap_or("")
 }
 
-/// The files of `outside` each complete structure set there reaches: its structures, their biome tags, pools (start, fallback,
-/// jigsaw), templates, processor lists, features and loot. A set that needs a file the jar lacks, or one of a namespace that is not
-/// in `mine` (another mod's), stays outside with everything only it reaches.
-fn standalone_sets(outside: &Path, paths: &[String], mine: &BTreeSet<&str>, carried: &Path) -> BTreeSet<String> {
-    let mut by_id: BTreeMap<String, Vec<&str>> = BTreeMap::new();
-    for f in paths.iter().filter(|f| mine.contains(namespace(f))) {
-        if let Some(id) = id_of(f) {
-            by_id.entry(id).or_default().push(f);
-        }
-    }
-    let json = |f: &str| serde_json::from_slice::<Value>(&fs::read(outside.join(f)).ok()?).ok();
-    // The file an id needs, unless it is vanilla's or carried already.
-    let present = |id: &str, folder: &str, ext: &str| match id.split_once(':') {
-        None | Some(("minecraft", _)) => true,
-        Some((ns, path)) => {
-            let f = format!("data/{ns}/{folder}/{path}.{ext}");
-            by_id.get(id).is_some_and(|v| v.contains(&f.as_str())) || carried.join(f).is_file()
-        }
-    };
-    let pool_complete = |pool: &Value| {
-        let element = |e: &Value| {
-            let own = |key: &str, folder: &str| e[key].as_str().is_none_or(|id| present(id, folder, "json"));
-            locations(e).into_iter().all(|l| present(l, "structure", "nbt")) && own("processors", "worldgen/processor_list") && own("feature", "worldgen/placed_feature")
-        };
-        pool["fallback"].as_str().is_some_and(|f| present(f, "worldgen/template_pool", "json"))
-            && pool["elements"].as_array().is_some_and(|v| v.iter().all(|e| element(&e["element"])))
-    };
-    let set_files = |set: &str| {
-        let ns = namespace(set);
-        let entries = json(set)?["structures"].as_array().filter(|v| !v.is_empty())?.clone();
-        for entry in &entries {
-            let id = entry["structure"].as_str().filter(|s| s.split_once(':').is_some_and(|x| x.0 == ns))?;
-            let structure = json(&format!("data/{ns}/worldgen/structure/{}.json", &id[ns.len() + 1..]))?;
-            let biomes = structure["biomes"].as_str().and_then(|b| b.strip_prefix('#'));
-            let complete = present(structure["start_pool"].as_str()?, "worldgen/template_pool", "json")
-                && biomes.is_none_or(|b| b.starts_with("c:") || present(b, "tags/worldgen/biome", "json"));
-            if !complete {
-                return None;
-            }
-        }
-        let mut found = BTreeSet::from([set.to_owned()]);
-        let mut left = vec![set.to_owned()];
-        while let Some(f) = left.pop() {
-            if f.contains("/worldgen/template_pool/") && !json(&f).is_some_and(|p| pool_complete(&p)) {
-                return None;
-            }
-            let text = searchable(&outside.join(&f));
-            for named in mine.iter().flat_map(|ns| ids_in(&text, ns)).filter_map(|id| by_id.get(&id)).flatten() {
-                if found.insert(named.to_string()) {
-                    left.push(named.to_string());
-                }
-            }
-        }
-        Some(found)
-    };
-    paths.iter().filter(|f| mine.contains(namespace(f)) && f.contains("/worldgen/structure_set/") && f.ends_with(".json")).filter_map(|f| set_files(f)).flatten().collect()
-}
-
 /// The name `data/minecraft/` goes through the carry under, which upgrades only files of namespaces the mod owns.
 const VANILLA: &str = "porter_vanilla";
 
@@ -146,9 +80,9 @@ fn replaces_vanilla(rest: &str) -> bool {
 }
 
 /// Carries `jar` again when the carry in `work` (`carry/`, `outside/`) left files of the mod's outside: its replacements of
-/// vanilla's data go to the pack [`OVERRIDES`], with the namespaces they name, and with `sets` (a data-only mod) the
-/// structure sets that stand on their own. `known`: other mods' namespaces, never the mod's.
-pub(crate) fn recarry(jar: &Path, id: &str, work: &Path, known: &BTreeSet<String>, sets: bool) -> Result<Option<check::Check>, String> {
+/// vanilla's data go to the pack [`OVERRIDES`], with the namespaces they name, and with `data_only` (a mod without code)
+/// every other namespace: Java reads them all, and Horizon lets two mods share one. `known`: other mods' namespaces, never the mod's.
+pub(crate) fn recarry(jar: &Path, id: &str, work: &Path, known: &BTreeSet<String>, data_only: bool) -> Result<Option<check::Check>, String> {
     let (outside, carried) = (work.join("outside"), work.join("carry"));
     let mut paths = vec![];
     files(&outside, "", &outside, &mut paths);
@@ -169,14 +103,17 @@ pub(crate) fn recarry(jar: &Path, id: &str, work: &Path, known: &BTreeSet<String
         whole.insert(ns);
         texts.extend(paths.iter().filter(|f| namespace(f) == *ns).map(|f| searchable(&outside.join(f))));
     }
-    let alone = if sets { standalone_sets(&outside, &paths, &others, &carried) } else { BTreeSet::new() };
-    if !replaced && alone.is_empty() {
+    if data_only {
+        whole = others;
+    }
+    if !replaced && whole.is_empty() {
         return Ok(None);
     }
-    let claims: BTreeSet<&str> = whole.iter().copied().chain(alone.iter().map(|f| namespace(f))).chain([VANILLA]).collect();
-    let wanted: BTreeSet<String> = alone.iter().map(|f| renamed_in_26_3(f).unwrap_or_else(|| f.clone())).collect();
+    let claims: BTreeSet<&str> = whole.iter().copied().chain([VANILLA]).collect();
     let marker = |ns: &str| format!("data/{ns}/{VANILLA}.json");
-    let copy = work.join("claimed.jar");
+    // Under the jar's own name, which is the id of one without metadata.
+    let copy = work.join("claimed").join(jar.file_name().unwrap_or_default());
+    fs::create_dir_all(work.join("claimed")).map_err(|e| e.to_string())?;
     // The carry takes a namespace for the mod's when a file of the mod's names it and it holds something besides tags.
     let named = json!(claims.iter().map(|ns| format!("{ns}:")).collect::<Vec<_>>()).to_string();
     let markers: Vec<String> = [id].into_iter().chain(claims.iter().copied()).map(marker).collect();
@@ -203,7 +140,7 @@ pub(crate) fn recarry(jar: &Path, id: &str, work: &Path, known: &BTreeSet<String
                 fs::rename(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
                 overrides += 1;
             }
-        } else if first.contains(f) && !whole.contains(namespace(f)) && !wanted.contains(f) {
+        } else if first.contains(f) && !whole.contains(namespace(f)) {
             // Of a namespace it claimed, but not the mod's.
             fs::remove_file(&from).map_err(|e| format!("{}: {e}", from.display()))?;
         }
@@ -272,7 +209,15 @@ fn upgrade_terrain(carried: &Path, pack: &str) -> Result<(), String> {
     // shortcut: terrain with neither a noise nor a sum of functions is taken for old; look at the version when a 26.3 one comes.
     let holds = |b: &[u8], name: &[u8]| b.windows(name.len()).any(|w| w == name);
     if !set.values().any(|b| holds(b, b"\"base_octave\"") || holds(b, b"\"left\"")) {
-        let (new, report) = upgrade::upgrade_pack(&set);
+        // A surface rule keeps only the biomes its pack has.
+        let mut whole = set.clone();
+        let mut names = vec![];
+        files(&carried.join("data"), "", carried, &mut names);
+        for f in names.into_iter().filter(|f| f.contains("/worldgen/biome/") && !f.contains("/tags/")) {
+            whole.insert(f.clone(), fs::read(carried.join(&f)).map_err(|e| format!("{f}: {e}"))?);
+        }
+        let (mut new, report) = upgrade::upgrade_pack(&whole);
+        new.retain(|f, _| set.contains_key(f) || !whole.contains_key(f));
         for line in report.lines() {
             eprintln!("terrain upgrade: {line}");
         }

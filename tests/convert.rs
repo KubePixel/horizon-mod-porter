@@ -382,49 +382,30 @@ fn a_packs_overlays_win_over_its_root_files() {
     assert!(notes.contains("Minecraft 26.2") && notes.contains("`f107/data/` (2 files) lies over `data/`"), "{notes}");
 }
 
+/// A data pack's namespaces are all its own, upgraded, whatever the id its jar has; not those of a mod of the pack.
 #[test]
-fn a_data_only_jar_keeps_its_self_contained_worldgen_namespace() {
-    let tmp = Scratch::new("worldgen-namespace").unwrap();
+fn every_namespace_of_a_data_only_jar_is_carried() {
+    let tmp = Scratch::new("data-namespaces").unwrap();
     let jar = tmp.0.join("fixture-mansion-1.0.jar");
-    // The set and what it reaches: structure, its biome tag, start pool, template, the pool its jigsaw opens (0x18 = 24 letters),
-    // that pool's fallback and processor list (in 1.21's form), and the template's loot.
     let own = [
         ("data/structure_/worldgen/structure_set/mansion.json", r#"{"structures":[{"structure":"structure_:mansion","weight":1}],"placement":{"type":"minecraft:random_spread","spacing":32,"separation":8,"salt":1}}"#),
-        ("data/structure_/worldgen/structure/mansion.json", r##"{"type":"minecraft:jigsaw","biomes":"#zstructure_:has_mansion","start_pool":"structure_:mansion"}"##),
-        ("data/zstructure_/tags/worldgen/biome/has_mansion.json", r#"{"values":["minecraft:dark_forest"]}"#),
-        ("data/structure_/worldgen/template_pool/mansion.json", r#"{"fallback":"minecraft:empty","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"structure_:mansion"}}]}"#),
-        ("data/structure_/structure/mansion.nbt", "\x0a\x00\x00\x08\x00\x04pool\x00\x18structure_:mansion/rooms\x08\x00\x09LootTable\x00\x10structure_:chest\x00"),
-        ("data/structure_/worldgen/template_pool/mansion/rooms.json", r#"{"fallback":"structure_:mansion/ends","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"minecraft:woodland_mansion/1x1_a1","processors":"structure_:old"}}]}"#),
-        ("data/structure_/worldgen/template_pool/mansion/ends.json", r#"{"fallback":"minecraft:empty","elements":[{"weight":1,"element":{"element_type":"minecraft:empty_pool_element"}}]}"#),
         ("data/structure_/worldgen/processor_list/old.json", r#"{"processors":[{"processor_type":"minecraft:rule","rules":[{"input_predicate":{"predicate_type":"minecraft:always_true"},"location_predicate":{"predicate_type":"minecraft:always_true"},"output_state":{"Name":"minecraft:oak_log","Properties":{"axis":"y"}}}]}]}"#),
-        ("data/structure_/loot_table/chest.json", r#"{"pools":[]}"#),
-    ];
-    let left = [
-        ("data/structure_/worldgen/structure_set/incomplete.json", r#"{"structures":[{"structure":"structure_:missing","weight":1}]}"#),
-        ("data/structure_/worldgen/structure_set/linked.json", r#"{"structures":[{"structure":"structure_:linked","weight":1}]}"#),
-        ("data/structure_/worldgen/structure/linked.json", r#"{"type":"minecraft:jigsaw","start_pool":"structure_:linked"}"#),
-        ("data/structure_/worldgen/template_pool/linked.json", r#"{"fallback":"structure_:gone","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"structure_:mansion"}}]}"#),
-        ("data/structure_/loot_table/unrelated.json", r#"{"pools":[]}"#),
-        ("data/other_mod/worldgen/structure_set/compat.json", r#"{"structures":[{"structure":"structure_:mansion","weight":1}]}"#),
+        ("data/unnamed/loot_table/chest.json", r#"{"pools":[]}"#),
+        ("data/only_tags/tags/worldgen/biome/has_mansion.json", r#"{"values":["minecraft:dark_forest"]}"#),
+        ("assets/pictures/textures/gui/a.png", "png"),
     ];
     let meta = ("fabric.mod.json", r#"{"schemaVersion":1,"id":"fixture_mansion","version":"1.0","depends":{"minecraft":"1.21.11"}}"#);
-    jar_of(&jar, &[&[meta], &own[..], &left[..]].concat());
+    jar_of(&jar, &[&[meta], &own[..]].concat());
     let out = tmp.0.join("out");
     let opts = Options { no_remap: true, ..Options::default() };
     let done = convert(&jar, &out, opts.clone());
     assert!(!done.rows[0].code);
-    assert_eq!(done.rows[0].carried, own.len());
-
     let dir = out.join("fixture_mansion");
-    assert!(read(dir.join("horizon-mod.toml")).contains(r#"namespaces = ["structure_", "zstructure_"]"#));
+    assert!(read(dir.join("horizon-mod.toml")).contains(r#"namespaces = ["only_tags", "pictures", "structure_", "unnamed"]"#));
     for (path, _) in own {
         assert!(dir.join(path).is_file() && !dir.join("outside").join(path).exists(), "missing {path}");
     }
-    assert!(!read(dir.join("data/structure_/worldgen/processor_list/old.json")).contains("\"Name\""), "carried, but not upgraded to 26.3");
-    for (path, contents) in left {
-        assert_eq!(read(dir.join("outside").join(path)), contents, "claimed {path}");
-        assert!(!dir.join(path).exists(), "claimed {path}");
-    }
+    assert!(!read(dir.join(own[1].0)).contains("\"Name\""), "carried, but not upgraded to 26.3");
 
     let out = tmp.0.join("with-namespace-owner");
     convert(&jar, &out, Options {
@@ -432,7 +413,7 @@ fn a_data_only_jar_keeps_its_self_contained_worldgen_namespace() {
         ..opts
     });
     let dir = out.join("fixture_mansion");
-    assert!(!dir.join("data/structure_").exists());
+    assert!(!dir.join("data/structure_").exists() && dir.join("data/unnamed").exists());
     assert!(dir.join("outside").join(own[0].0).is_file());
 }
 
@@ -443,9 +424,11 @@ fn replacements_of_vanilla_data_become_a_registered_data_pack() {
     let tmp = Scratch::new("overrides").unwrap();
     let jar = tmp.0.join("keep-1.0.jar");
     jar_of(&jar, &[
-        ("fabric.mod.json", r#"{"schemaVersion":1,"id":"keep_overhaul","version":"1.0","depends":{"minecraft":"1.21.11"}}"#),
+        ("fabric.mod.json", r#"{"schemaVersion":1,"id":"keep_overhaul","version":"1.0","entrypoints":{"main":["keep.Main"]},"depends":{"minecraft":"1.21.11"}}"#),
         ("data/minecraft/worldgen/structure/fortress.json", r##"{"type":"minecraft:jigsaw","biomes":"#minecraft:has_structure/nether_fortress","start_pool":"keeps:start"}"##),
         ("data/minecraft/worldgen/configured_feature/ore_lamp.json", r#"{"type":"minecraft:simple_block","config":{"to_place":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:glowstone"}}}}"#),
+        ("data/minecraft/worldgen/noise_settings/caves.json", r#"{"sea_level":32,"surface_rule":{"type":"minecraft:condition","if_true":{"type":"minecraft:biome","biome_is":["keeps:marsh","gone:marsh"]},"then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:mud"}}}}"#),
+        ("data/keeps/worldgen/biome/marsh.json", r#"{"has_precipitation":true,"temperature":0.5,"downfall":0.5,"effects":{},"spawners":{},"spawn_costs":{},"carvers":[],"features":[]}"#),
         ("data/minecraft/worldgen/noise/lamp.json", r#"{"firstOctave":-7,"amplitudes":[1.0]}"#),
         ("data/minecraft/tags/block/lamps.json", r#"{"values":["minecraft:glowstone"]}"#),
         ("data/keeps/worldgen/template_pool/start.json", r#"{"fallback":"minecraft:empty","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"keeps:hall","processors":"library:moss"}}]}"#),
@@ -474,6 +457,11 @@ fn replacements_of_vanilla_data_become_a_registered_data_pack() {
     // the mod's own terrain is read from a pack only
     assert!(pack.join("data/keeps/worldgen/density_function/slope.json").is_file() && !dir.join("data/keeps/worldgen/density_function/slope.json").exists());
     assert!(read(pack.join("data/minecraft/worldgen/noise/lamp.json")).contains("base_octave"));
+    let mut surface = Vec::new();
+    files(&pack.join("data/minecraft/worldgen"), &pack, &mut surface);
+    let surface: String = surface.into_iter().map(|f| read(f.1)).collect();
+    assert!(surface.contains("keeps:marsh") && !surface.contains("gone:marsh"), "the rule keeps the biomes the mod has: {surface}");
+    assert!(dir.join("data/keeps/worldgen/biome/marsh.json").is_file() && !pack.join("data/keeps/worldgen/biome").exists());
     // vanilla's tags are added to from the mod's own data, as before
     assert!(dir.join("data/minecraft/tags/block/lamps.json").is_file() && !dir.join("data/minecraft/worldgen").exists());
     assert!(dir.join("data/keeps/structure/hall.nbt").is_file() && dir.join("data/keeps/worldgen/template_pool/start.json").is_file());
@@ -484,7 +472,7 @@ fn replacements_of_vanilla_data_become_a_registered_data_pack() {
     assert!(read(dir.join("horizon-mod.toml")).contains(r#"namespaces = ["keeps"]"#));
     let lib = read(dir.join("src/lib.rs"));
     assert!(lib.contains(r#"Identifier::from_parts("keep_overhaul", "data/keep_overhaul/vanilla_overrides")"#) && lib.contains("PackPosition::Bottom"), "{lib}");
-    assert!(read(dir.join("PORTING.md")).contains("1 worldgen/density_function, 1 worldgen/feature, 1 worldgen/noise, 1 worldgen/structure"));
+    assert!(read(dir.join("PORTING.md")).contains("1 worldgen/noise, 1 worldgen/noise_settings, 1 worldgen/structure"));
     assert!(!read(dir.join("PORTING.md")).contains("porter_vanilla"));
 }
 
