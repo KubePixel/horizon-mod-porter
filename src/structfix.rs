@@ -1,8 +1,7 @@
-//! Structure templates a mod ships under `data/minecraft/structure/` to replace vanilla ones by path. Horizon fences the
-//! `minecraft` namespace (the carry parks them in `outside/`), so they move to the mod's namespace: the vanilla template
-//! pools that reach a replaced template (directly, by fallback, or through a template whose jigsaws open such a pool)
-//! are copied and re-pointed, the vanilla templates those copies still need are copied with re-pointed jigsaws, and the
-//! structures, structure sets and structure tags naming the copied pools follow. Needs the vanilla data (prepared resources).
+//! What a mod's jar holds outside its own namespace though the game reads it as the mod's: the files under
+//! `data/minecraft/` that replace vanilla's, and structure sets under a namespace no file of the mod's own names.
+//! horizon-port-pack leaves both in `outside/`, not upgraded. [`recarry`] has it carry them as the mod's own files.
+use horizon_port_pack::{check, upgrade, worldgen::renamed_in_26_3};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -22,303 +21,269 @@ fn files(dir: &Path, ext: &str, base: &Path, out: &mut Vec<String>) {
     }
 }
 
-fn gunzip(path: &Path) -> Option<Vec<u8>> {
+/// Every template location of a pool element (a list element's elements included).
+fn locations(el: &Value) -> Vec<&str> {
+    match el["elements"].as_array() {
+        Some(list) if el["element_type"].as_str().is_some_and(|t| t.ends_with("list_pool_element")) => list.iter().flat_map(locations).collect(),
+        _ => el["location"].as_str().into_iter().collect(),
+    }
+}
+
+/// The files under `outside`, read as text to search for ids: a template is gzipped NBT, whose strings are plain bytes.
+fn searchable(file: &Path) -> Vec<u8> {
+    let raw = fs::read(file).unwrap_or_default();
     let mut out = vec![];
-    flate2::read::GzDecoder::new(fs::File::open(path).ok()?).read_to_end(&mut out).ok()?;
-    Some(out)
+    if raw.starts_with(&[0x1f, 0x8b]) && flate2::read::GzDecoder::new(&raw[..]).read_to_end(&mut out).is_ok() { out } else { raw }
 }
 
-fn gzip(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-    let mut g = flate2::write::GzEncoder::new(fs::File::create(path).map_err(|e| format!("{}: {e}", path.display()))?, flate2::Compression::default());
-    g.write_all(bytes).and_then(|_| g.finish().map(drop)).map_err(|e| format!("{}: {e}", path.display()))
+/// The ids of namespace `ns` named in `bytes` (`"ns:path"`, `"#ns:path"`, an NBT string).
+fn ids_in(bytes: &[u8], ns: &str) -> BTreeSet<String> {
+    let start = format!("{ns}:");
+    let of_id = |b: &u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-/".contains(b);
+    // Not the end of a longer namespace. An NBT string follows its length (a zero byte and one that can be any letter).
+    let begins = |i: usize| i == 0 || !of_id(&bytes[i - 1]) || i > 1 && bytes[i - 2] == 0;
+    let ends = bytes.windows(start.len()).enumerate().filter(|(i, w)| *w == start.as_bytes() && begins(*i)).map(|(i, _)| i + start.len());
+    ends.map(|at| {
+        let path = bytes[at..].iter().take_while(|b| of_id(b));
+        start.clone() + &path.map(|b| *b as char).collect::<String>()
+    })
+    .collect()
 }
 
-/// The NBT string tag `pool` (a jigsaw block's target pool): type 8, name length 4, `pool`.
-const POOL_TAG: &[u8] = b"\x08\x00\x04pool";
-
-/// Each jigsaw `pool` value of an uncompressed template, rewritten through `map` (None keeps it). NBT strings carry
-/// their own length and nothing around them counts bytes, so a value may change length in place.
-fn jigsaw_pools(nbt: &[u8], mut map: impl FnMut(&str) -> Option<String>) -> Vec<u8> {
-    let (mut out, mut i) = (Vec::with_capacity(nbt.len()), 0);
-    while let Some(at) = nbt[i..].windows(POOL_TAG.len()).position(|w| w == POOL_TAG).map(|p| p + i) {
-        let start = at + POOL_TAG.len();
-        let Some(len) = nbt.get(start..start + 2).map(|b| u16::from_be_bytes([b[0], b[1]]) as usize) else { break };
-        let Some(value) = nbt.get(start + 2..start + 2 + len).and_then(|v| std::str::from_utf8(v).ok()) else { break };
-        out.extend(&nbt[i..start]);
-        let v = map(value).unwrap_or_else(|| value.to_owned());
-        out.extend((v.len() as u16).to_be_bytes());
-        out.extend(v.as_bytes());
-        i = start + 2 + len;
-    }
-    out.extend(&nbt[i..]);
-    out
+/// `data/<ns>/<registry>/<path>.<ext>` as the id `ns:path`: `worldgen/x`, `tags/x` and `tags/worldgen/x` are one registry each.
+fn id_of(file: &str) -> Option<String> {
+    let (ns, rest) = file.strip_prefix("data/")?.split_once('/')?;
+    let folders = if rest.starts_with("tags/worldgen/") { 3 } else if rest.starts_with("tags/") || rest.starts_with("worldgen/") { 2 } else { 1 };
+    let path = rest.splitn(folders + 1, '/').nth(folders)?;
+    Some(format!("{ns}:{}", path.rsplit_once('.').map_or(path, |p| p.0)))
 }
 
-/// Every template location of a pool element (a list element's elements included), mutable.
-fn locations(el: &mut Value, f: &mut dyn FnMut(&mut Value)) {
-    if el["element_type"].as_str().is_some_and(|t| t.ends_with("list_pool_element")) {
-        for e in el["elements"].as_array_mut().into_iter().flatten() {
-            locations(e, f);
+/// The namespace of `<root>/<ns>/<rest>`.
+fn namespace(file: &str) -> &str {
+    file.split('/').nth(1).unwrap_or("")
+}
+
+/// The files of `outside` each complete structure set there reaches: its structures, their biome tags, pools (start, fallback,
+/// jigsaw), templates, processor lists, features and loot. A set that needs a file the jar lacks, or one of a namespace that is not
+/// in `mine` (another mod's), stays outside with everything only it reaches.
+fn standalone_sets(outside: &Path, paths: &[String], mine: &BTreeSet<&str>, carried: &Path) -> BTreeSet<String> {
+    let mut by_id: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for f in paths.iter().filter(|f| mine.contains(namespace(f))) {
+        if let Some(id) = id_of(f) {
+            by_id.entry(id).or_default().push(f);
         }
-    } else if el.get("location").is_some_and(Value::is_string) {
-        f(&mut el["location"]);
     }
-}
-
-fn pool_locations(pool: &Value) -> Vec<String> {
-    let mut v = vec![];
-    for e in pool["elements"].as_array().into_iter().flatten() {
-        locations(&mut e["element"].clone(), &mut |l| v.extend(l.as_str().map(str::to_owned)));
-    }
-    v
-}
-
-/// Files linked by a complete structure set in one namespace. Unrelated or incomplete sets stay outside.
-pub(crate) fn standalone_structure_files(
-    outside: &Path,
-    paths: &[String],
-    known: &BTreeSet<String>,
-) -> BTreeSet<String> {
-    let available: BTreeSet<&str> = paths.iter().map(String::as_str).collect();
-    paths.iter().filter_map(|path| {
-        let (ns, rest) = path.strip_prefix("data/")?.split_once('/')?;
-        if known.contains(&ns.replace('-', "_")) || !rest.starts_with("worldgen/structure_set/") || !rest.ends_with(".json") {
-            return None;
+    let json = |f: &str| serde_json::from_slice::<Value>(&fs::read(outside.join(f)).ok()?).ok();
+    // The file an id needs, unless it is vanilla's or carried already.
+    let present = |id: &str, folder: &str, ext: &str| match id.split_once(':') {
+        None | Some(("minecraft", _)) => true,
+        Some((ns, path)) => {
+            let f = format!("data/{ns}/{folder}/{path}.{ext}");
+            by_id.get(id).is_some_and(|v| v.contains(&f.as_str())) || carried.join(f).is_file()
         }
-        standalone_structure_set(outside, path, ns, &available)
-    }).flatten().collect()
-}
-
-fn standalone_structure_set(
-    outside: &Path,
-    set_path: &str,
-    ns: &str,
-    available: &BTreeSet<&str>,
-) -> Option<BTreeSet<String>> {
-    let read = |path: &str| serde_json::from_slice::<Value>(&fs::read(outside.join(path)).ok()?).ok();
-    let resource = |key: &str, folder: &str, ext: &str| {
-        let (namespace, id) = key.split_once(':')?;
-        let path = format!("data/{ns}/{folder}/{id}.{ext}");
-        (namespace == ns && available.contains(path.as_str())).then_some(path)
     };
-    let set = read(set_path)?;
-    let structures = set["structures"].as_array()?.as_slice();
-    if structures.is_empty() {
-        return None;
-    }
-    let mut files = BTreeSet::from([set_path.to_owned()]);
-    for entry in structures {
-        let structure = resource(entry["structure"].as_str()?, "worldgen/structure", "json")?;
-        let pool = resource(read(&structure)?["start_pool"].as_str()?, "worldgen/template_pool", "json")?;
-        let pool_data = read(&pool)?;
-        let locations = pool_locations(&pool_data);
-        // shortcut: only direct template pools with the empty fallback, traverse linked pools when a pack needs them.
-        if pool_data["fallback"].as_str()? != "minecraft:empty" || locations.is_empty() {
-            return None;
-        }
-        for location in locations {
-            files.insert(resource(&location, "structure", "nbt")?);
-        }
-        files.extend([structure, pool]);
-    }
-    Some(files)
-}
-
-fn write_json(path: &Path, v: &Value) -> Result<(), String> {
-    fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-    fs::write(path, serde_json::to_string_pretty(v).unwrap()).map_err(|e| format!("{}: {e}", path.display()))
-}
-
-/// Moves `outside/data/minecraft/structure/**` of the crate at `dir` into namespace `ns` with the pools, structures,
-/// sets and tags that reach them (`vdata`: the vanilla `data/` folder). The PORTING.md lines.
-pub fn vanilla_structures(dir: &Path, ns: &str, vdata: Option<&Path>) -> Result<Vec<String>, String> {
-    let mod_root = dir.join("outside/data/minecraft/structure");
-    let mut own = vec![];
-    files(&mod_root, ".nbt", &mod_root, &mut own);
-    if own.is_empty() {
-        return Ok(vec![]);
-    }
-    let Some(vdata) = vdata.map(|d| d.join("minecraft")).filter(|d| d.join("worldgen/template_pool").is_dir()) else {
-        return Ok(vec![format!(
-            "{} templates replace vanilla ones in `outside/data/minecraft/structure/` (Horizon fences the `minecraft` namespace): set HORIZON_RESOURCES (prepared resources with `data/`) and convert again to move them to `{ns}:` with the pools, structures and sets that use them",
-            own.len()
-        )]);
-    };
-    let own: BTreeSet<String> = own.into_iter().map(|p| format!("minecraft:{p}")).collect();
-    let ours = |id: &str| format!("{ns}:{}", id.split_once(':').map_or(id, |x| x.1));
-    let pool_dir = vdata.join("worldgen/template_pool");
-    let mut ids = vec![];
-    files(&pool_dir, ".json", &pool_dir, &mut ids);
-    let pools: BTreeMap<String, Value> = ids
-        .into_iter()
-        .filter_map(|p| Some((format!("minecraft:{p}"), serde_json::from_str(&fs::read_to_string(pool_dir.join(format!("{p}.json"))).ok()?).ok()?)))
-        .collect();
-    let template_file = |id: &str| {
-        let p = format!("{}.nbt", id.split_once(':').map_or(id, |x| x.1));
-        if own.contains(id) { mod_root.join(p) } else { vdata.join("structure").join(p) }
-    };
-    // uncompressed templates: every one a vanilla pool names, and the mod's own
-    let mut templates: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    for id in pools.values().flat_map(pool_locations).filter(|l| l.starts_with("minecraft:")).chain(own.iter().cloned()) {
-        if !templates.contains_key(&id)
-            && let Some(b) = gunzip(&template_file(&id))
-        {
-            templates.insert(id, b);
-        }
-    }
-    let refs: BTreeMap<&String, BTreeSet<String>> = templates
-        .iter()
-        .map(|(id, b)| {
-            let mut s = BTreeSet::new();
-            jigsaw_pools(b, |p| {
-                s.insert(p.to_owned());
-                None
-            });
-            (id, s)
-        })
-        .collect();
-    let opens_tainted = |id: &String, tainted: &BTreeSet<String>| refs.get(id).is_some_and(|r| !r.is_disjoint(tainted));
-    let mut tainted: BTreeSet<String> = BTreeSet::new();
-    loop {
-        let before = tainted.len();
-        for (id, pool) in &pools {
-            if !tainted.contains(id)
-                && (pool["fallback"].as_str().is_some_and(|f| tainted.contains(f))
-                    || pool_locations(pool).iter().any(|l| own.contains(l) || opens_tainted(l, &tainted)))
-            {
-                tainted.insert(id.clone());
-            }
-        }
-        if tainted.len() == before {
-            break;
-        }
-    }
-    let moved: BTreeSet<&String> = templates.keys().filter(|id| own.contains(*id) || opens_tainted(id, &tainted)).collect();
-    let data = dir.join("data").join(ns);
-    for id in &moved {
-        let bytes = jigsaw_pools(&templates[*id], |p| tainted.contains(p).then(|| ours(p)));
-        gzip(&data.join("structure").join(format!("{}.nbt", ours(id).split_once(':').unwrap().1)), &bytes)?;
-    }
-    for id in &tainted {
-        let mut pool = pools[id].clone();
-        if let Some(f) = pool["fallback"].as_str().filter(|f| tainted.contains(*f)) {
-            pool["fallback"] = json!(ours(f));
-        }
-        for e in pool["elements"].as_array_mut().into_iter().flatten() {
-            locations(&mut e["element"], &mut |l| {
-                if let Some(s) = l.as_str().filter(|s| moved.contains(&s.to_string())) {
-                    *l = json!(ours(s));
-                }
-            });
-        }
-        write_json(&data.join(format!("worldgen/template_pool/{}.json", ours(id).split_once(':').unwrap().1)), &pool)?;
-    }
-    // structures starting in a copied pool, then the sets and tags naming them
-    let read_dir_json = |sub: &str| -> Vec<(String, Value)> {
-        let d = vdata.join(sub);
-        let mut v = vec![];
-        files(&d, ".json", &d, &mut v);
-        v.into_iter().filter_map(|p| Some((p.clone(), serde_json::from_str(&fs::read_to_string(d.join(format!("{p}.json"))).ok()?).ok()?))).collect()
-    };
-    let mut structures = BTreeSet::new();
-    for (name, mut s) in read_dir_json("worldgen/structure") {
-        if let Some(start) = s["start_pool"].as_str().filter(|p| tainted.contains(*p)) {
-            s["start_pool"] = json!(ours(start));
-            write_json(&data.join(format!("worldgen/structure/{name}.json")), &s)?;
-            structures.insert(format!("minecraft:{name}"));
-        }
-    }
-    let mut sets = vec![];
-    for (name, mut set) in read_dir_json("worldgen/structure_set") {
-        let mut hit = false;
-        for e in set["structures"].as_array_mut().into_iter().flatten() {
-            if let Some(s) = e["structure"].as_str().filter(|s| structures.contains(*s)) {
-                e["structure"] = json!(ours(s));
-                hit = true;
-            }
-        }
-        if hit {
-            write_json(&data.join(format!("worldgen/structure_set/{name}.json")), &set)?;
-            sets.push(name);
-        }
-    }
-    let mut tags = 0;
-    for (name, tag) in read_dir_json("tags/worldgen/structure") {
-        let add: Vec<String> = tag["values"].as_array().into_iter().flatten().filter_map(Value::as_str).filter(|v| structures.contains(*v)).map(|v| ours(v)).collect();
-        if !add.is_empty() {
-            let p = dir.join(format!("data/minecraft/tags/worldgen/structure/{name}.json"));
-            let mut t: Value = fs::read_to_string(&p).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| json!({"values": []}));
-            t["values"].as_array_mut().ok_or("structure tag without values")?.extend(add.into_iter().map(Value::from));
-            write_json(&p, &t)?;
-            tags += 1;
-        }
-    }
-    let _ = fs::remove_dir_all(&mod_root);
-    let copies = moved.iter().filter(|id| !own.contains(**id)).count();
-    let mut lines = vec![format!(
-        "{} templates that replaced vanilla ones moved from `minecraft:` to `{ns}:` ({copies} vanilla templates copied with re-pointed jigsaws), {} vanilla template pools copied and re-pointed, {} structures and {} structure sets copied, {tags} structure tags extended",
-        own.len(),
-        tainted.len(),
-        structures.len(),
-        sets.len()
-    )];
-    for s in &sets {
-        lines.push(format!("switch the vanilla set off in `register`: `r.disable_structure_set(\"minecraft:{s}\")`; the copy `{ns}:{s}` keeps vanilla's placement (a Mixin changing it is code: `register_structure_placement_type`)"));
-    }
-    Ok(lines)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn nbt_with_pool(pool: &str) -> Vec<u8> {
-        let mut b = b"\x0a\x00\x00".to_vec();
-        b.extend(POOL_TAG);
-        b.extend((pool.len() as u16).to_be_bytes());
-        b.extend(pool.as_bytes());
-        b.push(0);
-        b
-    }
-
-    #[test]
-    fn replaced_templates_move_with_the_pools_that_reach_them() {
-        let t = crate::convert::Scratch::new("structfix").unwrap();
-        let (crate_dir, v) = (t.0.join("c"), t.0.join("data"));
-        let put = |p: &Path, s: &str| {
-            fs::create_dir_all(p.parent().unwrap()).unwrap();
-            fs::write(p, s).unwrap();
+    let pool_complete = |pool: &Value| {
+        let element = |e: &Value| {
+            let own = |key: &str, folder: &str| e[key].as_str().is_none_or(|id| present(id, folder, "json"));
+            locations(e).into_iter().all(|l| present(l, "structure", "nbt")) && own("processors", "worldgen/processor_list") && own("feature", "worldgen/placed_feature")
         };
-        let vm = v.join("minecraft");
-        // centre (vanilla, opens houses) -> houses pool -> house (replaced by the mod); other pool untouched
-        put(&vm.join("worldgen/template_pool/village/centers.json"), r#"{"fallback":"minecraft:empty","elements":[{"element":{"element_type":"minecraft:single_pool_element","location":"minecraft:village/centre"}}]}"#);
-        put(&vm.join("worldgen/template_pool/village/houses.json"), r#"{"fallback":"minecraft:empty","elements":[{"element":{"element_type":"minecraft:list_pool_element","elements":[{"element_type":"minecraft:single_pool_element","location":"minecraft:village/house"}]}}]}"#);
-        put(&vm.join("worldgen/template_pool/other.json"), r#"{"elements":[{"element":{"element_type":"minecraft:single_pool_element","location":"minecraft:other"}}]}"#);
-        put(&vm.join("worldgen/structure/village_plains.json"), r#"{"start_pool":"minecraft:village/centers"}"#);
-        put(&vm.join("worldgen/structure_set/villages.json"), r#"{"structures":[{"structure":"minecraft:village_plains","weight":1}],"placement":{"type":"minecraft:random_spread"}}"#);
-        put(&vm.join("tags/worldgen/structure/village.json"), r#"{"values":["minecraft:village_plains","minecraft:other"]}"#);
-        gzip(&vm.join("structure/village/centre.nbt"), &nbt_with_pool("minecraft:village/houses")).unwrap();
-        gzip(&vm.join("structure/other.nbt"), &nbt_with_pool("minecraft:empty")).unwrap();
-        gzip(&crate_dir.join("outside/data/minecraft/structure/village/house.nbt"), &nbt_with_pool("minecraft:empty")).unwrap();
+        pool["fallback"].as_str().is_some_and(|f| present(f, "worldgen/template_pool", "json"))
+            && pool["elements"].as_array().is_some_and(|v| v.iter().all(|e| element(&e["element"])))
+    };
+    let set_files = |set: &str| {
+        let ns = namespace(set);
+        let entries = json(set)?["structures"].as_array().filter(|v| !v.is_empty())?.clone();
+        for entry in &entries {
+            let id = entry["structure"].as_str().filter(|s| s.split_once(':').is_some_and(|x| x.0 == ns))?;
+            let structure = json(&format!("data/{ns}/worldgen/structure/{}.json", &id[ns.len() + 1..]))?;
+            let biomes = structure["biomes"].as_str().and_then(|b| b.strip_prefix('#'));
+            let complete = present(structure["start_pool"].as_str()?, "worldgen/template_pool", "json")
+                && biomes.is_none_or(|b| b.starts_with("c:") || present(b, "tags/worldgen/biome", "json"));
+            if !complete {
+                return None;
+            }
+        }
+        let mut found = BTreeSet::from([set.to_owned()]);
+        let mut left = vec![set.to_owned()];
+        while let Some(f) = left.pop() {
+            if f.contains("/worldgen/template_pool/") && !json(&f).is_some_and(|p| pool_complete(&p)) {
+                return None;
+            }
+            let text = searchable(&outside.join(&f));
+            for named in mine.iter().flat_map(|ns| ids_in(&text, ns)).filter_map(|id| by_id.get(&id)).flatten() {
+                if found.insert(named.to_string()) {
+                    left.push(named.to_string());
+                }
+            }
+        }
+        Some(found)
+    };
+    paths.iter().filter(|f| mine.contains(namespace(f)) && f.contains("/worldgen/structure_set/") && f.ends_with(".json")).filter_map(|f| set_files(f)).flatten().collect()
+}
 
-        let lines = vanilla_structures(&crate_dir, "bv", Some(&v)).unwrap();
-        assert!(lines[0].starts_with("1 templates") && lines[0].contains("1 vanilla templates copied") && lines[0].contains("2 vanilla template pools"), "{lines:?}");
-        assert!(lines[1].contains("disable_structure_set(\"minecraft:villages\")"));
-        let d = crate_dir.join("data/bv");
-        assert!(d.join("structure/village/house.nbt").is_file() && !crate_dir.join("outside/data/minecraft/structure").exists());
-        assert_eq!(gunzip(&d.join("structure/village/centre.nbt")).unwrap(), nbt_with_pool("bv:village/houses"));
-        let houses = fs::read_to_string(d.join("worldgen/template_pool/village/houses.json")).unwrap();
-        assert!(houses.contains("\"bv:village/house\"") && houses.contains("\"minecraft:empty\""), "{houses}");
-        assert!(!d.join("worldgen/template_pool/other.json").exists());
-        assert!(fs::read_to_string(d.join("worldgen/structure/village_plains.json")).unwrap().contains("bv:village/centers"));
-        assert!(fs::read_to_string(d.join("worldgen/structure_set/villages.json")).unwrap().contains("bv:village_plains"));
-        let tag = fs::read_to_string(crate_dir.join("data/minecraft/tags/worldgen/structure/village.json")).unwrap();
-        assert!(tag.contains("bv:village_plains") && !tag.contains("bv:other"), "{tag}");
-        // without vanilla data: one line saying how to get the route
-        gzip(&crate_dir.join("outside/data/minecraft/structure/x.nbt"), b"").unwrap();
-        assert!(vanilla_structures(&crate_dir, "bv", None).unwrap()[0].contains("HORIZON_RESOURCES"));
+/// The name `data/minecraft/` goes through the carry under, which upgrades only files of namespaces the mod owns.
+const VANILLA: &str = "porter_vanilla";
+
+/// The crate's data pack with the mod's replacements of vanilla's files, under `data/<id>/`: Horizon refuses them in the
+/// mod's own `data/`, and reads any of them from a pack. `src/lib.rs` registers it.
+pub const OVERRIDES: &str = "vanilla_overrides";
+
+/// How many files of each kind the crate at `dir` has in its pack [`OVERRIDES`] (`3 worldgen/structure`).
+pub fn override_kinds(dir: &Path, id: &str) -> Vec<String> {
+    let root = dir.join(format!("data/{id}/{OVERRIDES}"));
+    let (mut found, mut kinds) = (vec![], BTreeMap::<String, usize>::new());
+    files(&root.join("data"), "", &root, &mut found);
+    for f in &found {
+        let folders = if f.split('/').nth(2) == Some("worldgen") { 2 } else { 1 };
+        *kinds.entry(f.split('/').skip(2).take(folders).collect::<Vec<_>>().join("/")).or_default() += 1;
     }
+    kinds.into_iter().map(|(kind, n)| format!("{n} {kind}")).collect()
+}
+
+/// Whether `rest` of `data/minecraft/<rest>` replaces a file of vanilla's (its tags add to them, and the carry keeps those).
+fn replaces_vanilla(rest: &str) -> bool {
+    rest.contains('/') && !rest.starts_with("tags/") && !crate::convert::mod_read("data", rest)
+}
+
+/// Carries `jar` again when the carry in `work` (`carry/`, `outside/`) left files of the mod's outside: its replacements of
+/// vanilla's data go to the pack [`OVERRIDES`], with the namespaces they name, and with `sets` (a data-only mod) the
+/// structure sets that stand on their own. `known`: other mods' namespaces, never the mod's.
+pub(crate) fn recarry(jar: &Path, id: &str, work: &Path, known: &BTreeSet<String>, sets: bool) -> Result<Option<check::Check>, String> {
+    let (outside, carried) = (work.join("outside"), work.join("carry"));
+    let mut paths = vec![];
+    files(&outside, "", &outside, &mut paths);
+    let of_vanilla = |f: &str| f.strip_prefix("data/minecraft/").is_some_and(replaces_vanilla);
+    let replaced = paths.iter().any(|f| of_vanilla(f));
+    let mut others: BTreeSet<&str> = paths.iter().map(|f| namespace(f)).collect();
+    others.retain(|ns| !["minecraft", "c", "horizon", "forge", "neoforge", "fabric", id].contains(ns) && !known.contains(&ns.replace('-', "_")));
+    // As the carry claims a namespace: the mod's own files, here its replacements of vanilla's, name ids in it.
+    let mut whole: BTreeSet<&str> = BTreeSet::new();
+    let mut texts: Vec<Vec<u8>> = paths.iter().filter(|f| of_vanilla(f)).map(|f| searchable(&outside.join(f))).collect();
+    // One with nothing but tags may be additions to another mod's: only when a biome tag there is one of those named.
+    let owned = |ns: &str, named: &BTreeSet<String>| {
+        let mut of_ns = paths.iter().filter(|f| namespace(f) == ns).peekable();
+        let only_tags = of_ns.clone().all(|f| f.starts_with("data/") && f.split('/').nth(2) == Some("tags"));
+        of_ns.peek().is_some() && !named.is_empty() && (!only_tags || of_ns.any(|f| f.contains("/tags/worldgen/biome/") && id_of(f).is_some_and(|id| named.contains(&id))))
+    };
+    while let Some(ns) = others.iter().find(|ns| !whole.contains(*ns) && texts.iter().any(|t| owned(ns, &ids_in(t, ns)))) {
+        whole.insert(ns);
+        texts.extend(paths.iter().filter(|f| namespace(f) == *ns).map(|f| searchable(&outside.join(f))));
+    }
+    let alone = if sets { standalone_sets(&outside, &paths, &others, &carried) } else { BTreeSet::new() };
+    if !replaced && alone.is_empty() {
+        return Ok(None);
+    }
+    let claims: BTreeSet<&str> = whole.iter().copied().chain(alone.iter().map(|f| namespace(f))).chain([VANILLA]).collect();
+    let wanted: BTreeSet<String> = alone.iter().map(|f| renamed_in_26_3(f).unwrap_or_else(|| f.clone())).collect();
+    let marker = |ns: &str| format!("data/{ns}/{VANILLA}.json");
+    let copy = work.join("claimed.jar");
+    // The carry takes a namespace for the mod's when a file of the mod's names it and it holds something besides tags.
+    let named = json!(claims.iter().map(|ns| format!("{ns}:")).collect::<Vec<_>>()).to_string();
+    let markers: Vec<String> = [id].into_iter().chain(claims.iter().copied()).map(marker).collect();
+    claimed_copy(jar, &copy, &markers, &named)?;
+    let left = work.join("outside-first");
+    fs::rename(&outside, &left).map_err(|e| format!("{}: {e}", outside.display()))?;
+    let mut check = check::check(&copy, work)?;
+    check.namespaces.retain(|ns| ns != VANILLA);
+    for m in &markers {
+        let _ = fs::remove_file(carried.join(m));
+    }
+    let pack = format!("data/{id}/{OVERRIDES}");
+    // The files the first carry left outside, by the name they are carried under.
+    let first: BTreeSet<String> = paths.iter().map(|f| renamed_in_26_3(f).unwrap_or_else(|| f.clone())).collect();
+    let mut now = vec![];
+    files(&carried, "", &carried, &mut now);
+    let mut overrides = 0;
+    for f in &now {
+        let from = carried.join(f);
+        if let Some(rest) = f.strip_prefix(&format!("data/{VANILLA}/")) {
+            let to = carried.join(&pack).join("data/minecraft").join(rest);
+            if replaces_vanilla(rest) {
+                fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+                fs::rename(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+                overrides += 1;
+            }
+        } else if first.contains(f) && !whole.contains(namespace(f)) && !wanted.contains(f) {
+            // Of a namespace it claimed, but not the mod's.
+            fs::remove_file(&from).map_err(|e| format!("{}: {e}", from.display()))?;
+        }
+    }
+    let _ = fs::remove_dir_all(carried.join("data").join(VANILLA));
+    if overrides > 0 {
+        let format = upgrade::PACK_FORMAT;
+        let meta = json!({"pack": {"description": format!("{}: its replacements of vanilla's data", check.name), "min_format": format, "max_format": format}});
+        fs::write(carried.join(&pack).join("pack.mcmeta"), meta.to_string()).map_err(|e| e.to_string())?;
+        upgrade_terrain(&carried, &pack)?;
+    }
+    // `outside/` keeps, as they came, the files that were not carried.
+    let _ = fs::remove_dir_all(&outside);
+    fs::rename(&left, &outside).map_err(|e| format!("{}: {e}", left.display()))?;
+    for f in &paths {
+        let new = renamed_in_26_3(f).unwrap_or_else(|| f.clone());
+        if carried.join(&new).is_file() || carried.join(&pack).join(&new).is_file() {
+            fs::remove_file(outside.join(f)).map_err(|e| format!("{f}: {e}"))?;
+        }
+    }
+    Ok(Some(check))
+}
+
+/// `jar` at `to`, with `data/minecraft/` (not its tags) under the namespace [`VANILLA`] and `text` in the files `markers`.
+fn claimed_copy(jar: &Path, to: &Path, markers: &[String], text: &str) -> Result<(), String> {
+    let err = |e: &dyn std::fmt::Display| format!("{}: {e}", jar.display());
+    let mut from = crate::archive::open(jar)?;
+    let mut zip = zip::ZipWriter::new(fs::File::create(to).map_err(|e| err(&e))?);
+    for m in markers {
+        zip.start_file(m, zip::write::SimpleFileOptions::default()).map_err(|e| err(&e))?;
+        zip.write_all(text.as_bytes()).map_err(|e| err(&e))?;
+    }
+    for i in 0..from.len() {
+        let entry = from.by_index_raw(i).map_err(|e| err(&e))?;
+        let name = entry.name().map_err(|e| err(&e))?.into_owned();
+        match name.strip_prefix("data/minecraft/").filter(|r| !r.is_empty() && !r.starts_with("tags/")) {
+            Some(rest) => zip.raw_copy_file_rename(entry, format!("data/{VANILLA}/{rest}")),
+            None => zip.raw_copy_file(entry),
+        }
+        .map_err(|e| err(&e))?;
+    }
+    zip.finish().map(drop).map_err(|e| err(&e))
+}
+
+/// Moves the mod's own terrain files to the pack, where Horizon reads them (it reads none from a mod's `data/`), and rewrites
+/// them with vanilla's in 26.3's form: the carry upgrades one file at a time, and these name each other's parts.
+fn upgrade_terrain(carried: &Path, pack: &str) -> Result<(), String> {
+    const KINDS: [&str; 9] = [
+        "dimension", "dimension_type", "worldgen/block_state_provider", "worldgen/density_function", "worldgen/material_condition", "worldgen/material_rule", "worldgen/noise",
+        "worldgen/noise_settings", "worldgen/world_preset",
+    ];
+    let terrain = |f: &str| f.strip_prefix("data/").and_then(|r| r.split_once('/')).is_some_and(|(_, rest)| KINDS.iter().any(|k| rest.strip_prefix(k).is_some_and(|r| r.starts_with('/'))));
+    let pack = carried.join(pack);
+    let mut set = BTreeMap::new();
+    for root in [carried, &pack] {
+        let mut names = vec![];
+        files(&root.join("data"), "", root, &mut names);
+        for f in names.into_iter().filter(|f| terrain(f)) {
+            let from = root.join(&f);
+            let bytes = fs::read(&from).map_err(|e| format!("{f}: {e}"))?;
+            fs::remove_file(&from).map_err(|e| format!("{f}: {e}"))?;
+            set.insert(f, bytes);
+        }
+    }
+    // A pack made for 26.3, with overlays for older versions (Stellarity), has these names, which the older ones lack.
+    // shortcut: terrain with neither a noise nor a sum of functions is taken for old; look at the version when a 26.3 one comes.
+    let holds = |b: &[u8], name: &[u8]| b.windows(name.len()).any(|w| w == name);
+    if !set.values().any(|b| holds(b, b"\"base_octave\"") || holds(b, b"\"left\"")) {
+        let (new, report) = upgrade::upgrade_pack(&set);
+        for line in report.lines() {
+            eprintln!("terrain upgrade: {line}");
+        }
+        set = new;
+    }
+    for (f, bytes) in set {
+        let to = pack.join(&f);
+        fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+        fs::write(&to, bytes).map_err(|e| format!("{f}: {e}"))?;
+    }
+    Ok(())
 }
 
 /// Structure processors horizon-port-pack took out of their lists (types written in Java with no data form: the

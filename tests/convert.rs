@@ -338,38 +338,58 @@ fn a_replaced_vanilla_block_keeps_its_template() {
     assert_eq!(block["template"], "minecraft:crafting_table");
 }
 
+/// A jar at `path` of `files` (name, contents).
+fn jar_of(path: &Path, files: &[(&str, &str)]) {
+    let mut zip = zip::ZipWriter::new(fs::File::create(path).unwrap());
+    for (name, contents) in files {
+        zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(contents.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+}
+
 #[test]
 fn a_data_only_jar_keeps_its_self_contained_worldgen_namespace() {
     let tmp = Scratch::new("worldgen-namespace").unwrap();
     let jar = tmp.0.join("fixture-mansion-1.0.jar");
-    let mut zip = zip::ZipWriter::new(fs::File::create(&jar).unwrap());
-    let files = [
-        ("fabric.mod.json", r#"{"schemaVersion":1,"id":"fixture_mansion","version":"1.0","depends":{"minecraft":"1.21.11"}}"#),
+    // The set and what it reaches: structure, its biome tag, start pool, template, the pool its jigsaw opens (0x18 = 24 letters),
+    // that pool's fallback and processor list (in 1.21's form), and the template's loot.
+    let own = [
         ("data/structure_/worldgen/structure_set/mansion.json", r#"{"structures":[{"structure":"structure_:mansion","weight":1}],"placement":{"type":"minecraft:random_spread","spacing":32,"separation":8,"salt":1}}"#),
-        ("data/structure_/worldgen/structure/mansion.json", r#"{"type":"minecraft:jigsaw","start_pool":"structure_:mansion"}"#),
+        ("data/structure_/worldgen/structure/mansion.json", r##"{"type":"minecraft:jigsaw","biomes":"#zstructure_:has_mansion","start_pool":"structure_:mansion"}"##),
+        ("data/zstructure_/tags/worldgen/biome/has_mansion.json", r#"{"values":["minecraft:dark_forest"]}"#),
         ("data/structure_/worldgen/template_pool/mansion.json", r#"{"fallback":"minecraft:empty","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"structure_:mansion"}}]}"#),
-        ("data/structure_/structure/mansion.nbt", "\x0a\x00\x00\x00"),
+        ("data/structure_/structure/mansion.nbt", "\x0a\x00\x00\x08\x00\x04pool\x00\x18structure_:mansion/rooms\x08\x00\x09LootTable\x00\x10structure_:chest\x00"),
+        ("data/structure_/worldgen/template_pool/mansion/rooms.json", r#"{"fallback":"structure_:mansion/ends","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"minecraft:woodland_mansion/1x1_a1","processors":"structure_:old"}}]}"#),
+        ("data/structure_/worldgen/template_pool/mansion/ends.json", r#"{"fallback":"minecraft:empty","elements":[{"weight":1,"element":{"element_type":"minecraft:empty_pool_element"}}]}"#),
+        ("data/structure_/worldgen/processor_list/old.json", r#"{"processors":[{"processor_type":"minecraft:rule","rules":[{"input_predicate":{"predicate_type":"minecraft:always_true"},"location_predicate":{"predicate_type":"minecraft:always_true"},"output_state":{"Name":"minecraft:oak_log","Properties":{"axis":"y"}}}]}]}"#),
+        ("data/structure_/loot_table/chest.json", r#"{"pools":[]}"#),
+    ];
+    let left = [
         ("data/structure_/worldgen/structure_set/incomplete.json", r#"{"structures":[{"structure":"structure_:missing","weight":1}]}"#),
+        ("data/structure_/worldgen/structure_set/linked.json", r#"{"structures":[{"structure":"structure_:linked","weight":1}]}"#),
+        ("data/structure_/worldgen/structure/linked.json", r#"{"type":"minecraft:jigsaw","start_pool":"structure_:linked"}"#),
+        ("data/structure_/worldgen/template_pool/linked.json", r#"{"fallback":"structure_:gone","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"structure_:mansion"}}]}"#),
+        ("data/structure_/loot_table/unrelated.json", r#"{"pools":[]}"#),
         ("data/other_mod/worldgen/structure_set/compat.json", r#"{"structures":[{"structure":"structure_:mansion","weight":1}]}"#),
     ];
-    for (name, contents) in files {
-        zip.start_file(name, zip::write::SimpleFileOptions::default()).unwrap();
-        zip.write_all(contents.as_bytes()).unwrap();
-    }
-    zip.finish().unwrap();
+    let meta = ("fabric.mod.json", r#"{"schemaVersion":1,"id":"fixture_mansion","version":"1.0","depends":{"minecraft":"1.21.11"}}"#);
+    jar_of(&jar, &[&[meta], &own[..], &left[..]].concat());
     let out = tmp.0.join("out");
     let opts = Options { no_remap: true, ..Options::default() };
     let done = convert(&jar, &out, opts.clone());
     assert!(!done.rows[0].code);
-    assert_eq!(done.rows[0].carried, 4);
+    assert_eq!(done.rows[0].carried, own.len());
 
     let dir = out.join("fixture_mansion");
-    assert!(read(dir.join("horizon-mod.toml")).contains(r#"namespaces = ["structure_"]"#));
-    for (path, _) in &files[1..5] {
-        assert!(dir.join(path).is_file(), "missing {path}");
+    assert!(read(dir.join("horizon-mod.toml")).contains(r#"namespaces = ["structure_", "zstructure_"]"#));
+    for (path, _) in own {
+        assert!(dir.join(path).is_file() && !dir.join("outside").join(path).exists(), "missing {path}");
     }
-    for (path, _) in &files[5..] {
-        assert!(dir.join("outside").join(path).is_file(), "claimed {path}");
+    assert!(!read(dir.join("data/structure_/worldgen/processor_list/old.json")).contains("\"Name\""), "carried, but not upgraded to 26.3");
+    for (path, contents) in left {
+        assert_eq!(read(dir.join("outside").join(path)), contents, "claimed {path}");
+        assert!(!dir.join(path).exists(), "claimed {path}");
     }
 
     let out = tmp.0.join("with-namespace-owner");
@@ -379,7 +399,59 @@ fn a_data_only_jar_keeps_its_self_contained_worldgen_namespace() {
     });
     let dir = out.join("fixture_mansion");
     assert!(!dir.join("data/structure_").exists());
-    assert!(dir.join("outside").join(files[1].0).is_file());
+    assert!(dir.join("outside").join(own[0].0).is_file());
+}
+
+/// A jar that replaces vanilla's data files: they, upgraded, are a data pack the crate registers, and the namespaces they
+/// name are the mod's.
+#[test]
+fn replacements_of_vanilla_data_become_a_registered_data_pack() {
+    let tmp = Scratch::new("overrides").unwrap();
+    let jar = tmp.0.join("keep-1.0.jar");
+    jar_of(&jar, &[
+        ("fabric.mod.json", r#"{"schemaVersion":1,"id":"keep_overhaul","version":"1.0","depends":{"minecraft":"1.21.11"}}"#),
+        ("data/minecraft/worldgen/structure/fortress.json", r##"{"type":"minecraft:jigsaw","biomes":"#minecraft:has_structure/nether_fortress","start_pool":"keeps:start"}"##),
+        ("data/minecraft/worldgen/configured_feature/ore_lamp.json", r#"{"type":"minecraft:simple_block","config":{"to_place":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:glowstone"}}}}"#),
+        ("data/minecraft/worldgen/noise/lamp.json", r#"{"firstOctave":-7,"amplitudes":[1.0]}"#),
+        ("data/minecraft/tags/block/lamps.json", r#"{"values":["minecraft:glowstone"]}"#),
+        ("data/keeps/worldgen/template_pool/start.json", r#"{"fallback":"minecraft:empty","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"keeps:hall","processors":"library:moss"}}]}"#),
+        ("data/keeps/worldgen/density_function/slope.json", r#"{"type":"minecraft:constant","argument":1.0}"#),
+        ("data/keeps/structure/hall.nbt", "\x0a\x00\x00\x00"),
+        ("data/library/worldgen/processor_list/moss.json", r#"{"processors":[]}"#),
+        ("data/stranger/loot_table/a.json", r#"{"pools":[]}"#),
+    ]);
+    let out = tmp.0.join("out");
+    convert(&jar, &out, Options { no_remap: true, pack_mods: ["library".to_owned()].into(), ..Options::default() });
+    let dir = out.join("keep_overhaul");
+    let pack = dir.join("data/keep_overhaul/vanilla_overrides");
+    assert!(read(pack.join("pack.mcmeta")).contains("\"min_format\""));
+    assert!(read(pack.join("data/minecraft/worldgen/structure/fortress.json")).contains("keeps:start"));
+    let feature = read(pack.join("data/minecraft/worldgen/feature/ore_lamp.json"));
+    assert!(!feature.contains("config") && !feature.contains("Name"), "{feature}");
+    // terrain that is 26.3's already stays as it is
+    let ready = tmp.0.join("ready-1.0.jar");
+    let sum = r#"{"type":"add","left":0.5,"right":"minecraft:y"}"#;
+    jar_of(&ready, &[
+        ("fabric.mod.json", r#"{"schemaVersion":1,"id":"ready","version":"1.0","depends":{"minecraft":"1.21.11"}}"#),
+        ("data/minecraft/worldgen/density_function/sum.json", sum),
+    ]);
+    convert(&ready, &out, Options { no_remap: true, ..Options::default() });
+    assert_eq!(read(out.join("ready/data/ready/vanilla_overrides/data/minecraft/worldgen/density_function/sum.json")), sum);
+    // the mod's own terrain is read from a pack only
+    assert!(pack.join("data/keeps/worldgen/density_function/slope.json").is_file() && !dir.join("data/keeps/worldgen/density_function/slope.json").exists());
+    assert!(read(pack.join("data/minecraft/worldgen/noise/lamp.json")).contains("base_octave"));
+    // vanilla's tags are added to from the mod's own data, as before
+    assert!(dir.join("data/minecraft/tags/block/lamps.json").is_file() && !dir.join("data/minecraft/worldgen").exists());
+    assert!(dir.join("data/keeps/structure/hall.nbt").is_file() && dir.join("data/keeps/worldgen/template_pool/start.json").is_file());
+    // another mod's files, and those nothing of the mod names
+    let mut outside = Vec::new();
+    files(&dir.join("outside"), &dir.join("outside"), &mut outside);
+    assert_eq!(outside.into_iter().map(|f| f.0).collect::<Vec<_>>(), ["data/library/worldgen/processor_list/moss.json", "data/stranger/loot_table/a.json"]);
+    assert!(read(dir.join("horizon-mod.toml")).contains(r#"namespaces = ["keeps"]"#));
+    let lib = read(dir.join("src/lib.rs"));
+    assert!(lib.contains(r#"Identifier::from_parts("keep_overhaul", "data/keep_overhaul/vanilla_overrides")"#) && lib.contains("PackPosition::Bottom"), "{lib}");
+    assert!(read(dir.join("PORTING.md")).contains("1 worldgen/density_function, 1 worldgen/feature, 1 worldgen/noise, 1 worldgen/structure"));
+    assert!(!read(dir.join("PORTING.md")).contains("porter_vanilla"));
 }
 
 /// The cached Vineflower jar, when a previous `--decompile` downloaded it.

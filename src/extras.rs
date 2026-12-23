@@ -887,8 +887,8 @@ pub fn builtin_pack_defaults(java: &[String]) -> BTreeMap<String, bool> {
 }
 
 /// Puzzles-style built-in packs carried with the data (`data/<ns>/datapacks/<pack>/`, `assets/<ns>/resourcepacks/<pack>/`):
-/// a pack the Java enables by default is merged into the crate's own `data/` and `assets/` (Horizon loads no built-in packs;
-/// files the mod already has win); an optional or unknown one stays where it is. One PORTING.md line each.
+/// a pack the Java enables by default is merged into the crate's own `data/` and `assets/` (files the
+/// mod already has win); an optional or unknown one stays where it is. One PORTING.md line each.
 pub fn builtin_packs(dir: &Path, java: &[String]) -> Vec<String> {
     let defaults = builtin_pack_defaults(java);
     let mut lines = vec![];
@@ -905,7 +905,7 @@ pub fn builtin_packs(dir: &Path, java: &[String]) -> Vec<String> {
                             n += merge_tree(&pack.path().join(sub), &dir.join(sub));
                         }
                         let _ = fs::remove_dir_all(pack.path());
-                        lines.push(format!("`{rel}` (enabled by default in the original): merged into the crate's `data/` and `assets/` ({n} files); Horizon loads no built-in packs"));
+                        lines.push(format!("`{rel}` (enabled by default in the original): merged into the crate's `data/` and `assets/` ({n} files)"));
                     }
                     Some(false) => lines.push(format!("`{rel}` (optional in the original, off by default): not loaded; copy its `data/`/`assets/` into the crate's to ship it on, or into a world's `datapacks/` to offer it")),
                     None => lines.push(format!("`{rel}`: not loaded; no `registerBuiltInPack` call for it found in the Java (decompile to decide), so whether the original enables it is unknown")),
