@@ -198,7 +198,8 @@ pub fn read_as(jar: &Path, files: &Files, to: &Path, id: &str, mc: &str) -> Resu
         let edited = if input::METADATA.contains(name) {
             made_for(name, &archive::read(&mut zip, from, &mut budget, MAX_TEXT)?, mc)
         } else if typed(name) {
-            let text = in_full(&archive::read(&mut zip, from, &mut budget, MAX_TEXT)?, name.contains("/worldgen/"));
+            let bytes = archive::read(&mut zip, from, &mut budget, MAX_TEXT)?;
+            let text = if sets_components(name) { components_in_full(&bytes) } else { in_full(&bytes, name.contains("/worldgen/")) };
             bare += usize::from(text.is_some());
             text
         } else {
@@ -219,15 +220,51 @@ pub fn read_as(jar: &Path, files: &Files, to: &Path, id: &str, mc: &str) -> Resu
     }
     out.finish().map_err(|e| err(&e))?;
     if bare > 0 {
-        notes.push(format!("{bare} data files name types without a namespace, which is vanilla's: `minecraft:` added, so that they are upgraded"));
+        notes.push(format!("{bare} data files name types or item components without a namespace, which is vanilla's: `minecraft:` added, so that they are upgraded and read"));
     }
     Ok(notes)
 }
 
-/// The files whose types the carry looks at.
+/// The files whose types the carry looks at, and those whose functions set item components.
 fn typed(name: &str) -> bool {
-    let folder = name.strip_prefix("data/").and_then(|n| n.split_once('/')).map_or("", |n| n.1);
-    name.ends_with(".json") && ["worldgen/", "recipe/", "recipes/"].iter().any(|f| folder.starts_with(f))
+    name.ends_with(".json") && (["worldgen/", "recipe/", "recipes/"].iter().any(|f| in_folder(name, f)) || sets_components(name))
+}
+
+fn sets_components(name: &str) -> bool {
+    ["loot_table/", "loot_tables/", "item_modifier/", "item_modifiers/"].iter().any(|f| in_folder(name, f))
+}
+
+fn in_folder(name: &str, folder: &str) -> bool {
+    name.strip_prefix("data/").and_then(|n| n.split_once('/')).is_some_and(|n| n.1.starts_with(folder))
+}
+
+/// The JSON `bytes` with `minecraft:` before the components that a `set_components` names without it (`rarity`, `!food`), `None`
+/// when it has none: Horizon's loot keeps the name as written, and then nothing finds the component.
+/// shortcut: a workaround, delete it when the engine's `default_namespace.rs` completes these keys.
+fn components_in_full(bytes: &[u8]) -> Option<String> {
+    fn walk(v: &mut Value) -> bool {
+        let mut changed = false;
+        match v {
+            Value::Object(o) => {
+                let sets = ["type", "function"].iter().filter_map(|k| o.get(*k)?.as_str()).any(|t| matches!(t, "set_components" | "minecraft:set_components"));
+                if let Some(Value::Object(c)) = o.get_mut("components").filter(|_| sets) {
+                    let bare: Vec<String> = c.keys().filter(|k| !k.contains(':')).cloned().collect();
+                    changed = !bare.is_empty();
+                    for k in bare {
+                        let value = c.remove(&k).unwrap_or_default();
+                        let full = k.strip_prefix('!').map_or_else(|| format!("minecraft:{k}"), |k| format!("!minecraft:{k}"));
+                        c.insert(full, value);
+                    }
+                }
+                o.values_mut().for_each(|v| changed |= walk(v));
+            }
+            Value::Array(a) => a.iter_mut().for_each(|v| changed |= walk(v)),
+            _ => {}
+        }
+        changed
+    }
+    let mut v: Value = serde_json::from_str(&escape_string_controls(std::str::from_utf8(bytes).ok()?)).ok()?;
+    walk(&mut v).then(|| format!("{v:#}"))
 }
 
 /// The JSON `bytes` with `minecraft:` before the type ids that name no namespace, `None` when it has none: `Identifier` reads
@@ -330,6 +367,14 @@ mod tests {
 
     #[test]
     fn types_without_a_namespace_are_vanillas() {
+        let loot = json!({"pools": [{"entries": [{"type": "item", "functions": [
+            {"function": "set_components", "components": {"rarity": "epic", "!food": {}, "my:x": 1, "custom_data": {"components": {"a": 1}}}},
+            {"function": "copy_components", "components": {"a": 1}}]}]}]});
+        assert!(sets_components("data/my/loot_table/a.json") && !sets_components("data/my/recipe/loot_table/a.json"));
+        let done: Value = serde_json::from_str(&components_in_full(loot.to_string().as_bytes()).unwrap()).unwrap();
+        let functions = &done["pools"][0]["entries"][0]["functions"];
+        assert_eq!(functions[0]["components"], json!({"minecraft:rarity": "epic", "!minecraft:food": {}, "my:x": 1, "minecraft:custom_data": {"components": {"a": 1}}}));
+        assert_eq!(functions[1]["components"], json!({"a": 1}));
         let full = |v: Value, deep| in_full(v.to_string().as_bytes(), deep).map(|t| serde_json::from_str::<Value>(&t).unwrap());
         let list = |capped: &str, rule: &str| {
             json!({"processors": [{"processor_type": capped, "delegate": {"processor_type": rule, "type": "mod:own", "word": {"type": "any"}},
@@ -339,7 +384,7 @@ mod tests {
         assert_eq!(full(list("minecraft:capped", "mod:rule"), true), None);
         let recipe = |t: &str| json!({"type": t, "result": {"type": "word"}});
         assert_eq!(full(recipe("crafting_shapeless"), false), Some(recipe("minecraft:crafting_shapeless")));
-        assert!(typed("data/a/worldgen/processor_list/b/c.json") && typed("data/a/recipe/b.json") && !typed("data/a/loot_table/recipe/b.json"));
+        assert!(typed("data/a/worldgen/processor_list/b/c.json") && typed("data/a/recipe/b.json") && !typed("data/a/tags/recipe/b.json"));
     }
 
     #[test]
