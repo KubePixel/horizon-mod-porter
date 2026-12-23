@@ -682,24 +682,31 @@ fn start_server(p: &Project, resources: &Path, dir: &Path, home: &Path, boot_tim
     Err(boot_failure(&reason, log, &p.test().join("server.log")))
 }
 
-/// Sends `stop` and waits for the process; true when it exited with success.
-fn stop_server(mut live: Live, log: &mut Vec<String>) -> bool {
+/// How long a server may save its world after `stop`: with other builds and games running, 60 s were too few.
+const STOP_WAIT: Duration = Duration::from_secs(300);
+
+/// Sends `stop` and waits up to `limit` for the process; true when it exited with success.
+fn stop_server(mut live: Live, log: &mut Vec<String>, limit: Duration) -> bool {
     for b in &mut live.bots {
         let _ = b.kill();
         let _ = b.wait();
     }
     let _ = writeln!(live.stdin, "stop");
     let _ = live.stdin.flush();
-    let ok = wait_exit(&mut live.child, Duration::from_secs(60)).unwrap_or_else(|| {
+    let done = wait_exit(&mut live.child, limit);
+    if done.is_none() {
         let _ = live.child.kill();
-        false
-    });
+    }
     live.stop.store(true, Ordering::SeqCst);
     std::thread::sleep(Duration::from_millis(300));
     while let Ok(l) = live.rx.try_recv() {
         log.push(l);
     }
-    ok
+    if done.is_none() {
+        log.push(format!("horizon-mod-porter: the server was still running {} s after `stop` and was killed", limit.as_secs()));
+        eprintln!("{}", log[log.len() - 1]);
+    }
+    done == Some(true)
 }
 
 /// Sends one console command and waits for its answer (a `say` marker comes after everything it
@@ -823,9 +830,11 @@ fn start_bots(p: &Project, s: &Settings, live: &mut Live, log: &mut Vec<String>,
 /// Mod config files a scenario needs live in the crate (`scenarios/config/`), so a fresh kit has them too:
 /// copied into the game folder's `config/` of every server and client run; `scenarios/gamedir/**` goes to the
 /// game folder's root (any other file a mod reads beside `config/`). `config/` starts empty each run, so a file an
-/// earlier run wrote (defaults, a `.bak` of a corrected file) never changes the next one.
+/// earlier run wrote (defaults, a `.bak` of a corrected file) never changes the next one. So do the mods' own folders
+/// (`Registrar::register_setting`'s values, a mod's storage).
 fn scenario_config(p: &Project, game_dir: &Path) -> Result<(), String> {
     let _ = fs::remove_dir_all(game_dir.join("config"));
+    let _ = fs::remove_dir_all(game_dir.join("horizon-mods/.horizon-mod-data"));
     // a client's options are per run too: one run's `options-set resourcePacks ...` blacked out the next one
     let _ = fs::remove_file(game_dir.join("options.txt"));
     let cfg = p.dir.join("scenarios/config");
@@ -918,7 +927,7 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                 if !live.bots.is_empty() {
                     run.log.push("@restart: the bots were disconnected; start them again with @bots".into());
                 }
-                run.clean_exit &= stop_server(live, &mut run.log);
+                run.clean_exit &= stop_server(live, &mut run.log, STOP_WAIT);
                 (live, _) = start_server(p, resources, &dir, &home, boot_timeout, &mut run.log)?;
             }
             Step::Bots(count, extra) => {
@@ -1004,7 +1013,7 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
             }
         }
     }
-    run.clean_exit &= stop_server(live, &mut run.log);
+    run.clean_exit &= stop_server(live, &mut run.log, STOP_WAIT);
     run.total = start.elapsed();
     let after: Vec<String> = fs::read_dir(&crash_dir)
         .into_iter()
@@ -1666,7 +1675,11 @@ mod boot_timeout_tests {
         fs::create_dir_all(t.0.join("target/kit/test/client/config")).unwrap();
         fs::write(t.0.join("target/kit/test/client/config/m-test.json.bak"), "stale").unwrap();
         fs::write(t.0.join("target/kit/test/client/options.txt"), "resourcePacks:[\"file/x\"]").unwrap();
+        let setting = t.0.join("target/kit/test/client/horizon-mods/.horizon-mod-data/m/on");
+        fs::create_dir_all(setting.parent().unwrap()).unwrap();
+        fs::write(&setting, "true").unwrap();
         scenario_config(&p, &t.0.join("target/kit/test/client")).unwrap();
+        assert!(!setting.exists(), "a setting an earlier run changed is its default again");
         assert!(t.0.join("target/kit/test/client/config/m-test.json").is_file());
         assert!(!t.0.join("target/kit/test/client/config/m-test.json.bak").exists(), "an earlier run's file is gone");
         assert!(t.0.join("target/kit/test/client/mods-data/a.txt").is_file());
@@ -1850,6 +1863,21 @@ mod tests {
         // only the file (an older Horizon): every record, repeats included
         assert!(d.first(b, -1) && d.first(b, -1) && !d.first(b, 1) && !d.first(b, 1) && d.first(b, 1));
         assert!(d.first("[01:00:00] [Server thread/INFO]: Done", 1) && d.first("[01:00:00] [Server thread/INFO]: Done", 1));
+    }
+
+    #[test]
+    fn a_server_that_outlives_its_stop_is_named_in_the_log() {
+        let stopped = |limit| {
+            let mut c = if cfg!(windows) { Command::new("cmd") } else { Command::new("sh") };
+            c.args(if cfg!(windows) { ["/C", "ping -n 3 127.0.0.1 >nul"] } else { ["-c", "sleep 2"] });
+            let mut child = c.stdin(Stdio::piped()).spawn().unwrap();
+            let (stdin, (_tx, rx)) = (child.stdin.take().unwrap(), mpsc::channel());
+            let mut log = vec![];
+            (stop_server(Live { child, stdin, rx, bots: vec![], stop: Default::default(), mod_lines: Default::default() }, &mut log, limit), log)
+        };
+        assert_eq!(stopped(Duration::from_secs(60)), (true, vec![]));
+        let (ok, log) = stopped(Duration::ZERO);
+        assert!(!ok && log[0].contains("still running 0 s after `stop`"), "{log:?}");
     }
 
     #[test]
