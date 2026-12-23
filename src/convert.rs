@@ -1044,6 +1044,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     if !config_src.code.is_empty() {
         findings.config.push("`src/config.rs` has the Java's config classes as Rust (keys, defaults, ranges, comments): check each `TODO(port)` in it.".into());
     }
+    // before the jar's packs join the mod's assets: those the game reads
+    let data_files = if java_texts.iter().any(|t| t.contains("ResourceManager") || t.contains("getResource(")) { read_resources(&dir, &own_ns) } else { vec![] };
     let (mut packs, lines) = extras::jar_packs(jar, &dir, &id, &java_texts)?;
     findings.builtin_packs.extend(lines);
     let overrides = format!("data/{id}/{}", crate::structfix::OVERRIDES);
@@ -1095,7 +1097,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         conversion,
         packs,
         entity_types: reg.as_ref().map(|r| registry::entity_types(own_java, r)).unwrap_or_default(),
-        data_files: if java_texts.iter().any(|t| t.contains("ResourceManager") || t.contains("getResource(")) { read_resources(&dir, &own_ns) } else { vec![] },
+        data_files,
     };
 
     let settings = crate::settings::Settings::resolve(&dir, &Default::default());

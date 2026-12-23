@@ -875,3 +875,29 @@ fn decompile_only_keeps_the_crate() {
     assert!(read(&lib).ends_with("// ported by hand\n"), "src/ is untouched");
     assert!(!dir.join("src.orig-1").exists());
 }
+
+/// The packs built into a jar are registered, and none of their files is taken for one the mod reads itself.
+#[test]
+fn a_jars_packs_are_registered_and_not_embedded() {
+    let tmp = Scratch::new("jar-packs").unwrap();
+    let jar = tmp.0.join("tint-1.0.jar");
+    jar_of(
+        &jar,
+        &[
+            ("fabric.mod.json", r#"{"schemaVersion":1,"id":"tint","version":"1.0","depends":{"minecraft":"1.21.11"}}"#),
+            ("assets/tint/tables/own.json", "{}"),
+            ("resourcepacks/dark/pack.mcmeta", r#"{"pack":{"description":"Dark","pack_format":75}}"#),
+            ("resourcepacks/dark/assets/tint/tables/own.json", r#"{"dark":true}"#),
+        ],
+    );
+    let (source, out) = (tmp.0.join("java"), tmp.0.join("out"));
+    fs::create_dir_all(&source).unwrap();
+    fs::write(source.join("Tint.java"), r#"class Tint { ResourceManager m; void f() { ResourceLoader.registerBuiltinPack(id("dark"), c, Component.literal("Dark"), PackActivationType.NORMAL); } }"#).unwrap();
+    convert(&jar, &out, Options { no_remap: true, source: Some(source), ..Options::default() });
+    let lib = read(out.join("tint/src/lib.rs"));
+    assert!(lib.contains(r#"("assets/tint/resourcepacks/dark", PackType::ClientResources, Text::literal("Dark"), false),"#), "{lib}");
+    assert!(!lib.contains("//~ fn add_pack_finders"), "the stub gave way to the code");
+    assert!(read(out.join("tint/PORTING.md")).contains("`resourcepacks/dark/`: carried to"));
+    let data = read(out.join("tint/src/data.rs"));
+    assert!(data.contains("tables/own.json") && !data.contains("resourcepacks"), "{data}");
+}
