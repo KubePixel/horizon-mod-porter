@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `85c7eb22018bea0b6821ead824d8b00c228da328` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `d815b91994830d86bae88be052f97155ce836d9e` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -701,6 +701,7 @@ Generated from Horizon `85c7eb22018bea0b6821ead824d8b00c228da328` by `python too
 | `level_transfer_structure` | server | Move `structure`, which lives in this level, to `to` (the level in place; it may be this one) with its local origin at `origin`, unrotated, without landing it: |
 | `level_disassemble_structure` | server | Land `structure` back into the level with its local origin at `origin` (its own [`StructureRef::origin`] puts every block back where it was), unrotated. |
 | `level_land_structure` | server | Land `structure` where it stands, turned or not: |
+| `level_schedule_mod_tick` | server | Schedules a tick of your own for the block at `pos` in `delay` game ticks, under `id` (`mymod:decay`), as a mod's own `LevelTicks` beside `ServerLevel.blockTicks` would: |
 | `level_set_client_break_progress` | client | Show or clear the crack of `breaker` on the block at `pos` in this client's own view (`LevelRenderer.destroyBlockProgress`): |
 
 ## living

@@ -188,6 +188,7 @@ net/minecraft/client/Camera	xRot	F	net/minecraft/client/Camera	xRot	same
 net/minecraft/client/Camera	yRot	F	net/minecraft/client/Camera	yRot	same	
 net/minecraft/client/GuiMessage$Line	*		net/minecraft/client/GuiMessage$Line	*	same	
 net/minecraft/client/GuiMessage$Line	<init>	(ILnet/minecraft/util/FormattedCharSequence;Lnet/minecraft/client/GuiMessageTag;Z)V	net/minecraft/client/GuiMessage$Line	<init>	same	
+net/minecraft/client/GuiMessage$Line	tag	()Lnet/minecraft/client/GuiMessageTag;	net/minecraft/client/GuiMessage$Line	tag	same	
 net/minecraft/client/KeyMapping	*		net/minecraft/client/KeyMapping	*	same	
 net/minecraft/client/KeyMapping	ALL	Ljava/util/Map;	net/minecraft/client/KeyMapping	ALL	same	
 net/minecraft/client/KeyMapping	key	Lcom/mojang/blaze3d/platform/InputConstants$Key;	net/minecraft/client/KeyMapping	key	same	
@@ -281,6 +282,7 @@ net/minecraft/client/gui/Gui	renderHearts	(Lnet/minecraft/client/gui/GuiGraphics
 net/minecraft/client/gui/Gui	renderHotbarAndDecorations	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V	net/minecraft/client/gui/Gui	renderHotbarAndDecorations	same	
 net/minecraft/client/gui/Gui	renderSlot	(Lnet/minecraft/client/gui/GuiGraphics;IILnet/minecraft/client/DeltaTracker;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;I)V	net/minecraft/client/gui/Gui	renderSlot	same	
 net/minecraft/client/gui/Gui	renderTextureOverlay	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/resources/ResourceLocation;F)V	net/minecraft/client/gui/Gui	renderTextureOverlay	same	
+net/minecraft/client/gui/Gui	setOverlayMessage	(Lnet/minecraft/network/chat/Component;Z)V	net/minecraft/client/gui/Gui	setOverlayMessage	same	
 net/minecraft/client/gui/Gui	subtitleOverlay	Lnet/minecraft/client/gui/components/SubtitleOverlay;	net/minecraft/client/gui/Gui	subtitleOverlay	same	
 net/minecraft/client/gui/Gui	toolHighlightTimer	I	net/minecraft/client/gui/Gui	toolHighlightTimer	same	
 net/minecraft/client/gui/GuiGraphics			net/minecraft/client/gui/GuiGraphics	<init>	missing	`<init>` absent in V's mappings
@@ -348,6 +350,7 @@ net/minecraft/client/gui/components/AbstractWidget	y	I	net/minecraft/client/gui/
 net/minecraft/client/gui/components/Button	*		net/minecraft/client/gui/components/Button	*	same	
 net/minecraft/client/gui/components/Button	onPress	()V	net/minecraft/client/gui/components/Button	onPress	same	
 net/minecraft/client/gui/components/Button	onPress	Lnet/minecraft/client/gui/components/Button$OnPress;	net/minecraft/client/gui/components/Button	onPress	same	
+net/minecraft/client/gui/components/ChatComponent			net/minecraft/client/gui/components/ChatComponent	forEachLine	missing	member absent in the canonical mappings
 net/minecraft/client/gui/components/ChatComponent	*		net/minecraft/client/gui/components/ChatComponent	*	same	
 net/minecraft/client/gui/components/ChatComponent	addMessage	(Lnet/minecraft/network/chat/Component;)V	net/minecraft/client/gui/components/ChatComponent	addMessage	same	
 net/minecraft/client/gui/components/ChatComponent	addMessage	(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V	net/minecraft/client/gui/components/ChatComponent	addMessage	same	
@@ -415,6 +418,7 @@ net/minecraft/client/gui/font/FontManager	*		net/minecraft/client/gui/font/FontM
 net/minecraft/client/gui/font/FontManager	fontSets	Ljava/util/Map;	net/minecraft/client/gui/font/FontManager	fontSets	same	
 net/minecraft/client/gui/screens/ChatScreen	*		net/minecraft/client/gui/screens/ChatScreen	*	same	
 net/minecraft/client/gui/screens/ChatScreen	handleChatInput	(Ljava/lang/String;Z)V	net/minecraft/client/gui/screens/ChatScreen	handleChatInput	same	
+net/minecraft/client/gui/screens/ChatScreen	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/screens/ChatScreen	render	same	
 net/minecraft/client/gui/screens/ConnectScreen	*		net/minecraft/client/gui/screens/ConnectScreen	*	same	
 net/minecraft/client/gui/screens/ConnectScreen	connect	(Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/resolver/ServerAddress;Lnet/minecraft/client/multiplayer/ServerData;Lnet/minecraft/client/multiplayer/TransferState;)V	net/minecraft/client/gui/screens/ConnectScreen	connect	same	
 net/minecraft/client/gui/screens/ConnectScreen	startConnecting	(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/multiplayer/resolver/ServerAddress;Lnet/minecraft/client/multiplayer/ServerData;ZLnet/minecraft/client/multiplayer/TransferState;)V	net/minecraft/client/gui/screens/ConnectScreen	startConnecting	same	
@@ -537,6 +541,7 @@ net/minecraft/client/gui/screens/packs/PackSelectionScreen	repositionElements	()
 net/minecraft/client/gui/screens/packs/TransferableSelectionList$PackEntry			net/minecraft/client/gui/screens/packs/TransferableSelectionList$PackEntry	renderContent	missing	member absent in the canonical mappings
 net/minecraft/client/gui/screens/packs/TransferableSelectionList$PackEntry	*		net/minecraft/client/gui/screens/packs/TransferableSelectionList$PackEntry	*	same	
 net/minecraft/client/gui/screens/packs/TransferableSelectionList$PackEntry	pack	Lnet/minecraft/client/gui/screens/packs/PackSelectionModel$Entry;	net/minecraft/client/gui/screens/packs/TransferableSelectionList$PackEntry	pack	same	
+net/minecraft/client/gui/screens/packs/TransferableSelectionList$PackEntry	render	(Lnet/minecraft/client/gui/GuiGraphics;IIIIIIIZF)V	net/minecraft/client/gui/screens/packs/TransferableSelectionList$PackEntry	render	same	
 net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	*		net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	*	same	
 net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	recipeBookPage	Lnet/minecraft/client/gui/screens/recipebook/RecipeBookPage;	net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	recipeBookPage	same	
 net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	tabButtons	Ljava/util/List;	net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	tabButtons	same	
@@ -665,9 +670,13 @@ net/minecraft/client/particle/ParticleEngine$SpriteParticleRegistration	*		net/m
 net/minecraft/client/particle/SingleQuadParticle			net/minecraft/client/particle/SingleQuadParticle	getLayer	missing	member absent in the canonical mappings
 net/minecraft/client/particle/SingleQuadParticle			net/minecraft/client/particle/SingleQuadParticle	roll	missing	member absent in the canonical mappings
 net/minecraft/client/particle/SingleQuadParticle	*		net/minecraft/client/particle/SingleQuadParticle	*	same	
+net/minecraft/client/particle/SingleQuadParticle	renderRotatedQuad	(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lnet/minecraft/client/Camera;Lorg/joml/Quaternionf;F)V	net/minecraft/client/particle/SingleQuadParticle	renderRotatedQuad	same	
+net/minecraft/client/particle/SingleQuadParticle	renderRotatedQuad	(Lcom/mojang/blaze3d/vertex/VertexConsumer;Lorg/joml/Quaternionf;FFFF)V	net/minecraft/client/particle/SingleQuadParticle	renderRotatedQuad	same	
 net/minecraft/client/particle/TerrainParticle	*		net/minecraft/client/particle/TerrainParticle	*	same	
 net/minecraft/client/particle/TerrainParticle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLnet/minecraft/world/level/block/state/BlockState;)V	net/minecraft/client/particle/TerrainParticle	<init>	same	
 net/minecraft/client/particle/TerrainParticle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V	net/minecraft/client/particle/TerrainParticle	<init>	same	
+net/minecraft/client/particle/TotemParticle	*		net/minecraft/client/particle/TotemParticle	*	same	
+net/minecraft/client/particle/TotemParticle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLnet/minecraft/client/particle/SpriteSet;)V	net/minecraft/client/particle/TotemParticle	<init>	same	
 net/minecraft/client/player/AbstractClientPlayer	*		net/minecraft/client/player/AbstractClientPlayer	*	same	
 net/minecraft/client/player/AbstractClientPlayer	getSkin	()Lnet/minecraft/client/resources/PlayerSkin;	net/minecraft/client/player/AbstractClientPlayer	getSkin	same	
 net/minecraft/client/player/LocalPlayer	*		net/minecraft/client/player/LocalPlayer	*	same	
@@ -897,9 +906,11 @@ net/minecraft/client/renderer/entity/FishingHookRenderer			net/minecraft/client/
 net/minecraft/client/renderer/entity/FishingHookRenderer	*		net/minecraft/client/renderer/entity/FishingHookRenderer	*	same	
 net/minecraft/client/renderer/entity/FishingHookRenderer	getPlayerHandPos	(Lnet/minecraft/world/entity/player/Player;FF)Lnet/minecraft/world/phys/Vec3;	net/minecraft/client/renderer/entity/FishingHookRenderer	getPlayerHandPos	same	
 net/minecraft/client/renderer/entity/FishingHookRenderer	render	(Lnet/minecraft/client/renderer/entity/state/FishingHookRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/FishingHookRenderer	render	same	
+net/minecraft/client/renderer/entity/ItemFrameRenderer			net/minecraft/client/renderer/entity/ItemFrameRenderer	render	missing	`render` absent in V's mappings
 net/minecraft/client/renderer/entity/ItemFrameRenderer			net/minecraft/client/renderer/entity/ItemFrameRenderer	submit	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/ItemFrameRenderer	*		net/minecraft/client/renderer/entity/ItemFrameRenderer	*	same	
 net/minecraft/client/renderer/entity/ItemFrameRenderer	blockRenderer	Lnet/minecraft/client/renderer/block/BlockRenderDispatcher;	net/minecraft/client/renderer/entity/ItemFrameRenderer	blockRenderer	same	
+net/minecraft/client/renderer/entity/ItemFrameRenderer	render	(Lnet/minecraft/client/renderer/entity/state/ItemFrameRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/ItemFrameRenderer	render	same	
 net/minecraft/client/renderer/entity/ItemRenderer			net/minecraft/client/renderer/entity/ItemRenderer	blockEntityRenderer	missing	`blockEntityRenderer` absent in V's mappings
 net/minecraft/client/renderer/entity/ItemRenderer			net/minecraft/client/renderer/entity/ItemRenderer	render	missing	`render` absent in V's mappings
 net/minecraft/client/renderer/entity/ItemRenderer			net/minecraft/client/renderer/entity/ItemRenderer	renderModelLists	missing	`renderModelLists` absent in V's mappings
@@ -1124,6 +1135,7 @@ net/minecraft/server/level/ServerLevel	levelEvent	(Lnet/minecraft/world/entity/E
 net/minecraft/server/level/ServerLevel	resetWeatherCycle	()V	net/minecraft/server/level/ServerLevel	resetWeatherCycle	same	
 net/minecraft/server/level/ServerLevel	saveLevelData	(Z)V	net/minecraft/server/level/ServerLevel	saveLevelData	same	
 net/minecraft/server/level/ServerLevel	tick	(Ljava/util/function/BooleanSupplier;)V	net/minecraft/server/level/ServerLevel	tick	same	
+net/minecraft/server/level/ServerLevel	tickBlock	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V	net/minecraft/server/level/ServerLevel	tickBlock	same	
 net/minecraft/server/level/ServerLevel	tickChunk	(Lnet/minecraft/world/level/chunk/LevelChunk;I)V	net/minecraft/server/level/ServerLevel	tickChunk	same	
 net/minecraft/server/level/ServerLevel	wakeUpAllPlayers	()V	net/minecraft/server/level/ServerLevel	wakeUpAllPlayers	same	
 net/minecraft/server/level/ServerPlayer			net/minecraft/server/level/ServerPlayer	onEffectRemoved	missing	`onEffectRemoved` absent in V's mappings
@@ -1154,6 +1166,8 @@ net/minecraft/server/network/ServerGamePacketListenerImpl	handleMovePlayer	(Lnet
 net/minecraft/server/network/ServerGamePacketListenerImpl	player	Lnet/minecraft/server/level/ServerPlayer;	net/minecraft/server/network/ServerGamePacketListenerImpl	player	same	
 net/minecraft/server/network/ServerGamePacketListenerImpl	teleport	(DDDFF)V	net/minecraft/server/network/ServerGamePacketListenerImpl	teleport	same	
 net/minecraft/server/network/ServerGamePacketListenerImpl	teleport	(Lnet/minecraft/world/entity/PositionMoveRotation;Ljava/util/Set;)V	net/minecraft/server/network/ServerGamePacketListenerImpl	teleport	same	
+net/minecraft/server/packs/AbstractPackResources			net/minecraft/server/packs/AbstractPackResources	getRootResource	missing	member absent in the canonical mappings
+net/minecraft/server/packs/AbstractPackResources	*		net/minecraft/server/packs/AbstractPackResources	*	same	
 net/minecraft/server/packs/CompositePackResources	*		net/minecraft/server/packs/CompositePackResources	*	same	
 net/minecraft/server/packs/CompositePackResources	primaryPackResources	Lnet/minecraft/server/packs/PackResources;	net/minecraft/server/packs/CompositePackResources	primaryPackResources	same	
 net/minecraft/server/packs/FilePackResources	*		net/minecraft/server/packs/FilePackResources	*	same	
@@ -1236,6 +1250,7 @@ net/minecraft/world/entity/Entity	collide	(Lnet/minecraft/world/phys/Vec3;)Lnet/
 net/minecraft/world/entity/Entity	createHoverEvent	()Lnet/minecraft/network/chat/HoverEvent;	net/minecraft/world/entity/Entity	createHoverEvent	same	
 net/minecraft/world/entity/Entity	dimensions	Lnet/minecraft/world/entity/EntityDimensions;	net/minecraft/world/entity/Entity	dimensions	same	
 net/minecraft/world/entity/Entity	doWaterSplashEffect	()V	net/minecraft/world/entity/Entity	doWaterSplashEffect	same	
+net/minecraft/world/entity/Entity	fallDistance	D	net/minecraft/world/entity/Entity	fallDistance	same	
 net/minecraft/world/entity/Entity	fluidHeight	Lit/unimi/dsi/fastutil/objects/Object2DoubleMap;	net/minecraft/world/entity/Entity	fluidHeight	same	
 net/minecraft/world/entity/Entity	getBoundingBox	()Lnet/minecraft/world/phys/AABB;	net/minecraft/world/entity/Entity	getBoundingBox	same	
 net/minecraft/world/entity/Entity	getDeltaMovement	()Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/entity/Entity	getDeltaMovement	same	
@@ -1258,6 +1273,7 @@ net/minecraft/world/entity/Entity	getZ	(D)D	net/minecraft/world/entity/Entity	ge
 net/minecraft/world/entity/Entity	isCrouching	()Z	net/minecraft/world/entity/Entity	isCrouching	same	
 net/minecraft/world/entity/Entity	isInRain	()Z	net/minecraft/world/entity/Entity	isInRain	same	
 net/minecraft/world/entity/Entity	isInWater	()Z	net/minecraft/world/entity/Entity	isInWater	same	
+net/minecraft/world/entity/Entity	isOnFire	()Z	net/minecraft/world/entity/Entity	isOnFire	same	
 net/minecraft/world/entity/Entity	isSprinting	()Z	net/minecraft/world/entity/Entity	isSprinting	same	
 net/minecraft/world/entity/Entity	level	()Lnet/minecraft/world/level/Level;	net/minecraft/world/entity/Entity	level	same	
 net/minecraft/world/entity/Entity	level	Lnet/minecraft/world/level/Level;	net/minecraft/world/entity/Entity	level	same	
@@ -1275,6 +1291,8 @@ net/minecraft/world/entity/Entity	setLevelCallback	(Lnet/minecraft/world/level/e
 net/minecraft/world/entity/Entity	setRemainingFireTicks	(I)V	net/minecraft/world/entity/Entity	setRemainingFireTicks	same	
 net/minecraft/world/entity/Entity	setRemoved	(Lnet/minecraft/world/entity/Entity$RemovalReason;)V	net/minecraft/world/entity/Entity	setRemoved	same	
 net/minecraft/world/entity/Entity	setYRot	(F)V	net/minecraft/world/entity/Entity	setYRot	same	
+net/minecraft/world/entity/Entity	startRiding	(Lnet/minecraft/world/entity/Entity;)Z	net/minecraft/world/entity/Entity	startRiding	same	
+net/minecraft/world/entity/Entity	startRiding	(Lnet/minecraft/world/entity/Entity;Z)Z	net/minecraft/world/entity/Entity	startRiding	same	
 net/minecraft/world/entity/Entity	tick	()V	net/minecraft/world/entity/Entity	tick	same	
 net/minecraft/world/entity/Entity	tickCount	I	net/minecraft/world/entity/Entity	tickCount	same	
 net/minecraft/world/entity/Entity	updateFluidHeightAndDoFluidPushing	(Lnet/minecraft/tags/TagKey;D)Z	net/minecraft/world/entity/Entity	updateFluidHeightAndDoFluidPushing	same	
@@ -1374,11 +1392,14 @@ net/minecraft/world/entity/animal/IronGolem	*		net/minecraft/world/entity/animal
 net/minecraft/world/entity/animal/armadillo/Armadillo	*		net/minecraft/world/entity/animal/armadillo/Armadillo	*	same	
 net/minecraft/world/entity/animal/armadillo/Armadillo	scuteTime	I	net/minecraft/world/entity/animal/armadillo/Armadillo	scuteTime	same	
 net/minecraft/world/entity/animal/horse/AbstractHorse	*		net/minecraft/world/entity/animal/horse/AbstractHorse	*	same	
+net/minecraft/world/entity/animal/horse/AbstractHorse	isStanding	()Z	net/minecraft/world/entity/animal/horse/AbstractHorse	isStanding	same	
 net/minecraft/world/entity/animal/horse/AbstractHorse	mobInteract	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;	net/minecraft/world/entity/animal/horse/AbstractHorse	mobInteract	same	
 net/minecraft/world/entity/animal/wolf/Wolf	*		net/minecraft/world/entity/animal/Wolf	*	class_moved	
 net/minecraft/world/entity/animal/wolf/Wolf	setCollarColor	(Lnet/minecraft/world/item/DyeColor;)V	net/minecraft/world/entity/animal/Wolf	setCollarColor	class_moved	
 net/minecraft/world/entity/decoration/BlockAttachedEntity	*		net/minecraft/world/entity/decoration/BlockAttachedEntity	*	same	
 net/minecraft/world/entity/decoration/BlockAttachedEntity	readAdditionalSaveData	(Lnet/minecraft/world/level/storage/ValueInput;)V	net/minecraft/world/entity/decoration/BlockAttachedEntity	readAdditionalSaveData	same	
+net/minecraft/world/entity/decoration/ItemFrame	*		net/minecraft/world/entity/decoration/ItemFrame	*	same	
+net/minecraft/world/entity/decoration/ItemFrame	getFrameItemStack	()Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/decoration/ItemFrame	getFrameItemStack	same	
 net/minecraft/world/entity/decoration/Painting	*		net/minecraft/world/entity/decoration/Painting	*	same	
 net/minecraft/world/entity/decoration/Painting	getVariant	()Lnet/minecraft/core/Holder;	net/minecraft/world/entity/decoration/Painting	getVariant	same	
 net/minecraft/world/entity/decoration/PaintingVariant	*		net/minecraft/world/entity/decoration/PaintingVariant	*	same	
@@ -1450,6 +1471,7 @@ net/minecraft/world/entity/projectile/Projectile	getOwner	()Lnet/minecraft/world
 net/minecraft/world/entity/projectile/Projectile	leftOwner	Z	net/minecraft/world/entity/projectile/Projectile	leftOwner	same	
 net/minecraft/world/entity/vehicle/AbstractMinecart	*		net/minecraft/world/entity/vehicle/AbstractMinecart	*	same	
 net/minecraft/world/entity/vehicle/AbstractMinecart	tick	()V	net/minecraft/world/entity/vehicle/AbstractMinecart	tick	same	
+net/minecraft/world/entity/vehicle/Boat			net/minecraft/world/entity/vehicle/Boat	getRowingTime	missing	`getRowingTime` absent in V's mappings
 net/minecraft/world/entity/vehicle/Boat			net/minecraft/world/entity/vehicle/Boat	status	missing	`status` absent in V's mappings
 net/minecraft/world/entity/vehicle/Boat	*		net/minecraft/world/entity/vehicle/Boat	*	same	
 net/minecraft/world/food/FoodData	*		net/minecraft/world/food/FoodData	*	same	
@@ -1519,6 +1541,8 @@ net/minecraft/world/item/CreativeModeTabs	SPAWN_EGGS	Lnet/minecraft/resources/Re
 net/minecraft/world/item/CreativeModeTabs	TOOLS_AND_UTILITIES	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/item/CreativeModeTabs	TOOLS_AND_UTILITIES	same	
 net/minecraft/world/item/CrossbowItem	*		net/minecraft/world/item/CrossbowItem	*	same	
 net/minecraft/world/item/CrossbowItem	getPowerForTime	(ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)F	net/minecraft/world/item/CrossbowItem	getPowerForTime	same	
+net/minecraft/world/item/HangingEntityItem	*		net/minecraft/world/item/HangingEntityItem	*	same	
+net/minecraft/world/item/HangingEntityItem	useOn	(Lnet/minecraft/world/item/context/UseOnContext;)Lnet/minecraft/world/InteractionResult;	net/minecraft/world/item/HangingEntityItem	useOn	same	
 net/minecraft/world/item/HoeItem	*		net/minecraft/world/item/HoeItem	*	same	
 net/minecraft/world/item/HoeItem	TILLABLES	Ljava/util/Map;	net/minecraft/world/item/HoeItem	TILLABLES	same	
 net/minecraft/world/item/Item	*		net/minecraft/world/item/Item	*	same	
@@ -1631,6 +1655,7 @@ net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/entity/Entity;
 net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;	net/minecraft/world/level/Level	getEntities	same	
 net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;Ljava/util/List;)V	net/minecraft/world/level/Level	getEntities	same	
 net/minecraft/world/level/Level	getEntities	(Lnet/minecraft/world/level/entity/EntityTypeTest;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;Ljava/util/List;I)V	net/minecraft/world/level/Level	getEntities	same	
+net/minecraft/world/level/Level	getEntity	(I)Lnet/minecraft/world/entity/Entity;	net/minecraft/world/level/Level	getEntity	same	
 net/minecraft/world/level/Level	getFluidState	(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/material/FluidState;	net/minecraft/world/level/Level	getFluidState	same	
 net/minecraft/world/level/Level	isRainingAt	(Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/Level	isRainingAt	same	
 net/minecraft/world/level/Level	mayInteract	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/Level	mayInteract	same	
@@ -1737,6 +1762,7 @@ net/minecraft/world/level/block/IronBarsBlock	updateShape	(Lnet/minecraft/world/
 net/minecraft/world/level/block/LanternBlock	*		net/minecraft/world/level/block/LanternBlock	*	same	
 net/minecraft/world/level/block/LanternBlock	canSurvive	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z	net/minecraft/world/level/block/LanternBlock	canSurvive	same	
 net/minecraft/world/level/block/LeavesBlock			net/minecraft/world/level/block/LeavesBlock	makeFallingLeavesParticles	missing	member absent in the canonical mappings
+net/minecraft/world/level/block/LeavesBlock			net/minecraft/world/level/block/LeavesBlock	skipRendering	missing	member absent in the canonical mappings
 net/minecraft/world/level/block/LeavesBlock	*		net/minecraft/world/level/block/LeavesBlock	*	same	
 net/minecraft/world/level/block/LeavesBlock	animateTick	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V	net/minecraft/world/level/block/LeavesBlock	animateTick	same	
 net/minecraft/world/level/block/LeavesBlock	randomTick	(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V	net/minecraft/world/level/block/LeavesBlock	randomTick	same	
@@ -2031,8 +2057,11 @@ net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate	sa
 net/minecraft/world/level/material/FlowingFluid	*		net/minecraft/world/level/material/FlowingFluid	*	same	
 net/minecraft/world/level/material/FlowingFluid	canPassThrough	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)Z	net/minecraft/world/level/material/FlowingFluid	canPassThrough	same	
 net/minecraft/world/level/material/FlowingFluid	getNewLiquid	(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;	net/minecraft/world/level/material/FlowingFluid	getNewLiquid	same	
+net/minecraft/world/level/material/FluidState	*		net/minecraft/world/level/material/FluidState	*	same	
+net/minecraft/world/level/material/FluidState	getFlow	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;	net/minecraft/world/level/material/FluidState	getFlow	same	
 net/minecraft/world/level/material/WaterFluid			net/minecraft/world/level/material/WaterFluid	tick	missing	member absent in the canonical mappings
 net/minecraft/world/level/material/WaterFluid	*		net/minecraft/world/level/material/WaterFluid	*	same	
+net/minecraft/world/level/material/WaterFluid	animateTick	(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/FluidState;Lnet/minecraft/util/RandomSource;)V	net/minecraft/world/level/material/WaterFluid	animateTick	same	
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*		net/minecraft/world/level/pathfinder/WalkNodeEvaluator	*	same	
 net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState	(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/pathfinder/PathType;	net/minecraft/world/level/pathfinder/WalkNodeEvaluator	getPathTypeFromState	same	
 net/minecraft/world/level/saveddata/maps/MapItemSavedData			net/minecraft/world/level/saveddata/maps/MapItemSavedData	load	missing	`load` absent in V's mappings

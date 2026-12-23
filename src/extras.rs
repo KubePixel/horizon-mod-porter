@@ -1411,7 +1411,7 @@ mod mixin_table_tests {
         assert_eq!(names("AbstractButton", "renderWidget")[0], "AbstractButton.extractWidgetRenderState");
         assert_eq!(names("Gui", "renderSlot"), ["Hud.extractSlot"]);
         assert!(names("Block", "renderer").is_empty());
-        assert!(matches!(mixin_route("net/minecraft/client/gui/screens/ChatScreen", "render", "INVOKE"), MixinRoute::Candidate(p) if p.contains("chat.rs")));
+        assert!(matches!(mixin_route("net/minecraft/client/gui/screens/ConnectScreen", "render", "INVOKE"), MixinRoute::Candidate(p) if p.contains("level_loading.rs")));
     }
 }
 
