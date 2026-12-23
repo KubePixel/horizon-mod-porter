@@ -939,11 +939,6 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     let own_java = &java_texts[..own];
     findings.builtin_packs = extras::builtin_packs(&dir, &java_texts);
     findings.fixes.extend(own_minecraft_data(&dir, &id)?);
-    let conversion = crate::blockconv::find(own_java);
-    if let Some(c) = &conversion {
-        c.write_data(&dir, &id)?;
-        findings.fixes.push(format!("`{id}:minecraft/{0}` in place of `minecraft:{0}` (`BlockConversionHandler`): its data files and `src/block_conversion.rs` are generated; its block entity, menu and renderer are not", c.block));
-    }
     findings.refused_configs = extras::refused_config_names(own_java, &id);
     let vanilla_data = crate::settings::Settings::resolve(&dir, &Default::default()).resources.map(|r| r.join("data"));
     findings.fixes.extend(crate::structfix::vanilla_structures(&dir, &info.mod_id, vanilla_data.as_deref())?);
@@ -954,6 +949,12 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     blockfix::apply(&dir, reg.as_ref(), &mut findings.block_notes, &mut stats);
     blockfix::fix_items(&dir, reg.as_ref(), &mut findings.fixes);
     findings.fixes.extend(tidy(&dir, &info.mod_id, &own_ns, &stats, &analysis.gui_textures));
+    // after the passes above, which guess a template for a declared block
+    let conversion = crate::blockconv::find(own_java);
+    if let Some(c) = &conversion {
+        c.write_data(&dir, &id)?;
+        findings.fixes.push(format!("`{id}:minecraft/{0}` in place of `minecraft:{0}` (`BlockConversionHandler`): its data files and `src/block_conversion.rs` are generated; its block entity, menu and renderer are not", c.block));
+    }
     findings.tab = extras::creative_tab(&dir, &id, &info.name, &lang, &analysis);
     findings.menus = extras::menus(&dir, &id, &analysis);
     // An addon does not own its parent's recipe types: it keeps those recipes as data, the parent registers the types.

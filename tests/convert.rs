@@ -310,6 +310,34 @@ fn a_data_pack_zip_converts_as_a_data_only_mod() {
     assert!(read(dir.join("PORTING.md")).contains("None: the jar references no NeoForge"));
 }
 
+/// The mod's block in place of a vanilla one keeps that block as its template: the passes that guess one run before.
+#[test]
+fn a_replaced_vanilla_block_keeps_its_template() {
+    let tmp = Scratch::new("block-conversion").unwrap();
+    let jar = tmp.0.join("lamp-1.0.jar");
+    let meta = tmp.0.join("fabric.mod.json");
+    fs::write(&meta, r#"{"schemaVersion":1,"id":"lamp","version":"1.0","depends":{"minecraft":"1.21.11"}}"#).unwrap();
+    zip(&jar, &[("fabric.mod.json".into(), meta.clone()), ("data/lamp/tags/block/kept.json".into(), { let p = tmp.0.join("kept.json"); fs::write(&p, r#"{"values":[]}"#).unwrap(); p })]);
+    let source = tmp.0.join("java");
+    fs::create_dir_all(&source).unwrap();
+    fs::write(
+        source.join("Lamp.java"),
+        r#"class Lamp {
+            static final Predicate<Block> FILTER = block -> block instanceof CraftingTableBlock && !(block instanceof LampTable);
+            static final TagKey<Block> KEPT_TAG = TAGS.registerBlockTag("kept");
+            void a() {
+                X.register(BlockConversionHandler.onRegistryEntryAdded(FILTER, LampTable::new, "lamp"));
+                Y.register(BlockConversionHandler.onUseBlock(KEPT_TAG, null, () -> true));
+            }
+        }"#,
+    )
+    .unwrap();
+    let out = tmp.0.join("out");
+    convert(&jar, &out, Options { no_remap: true, source: Some(source), ..Options::default() });
+    let block: serde_json::Value = serde_json::from_str(&read(out.join("lamp/data/lamp/horizon/block/minecraft/crafting_table.json"))).unwrap();
+    assert_eq!(block["template"], "minecraft:crafting_table");
+}
+
 #[test]
 fn a_data_only_jar_keeps_its_self_contained_worldgen_namespace() {
     let tmp = Scratch::new("worldgen-namespace").unwrap();
@@ -542,7 +570,7 @@ fn blocks_menus_tabs_config_and_hooks_are_derived() {
     let porting = read(dir.join("PORTING.md"));
     for want in [
         "`onPlace` -> `BlockPart::on_block_state_change`",
-        "`animateTick` -> no Horizon hook",
+        "`animateTick` -> `BlockPart::animate_tick`",
         "`getShape` -> data: `shapes`",
         "`getRenderShape` -> data: `render_shape` in the declaration (names ENTITYBLOCK_ANIMATED)",
         "targets `net/minecraft/server/MinecraftServer`: Inject `tickServer` at TAIL -> `server_tick`",
