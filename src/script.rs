@@ -32,8 +32,10 @@ pub enum Step {
     Property(String, String),
     /// Server: `stop` and start again, to test persistence.
     Restart,
-    /// Client: a click at GUI pixel x y.
-    Click(String, String),
+    /// Client: a click at GUI pixel x y with the left button (empty), `right` or `middle`.
+    Click(String, String, String),
+    /// Client: the mouse pointer to GUI pixel x y.
+    Hover(String, String),
     /// Client: tap a key.
     Key(String),
     Cmd(String),
@@ -42,7 +44,7 @@ pub enum Step {
     /// Server: count the entities of a type (or `#tag`) in a block box; optional check on the count.
     Count(Count),
     /// Client: click at screen pixel x y (converted to GUI pixels with the GUI scale).
-    ClickUi(String, String),
+    ClickUi(String, String, String),
     /// Client: aim at the centre of block x y z, re-aiming after a pause.
     LookBlock(i64, i64, i64),
     /// Client setup: a stone stage with air above it at this Y, the player on it.
@@ -70,6 +72,17 @@ pub const REGION_LIMIT: i64 = 32768;
 
 fn volume(a: [i64; 3], b: [i64; 3]) -> i64 {
     (0..3).map(|i| (a[i] - b[i]).abs() + 1).product()
+}
+
+/// `X Y [right|middle]`: the numbers and the button, empty for the left one.
+fn click_args(arg: &str) -> Option<(String, String, String)> {
+    let t: Vec<&str> = arg.split_whitespace().collect();
+    let (at, button) = match t[..] {
+        [x, y] => ([x, y], ""),
+        [x, y, b @ ("right" | "middle")] => ([x, y], b),
+        _ => return None,
+    };
+    at.iter().all(|n| n.parse::<f64>().is_ok()).then(|| (at[0].into(), at[1].into(), button.into()))
 }
 
 /// `a`..`b` (inclusive corners) cut in boxes of at most `REGION_LIMIT` blocks, halving the longest axis.
@@ -498,10 +511,8 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 [k, v] if k.chars().all(|c| c.is_ascii_alphanumeric() || "-._".contains(c)) => Step::Property(k.into(), v.into()),
                 _ => return Err(at("@property needs KEY VALUE (a server.properties key, e.g. spawn-animals true)")),
             },
-            "click" => match arg.split_whitespace().collect::<Vec<_>>()[..] {
-                [x, y] if x.parse::<f64>().is_ok() && y.parse::<f64>().is_ok() => Step::Click(x.into(), y.into()),
-                _ => return Err(at("@click needs X Y")),
-            },
+            "click" => click_args(arg).map(|(x, y, b)| Step::Click(x, y, b)).ok_or_else(|| at("@click needs X Y [right|middle]"))?,
+            "hover" => click_args(arg).filter(|a| a.2.is_empty()).map(|(x, y, _)| Step::Hover(x, y)).ok_or_else(|| at("@hover needs X Y"))?,
             "key" if !arg.is_empty() && !arg.contains(char::is_whitespace) => Step::Key(arg.to_owned()),
             "key" => return Err(at("@key needs one key name")),
             "bots" => {
@@ -520,10 +531,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
                 Step::Bots(n, extra)
             }
             "count" => parse_count(arg).ok_or_else(|| at("@count needs TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N|<=N|=N] (TYPE: minecraft:zombie or zombie)"))?,
-            "click-ui" => match arg.split_whitespace().collect::<Vec<_>>()[..] {
-                [x, y] if x.parse::<f64>().is_ok() && y.parse::<f64>().is_ok() => Step::ClickUi(x.into(), y.into()),
-                _ => return Err(at("@click-ui needs X Y (screen pixels of the window)")),
-            },
+            "click-ui" => click_args(arg).map(|(x, y, b)| Step::ClickUi(x, y, b)).ok_or_else(|| at("@click-ui needs X Y (screen pixels of the window) [right|middle]"))?,
             "look-block" => match arg.split_whitespace().map(str::parse::<i64>).collect::<Result<Vec<_>, _>>().as_deref() {
                 Ok([x, y, z]) => Step::LookBlock(*x, *y, *z),
                 _ => return Err(at("@look-block needs X Y Z (whole block coordinates)")),
@@ -718,8 +726,10 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
                 let word = c.split_whitespace().next().unwrap_or("");
                 out += &if word == "type" { type_lines(c) } else { format!("{}\n", protect_snbt(&map_key_line(c))) }
             }
-            Step::Click(x, y) => out += &format!("click-at {x} {y}\n"),
-            Step::ClickUi(x, y) => out += &format!("click-at {} {}\n", gui_pixel(x, scale), gui_pixel(y, scale)),
+            Step::Click(x, y, b) => out += &format!("{}\n", format!("click-at {x} {y} {b}").trim_end()),
+            Step::ClickUi(x, y, b) => out += &format!("{}\n", format!("click-at {} {} {b}", gui_pixel(x, scale), gui_pixel(y, scale)).trim_end()),
+            // no turn of the wheel: only the pointer moves
+            Step::Hover(x, y) => out += &format!("scroll-at {x} {y} 0\n"),
             Step::LookBlock(x, y, z) => {
                 let (cx, cy, cz) = (*x as f64 + 0.5, *y as f64 + 0.5, *z as f64 + 0.5);
                 out += &format!("look-at {cx} {cy} {cz}\nwait 3\nlook-at {cx} {cy} {cz}\nwait 2\nlooking-at\n");
@@ -758,6 +768,21 @@ pub enum Sync {
     Given(std::collections::BTreeMap<String, i64>),
     /// The level the `xp` just run answered.
     Level,
+    /// A middle click at this GUI pixel, in place of the line: `click-at` has none ([`middle_click`]).
+    Middle(f64, f64),
+}
+
+/// The `click` of the widget at GUI pixel `x y` in a `ui` reply, with the middle button: the smallest one there.
+/// shortcut: horizon-ctl clicks its centre; pass the pixel on when the engine's `click-at` takes `middle`.
+pub fn middle_click(ui: &str, x: f64, y: f64) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(ui).ok()?;
+    let area = |w: &serde_json::Value| {
+        let b: Vec<f64> = w["bounds"].as_array()?.iter().filter_map(serde_json::Value::as_f64).collect();
+        let [left, top, width, height] = b[..] else { return None };
+        (w["enabled"] != false && (left..left + width).contains(&x) && (top..top + height).contains(&y)).then_some(width * height)
+    };
+    let (_, w) = v["widgets"].as_array()?.iter().filter_map(|w| Some((area(w)?, w))).min_by(|a, b| a.0.total_cmp(&b.0))?;
+    Some(format!("click {} middle", w["id"].as_str()?))
 }
 
 /// A horizon-ctl script cut where the client must catch up (`Sync`), each part with what to wait for after it.
@@ -781,6 +806,12 @@ pub fn sync_points(script: &str) -> Vec<(String, Option<Sync>)> {
             *given.entry(item).or_insert(0) += args.next().and_then(|n| n.parse().ok()).unwrap_or(1);
         } else if w == "select" && !given.is_empty() {
             out.push((std::mem::take(&mut part), Some(Sync::Given(std::mem::take(&mut given)))));
+        }
+        if let ["click-at", x, y, "middle"] = l.split_whitespace().collect::<Vec<_>>()[..]
+            && let (Ok(x), Ok(y)) = (x.parse(), y.parse())
+        {
+            out.push((std::mem::take(&mut part), Some(Sync::Middle(x, y))));
+            continue;
         }
         part += &format!("{l}\n");
         if w == "xp" {
@@ -910,6 +941,22 @@ mod tests {
         assert_eq!(at_located(cmd, &[found.clone(), "x".into()]).unwrap(), "execute positioned -32 70 96 run forceload add ~ ~");
         assert!(at_located(cmd, &[found, none]).is_err());
         assert_eq!(at_located("list", &[]).unwrap(), "list");
+    }
+
+    #[test]
+    fn a_click_takes_a_button_and_the_pointer_moves_alone() {
+        let steps = parse("@click 10 20 right\n@click-ui 30 60\n@hover 5 6\n@click 1 2 middle\nui").unwrap();
+        let text = ctl_script(&steps, Path::new("s")).unwrap();
+        assert_eq!(text, "click-at 10 20 right\nclick-at 10.0 20.0\nscroll-at 5 6 0\nclick-at 1 2 middle\nui\n");
+        for bad in ["@click 1", "@click 1 2 left", "@hover 1 2 right", "@click-ui a b"] {
+            assert!(parse(bad).is_err(), "{bad}");
+        }
+        let parts = sync_points(&text);
+        assert_eq!(parts[0].1, Some(Sync::Middle(1.0, 2.0)));
+        assert_eq!(parts[1], ("ui\n".to_owned(), None), "the click itself is the driver's");
+        let ui = r#"{"widgets":[{"id":"panel","bounds":[0,0,100,100],"enabled":true},{"id":"slot-3","bounds":[10,10,16,16],"enabled":true},{"id":"off","bounds":[12,12,2,2],"enabled":false}]}"#;
+        assert_eq!(middle_click(ui, 13.0, 13.0).as_deref(), Some("click slot-3 middle"));
+        assert_eq!(middle_click(ui, 200.0, 13.0), None);
     }
 
     #[test]

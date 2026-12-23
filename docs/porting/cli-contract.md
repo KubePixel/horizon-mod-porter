@@ -59,8 +59,9 @@ time query day                     # 26.x: "Timeline minecraft:day is at N tick(
 @reject-since "ERROR"              # server: this text must not appear in the output since the previous command
 @restart                           # server: stop (no save-all) and start again, to test persistence
 @shot lantern                      # client (also @screenshot): <shots dir>/lantern.png; the name is letters, digits, _ - .
-@click 200 120                     # client: a GUI pixel click (GUI scale 3 at 1280x720 = 426x240 GUI pixels)
+@click 200 120 right               # client: a GUI pixel click, `right`, `middle` or left (GUI scale 3 at 1280x720 = 426x240 GUI pixels)
 @click-ui 600 400                  # client: the same, in screen pixels of the window
+@hover 200 120                     # client: the mouse pointer to a GUI pixel (tooltips, hovered buttons)
 @look-block 3 -60 3                # client: aim at the block's centre
 @bots 1 --goto 0.5,80,0.5          # server: a bot joins; @count TYPE X1 Y1 Z1 X2 Y2 Z2 [>=N] counts entities in a box
 @key e                             # client: tap one key
@@ -130,8 +131,9 @@ Client scenario directives (besides `@shot`, `@key`, `@wait`):
 
 | Directive | Effect |
 |---|---|
-| `@click X Y` (= `click-at X Y`) | **GUI pixels at the current GUI scale**: the window's pixels divided by the scale (a 1280x720 window has scale 3, so 426x240 GUI pixels; `ui`/`screen` bounds are in GUI pixels; a mod screen's click hook gets coordinates relative to the screen) |
-| `@click-ui X Y` | the same click given in **screen pixels** of the window; the driver divides by the GUI scale (auto scale: the largest whole number leaving 320x240 GUI pixels, 3 at 1280x720) |
+| `@click X Y [right\|middle]` (= `click-at X Y [right\|middle]`) | **GUI pixels at the current GUI scale**: the window's pixels divided by the scale (a 1280x720 window has scale 3, so 426x240 GUI pixels; `ui`/`screen` bounds are in GUI pixels; a mod screen's click hook gets coordinates relative to the screen). `middle` clicks the centre of the smallest enabled widget or slot of `ui` there (the game's `click-at` has no middle button) and fails where there is none; in the world use `mouse middle click` |
+| `@hover X Y` | moves the pointer there without a click (a `scroll-at X Y 0`): tooltips and hovered buttons, in GUI pixels |
+| `@click-ui X Y [right\|middle]` | the same click given in **screen pixels** of the window; the driver divides by the GUI scale (auto scale: the largest whole number leaving 320x240 GUI pixels, 3 at 1280x720) |
 | `@look-block X Y Z` | aims at the block's centre (`look-at X+.5 Y+.5 Z+.5`), waits, aims again (retries) and prints `looking-at`; reliable for small blocks where `look-at block` says "no face visible" |
 | `@stage [Y]` (also `@world flat`) | the client cannot create a flat world: this puts a 33x33 stone stage at Y (default 200) with 8 blocks of air above it and the player on it (teleported before the fills, which loads the chunks, and again after them, so a fall meanwhile ends on the floor), before the first step |
 | `@gamemode survival\|creative\|adventure` | the client's world starts creative (flying, no damage, instant breaking); this switches the player's game mode where it stands (`command gamemode MODE`, then 2 ticks), so a survival rule (hunger, a pickaxe's mining time, fall damage) can be shown. Server scenarios set a bot's mode with `gamemode survival Bot0` |
@@ -140,7 +142,7 @@ Client scenario directives (besides `@shot`, `@key`, `@wait`):
 | `@open-mod-config MODID` (also `@config-screen`) | opens the mod's config screen without coordinates: `options mods`, `ui` to find the search box, `click` it, `type` the mod's name (the crate's `horizon-mod.toml` `name` for its own id, else the id with `_`/`-` as spaces; the Mods list searches names and selects a lone match), `click-button Config`. Each step's `command -> reply` is in the replies; a missing search box says `failed`. Then `ui`, `@shot` and clicks act on the mod's screen |
 | `give ITEM` then `select`; `xp N` | the server answers before the client shows the change, so the kit reads the client until it does: the given items before a `select` that follows their `give` (`inventory` counts), the new level right after `xp` (`state`). At most 30 s, then the run reports `give <id> failed: not in the client's inventory after 30 s` (or `xp failed: ..`) and goes on; no `@wait` is needed |
 
-Not supported: `@join`, `@hover`. Planners keep scenarios inside this list and mark the rest "manual".
+Not supported: `@join`. Planners keep scenarios inside this list and mark the rest "manual".
 
 **Content values.** A block declaration's `"sounds"` is the id of a block whose sound type to use (`"minecraft:oak_planks"`, not `"minecraft:wood"`). A bad content value crashes the server while it loads: the kit then prints the first error lines of the server log as the likely cause plus its last 40 lines (an early exit is detected within a second; it does not wait for the boot timeout).
 
@@ -182,7 +184,7 @@ The crate's own `cargo test` (run by `verify`) uses that folder too. All mods sh
 | Wanted | Used by |
 |---|---|
 | `verify --only <scenario>` and distinct exit codes (build failure, start failure, expectation failure) | `content-fixer`, `worker` |
-| `@hover` and a way to open a block's menu from a client scenario | `client-specialist` |
+| A way to open a block's menu from a client scenario | `client-specialist` |
 | `report <jar> --json` (counts: classes, blocks, items, block entities, Mixins with target/method/At and side, unmapped APIs, libraries, `c:` tags) | `triage`, `mixin-porter` |
 | Mixin list in `PORTING.md` as a table (class, target, method, injection point, handler summary, client-only) | `mixin-porter` |
 | Multi-mod `convert` writes the dependency order and flags data-only mods in `out/PORTING.md` | `pack-orchestrator`, `triage` |

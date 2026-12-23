@@ -994,7 +994,7 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                 }
                 run.results.push(CmdResult { cmd: format!("@count {}", c.what), lines });
             }
-            Step::Shot(_) | Step::Click(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) | Step::OpenModConfig(_) | Step::Gamemode(_) | Step::ExpectHeard(_) => {
+            Step::Shot(_) | Step::Click(..) | Step::Hover(..) | Step::Key(_) | Step::ClickUi(..) | Step::LookBlock(..) | Step::Stage(_) | Step::OpenModConfig(_) | Step::Gamemode(_) | Step::ExpectHeard(_) => {
                 return Err("@shot, @click, @click-ui, @key, @look-block, @stage, @gamemode, @expect-heard and @open-mod-config are for client scripts (a server's players: `gamemode survival Bot0`)".into());
             }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => unreachable!("split_setup took them"),
@@ -1229,6 +1229,16 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
                     }
                 }
             }
+            if let Some(Sync::Middle(x, y)) = sync {
+                let ui = call(&["ui"])?.join(" ");
+                let reply = match script::middle_click(&ui, x, y) {
+                    Some(c) => call(&c.split(' ').collect::<Vec<_>>()).map_or_else(|e| format!("failed: {e}"), |l| l.join(" ")),
+                    None => "failed: no enabled widget or slot of `ui` is there (in the world: `mouse middle click`)".into(),
+                };
+                run.answers.push(format!("click-at {x} {y} middle -> {reply}"));
+                run.replies.push(reply);
+                continue;
+            }
             if let Some(Err(e)) = sync.map(|s| settle(&s, &mut before, &last, call, SETTLE)) {
                 run.answers.push(e.clone());
                 run.replies.push(e);
@@ -1327,6 +1337,7 @@ fn settle(sync: &Sync, before: &mut BTreeMap<String, i64>, last: &str, call: imp
     let end = Instant::now() + max;
     let pause = || std::thread::sleep(Duration::from_millis(100));
     match sync {
+        Sync::Middle(..) => {}
         Sync::Before => *before = counts()?,
         Sync::Given(items) => loop {
             let now = counts()?;
