@@ -1,8 +1,9 @@
 //! The jar as the Minecraft it is made for reads it: [`read_as`] writes a copy for horizon-port-pack's carry, which reads only
 //! the root `data/` and `assets/` and takes the version from the metadata. In the copy the overlays of `pack.mcmeta` that apply
-//! to that version lie over the root's files, the metadata names the version, and vanilla's types are spelled in full.
+//! to that version lie over the root's files, the folders that version does not read are left out, the metadata names the
+//! version, and vanilla's types are spelled in full.
 use crate::{archive, input};
-use horizon_port_pack::{entry::{Budget, MAX_TEXT}, jar::escape_string_controls};
+use horizon_port_pack::{carry, entry::{Budget, MAX_TEXT}, jar::escape_string_controls};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, io::Write, path::Path};
 
@@ -155,6 +156,17 @@ pub fn read_as(jar: &Path, files: &Files, to: &Path, id: &str, mc: &str) -> Resu
             }
             notes.push(format!("`{dir}/{root}` ({n} files) lies over `{root}`: the overlay of `pack.mcmeta` for Minecraft {mc}"));
         }
+    }
+    // 1.21 reads `recipe/`, not `recipes/`: the carry renames those, for the jars of older versions.
+    if release(mc).is_some_and(|r| r.data >= (48, 0)) {
+        let mut unread: BTreeMap<&str, usize> = BTreeMap::new();
+        entries.retain(|name, _| {
+            let Some(new) = carry::renamed_in_1_21(name) else { return true };
+            let same = name.bytes().zip(new.bytes()).take_while(|(a, b)| a == b).count();
+            *unread.entry(&name[..same + name[same..].find('/').unwrap_or(0)]).or_default() += 1;
+            false
+        });
+        notes.extend(unread.iter().map(|(dir, n)| format!("`{dir}/` ({n} files) left out: Minecraft {mc} does not read a folder of that name, so they are not in the Java game (if the mod's own code reads them, copy them from the jar)")));
     }
     let mut zip = archive::open(jar)?;
     let mut budget = Budget::archive();

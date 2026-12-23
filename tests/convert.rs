@@ -382,6 +382,31 @@ fn a_packs_overlays_win_over_its_root_files() {
     assert!(notes.contains("Minecraft 26.2") && notes.contains("`f107/data/` (2 files) lies over `data/`"), "{notes}");
 }
 
+/// 1.21 renamed the data folders: under the old names a file is read by an older game only.
+#[test]
+fn a_1_21_jars_plural_folders_are_left_out_and_an_older_ones_renamed() {
+    let tmp = Scratch::new("plural").unwrap();
+    let recipe = r#"{"type":"minecraft:smelting","ingredient":"minecraft:clay","result":{"id":"minecraft:brick"}}"#;
+    for (mc, kept) in [("1.21.11", false), ("1.20.6", true)] {
+        let jar = tmp.0.join(format!("kiln-{mc}.jar"));
+        let meta = format!(r#"{{"schemaVersion":1,"id":"kiln","version":"1.0","depends":{{"minecraft":"{mc}"}}}}"#);
+        jar_of(&jar, &[
+            ("fabric.mod.json", &meta),
+            ("data/kiln/recipes/smelting/brick.json", recipe),
+            ("data/kiln/tags/items/clay.json", r#"{"values":["minecraft:clay"]}"#),
+            ("data/kiln/recipe/other.json", recipe),
+        ]);
+        let out = tmp.0.join(mc);
+        convert(&jar, &out, Options { no_remap: true, ..Options::default() });
+        let dir = out.join("kiln");
+        assert!(dir.join("data/kiln/recipe/other.json").is_file());
+        assert_eq!(dir.join("data/kiln/recipe/smelting/brick.json").is_file(), kept, "{mc}");
+        assert_eq!(dir.join("data/kiln/tags/item/clay.json").is_file(), kept, "{mc}");
+        let notes = read(dir.join("PORTING.md"));
+        assert_eq!(notes.contains("`data/kiln/recipes/` (1 files) left out") && notes.contains("`data/kiln/tags/items/` (1 files) left out"), !kept, "{notes}");
+    }
+}
+
 /// A data pack's namespaces are all its own, upgraded, whatever the id its jar has; not those of a mod of the pack.
 #[test]
 fn every_namespace_of_a_data_only_jar_is_carried() {
