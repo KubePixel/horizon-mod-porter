@@ -861,9 +861,30 @@ pub fn ctl_script(steps: &[Step], shots: &Path) -> Result<String, String> {
     ctl_script_scaled(steps, shots, auto_gui_scale(1280, 720))
 }
 
+/// `cmd` with `{located}` as the position the last `locate` answered in `log` (`x y z`; a structure's has no height: 70). An
+/// error when it found nothing.
+pub fn at_located(cmd: &str, log: &[String]) -> Result<String, String> {
+    if !cmd.contains("{located}") {
+        return Ok(cmd.to_owned());
+    }
+    let last = log.iter().rev().find(|l| l.contains(" is at [") || l.contains("Could not find a"));
+    let at = last.and_then(|l| l.split_once(" is at [")?.1.split_once(']')).map(|(at, _)| at.replace('~', "70").replace(',', ""));
+    at.map(|at| cmd.replace("{located}", &at)).ok_or_else(|| format!("`{cmd}`: no `locate` before it found a position"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_command_takes_the_last_located_position() {
+        let found = "[1] [Server thread/INFO]: System chat: The nearest m:camp is at [-32, ~, 96] (101 blocks away)".to_owned();
+        let none = "[1] [Server thread/INFO]: System chat: Could not find a structure of type \"m:pit\" nearby".to_owned();
+        let cmd = "execute positioned {located} run forceload add ~ ~";
+        assert_eq!(at_located(cmd, &[found.clone(), "x".into()]).unwrap(), "execute positioned -32 70 96 run forceload add ~ ~");
+        assert!(at_located(cmd, &[found, none]).is_err());
+        assert_eq!(at_located("list", &[]).unwrap(), "list");
+    }
 
     #[test]
     fn snbt_quotes_survive_horizon_ctl_and_shell_quotes_do_not_change() {

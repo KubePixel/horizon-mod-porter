@@ -3,9 +3,9 @@
 use crate::generate::Content;
 use serde_json::Value;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 /// What a screenshot of the client scenario shows.
@@ -83,6 +83,106 @@ pub fn generate(c: &Content, givable: &[String]) -> Scenario {
         s.shots.push(Shot { name, subject: Subject::Items(chunk.to_vec()) });
     }
     s
+}
+
+/// The JSON files of `folder` (`worldgen/structure`) in the data packs `roots`, by id.
+fn registry(roots: &[PathBuf], folder: &str) -> BTreeMap<String, Value> {
+    let mut found = BTreeMap::new();
+    for root in roots {
+        for ns in fs::read_dir(root).into_iter().flatten().flatten() {
+            let dir = ns.path().join(folder);
+            let mut files = Vec::new();
+            json_files(&dir, &mut files);
+            for f in files {
+                let path = f.strip_prefix(&dir).unwrap().with_extension("").to_string_lossy().replace('\\', "/");
+                if let Some(json) = fs::read(&f).ok().and_then(|b| serde_json::from_slice(&b).ok()) {
+                    found.insert(format!("{}:{path}", ns.file_name().to_string_lossy()), json);
+                }
+            }
+        }
+    }
+    found
+}
+
+/// The dimension a structure with these `biomes` generates in: one of the mod's that names the first biome, else vanilla's by
+/// the biome's or tag's name.
+fn dimension(biomes: &Value, tags: &BTreeMap<String, Value>, dimensions: &BTreeMap<String, Value>) -> String {
+    let ids = |v: &Value| match v {
+        Value::Array(a) => a.iter().filter_map(|x| x.as_str().or_else(|| x["id"].as_str())).map(str::to_owned).collect(),
+        _ => v.as_str().map(str::to_owned).into_iter().collect::<Vec<_>>(),
+    };
+    let mut first = ids(biomes).into_iter().next().unwrap_or_default();
+    // A few steps: a tag may name itself.
+    for _ in 0..8 {
+        let Some(next) = first.strip_prefix('#').and_then(|t| tags.get(t)).and_then(|t| ids(&t["values"]).into_iter().next()) else { break };
+        first = next;
+    }
+    let named = format!("\"{first}\"");
+    if let Some((id, _)) = dimensions.iter().find(|(_, json)| json.to_string().contains(&named)) {
+        return id.clone();
+    }
+    let name = first.rsplit(['/', ':']).next().unwrap_or("");
+    let nether = ["soul_sand_valley", "crimson_forest", "warped_forest", "basalt_deltas", "bastion_remnant"];
+    let end = ["the_end", "is_end", "small_end_islands"];
+    match () {
+        _ if name.contains("nether") || nether.contains(&name) => "minecraft:the_nether",
+        _ if name.starts_with("end_") || end.contains(&name) => "minecraft:the_end",
+        _ => "minecraft:overworld",
+    }
+    .into()
+}
+
+/// The server scenario of a data-only mod: finds and places its structures, each in its dimension, and drops its loot tables.
+/// None when it has neither. `packs`: its data packs (`data/`, and the one with its replacements of vanilla's files).
+pub fn worldgen(packs: &[PathBuf]) -> Option<String> {
+    /// shortcut: the first ones by id, so a mod with hundreds still runs in minutes; write another scenario for the rest.
+    const MOST: usize = 24;
+    let structures = registry(packs, "worldgen/structure");
+    let loot = registry(packs, "loot_table");
+    if structures.is_empty() && loot.is_empty() {
+        return None;
+    }
+    let (tags, dimensions) = (registry(packs, "tags/worldgen/biome"), registry(packs, "dimension"));
+    let sets = registry(packs, "worldgen/structure_set");
+    let placed: BTreeSet<&str> = sets.values().filter_map(|s| s["structures"].as_array()).flatten().filter_map(|s| s["structure"].as_str()).collect();
+    let mut out = format!(
+        "# Written by horizon-mod-porter: {} of the mod's {} structures and {} of its {} loot tables. What they build and drop is\n\
+         # still to compare with Java: add `@expect` lines for it.\n\
+         @world normal\n@seed 4242\n@property generate-structures true\n@bots 1\n",
+        structures.len().min(MOST),
+        structures.len(),
+        loot.len().min(MOST),
+        loot.len()
+    );
+    let mut by_dimension: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    for (id, json) in structures.iter().take(MOST) {
+        by_dimension.entry(dimension(&json["biomes"], &tags, &dimensions)).or_default().push(id);
+    }
+    for (dim, ids) in &by_dimension {
+        for id in ids {
+            // Where the world has it, its rules (biome, height) let it be placed. A vanilla one is in vanilla's own sets.
+            let at = if placed.contains(id) || id.starts_with("minecraft:") {
+                out += &format!("execute in {dim} run locate structure {id}\n@expect \"The nearest {id} is at\"\n");
+                "{located}"
+            } else {
+                "0 70 0"
+            };
+            // It is only placed where all of its box is loaded; 16 x 16 chunks are the most one command forces.
+            let reach = &structures[*id]["max_distance_from_center"];
+            let reach = reach.as_i64().or_else(|| reach["horizontal"].as_i64()).unwrap_or(if structures[*id]["start_pool"].is_string() { 80 } else { 128 }).min(128);
+            let (to, chunks) = ((reach + 15).min(127), (reach / 8 + 1).pow(2));
+            out += &format!(
+                "execute in {dim} positioned {at} run forceload add ~-{reach} ~-{reach} ~{to} ~{to}\n@wait {}\n\
+                 execute in {dim} positioned {at} run place structure {id} ~ ~ ~\n@expect \"Generated structure\"\n\
+                 execute in {dim} run forceload remove all\n",
+                5 + chunks / 10
+            );
+        }
+    }
+    for id in loot.keys().take(MOST) {
+        out += &format!("loot spawn 0 100 0 loot {id}\n@expect \"Dropped\"\n");
+    }
+    Some(out + "@reject \"panicked\"\n")
 }
 
 fn split(id: &str) -> (&str, &str) {
@@ -196,6 +296,41 @@ mod tests {
             items: (0..11).map(|i| format!("m:i{i}")).collect(),
             ..Content::default()
         }
+    }
+
+    #[test]
+    fn a_data_only_mods_scenario_reaches_each_structure_in_its_dimension() {
+        let tmp = crate::convert::Scratch::new("worldgen-scenario").unwrap();
+        assert_eq!(worldgen(std::slice::from_ref(&tmp.0)), None);
+        for (file, json) in [
+            ("m/worldgen/structure/camp.json", r##"{"biomes":"#minecraft:is_forest","start_pool":"m:camp"}"##),
+            ("m/worldgen/structure/pit.json", r##"{"biomes":"#m:hot"}"##),
+            ("m/worldgen/structure/isle.json", r#"{"biomes":["m:void_garden"]}"#),
+            ("minecraft/worldgen/structure/end_city.json", r##"{"biomes":"#minecraft:has_structure/end_city"}"##),
+            ("m/tags/worldgen/biome/hot.json", r#"{"values":["minecraft:basalt_deltas"]}"#),
+            ("m/dimension/garden.json", r#"{"generator":{"biome_source":{"biome":"m:void_garden"}}}"#),
+            ("m/worldgen/structure_set/all.json", r#"{"structures":[{"structure":"m:camp","weight":1}]}"#),
+            ("m/loot_table/chests/pit.json", r#"{"pools":[]}"#),
+        ] {
+            let f = tmp.0.join(file);
+            fs::create_dir_all(f.parent().unwrap()).unwrap();
+            fs::write(f, json).unwrap();
+        }
+        let s = worldgen(std::slice::from_ref(&tmp.0)).unwrap();
+        for want in [
+            "@seed 4242\n",
+            "execute in minecraft:overworld run locate structure m:camp\n@expect \"The nearest m:camp is at\"\n",
+            "execute in minecraft:overworld positioned {located} run forceload add ~-80 ~-80 ~95 ~95\n",
+            "execute in minecraft:overworld positioned {located} run place structure m:camp ~ ~ ~\n@expect \"Generated structure\"\n",
+            "execute in minecraft:the_nether positioned 0 70 0 run place structure m:pit ~ ~ ~\n",
+            "execute in m:garden positioned 0 70 0 run place structure m:isle ~ ~ ~\n",
+            "execute in minecraft:the_end run locate structure minecraft:end_city\n",
+            "loot spawn 0 100 0 loot m:chests/pit\n@expect \"Dropped\"\n",
+        ] {
+            assert!(s.contains(want), "{want}\n{s}");
+        }
+        assert!(!s.contains("locate structure m:pit"), "no set places it");
+        crate::script::parse(&s).unwrap();
     }
 
     #[test]

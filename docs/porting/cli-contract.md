@@ -50,6 +50,7 @@ setblock 3 -60 3 mymod:lantern     # a console command
 @wait 5                            # both: seconds (0..3600) to let output arrive
 @expect "Dump End"                 # server: this text must be in the output since the previous COMMAND
 @expect[120] "Located"             # server: the same, waiting up to 120 s for it
+execute positioned {located} run forceload add ~-80 ~-80 ~95 ~95   # server: {located} is where the last `locate` found it (`x y z`, y 70 for a structure)
 time query day                     # 26.x: "Timeline minecraft:day is at N tick(s)" (`time query daytime` is gone: refused when parsed)
 @reject "ERROR"                    # server: this text must not appear anywhere in the log so far
 @allow-error "Bad value for"       # server and client: a flagged log line containing this text is expected (the scenario provokes it), not a failure

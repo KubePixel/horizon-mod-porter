@@ -970,6 +970,13 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
             }
             Step::World(_) | Step::Difficulty(_) | Step::Gamerule(..) | Step::Time(_) | Step::Seed(_) | Step::Property(..) => unreachable!("split_setup took them"),
             Step::Cmd(c) => {
+                let c = &match script::at_located(c, &run.log) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        run.failures.push(e);
+                        continue;
+                    }
+                };
                 let from = console(&mut live, &mut run.log, &mut n, c)?;
                 (window, after) = (from, Some(c.clone()));
                 let lines: Vec<String> = run.log[from..].iter().filter(|l| !l.contains("@@done")).cloned().collect();
