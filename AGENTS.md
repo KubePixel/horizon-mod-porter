@@ -19,14 +19,15 @@ Code map:
 | File | What |
 |---|---|
 | `src/main.rs` | The CLI (`convert`, `report`, options) |
+| `src/intake.rs` | The jar as the Minecraft it is made for reads it, for the carry: `pack.mcmeta` overlays, the version of a pack without code, folders 1.21 stopped reading, type ids without a namespace |
 | `src/input.rs` | What an input is (by contents, never extension); zips of jars and modpacks |
 | `src/convert.rs` | One mod into one crate: carry, scan, generate, safe overwrite |
 | `src/classfile.rs`, `src/analyze.rs` | A small class-file reader (descriptors, bodies of constant lambdas, annotations, string constants) and what it finds: vanilla overrides, Mixins, menus, config specs, block classes |
 | `src/blocks.rs` | Block declarations derived from blockstates, models and tags (template choice, `state_properties`, shapes, air-like blocks) |
 | `src/registry.rs` | The mod's registration code (`--source` or `decompiled/`) read as text: block and item keys (literals, `String.format`, `+` patterns), `Properties` chains, class chains, `createBlockStateDefinition`, `registerDefaultState`, `getBurnTime` |
 | `src/blockfix.rs` | The Java-aware pass over block declarations: template, `properties`, typed `state_properties`, `state_light`, fuel and stack size from `registry`; declares blocks with no twin on stone, drops unregistered ones, keeps item-only registrations items, moves recipes back from `outside/` |
-| `src/assetfix.rs`, `src/datafix.rs` | Asset tidying (texture folders, root-level models and textures, empty namespaces, atlases, Forge markers, books, orphan models, own lang/GUI sprites a refused carry skipped) and 1.21 data (recipe ingredients, split or renamed tag entries, `#minecraft:dyeable` to per-item `crafting_dye` recipes and `cauldron_can_remove_dye`) |
-| `src/structfix.rs` | What horizon-port-pack leaves in `outside/` though the game reads it as the mod's: files that replace vanilla's (`data/minecraft/`, not tags) become the data pack `data/<id>/vanilla_overrides/`, which `lib.rs` registers with `add_pack_finders`; a data-only jar's structure sets that stand on their own come back with what they reach |
+| `src/assetfix.rs`, `src/datafix.rs` | Asset tidying (texture folders, root-level models and textures, empty namespaces, map tints, Forge markers, books, orphan models, own lang/GUI sprites a refused carry skipped) and 1.21 data (recipe ingredients, split or renamed tag entries, `#minecraft:dyeable` to per-item `crafting_dye` recipes and `cauldron_can_remove_dye`) |
+| `src/structfix.rs` | What horizon-port-pack leaves in `outside/` though the game reads it as the mod's: files that replace vanilla's (`data/minecraft/`, not tags, and `assets/minecraft/`) become the pack `data/<id>/vanilla_overrides/`, which `lib.rs` registers with `add_pack_finders`; all namespaces of a data-only jar are its own |
 | `src/blockconv.rs` | Puzzles Lib's `BlockConversionHandler`: the data files of the mod's block in place of a vanilla one and `src/block_conversion.rs` |
 | `src/depdup.rs` | Drops carried files byte-identical to a dependency's (jars of the same zip or pack, `--dep`, ported libraries in libraries.md) and lists the rest of a dependency's namespace |
 | `src/extras.rs` | `c:` tags used, recipe types, creative tab / menu / config declarations, override and Mixin to hook mappings, junk assets, packed libraries |

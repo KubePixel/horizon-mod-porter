@@ -542,7 +542,7 @@ fn complement_assets(jar: &Path, dir: &Path, own: &[String]) -> Vec<String> {
     if n > 0 { vec![format!("{n} lang, GUI sprite, sound, font or particle files of the mod's own namespaces carried from the jar (the carry brought none)")] } else { vec![] }
 }
 
-/// Asset and data tidying after the carry: texture folders, atlases, Forge markers, books, orphan models, 1.21 data.
+/// Asset and data tidying after the carry: texture folders, tints, Forge markers, books, orphan models, 1.21 data.
 fn tidy(dir: &Path, id: &str, own: &[String], stats: &blockfix::Stats, gui: &std::collections::BTreeSet<String>) -> Vec<String> {
     let mut out = vec![];
     let assets = dir.join("assets");
@@ -559,9 +559,9 @@ fn tidy(dir: &Path, id: &str, own: &[String], stats: &blockfix::Stats, gui: &std
     if n > 0 {
         out.push(format!("{n} models: `blocks/` and `items/` texture references rewritten to `block/` and `item/`"));
     }
-    let n = assetfix::remove_atlases(&assets);
+    let n = assetfix::fix_map_tints(&assets) + assetfix::fix_map_tints(&dir.join("data").join(dir.file_name().unwrap_or_default()).join(crate::structfix::OVERRIDES).join("assets"));
     if n > 0 {
-        out.push(format!("{n} `assets/minecraft/atlases/*.json` not carried (they make the asset check flag every vanilla parent model)"));
+        out.push(format!("{n} item definitions with the tint `minecraft:map_color`, which 26.3 refuses: its default colour in its place"));
     }
     let (n, left) = assetfix::fix_forge_markers(&assets);
     if n > 0 {

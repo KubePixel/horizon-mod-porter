@@ -228,6 +228,8 @@ pub fn static_problems(dir: &Path, c: &Content, own: &[String]) -> (Vec<String>,
         .flatten()
         .filter(|e| e.path().is_dir())
         .map(|e| e.file_name().to_string_lossy().into_owned())
+        // what a mod lacks there is vanilla's
+        .filter(|ns| ns != "minecraft")
         .collect();
     let mut problems = Vec::new();
     let lang = |ns: &str| -> BTreeSet<String> {
@@ -405,5 +407,9 @@ mod tests {
         let (own, dep) = static_problems(&t.0, &c, &["m".to_string()]);
         assert!(own.is_empty(), "{own:?}");
         assert_eq!(dep["bibliocraft"].len(), 2, "{dep:?}");
+        // a mod that has files in vanilla's folder still finds vanilla's models
+        w("assets/minecraft/atlases/blocks.json", r#"{"sources":[]}"#);
+        w("assets/m/models/block/b.json", r#"{"parent":"minecraft:block/cube_all"}"#);
+        assert_eq!(static_problems(&t.0, &c, &["m".to_string()]).1.keys().collect::<Vec<_>>(), ["bibliocraft"]);
     }
 }

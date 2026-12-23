@@ -1,5 +1,4 @@
-//! Asset tidying after the carry: old texture folder names in models, atlas files vanilla's own
-//! models would trip over, Forge-marker blockstates, books and files of mods that are not ported,
+//! Asset tidying after the carry: old texture folder names in models, tints 26.3 dropped, Forge-marker blockstates, books and files of mods that are not ported,
 //! models nothing reaches, and the mod's own lang and GUI sprites a refused carry did not bring.
 use crate::blocks::read_json;
 use serde_json::{Map, Value, json};
@@ -99,6 +98,25 @@ fn rewrite_model_refs(assets: &Path, f: &dyn Fn(&str) -> Option<String>) {
             }
         }
     }
+}
+
+/// The tint `minecraft:map_color` of item definitions, which 26.3 refuses with the whole file (its map item has no tint any
+/// more), as the constant colour it falls back to. Returns how many definitions under `assets` had it.
+pub fn fix_map_tints(assets: &Path) -> usize {
+    fn fix(v: &mut Value) -> bool {
+        match v {
+            Value::Object(o) if o.get("type").is_some_and(|t| t == "minecraft:map_color" || t == "map_color") => {
+                *v = json!({"type": "minecraft:constant", "value": o.get("default").cloned().unwrap_or(json!(-1))});
+                true
+            }
+            Value::Object(o) => o.values_mut().fold(false, |c, x| fix(x) | c),
+            Value::Array(a) => a.iter_mut().fold(false, |c, x| fix(x) | c),
+            _ => false,
+        }
+    }
+    let namespaces = fs::read_dir(assets).into_iter().flatten().flatten();
+    let definitions = namespaces.flat_map(|ns| json_files(&ns.path().join("items")));
+    definitions.filter(|p| read_json(p).is_some_and(|mut m| fix(&mut m).then(|| write(p, &m)).is_some())).count()
 }
 
 fn move_file(from: &Path, to: &Path) -> bool {
@@ -299,14 +317,6 @@ pub fn remove_empty_namespaces(assets: &Path) -> usize {
         .count()
 }
 
-/// `assets/minecraft/atlases/*.json` makes the asset check flag every vanilla parent model.
-pub fn remove_atlases(assets: &Path) -> usize {
-    let dir = assets.join("minecraft/atlases");
-    let n = json_files(&dir).into_iter().filter(|p| fs::remove_file(p).is_ok()).count();
-    let _ = fs::remove_dir(&dir);
-    n
-}
-
 fn merge(a: &Value, b: &Value) -> Value {
     let mut m = a.as_object().cloned().unwrap_or_default();
     for (k, v) in b.as_object().into_iter().flatten() {
@@ -482,6 +492,21 @@ pub fn complement_dirs(path_in_jar: &str, own: &[String]) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_map_tint_is_its_default_colour() {
+        let t = crate::convert::Scratch::new("maptint").unwrap();
+        let (map, other) = (t.0.join("minecraft/items/filled_map.json"), t.0.join("a/items/b/c.json"));
+        let of = |tint: Value| json!({"model": {"type": "minecraft:select", "cases": [{"when": "a:chart", "model": {"model": "a:item/chart", "tints": [{"type": "minecraft:constant", "value": -1}, tint]}}]}});
+        for p in [&map, &other] {
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+        }
+        write(&map, &of(json!({"type": "minecraft:map_color", "default": 4603950})));
+        write(&other, &of(json!({"type": "minecraft:dye", "default": 5})));
+        assert_eq!(fix_map_tints(&t.0), 1);
+        assert_eq!(read_json(&map).unwrap(), of(json!({"type": "minecraft:constant", "value": 4603950})));
+        assert_eq!(read_json(&other).unwrap(), of(json!({"type": "minecraft:dye", "default": 5})));
+    }
+
     fn put(dir: &Path, rel: &str, s: &str) {
         let p = dir.join(rel);
         fs::create_dir_all(p.parent().unwrap()).unwrap();
@@ -507,13 +532,10 @@ mod tests {
     }
 
     #[test]
-    fn atlas_files_and_books_are_not_carried() {
+    fn books_are_not_carried() {
         let t = tmp();
-        put(&t.0, "assets/minecraft/atlases/blocks.json", "{}");
         put(&t.0, "assets/t/patchouli_books/b/book.json", "{}");
         put(&t.0, "data/t/patchouli_books/b/book.json", "{}");
-        assert_eq!(remove_atlases(&t.0.join("assets")), 1);
-        assert!(!t.0.join("assets/minecraft/atlases").exists());
         assert_eq!(remove_unported(&t.0).len(), 2);
         assert!(!t.0.join("assets/t/patchouli_books").exists());
     }
