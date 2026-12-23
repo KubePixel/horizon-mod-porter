@@ -459,6 +459,8 @@ fn replacements_of_vanilla_data_become_a_registered_data_pack() {
         ("data/keeps/worldgen/template_pool/start.json", r#"{"fallback":"minecraft:empty","elements":[{"weight":1,"element":{"element_type":"minecraft:single_pool_element","location":"keeps:hall","processors":"library:moss"}}]}"#),
         ("data/keeps/worldgen/density_function/slope.json", r#"{"type":"minecraft:constant","argument":1.0}"#),
         ("data/keeps/structure/hall.nbt", "\x0a\x00\x00\x00"),
+        ("assets/minecraft/textures/block/stone.png", "png"),
+        ("assets/minecraft/lang/en_us.json", r#"{"block.minecraft.stone":"Rock"}"#),
         ("data/library/worldgen/processor_list/moss.json", r#"{"processors":[]}"#),
         ("data/stranger/loot_table/a.json", r#"{"pools":[]}"#),
     ]);
@@ -490,13 +492,15 @@ fn replacements_of_vanilla_data_become_a_registered_data_pack() {
     // vanilla's tags are added to from the mod's own data, as before
     assert!(dir.join("data/minecraft/tags/block/lamps.json").is_file() && !dir.join("data/minecraft/worldgen").exists());
     assert!(dir.join("data/keeps/structure/hall.nbt").is_file() && dir.join("data/keeps/worldgen/template_pool/start.json").is_file());
+    // the jar is a resource pack too
+    assert!(pack.join("assets/minecraft/textures/block/stone.png").is_file() && dir.join("assets/keep_overhaul/lang/en_us.json").is_file());
     // another mod's files, and those nothing of the mod names
     let mut outside = Vec::new();
     files(&dir.join("outside"), &dir.join("outside"), &mut outside);
     assert_eq!(outside.into_iter().map(|f| f.0).collect::<Vec<_>>(), ["data/library/worldgen/processor_list/moss.json", "data/stranger/loot_table/a.json"]);
     assert!(read(dir.join("horizon-mod.toml")).contains(r#"namespaces = ["keeps"]"#));
     let lib = read(dir.join("src/lib.rs"));
-    assert!(lib.contains(r#"Identifier::from_parts("keep_overhaul", "data/keep_overhaul/vanilla_overrides")"#) && lib.contains("PackPosition::Bottom"), "{lib}");
+    assert!(lib.contains(r#"Identifier::from_parts("keep_overhaul", "data/keep_overhaul/vanilla_overrides")"#) && lib.contains("PackPosition::Bottom") && lib.contains("[PackType::ServerData, PackType::ClientResources]"), "{lib}");
     assert!(read(dir.join("PORTING.md")).contains("1 worldgen/noise, 1 worldgen/noise_settings, 1 worldgen/structure"));
     assert!(!read(dir.join("PORTING.md")).contains("porter_vanilla"));
 }

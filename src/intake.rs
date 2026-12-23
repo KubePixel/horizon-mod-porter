@@ -44,6 +44,12 @@ const RELEASES: [Release; 17] = {
     ]
 };
 
+/// The data and the resource pack format of the Minecraft Horizon runs.
+pub fn formats_now() -> (Format, Format) {
+    let now = &RELEASES[RELEASES.len() - 1];
+    (now.data, now.assets)
+}
+
 fn version(s: &str) -> Vec<u32> {
     s.split('.').map(|p| p.parse().unwrap_or(0)).collect()
 }

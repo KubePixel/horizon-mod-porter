@@ -428,15 +428,15 @@ fn class_mentions(jar: &Path, namespaces: &BTreeSet<String>) -> Result<BTreeSet<
 
 /// Moves back from `outside/` what the carry left there but the mod reads: its own asset namespaces (`keep`, see
 /// [`own_namespace`]; another mod's compat files stay outside), and the [`mod_read`] files under `assets/minecraft/` and
-/// `data/minecraft/` (`config/blockmaps/`), which go to the mod's namespace. Returns the namespaces and PORTING.md notes.
-fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str, keep: &BTreeSet<String>) -> Result<(Vec<String>, Vec<String>), String> {
+/// `data/minecraft/` (`config/blockmaps/`), which go to the mod's namespace (not with `data_only`: no code reads them). Returns the namespaces and PORTING.md notes.
+fn reclaim_outside(dir: &Path, outside: &mut Vec<String>, id: &str, mod_id: &str, keep: &BTreeSet<String>, data_only: bool) -> Result<(Vec<String>, Vec<String>), String> {
     let mut namespaces = std::collections::BTreeSet::new();
     let mut moved: std::collections::BTreeMap<String, usize> = Default::default();
     let mut kept = Vec::new();
     for f in std::mem::take(outside) {
         let parts: Vec<&str> = f.splitn(3, '/').collect();
         let to = match parts[..] {
-            [root @ ("assets" | "data"), "minecraft", rest] if mod_read(root, rest) => format!("{root}/{id}/{rest}"),
+            [root @ ("assets" | "data"), "minecraft", rest] if !data_only && mod_read(root, rest) => format!("{root}/{id}/{rest}"),
             ["assets", ns, _]
                 if keep.contains(ns)
                     && ![id, mod_id, "minecraft", "c", "horizon", "realms", "forge", "neoforge", "fabric"].contains(&ns)
@@ -747,7 +747,8 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     let mentioned = class_mentions(jar, &candidates)?;
     let keep: BTreeSet<String> = candidates.into_iter().filter(|ns| own_namespace(ns, &[&id, &info.mod_id], &known, &mentioned)).collect();
     let quarantined = outside.len();
-    let (reclaimed_ns, reclaimed) = reclaim_outside(&dir, &mut outside, &id, &info.mod_id, &keep)?;
+    let (reclaimed_ns, reclaimed) = reclaim_outside(&dir, &mut outside, &id, &info.mod_id, &keep, data_only)?;
+    crate::structfix::adopt_assets(&dir, &id, if info.name.is_empty() { &id } else { &info.name }, &mut outside)?;
     copied += quarantined - outside.len();
     // Not-carried files (Patchouli books) go first, so they neither get listed nor keep a namespace alive.
     let unported: Vec<String> = assetfix::remove_unported(&dir).into_iter().map(|p| format!("`{p}` not carried (a book of Patchouli, which is not ported)")).collect();
@@ -917,7 +918,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     findings.refused_configs = extras::refused_config_names(own_java, &id);
     let replaced = crate::structfix::override_kinds(&dir, &id);
     if !replaced.is_empty() {
-        findings.fixes.push(format!("files that replace vanilla's (`data/minecraft/`) and the mod's terrain ({}) are the data pack `data/{id}/{}/`, always on and below the world's packs: `add_pack_finders` in `src/lib.rs`. Horizon refuses or ignores them in the mod's own `data/`", replaced.join(", "), crate::structfix::OVERRIDES));
+        findings.fixes.push(format!("files that replace vanilla's (`minecraft/`) and the mod's terrain ({}) are the data and resource pack `data/{id}/{}/`, always on and below the player's packs: `add_pack_finders` in `src/lib.rs`. Horizon refuses or ignores them in the mod's own `data/` and `assets/`", replaced.join(", "), crate::structfix::OVERRIDES));
     }
     let reg = java_root.as_ref().map(|_| registry::scan_sources(&java_texts));
     let mut stats = blockfix::prepare(&dir, &own_ns, reg.as_ref(), &mut findings.block_notes);
@@ -1075,7 +1076,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         client_config_read,
         main_config_read: extras::main_config_read(own_java),
         conversion,
-        overrides: !replaced.is_empty(),
+        overrides: [("data", "ServerData"), ("assets", "ClientResources")].into_iter().filter(|(top, _)| dir.join(format!("data/{id}/{}/{top}", crate::structfix::OVERRIDES)).is_dir()).map(|x| x.1).collect(),
         entity_types: reg.as_ref().map(|r| registry::entity_types(own_java, r)).unwrap_or_default(),
         data_files: if java_texts.iter().any(|t| t.contains("ResourceManager") || t.contains("getResource(")) { read_resources(&dir, &own_ns) } else { vec![] },
     };
@@ -1308,7 +1309,7 @@ mod namespace_tests {
             ["pfmono", "othermod", "stranger"].iter().filter(|ns| super::own_namespace(ns, &["pf"], &known, &Default::default())).map(|s| s.to_string()).collect();
         assert_eq!(keep, ["pfmono".to_owned()].into(), "othermod is a known mod's, stranger is not named");
         assert!(super::own_namespace("stranger", &["pf"], &known, &["stranger".to_owned()].into()), "a namespace the classes name is the mod's");
-        let (ns, notes) = super::reclaim_outside(&t.0, &mut outside, "pf", "pf", &keep).unwrap();
+        let (ns, notes) = super::reclaim_outside(&t.0, &mut outside, "pf", "pf", &keep, false).unwrap();
         assert_eq!(ns, ["pfmono"]);
         assert_eq!(
             outside,

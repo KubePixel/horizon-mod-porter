@@ -58,20 +58,51 @@ fn namespace(file: &str) -> &str {
 /// The name `data/minecraft/` goes through the carry under, which upgrades only files of namespaces the mod owns.
 const VANILLA: &str = "porter_vanilla";
 
-/// The crate's data pack with the mod's replacements of vanilla's files, under `data/<id>/`: Horizon refuses them in the
-/// mod's own `data/`, and reads any of them from a pack. `src/lib.rs` registers it.
+/// The crate's data and resource pack with the mod's replacements of vanilla's files, under `data/<id>/`: Horizon refuses them
+/// in the mod's own `data/` and `assets/`, and reads any of them from a pack. `src/lib.rs` registers it.
 pub const OVERRIDES: &str = "vanilla_overrides";
 
 /// How many files of each kind the crate at `dir` has in its pack [`OVERRIDES`] (`3 worldgen/structure`).
 pub fn override_kinds(dir: &Path, id: &str) -> Vec<String> {
     let root = dir.join(format!("data/{id}/{OVERRIDES}"));
     let (mut found, mut kinds) = (vec![], BTreeMap::<String, usize>::new());
-    files(&root.join("data"), "", &root, &mut found);
+    for top in ["data", "assets"] {
+        files(&root.join(top), "", &root, &mut found);
+    }
     for f in &found {
         let folders = if f.split('/').nth(2) == Some("worldgen") { 2 } else { 1 };
         *kinds.entry(f.split('/').skip(2).take(folders).collect::<Vec<_>>().join("/")).or_default() += 1;
     }
     kinds.into_iter().map(|(kind, n)| format!("{n} {kind}")).collect()
+}
+
+/// Moves `assets/minecraft/` from the crate's `outside/` to its pack [`OVERRIDES`]: a mod's jar is a resource pack above vanilla.
+/// Its language files go to the mod's own, as a translation key has no namespace.
+pub(crate) fn adopt_assets(dir: &Path, id: &str, name: &str, outside: &mut Vec<String>) -> Result<usize, String> {
+    let pack = dir.join(format!("data/{id}/{OVERRIDES}"));
+    let (before, mut packed) = (outside.len(), false);
+    for f in std::mem::take(outside) {
+        let Some(rest) = f.strip_prefix("assets/minecraft/") else {
+            outside.push(f);
+            continue;
+        };
+        let own = dir.join(format!("assets/{id}/{rest}"));
+        let to = if rest.starts_with("lang/") && !own.exists() { own } else { pack.join(&f) };
+        packed |= to.starts_with(&pack);
+        fs::create_dir_all(to.parent().unwrap()).map_err(|e| e.to_string())?;
+        fs::rename(dir.join("outside").join(&f), &to).map_err(|e| format!("{}: {e}", to.display()))?;
+    }
+    if packed {
+        write_meta(&pack, name)?;
+    }
+    Ok(before - outside.len())
+}
+
+/// The `pack.mcmeta` of [`OVERRIDES`], for the formats of both its halves.
+fn write_meta(pack: &Path, name: &str) -> Result<(), String> {
+    let (data, assets) = crate::intake::formats_now();
+    let meta = json!({"pack": {"description": format!("{name}: its replacements of vanilla's files"), "min_format": assets, "max_format": data}});
+    fs::write(pack.join("pack.mcmeta"), meta.to_string()).map_err(|e| e.to_string())
 }
 
 /// Whether `rest` of `data/minecraft/<rest>` replaces a file of vanilla's (its tags add to them, and the carry keeps those).
@@ -147,9 +178,7 @@ pub(crate) fn recarry(jar: &Path, id: &str, work: &Path, known: &BTreeSet<String
     }
     let _ = fs::remove_dir_all(carried.join("data").join(VANILLA));
     if overrides > 0 {
-        let format = upgrade::PACK_FORMAT;
-        let meta = json!({"pack": {"description": format!("{}: its replacements of vanilla's data", check.name), "min_format": format, "max_format": format}});
-        fs::write(carried.join(&pack).join("pack.mcmeta"), meta.to_string()).map_err(|e| e.to_string())?;
+        write_meta(&carried.join(&pack), &check.name)?;
         upgrade_terrain(&carried, &pack)?;
     }
     // `outside/` keeps, as they came, the files that were not carried.
