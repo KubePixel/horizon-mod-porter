@@ -89,6 +89,11 @@ fn own_info(line: &str) -> bool {
     crate::drive::is_mod_line(line) && line.split_once("]: ").is_some_and(|(h, _)| h.ends_with("/INFO"))
 }
 
+/// A chat line (a command's answer on the server's console, a message on the client): its words are a player's or an item's.
+fn is_chat(lower: &str) -> bool {
+    lower.contains("/info]: system chat: ") || lower.contains("[chat] ")
+}
+
 /// Findings in `lines`; `ids` are the mod's namespaces, `ignore` substrings that excuse a line.
 pub fn scan(lines: &[String], ids: &[String], ignore: &[String]) -> Vec<Finding> {
     let mut out = Vec::new();
@@ -98,7 +103,7 @@ pub fn scan(lines: &[String], ids: &[String], ignore: &[String]) -> Vec<Finding>
             continue;
         }
         let names_mod = ids.iter().any(|i| l.contains(&format!("{}:", i.to_ascii_lowercase())));
-        let kind = if CRASH.iter().any(|p| l.contains(p)) || (l.contains("exception") && !l.contains("0 exceptions")) {
+        let kind = if !is_chat(&l) && (CRASH.iter().any(|p| l.contains(p)) || (l.contains("exception") && !l.contains("0 exceptions"))) {
             Some(Kind::Crash)
         } else if line.contains("/ERROR]") || line.starts_with("ERROR") || l.contains("] [error") {
             Some(Kind::Error)
@@ -137,6 +142,14 @@ mod tests {
         assert!(s(&["[04:24:53] [Render thread/INFO]: [mod_smoothjoin] render distance -> 2 (not applied: GAPS.md G1)"], &["smoothjoin"]).is_empty());
         assert_eq!(s(&["[04:24:53] [Render thread/WARN]: [mod_x] missing texture x:a"], &["x"]).len(), 1);
         assert_eq!(s(&["[04:24:53] [Render thread/INFO]: horizon: not applied x"], &["x"]).len(), 1);
+    }
+
+    #[test]
+    fn a_chat_line_is_no_crash() {
+        let book = "Bot0 has the following entity data: {pages:[\"a fatal flavour, without exception\"]}";
+        assert!(s(&[&format!("[10:00:00] [Server thread/INFO]: System chat: {book}"), &format!("[10:00:00] [Render thread/INFO]: [CHAT] {book}")], &["m"]).is_empty());
+        assert_eq!(s(&["[10:00:00] [Server thread/INFO]: System chat: Unknown item 'm:x'"], &["m"])[0].kind, Kind::Content, "a refused command still counts");
+        assert_eq!(s(&["java.lang.IllegalStateException: x"], &["m"])[0].kind, Kind::Crash);
     }
 
     #[test]
