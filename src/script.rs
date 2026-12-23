@@ -17,6 +17,8 @@ pub enum Step {
     /// Server and client: an error or warning log line containing TEXT is expected (the scenario provokes it); the log
     /// check does not report it.
     AllowError(String),
+    /// `scenarios/<folder>/` is this run's `config/`, in place of `scenarios/config/`.
+    Config(String),
     /// Server: TEXT must not appear in the output since the previous command.
     RejectSince(String),
     /// Server setup: `normal` or `flat` world type.
@@ -473,6 +475,8 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "shot" | "screenshot" => return Err(at("@shot needs a name of letters, digits, _ - .")),
             "expect" if !arg.is_empty() => Step::Expect(unquote(arg), expect_secs),
             "allow-error" if !arg.is_empty() => Step::AllowError(unquote(arg)),
+            "config" if !arg.is_empty() && arg.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) => Step::Config(arg.into()),
+            "config" => return Err(at("@config needs the name of a folder in scenarios/")),
             "expect" => return Err(at("@expect needs text")),
             "reject" if !arg.is_empty() => Step::Reject(unquote(arg)),
             "reject" => return Err(at("@reject needs text")),
@@ -729,7 +733,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
             Step::Expect(_, Some(_)) => {
                 return Err("@expect[N] is for server scripts: a client command answers at once; `wait N` and run it again, then `@expect`".into());
             }
-            Step::Stage(_) | Step::AllowError(_) => {}
+            Step::Stage(_) | Step::AllowError(_) | Step::Config(_) => {}
             Step::World(w) if w == "flat" || w == "normal" => {}
             // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
             Step::Bots(..) | Step::OpenModConfig(_) => return Err("@bots and @open-mod-config must be handled by the client run, not in a ctl script".into()),

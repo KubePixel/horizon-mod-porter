@@ -249,6 +249,16 @@ pub fn sync_native_pins(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Moves a crate to the Horizon commit `rev`: its `horizon-mod-api` and the `[native]` pins that follow it.
+pub fn move_pin(dir: &Path, rev: &str) -> Result<String, String> {
+    let f = dir.join("Cargo.toml");
+    let text = fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+    let old = cargo_rev(&text).ok_or_else(|| format!("{}: no horizon-mod-api rev", f.display()))?;
+    fs::write(&f, text.replace(&old, rev)).map_err(|e| format!("{}: {e}", f.display()))?;
+    sync_native_pins(dir)?;
+    Ok(format!("{}: Horizon {} -> {}", dir.display(), &old[..10], &rev[..10]))
+}
+
 /// The crate's `path` dependencies (ported libraries) whose `Cargo.toml` pins another `horizon-mod-api` rev than the
 /// crate's: both are linked into one runner, and two revs do not build together unless `local` (a Horizon checkout the
 /// kit patches `horizon-mod-api` to) unifies them. A line each, the advisory `local` one only when `verbose`; with `align`, the
@@ -263,14 +273,12 @@ pub fn dep_revs(dir: &Path, align: bool, local: Option<&Path>, verbose: bool) ->
         let Some(path) = l.split_once("path").and_then(|(_, r)| r.split('"').nth(1)) else { continue };
         let dep = dir.join(path);
         let f = dep.join("Cargo.toml");
-        let Some((text, theirs)) = fs::read_to_string(&f).ok().and_then(|t| cargo_rev(&t).map(|r| (t, r))) else { continue };
+        let Some(theirs) = fs::read_to_string(&f).ok().and_then(|t| cargo_rev(&t)) else { continue };
         if theirs == rev {
             continue;
         }
         if align {
-            fs::write(&f, text.replace(&theirs, &rev)).map_err(|e| format!("{}: {e}", f.display()))?;
-            sync_native_pins(&dep)?;
-            out.push(format!("aligned {}: Horizon {} -> {} (this crate's)", dep.display(), &theirs[..10], &rev[..10]));
+            out.push(format!("aligned {} (this crate's)", move_pin(&dep, &rev)?));
         } else if let Some(src) = local {
             if !verbose {
                 continue;
@@ -475,6 +483,11 @@ mod tests {
         assert!(fs::read_to_string(lib.join("Cargo.toml")).unwrap().contains(&a));
         assert!(fs::read_to_string(lib.join("horizon-mod.toml")).unwrap().contains(&format!("horizon = \"{a}\"")));
         assert!(dep_revs(&me, false, None, true).unwrap().is_empty());
+        // `pin` moves any crate
+        let arg = |s: &str| [s.to_owned(), me.to_string_lossy().into_owned()];
+        assert!(crate::kitcli::pin(&arg("main")).is_err());
+        crate::kitcli::pin(&arg(&"c".repeat(40))).unwrap();
+        assert_eq!(cargo_rev(&fs::read_to_string(me.join("Cargo.toml")).unwrap()), Some("c".repeat(40)));
     }
 
     #[test]

@@ -831,13 +831,17 @@ fn start_bots(p: &Project, s: &Settings, live: &mut Live, log: &mut Vec<String>,
 /// copied into the game folder's `config/` of every server and client run; `scenarios/gamedir/**` goes to the
 /// game folder's root (any other file a mod reads beside `config/`). `config/` starts empty each run, so a file an
 /// earlier run wrote (defaults, a `.bak` of a corrected file) never changes the next one. So do the mods' own folders
-/// (`Registrar::register_setting`'s values, a mod's storage).
-fn scenario_config(p: &Project, game_dir: &Path) -> Result<(), String> {
+/// (`Registrar::register_setting`'s values, a mod's storage). A scenario's `@config FOLDER` takes `scenarios/FOLDER/` instead.
+fn scenario_config(p: &Project, steps: &[Step], game_dir: &Path) -> Result<(), String> {
+    let chosen = steps.iter().rev().find_map(|s| if let Step::Config(f) = s { Some(f.as_str()) } else { None });
+    let cfg = p.dir.join("scenarios").join(chosen.unwrap_or("config"));
+    if chosen.is_some() && !cfg.is_dir() {
+        return Err(format!("@config: no folder {}", cfg.display()));
+    }
     let _ = fs::remove_dir_all(game_dir.join("config"));
     let _ = fs::remove_dir_all(game_dir.join("horizon-mods/.horizon-mod-data"));
     // a client's options are per run too: one run's `options-set resourcePacks ...` blacked out the next one
     let _ = fs::remove_file(game_dir.join("options.txt"));
-    let cfg = p.dir.join("scenarios/config");
     if cfg.is_dir() {
         crate::decompile::copy_tree(&cfg, &game_dir.join("config"))?;
     }
@@ -864,7 +868,7 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
     fs::create_dir_all(&home).map_err(|e| e.to_string())?;
     // The test folder accepts the EULA so the server can start; the user-facing package never does.
     fs::write(dir.join("eula.txt"), "eula=true\n").map_err(|e| e.to_string())?;
-    scenario_config(p, &dir)?;
+    scenario_config(p, steps, &dir)?;
     // Directives rewrite the properties; without them a hand-edited file is kept. Without an `@property server-port`
     // each run takes a free port, so servers of parallel ports do not fight over one.
     let port = match setup.props.iter().rev().find(|(k, _)| k == "server-port") {
@@ -916,7 +920,7 @@ pub fn run_server(p: &Project, s: &Settings, steps: &[Step], boot_timeout: Durat
                     run.failures.push(format!("@reject-since {text:?}: found `{l}` in the output since {}", after.as_deref().unwrap_or("the start")));
                 }
             }
-            Step::AllowError(_) => {}
+            Step::AllowError(_) | Step::Config(_) => {}
             Step::Reject(text) => {
                 if let Some(l) = run.log.iter().find(|l| l.contains(text.as_str()) && !crate::logscan::is_default_ignored(l)) {
                     run.failures.push(format!("@reject {text:?}: found `{l}`"));
@@ -1158,7 +1162,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let world = "porter-test";
     let _ = fs::remove_dir_all(cwd.join("saves").join(world));
     fs::create_dir_all(&cwd).map_err(|e| e.to_string())?;
-    scenario_config(p, &cwd)?;
+    scenario_config(p, steps, &cwd)?;
     fs::create_dir_all(shots).map_err(|e| e.to_string())?;
     let shots = kit::canon(shots).map_err(|e| e.to_string())?;
     // Unix-domain socket paths are short: keep it in the test folder, or the temp folder when that is deep.
@@ -1678,15 +1682,22 @@ mod boot_timeout_tests {
         let setting = t.0.join("target/kit/test/client/horizon-mods/.horizon-mod-data/m/on");
         fs::create_dir_all(setting.parent().unwrap()).unwrap();
         fs::write(&setting, "true").unwrap();
-        scenario_config(&p, &t.0.join("target/kit/test/client")).unwrap();
+        scenario_config(&p, &[], &t.0.join("target/kit/test/client")).unwrap();
         assert!(!setting.exists(), "a setting an earlier run changed is its default again");
         assert!(t.0.join("target/kit/test/client/config/m-test.json").is_file());
         assert!(!t.0.join("target/kit/test/client/config/m-test.json.bak").exists(), "an earlier run's file is gone");
         assert!(t.0.join("target/kit/test/client/mods-data/a.txt").is_file());
         assert!(!t.0.join("target/kit/test/client/options.txt").exists(), "an earlier run's options are gone");
         fs::write(t.0.join("scenarios/gamedir/options.txt"), "fov:90").unwrap();
-        scenario_config(&p, &t.0.join("target/kit/test/client")).unwrap();
+        scenario_config(&p, &[], &t.0.join("target/kit/test/client")).unwrap();
         assert_eq!(fs::read_to_string(t.0.join("target/kit/test/client/options.txt")).unwrap(), "fov:90", "scenarios/gamedir/options.txt is the run's start");
+        // a scenario with a config of its own
+        let off = script::parse("@config config-off\n").unwrap();
+        assert!(scenario_config(&p, &off, &t.0.join("target/kit/test/client")).unwrap_err().contains("config-off"));
+        fs::create_dir_all(t.0.join("scenarios/config-off")).unwrap();
+        fs::write(t.0.join("scenarios/config-off/m-test.json"), "off").unwrap();
+        scenario_config(&p, &off, &t.0.join("target/kit/test/client")).unwrap();
+        assert_eq!(fs::read_to_string(t.0.join("target/kit/test/client/config/m-test.json")).unwrap(), "off");
     }
 
     #[test]

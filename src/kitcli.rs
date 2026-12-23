@@ -28,6 +28,7 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
                                                               scenarios/*.server and *.client of each listed crate on that pack; writes DIR/VERIFY.md
     horizon-mod-porter server-pack <DIR> [script] [--bots N]  `server` over a built pack (log in <DIR>/target/kit/test/server.log)
     horizon-mod-porter client-pack <DIR> [script] [--shots dir]   `client` over a built pack
+    horizon-mod-porter pin <COMMIT> <crate>...                moves crates to another Horizon commit (Cargo.toml and the [native] pins)
     horizon-mod-porter package <crate> [--pin COMMIT]         the mod's .hmod in <crate>/target/horizon-mod/ (what users install), validated;
                                                               decompiled/, src/ported/, target/, verify/, scenarios/ are never packed
     horizon-mod-porter verify <crate> [--release|--fast] [--no-client] [--skip-tests] [--ignore TEXT] [--align-deps] [--verbose]   writes <crate>/VERIFY.md
@@ -49,7 +50,7 @@ BUILD, RUN AND VERIFY a converted crate (<crate> is out/<mod id>):
 Scripts (a file after the crate, or --script FILE; a relative path is tried under the crate first): one step per line,
 `#` comments. Anything that is not an `@` directive is a command: a server console command (no slash) on a server
 script, a horizon-ctl command on a client script.
-  both:    @wait SECONDS
+  both:    @wait SECONDS         @config FOLDER   the run's config/ is <crate>/scenarios/FOLDER/, not scenarios/config/
   server:  @expect TEXT          TEXT in the output since the previous COMMAND (@wait does not move the window; several
                                  @expect after one command see the same output)
            @reject TEXT          TEXT nowhere in the log so far          @reject-since TEXT   not in the output since the previous command
@@ -162,6 +163,15 @@ fn steps(a: &Args, crate_dir: &std::path::Path, default: &str) -> Result<Vec<scr
         v.insert(0, script::Step::Bots(n, vec![]));
     }
     Ok(v)
+}
+
+/// `pin COMMIT <crate>...`: a line per crate.
+pub fn pin(args: &[String]) -> Result<Vec<String>, String> {
+    let (rev, crates) = args.split_first().filter(|(_, c)| !c.is_empty()).ok_or("pin needs a commit and the crates")?;
+    if rev.len() != 40 || !rev.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
+        return Err(format!("pin needs a 40-character lowercase commit, got {rev:?}"));
+    }
+    crates.iter().map(|c| crate::kit::move_pin(std::path::Path::new(c), rev)).collect()
 }
 
 /// Runs a kit command; Ok(exit code). `gate` (the terms and the Mixin share) runs once the arguments parsed.
@@ -349,14 +359,12 @@ fn verify_pack(a: Args, started: Instant) -> Result<i32, String> {
     crate::pack::build(&crates, &out, &s, a.profile.unwrap_or(Profile::Debug), a.force)?;
     let p = crate::pack::project(&out);
     let ids = crate::pack::ids(&p);
-    // Every crate's scenario config and game-folder files, in list order (a later crate's file wins).
+    // Every crate's scenario configs (`@config` folders too) and game-folder files, in list order (a later crate's file wins).
     let staged = out.join("scenarios");
     let _ = fs::remove_dir_all(&staged);
     for c in &crates {
-        for sub in ["config", "gamedir"] {
-            if c.join("scenarios").join(sub).is_dir() {
-                crate::decompile::copy_tree(&c.join("scenarios").join(sub), &staged.join(sub))?;
-            }
+        for sub in fs::read_dir(c.join("scenarios")).into_iter().flatten().flatten().filter(|e| e.path().is_dir()) {
+            crate::decompile::copy_tree(&sub.path(), &staged.join(sub.file_name()))?;
         }
     }
     let mut rows = vec![];
