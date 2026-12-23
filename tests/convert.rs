@@ -389,7 +389,7 @@ fn every_namespace_of_a_data_only_jar_is_carried() {
     let jar = tmp.0.join("fixture-mansion-1.0.jar");
     let own = [
         ("data/structure_/worldgen/structure_set/mansion.json", r#"{"structures":[{"structure":"structure_:mansion","weight":1}],"placement":{"type":"minecraft:random_spread","spacing":32,"separation":8,"salt":1}}"#),
-        ("data/structure_/worldgen/processor_list/old.json", r#"{"processors":[{"processor_type":"minecraft:rule","rules":[{"input_predicate":{"predicate_type":"minecraft:always_true"},"location_predicate":{"predicate_type":"minecraft:always_true"},"output_state":{"Name":"minecraft:oak_log","Properties":{"axis":"y"}}}]}]}"#),
+        ("data/structure_/worldgen/processor_list/old.json", r#"{"processors":[{"processor_type":"rule","rules":[{"input_predicate":{"predicate_type":"minecraft:always_true"},"location_predicate":{"predicate_type":"minecraft:always_true"},"output_state":{"Name":"minecraft:oak_log","Properties":{"axis":"y"}}}]}]}"#),
         ("data/unnamed/loot_table/chest.json", r#"{"pools":[]}"#),
         ("data/only_tags/tags/worldgen/biome/has_mansion.json", r#"{"values":["minecraft:dark_forest"]}"#),
         ("assets/pictures/textures/gui/a.png", "png"),
@@ -447,7 +447,7 @@ fn replacements_of_vanilla_data_become_a_registered_data_pack() {
     assert!(!feature.contains("config") && !feature.contains("Name"), "{feature}");
     // terrain that is 26.3's already stays as it is
     let ready = tmp.0.join("ready-1.0.jar");
-    let sum = r#"{"type":"add","left":0.5,"right":"minecraft:y"}"#;
+    let sum = r#"{"type":"minecraft:add","left":0.5,"right":"minecraft:y"}"#;
     jar_of(&ready, &[
         ("fabric.mod.json", r#"{"schemaVersion":1,"id":"ready","version":"1.0","depends":{"minecraft":"1.21.11"}}"#),
         ("data/minecraft/worldgen/density_function/sum.json", sum),

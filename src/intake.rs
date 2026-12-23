@@ -1,6 +1,6 @@
 //! The jar as the Minecraft it is made for reads it: [`read_as`] writes a copy for horizon-port-pack's carry, which reads only
 //! the root `data/` and `assets/` and takes the version from the metadata. In the copy the overlays of `pack.mcmeta` that apply
-//! to that version lie over the root's files, and the metadata names the version.
+//! to that version lie over the root's files, the metadata names the version, and vanilla's types are spelled in full.
 use crate::{archive, input};
 use horizon_port_pack::{entry::{Budget, MAX_TEXT}, jar::escape_string_controls};
 use serde_json::{Value, json};
@@ -128,11 +128,6 @@ impl Files {
         out
     }
 
-    /// Whether Minecraft `mc` lays any overlay of the jar over its files.
-    pub fn overlaid(&self, mc: &str) -> bool {
-        release(mc).is_some_and(|r| !self.applied(r).is_empty())
-    }
-
     /// The release a pack with overlays is made for: the newest it supports, or the older one since which its files are the
     /// same. That form needs the fewest upgrades, and it is what the pack's author keeps for the current game. `None` without overlays.
     pub fn newest_release(&self) -> Option<&'static Release> {
@@ -144,7 +139,8 @@ impl Files {
     }
 }
 
-/// Writes at `to` the jar `jar` (its mod id is `id`) as Minecraft `mc` reads it. Returns PORTING.md notes.
+/// Writes at `to` the jar `jar` (its mod id is `id`) as Minecraft `mc` (`""`: unknown) reads it. Returns PORTING.md notes: none
+/// when the copy differs in no more than the version its metadata names.
 pub fn read_as(jar: &Path, files: &Files, to: &Path, id: &str, mc: &str) -> Result<Vec<String>, String> {
     let err = |e: &dyn std::fmt::Display| format!("{}: {e}", jar.display());
     let mut notes = vec![];
@@ -164,8 +160,17 @@ pub fn read_as(jar: &Path, files: &Files, to: &Path, id: &str, mc: &str) -> Resu
     let mut budget = Budget::archive();
     fs::create_dir_all(to.parent().unwrap()).map_err(|e| err(&e))?;
     let mut out = zip::ZipWriter::new(fs::File::create(to).map_err(|e| err(&e))?);
+    let mut bare = 0;
     for (name, from) in &entries {
-        let edited = if input::METADATA.contains(name) { made_for(name, &archive::read(&mut zip, from, &mut budget, MAX_TEXT)?, mc) } else { None };
+        let edited = if input::METADATA.contains(name) {
+            made_for(name, &archive::read(&mut zip, from, &mut budget, MAX_TEXT)?, mc)
+        } else if typed(name) {
+            let text = in_full(&archive::read(&mut zip, from, &mut budget, MAX_TEXT)?, name.contains("/worldgen/"));
+            bare += usize::from(text.is_some());
+            text
+        } else {
+            None
+        };
         if let Some(text) = edited {
             out.start_file(*name, zip::write::SimpleFileOptions::default()).map_err(|e| err(&e))?;
             out.write_all(text.as_bytes()).map_err(|e| err(&e))?;
@@ -174,18 +179,57 @@ pub fn read_as(jar: &Path, files: &Files, to: &Path, id: &str, mc: &str) -> Resu
             out.raw_copy_file_rename(zip.by_index_raw(i).map_err(|e| err(&e))?, *name).map_err(|e| err(&e))?;
         }
     }
-    if !files.names.iter().any(|n| input::METADATA.contains(&n.as_str())) {
+    if !mc.is_empty() && !files.names.iter().any(|n| input::METADATA.contains(&n.as_str())) {
         out.start_file("fabric.mod.json", zip::write::SimpleFileOptions::default()).map_err(|e| err(&e))?;
         let text = json!({"schemaVersion": 1, "id": id, "version": "", "depends": {"minecraft": mc}}).to_string();
         out.write_all(text.as_bytes()).map_err(|e| err(&e))?;
     }
     out.finish().map_err(|e| err(&e))?;
+    if bare > 0 {
+        notes.push(format!("{bare} data files name types without a namespace, which is vanilla's: `minecraft:` added, so that they are upgraded"));
+    }
     Ok(notes)
+}
+
+/// The files whose types the carry looks at.
+fn typed(name: &str) -> bool {
+    let folder = name.strip_prefix("data/").and_then(|n| n.split_once('/')).map_or("", |n| n.1);
+    name.ends_with(".json") && ["worldgen/", "recipe/", "recipes/"].iter().any(|f| folder.starts_with(f))
+}
+
+/// The JSON `bytes` with `minecraft:` before the type ids that name no namespace, `None` when it has none: `Identifier` reads
+/// them so, the carry takes them for a mod's. `deep`: at any depth (worldgen), else the file's own type (a recipe).
+fn in_full(bytes: &[u8], deep: bool) -> Option<String> {
+    fn walk(v: &mut Value, deep: bool) -> bool {
+        let mut changed = false;
+        match v {
+            // What a mod's own type holds is read by its code: a `type` there may be any word.
+            Value::Object(o) if o.get("type").and_then(Value::as_str).is_some_and(|t| t.contains(':') && !t.starts_with("minecraft:")) => {}
+            Value::Object(o) => {
+                for (key, v) in o.iter_mut() {
+                    if let ("type" | "processor_type" | "element_type" | "predicate_type", Value::String(t)) = (key.as_str(), &mut *v) {
+                        if !t.is_empty() && !t.contains(':') {
+                            t.insert_str(0, "minecraft:");
+                            changed = true;
+                        }
+                    // A block state's properties: `type` is a slab's half.
+                    } else if deep && !["Properties", "properties", "state"].contains(&key.as_str()) {
+                        changed |= walk(v, deep);
+                    }
+                }
+            }
+            Value::Array(a) if deep => a.iter_mut().for_each(|v| changed |= walk(v, deep)),
+            _ => {}
+        }
+        changed
+    }
+    let mut v: Value = serde_json::from_str(&escape_string_controls(std::str::from_utf8(bytes).ok()?)).ok()?;
+    walk(&mut v, deep).then(|| format!("{v:#}"))
 }
 
 /// The metadata file `name` with `mc` as the Minecraft it needs, `None` for another file.
 fn made_for(name: &str, bytes: &[u8], mc: &str) -> Option<String> {
-    let text = std::str::from_utf8(bytes).ok()?;
+    let text = std::str::from_utf8(bytes).ok().filter(|_| !mc.is_empty())?;
     match name {
         "META-INF/mods.toml" | "META-INF/neoforge.mods.toml" => {
             let mut doc: toml::Table = toml::from_str(text).ok()?;
@@ -249,6 +293,20 @@ mod tests {
         assert_eq!(at("1.21.11"), ["minor/data/", "late/data/", "look/assets/"]);
         assert_eq!(at("26.2"), ["late/data/"]);
         assert!(at("26.3").is_empty());
+    }
+
+    #[test]
+    fn types_without_a_namespace_are_vanillas() {
+        let full = |v: Value, deep| in_full(v.to_string().as_bytes(), deep).map(|t| serde_json::from_str::<Value>(&t).unwrap());
+        let list = |capped: &str, rule: &str| {
+            json!({"processors": [{"processor_type": capped, "delegate": {"processor_type": rule, "type": "mod:own", "word": {"type": "any"}},
+                "state": {"Name": "stone_slab", "Properties": {"type": "bottom"}}}]})
+        };
+        assert_eq!(full(list("capped", "mod:rule"), true), Some(list("minecraft:capped", "mod:rule")));
+        assert_eq!(full(list("minecraft:capped", "mod:rule"), true), None);
+        let recipe = |t: &str| json!({"type": t, "result": {"type": "word"}});
+        assert_eq!(full(recipe("crafting_shapeless"), false), Some(recipe("minecraft:crafting_shapeless")));
+        assert!(typed("data/a/worldgen/processor_list/b/c.json") && typed("data/a/recipe/b.json") && !typed("data/a/loot_table/recipe/b.json"));
     }
 
     #[test]

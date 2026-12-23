@@ -645,11 +645,10 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     }
     let dir = opts.out.join(&id);
     let work = Scratch::new("work")?;
-    // horizon-port-pack's carry reads the version again, and no overlay: hand it the jar as that version reads it.
+    // horizon-port-pack's carry reads the version again, and the jar's files as they stand: hand it the jar as the game reads it.
     let as_read = work.0.join("as-read").join(jar.file_name().unwrap_or_default());
-    let mut read_notes = vec![];
-    if !info.minecraft.is_empty() && (info.minecraft != stated || files.overlaid(&info.minecraft)) {
-        read_notes = intake::read_as(jar, &intake::Files::read(jar)?, &as_read, &info.mod_id, &info.minecraft)?;
+    let read_notes = intake::read_as(jar, &intake::Files::read(jar)?, &as_read, &info.mod_id, &info.minecraft)?;
+    if !read_notes.is_empty() || info.minecraft != stated {
         jar = &as_read;
     }
     let mut check = check::check(jar, &work.0)?;
