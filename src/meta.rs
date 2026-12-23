@@ -49,9 +49,7 @@ pub fn read(jar: &Path) -> Meta {
 }
 
 /// The Minecraft version of a jar that declares no `minecraft` range, from its `pack.mcmeta` (a data pack in a
-/// jar): `Some` replaces horizon-port-pack's guess (`""`: unknown). That guess reads a `lowcodefml` mods.toml's
-/// `loaderVersion` (`[40,)`, Forge 40 = 1.18.2) as the Minecraft version and only `pack_format`, not 1.21.9's
-/// `min_format` or `supported_formats`.
+/// jar): `Some` replaces horizon-port-pack's guess, the oldest format it names.
 pub fn pack_minecraft(jar: &Path) -> Option<String> {
     let mut zip = archive::open(jar).ok()?;
     let mut budget = Budget::archive();
@@ -61,11 +59,7 @@ pub fn pack_minecraft(jar: &Path) -> Option<String> {
     if tomls.iter().flatten().map(|t| mods_toml(t)).chain(fabric_json.as_deref().map(fabric)).any(|m| !m.minecraft.is_empty()) {
         return None;
     }
-    let lowcode = tomls.iter().flatten().any(|t| toml::from_str::<toml::Table>(t).is_ok_and(|d| d.get("modLoader").and_then(|v| v.as_str()) == Some("lowcodefml")));
-    match text("pack.mcmeta").as_deref().and_then(pack_min_format).and_then(horizon_port_pack::source::from_pack_format) {
-        Some(v) => Some(v.to_string()),
-        None => lowcode.then(String::new),
-    }
+    text("pack.mcmeta").as_deref().and_then(pack_min_format).and_then(horizon_port_pack::source::from_pack_format).map(|v| v.to_string())
 }
 
 /// The Minecraft version the other dependencies of a `fabric.mod.json` were built for, from their build suffixes

@@ -23,7 +23,7 @@ pub enum Kind {
     Pack,
 }
 
-const METADATA: [&str; 4] = [
+pub(crate) const METADATA: [&str; 4] = [
     "META-INF/neoforge.mods.toml",
     "META-INF/mods.toml",
     "fabric.mod.json",

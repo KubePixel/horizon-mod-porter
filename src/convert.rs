@@ -2,7 +2,7 @@
 use crate::{
     analyze, archive, assetfix, blockfix, blocks, datafix, decompile, extras, registry,
     generate::{self, Content, Plan},
-    hooks, meta,
+    hooks, intake, meta,
     porting::{self, Findings, Logic, Row},
     scan,
 };
@@ -325,50 +325,6 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
     fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// A copy of `jar` whose metadata horizon-port-pack reads as Minecraft `mc` (`""`: unknown): `pack.mcmeta` gets the
-/// `pack_format` of `mc` and mods.toml files lose a `lowcodefml` `loaderVersion` (read as Forge's Minecraft version).
-pub fn detect_copy(jar: &Path, to: &Path, mc: &str) -> Result<(), String> {
-    use std::io::{Read, Write};
-    let err = |e: &dyn std::fmt::Display| format!("{}: {e}", jar.display());
-    let format = horizon_port_pack::source::Mc::parse(mc).and_then(|v| (1..200).find(|n| horizon_port_pack::source::from_pack_format(*n) == Some(v)));
-    fs::create_dir_all(to.parent().unwrap()).map_err(|e| err(&e))?;
-    let mut zin = archive::open(jar)?;
-    let mut zout = zip::ZipWriter::new(fs::File::create(to).map_err(|e| err(&e))?);
-    for i in 0..zin.len() {
-        let mut e = zin.by_index(i).map_err(|e| err(&e))?;
-        let name = e.name().map_err(|x| err(&x))?.into_owned();
-        let edited = match name.as_str() {
-            "pack.mcmeta" | "META-INF/mods.toml" | "META-INF/neoforge.mods.toml" => {
-                let mut t = String::new();
-                e.read_to_string(&mut t).map_err(|e| err(&e))?;
-                Some(if name == "pack.mcmeta" {
-                    let mut v: serde_json::Value = serde_json::from_str(&t).map_err(|e| err(&e))?;
-                    match format {
-                        Some(n) => v["pack"]["pack_format"] = n.into(),
-                        None => drop(v["pack"].as_object_mut().map(|p| p.remove("pack_format"))),
-                    }
-                    v.to_string()
-                } else if t.contains("lowcodefml") {
-                    t.lines().filter(|l| !l.trim_start().starts_with("loaderVersion")).collect::<Vec<_>>().join("\n")
-                } else {
-                    t
-                })
-            }
-            _ => None,
-        };
-        drop(e);
-        match edited {
-            Some(t) => {
-                zout.start_file(name, zip::write::SimpleFileOptions::default()).map_err(|e| err(&e))?;
-                zout.write_all(t.as_bytes()).map_err(|e| err(&e))?;
-            }
-            None => zout.raw_copy_file(zin.by_index_raw(i).map_err(|e| err(&e))?).map_err(|e| err(&e))?,
-        }
-    }
-    zout.finish().map_err(|e| err(&e))?;
-    Ok(())
-}
-
 /// The folders vanilla has in `assets/minecraft/`: a jar's other folders there are its own data.
 const VANILLA_ASSET_DIRS: [&str; 15] = [
     "atlases", "blockstates", "equipment", "font", "items", "lang", "models", "particles", "post_effect", "shaders", "sounds", "texts", "textures", "waypoint_style", "icons",
@@ -622,13 +578,13 @@ fn kit_same(a: &Path, b: &Path) -> bool {
 
 pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<Row, String> {
     let mut info = jar::read(jar_in)?;
+    let stated = info.minecraft.clone();
     let declared = meta::read(jar_in).minecraft;
     // A single jar has no pack majority: its file name or version (`mod-1.21.11-2.0.jar`, `2.0+1.21.9`) says which
     // Minecraft it was built for better than its range's lower bound.
     // A data pack in a jar: its pack.mcmeta formats, not a `lowcodefml` loader range, say which Minecraft it is for.
-    let pack_version = meta::pack_minecraft(jar_in).filter(|v| *v != info.minecraft);
-    if let Some(v) = &pack_version {
-        info.minecraft = v.clone();
+    if let Some(v) = meta::pack_minecraft(jar_in) {
+        info.minecraft = v;
     }
     let name_hint = || version_hint(&format!("{} {}", jar_in.file_name().unwrap_or_default().to_string_lossy(), info.version), &declared);
     // `"minecraft": "*"` names no version: the version Loom built it for (its or a packed jar's manifest), the dependencies'
@@ -644,18 +600,21 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     {
         info.minecraft = v.clone();
     }
+    // A pack with overlays holds the files of several versions, of which one is carried.
+    let files = intake::Files::read(jar_in)?;
+    if let Some(r) = files.newest_release().filter(|_| !files.code()) {
+        info.minecraft = r.minecraft.to_owned();
+    }
     let jar_has = |l: &str| {
         let names = archive::open(jar_in).ok().and_then(|z| archive::names(&z).ok()).unwrap_or_default();
         analyze::loader_metadata(l).iter().any(|m| names.iter().any(|n| n == m))
     };
     let multi_loader = ["fabric", "neoforge", "forge"].into_iter().filter(|l| jar_has(l)).count() > 1;
-    let mut loader_chosen = false;
     if let Some(l) = &opts.pack_loader
         && *l != info.loader
         && jar_has(l)
     {
         info.loader = l.clone();
-        loader_chosen = true;
     }
     let id = mod_id(jar_in)?;
     let mut notes: Vec<String> = Vec::new();
@@ -684,17 +643,17 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
             }
         }
     }
-    // horizon-port-pack's carry reads the version again: hand it a copy whose metadata says what `pack_version` found.
-    let detect_path;
-    if pack_version.is_some() {
-        detect_path = opts.out.join(".remapped").join(format!("{id}.pack.jar"));
-        detect_copy(jar, &detect_path, &info.minecraft)?;
-        jar = &detect_path;
-    }
     let dir = opts.out.join(&id);
     let work = Scratch::new("work")?;
+    // horizon-port-pack's carry reads the version again, and no overlay: hand it the jar as that version reads it.
+    let as_read = work.0.join("as-read").join(jar.file_name().unwrap_or_default());
+    let mut read_notes = vec![];
+    if !info.minecraft.is_empty() && (info.minecraft != stated || files.overlaid(&info.minecraft)) {
+        read_notes = intake::read_as(jar, &intake::Files::read(jar)?, &as_read, &info.mod_id, &info.minecraft)?;
+        jar = &as_read;
+    }
     let mut check = check::check(jar, &work.0)?;
-    let meta = meta::read(jar);
+    let meta = meta::read(jar_in);
     let jar_names = archive::names(&archive::open(jar)?)?;
     // The other mods and libraries whose namespaces are never this mod's.
     let known: BTreeSet<String> = opts
@@ -709,9 +668,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     if let Some(again) = crate::structfix::recarry(jar, &id, &work.0, &known, data_only)? {
         check = again;
     }
-    if loader_chosen {
-        check.loader = info.loader.clone();
-    }
+    check.loader = info.loader.clone();
     let catalog = hooks::catalog();
     let refs = scan::scan(jar, &catalog)?;
     let mut analysis = analyze::read(jar)?;
@@ -806,6 +763,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     namespaces.extend(data_namespaces(&dir, &[&id, &info.mod_id]));
     namespaces.sort();
     namespaces.dedup();
+    findings.fixes.extend(read_notes);
     findings.fixes.extend(unported);
     findings.fixes.extend(reclaimed);
     findings.dropped_processors = crate::structfix::dropped_processors(jar, &work.0);
@@ -1289,11 +1247,10 @@ mod pack_version_tests {
             z.write_all(b.as_bytes()).unwrap();
         }
         z.finish().unwrap();
-        // horizon-port-pack itself reads it as 1.21 since 80c1f43d02; the copy keeps older pins right.
         let mc = crate::meta::pack_minecraft(&jar).unwrap();
         assert_eq!(mc, "1.21");
         let copy = t.0.join("copy.jar");
-        super::detect_copy(&jar, &copy, &mc).unwrap();
+        crate::intake::read_as(&jar, &crate::intake::Files::read(&jar).unwrap(), &copy, "mr_fall", &mc).unwrap();
         assert_eq!(horizon_port_pack::jar::read(&copy).unwrap().minecraft, "1.21");
         let mut zc = crate::archive::open(&copy).unwrap();
         assert!(crate::archive::read(&mut zc, "data/fall/function/load.mcfunction", &mut horizon_port_pack::entry::Budget::archive(), 1 << 20).is_ok());

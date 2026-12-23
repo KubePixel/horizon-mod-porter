@@ -19,6 +19,7 @@ pub mod generate;
 pub mod hooks;
 pub mod drive;
 pub mod input;
+pub mod intake;
 pub mod kit;
 pub mod kitcli;
 pub mod logscan;

@@ -348,6 +348,40 @@ fn jar_of(path: &Path, files: &[(&str, &str)]) {
     zip.finish().unwrap();
 }
 
+/// The overlays of `pack.mcmeta` for the newest version the pack supports win over the root's files, and the data is upgraded
+/// from that version: 26.2 keeps its word for a tag 26.1 changed the meaning of.
+#[test]
+fn a_packs_overlays_win_over_its_root_files() {
+    let tmp = Scratch::new("overlays").unwrap();
+    let jar = tmp.0.join("hills-3.6.jar");
+    let (old, new, never) = (r#"{"values":["minecraft:dirt"]}"#, r#"{"values":["minecraft:mud"]}"#, r#"{"values":["minecraft:clay"]}"#);
+    let mcmeta = r#"{"pack":{"pack_format":15,"supported_formats":[15,107],"min_format":15,"max_format":107},"overlays":{"entries":[
+        {"directory":"f101","formats":[101,512],"min_format":101,"max_format":512},
+        {"directory":"f107","formats":[107,512],"min_format":107,"max_format":512},
+        {"directory":"f48","formats":48,"min_format":48,"max_format":48}]}}"#;
+    let test = r##"{"processors":[{"processor_type":"minecraft:protected_blocks","value":"#minecraft:dirt"}]}"##;
+    let entries = [
+        ("fabric.mod.json", r#"{"schemaVersion":1,"id":"hills","version":"3.6","depends":{"minecraft":">=1.20"}}"#),
+        ("pack.mcmeta", mcmeta),
+        ("data/hills/tags/block/a.json", old),
+        ("data/hills/tags/block/b.json", old),
+        ("data/hills/worldgen/processor_list/c.json", test),
+        ("f101/data/hills/tags/block/a.json", old),
+        ("f107/data/hills/tags/block/a.json", new),
+        ("f107/data/hills/tags/block/only.json", new),
+        ("f48/data/hills/tags/block/a.json", never),
+    ];
+    jar_of(&jar, &entries);
+    let out = tmp.0.join("out");
+    convert(&jar, &out, Options { no_remap: true, ..Options::default() });
+    let dir = out.join("hills");
+    let tag = |f: &str| read(dir.join("data/hills/tags/block").join(f));
+    assert!(tag("a.json").contains("mud") && tag("b.json").contains("dirt") && tag("only.json").contains("mud"));
+    assert!(read(dir.join("data/hills/worldgen/processor_list/c.json")).contains("\"#minecraft:dirt\""), "upgraded as if older than 26.1");
+    let notes = read(dir.join("PORTING.md"));
+    assert!(notes.contains("Minecraft 26.2") && notes.contains("`f107/data/` (2 files) lies over `data/`"), "{notes}");
+}
+
 #[test]
 fn a_data_only_jar_keeps_its_self_contained_worldgen_namespace() {
     let tmp = Scratch::new("worldgen-namespace").unwrap();
