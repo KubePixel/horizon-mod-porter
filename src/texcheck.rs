@@ -20,8 +20,9 @@ pub struct Report {
 const MIN_MAGENTA: usize = 100;
 const MIN_EDGES: usize = 4;
 
+/// The missing texture's #F800F8, darkened by light: its green stays near 0, purple art's does not.
 fn magenta(p: &[u8]) -> bool {
-    p[0] >= 120 && p[2] >= 120 && p[1] <= 40 && p[0].abs_diff(p[2]) <= 40
+    p[0] >= 120 && p[2] >= 120 && p[1] <= p[0] / 5 && p[0].abs_diff(p[2]) <= 40
 }
 
 fn black(p: &[u8]) -> bool {
@@ -112,6 +113,11 @@ mod tests {
         let img = image(64, 64, |x, _| if x % 16 < 8 { [160, 0, 190] } else { K });
         let r = analyze(64, 64, &img, None);
         assert!(r.magenta >= MIN_MAGENTA && !r.flagged, "{r:?}");
+        // Single-pixel purple particles on a black sky do cross like the checker.
+        let particles = image(64, 64, |x, y| if (x / 8 + y / 8) % 2 == 0 { [132, 39, 151] } else { K });
+        assert!(!analyze(64, 64, &particles, None).flagged);
+        let dim = image(64, 64, |x, y| if (x / 8 + y / 8) % 2 == 0 { [124, 0, 124] } else { K });
+        assert!(analyze(64, 64, &dim, None).flagged);
     }
 
     #[test]
