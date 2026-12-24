@@ -790,7 +790,11 @@ pub fn bots_args(port: &str, n: u32, extra: &[String], report: &Path) -> Vec<Str
 /// shared target folder fail the build of another crate there.
 fn own_bots(p: &Project, exe: &Path) -> Result<PathBuf, String> {
     let copy = p.test().join(exe.file_name().unwrap_or_default());
-    fs::copy(exe, &copy).map_err(|e| format!("{} -> {}: {e}", exe.display(), copy.display()))?;
+    let err = |e| format!("{} -> {}: {e}", exe.display(), copy.display());
+    // The scenario's earlier bots may be running from this copy, and a running executable cannot be written.
+    if fs::read(&copy).ok() != Some(fs::read(exe).map_err(err)?) {
+        fs::copy(exe, &copy).map_err(err)?;
+    }
     Ok(copy)
 }
 
@@ -1885,6 +1889,15 @@ mod tests {
             assert!(own.starts_with(p.test()));
             assert_eq!(fs::read_to_string(own).unwrap(), build);
         }
+        // A second `@bots` in one scenario: the copy is in use and cannot be written, and is the same build.
+        let copy = p.test().join("porter-bots.exe");
+        let mut perm = fs::metadata(&copy).unwrap().permissions();
+        perm.set_readonly(true);
+        fs::set_permissions(&copy, perm.clone()).unwrap();
+        assert_eq!(own_bots(&p, &shared).unwrap(), copy);
+        #[allow(clippy::permissions_set_readonly_false)]
+        perm.set_readonly(false);
+        fs::set_permissions(&copy, perm).unwrap();
     }
 
     #[test]
