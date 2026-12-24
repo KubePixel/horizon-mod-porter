@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `8e853978c5c00623d0946bf7c21db60fcfbaf5ad` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `93d8834f0a31fa1143c181d172a9cf0a671a6f88` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -374,6 +374,10 @@ Generated from Horizon `8e853978c5c00623d0946bf7c21db60fcfbaf5ad` by `python too
 | `fluid_box` |  | Draws `stack` as a still fluid filling `bounds` (`[x0, y0, z0, x1, y1, z1]` in blocks under `draw`'s pose), as a tank's contents: |
 | `fluid_box_sprite` |  | Draws a still fluid box of any fluid: |
 | `item_bounds` |  | `ItemStackRenderState.getModelBoundingBox` of `stack` as [`item`](Self::item) would draw it in `display` (no owner, seed 0): |
+| `item_held` |  | Draws `stack` as [`item`](Self::item) does, as `holder` holds it (`ItemModelResolver.updateForLiving`): |
+| `item_quads` |  | The quads [`item`](Self::item) (no owner, seed 0), or [`item_held`](Self::item_held) with a `holder`, would draw `stack` with, in their order: |
+| `item_quad` |  | Draws one item quad under `draw`'s pose as an item's own quads draw: |
+| `sprite_quad` |  | Draws a quad of any texture the packs have (`particle/flame`, `mymod:particle/glow`, `item/apple`; up to 1024x512, an animated one playing) with `corners` and `uv` as [`quad`](Self::quad) takes them, times `argb` (`0xAAR |
 | `quad` |  | A quad of corners `corners` in solid `argb`. |
 | `sprite` |  | A quad of corners `corners` showing sprite `name` of the game's 2D atlas (`block/fire_1`, `misc/underwater`), with `uv` the texture coordinates of each corner in sprite units (0 to 1 is the sprite once; beyond that it re |
 | `draw_instance_group` |  | Draw a retained group once per view, with per-view culling and the batch route rules. |
@@ -1178,6 +1182,8 @@ Generated from Horizon `8e853978c5c00623d0946bf7c21db60fcfbaf5ad` by `python too
 | `title_splash` | client | The already selected splash text on the main title screen. |
 | `anvil_name` | client | The text in the open anvil screen's name box (`AnvilScreen.name.getValue`). |
 | `set_anvil_name` | client | Puts `name` in the open anvil screen's name box, as if the player had typed it over what was there (`EditBox` of 50, characters chat refuses left out): |
+| `anvil_name_focused` | client | Whether the open anvil screen's name box has the keyboard (`AnvilScreen.name.isFocused`), as it does when the screen opens. |
+| `set_anvil_name_focused` | client | Gives the open anvil screen's name box the keyboard or takes it away (`EditBox.setFocused`), for a text field a mod draws beside it. |
 | `editing_book_slot` | client | The inventory slot of the book and quill the open book screen edits or signs: |
 | `send_book_edit` | client | Saves `pages` in the book and quill of inventory slot `slot`, or with a `title` signs it, as Done and Sign and Close do (`BookEditScreen.saveChanges`): |
 

@@ -106,11 +106,14 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/feature/ModelPartFeatureRenderer	render	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/feature/ShadowFeatureRenderer	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/feature/ShadowFeatureRenderer	render	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/item/ItemModelResolver	*	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/item/ItemModelResolver	updateForLiving	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemProperties	*	missing	class absent in V's mappings
 			net/minecraft/client/renderer/item/ItemProperties	register	missing	class absent in V's mappings
 			net/minecraft/client/renderer/item/ItemRenderer	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemRenderer	render	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	*	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	setQuads	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	submit	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/rendertype/RenderTypes	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/rendertype/RenderTypes	armorCutoutNoCull	missing	absent in the canonical mappings
@@ -520,6 +523,7 @@ net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	searchBox
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectTab	(Lnet/minecraft/world/item/CreativeModeTab;)V	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectTab	same	
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectedTab	Lnet/minecraft/world/item/CreativeModeTab;	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	selectedTab	same	
 net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	slotClicked	(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V	net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	slotClicked	same	
+net/minecraft/client/gui/screens/inventory/InventoryScreen			net/minecraft/client/gui/screens/inventory/InventoryScreen	extractEntityInInventoryFollowsMouse	missing	member absent in the canonical mappings
 net/minecraft/client/gui/screens/inventory/InventoryScreen	*		net/minecraft/client/gui/screens/inventory/InventoryScreen	*	same	
 net/minecraft/client/gui/screens/inventory/InventoryScreen	renderBg	(Lnet/minecraft/client/gui/GuiGraphics;FII)V	net/minecraft/client/gui/screens/inventory/InventoryScreen	renderBg	same	
 net/minecraft/client/gui/screens/inventory/InventoryScreen	xMouse	F	net/minecraft/client/gui/screens/inventory/InventoryScreen	xMouse	same	
