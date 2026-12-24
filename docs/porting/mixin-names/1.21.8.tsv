@@ -260,6 +260,8 @@ net/minecraft/client/Options	*		net/minecraft/client/Options	*	same
 net/minecraft/client/Options	darkMojangStudiosBackground	()Lnet/minecraft/client/OptionInstance;	net/minecraft/client/Options	darkMojangStudiosBackground	same	
 net/minecraft/client/Options	darkMojangStudiosBackground	Lnet/minecraft/client/OptionInstance;	net/minecraft/client/Options	darkMojangStudiosBackground	same	
 net/minecraft/client/Options	getMenuBackgroundBlurriness	()I	net/minecraft/client/Options	getMenuBackgroundBlurriness	same	
+net/minecraft/client/Options	glintSpeed	()Lnet/minecraft/client/OptionInstance;	net/minecraft/client/Options	glintSpeed	same	
+net/minecraft/client/Options	glintSpeed	Lnet/minecraft/client/OptionInstance;	net/minecraft/client/Options	glintSpeed	same	
 net/minecraft/client/Options	load	()V	net/minecraft/client/Options	load	same	
 net/minecraft/client/Options	renderDistance	()Lnet/minecraft/client/OptionInstance;	net/minecraft/client/Options	renderDistance	same	
 net/minecraft/client/Options	renderDistance	Lnet/minecraft/client/OptionInstance;	net/minecraft/client/Options	renderDistance	same	
@@ -280,7 +282,11 @@ net/minecraft/client/data/models/ItemModelGenerators$TrimMaterialData	*		net/min
 net/minecraft/client/data/models/model/TextureSlot	*		net/minecraft/data/models/model/TextureSlot	*	class_moved	
 net/minecraft/client/data/models/model/TextureSlot	create	(Ljava/lang/String;)Lnet/minecraft/client/data/models/model/TextureSlot;	net/minecraft/data/models/model/TextureSlot	create	class_moved	
 net/minecraft/client/data/models/model/TextureSlot	create	(Ljava/lang/String;Lnet/minecraft/client/data/models/model/TextureSlot;)Lnet/minecraft/client/data/models/model/TextureSlot;	net/minecraft/data/models/model/TextureSlot	create	class_moved	
+net/minecraft/client/gui/Font			net/minecraft/client/gui/Font	drawInBatch	missing	`drawInBatch` absent in V's mappings
 net/minecraft/client/gui/Font	*		net/minecraft/client/gui/Font	*	same	
+net/minecraft/client/gui/Font	drawInBatch	(Ljava/lang/String;FFIZLorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/gui/Font$DisplayMode;II)V	net/minecraft/client/gui/Font	drawInBatch	same	
+net/minecraft/client/gui/Font	drawInBatch	(Lnet/minecraft/network/chat/Component;FFIZLorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/gui/Font$DisplayMode;II)V	net/minecraft/client/gui/Font	drawInBatch	same	
+net/minecraft/client/gui/Font	drawInBatch	(Lnet/minecraft/util/FormattedCharSequence;FFIZLorg/joml/Matrix4f;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/client/gui/Font$DisplayMode;II)V	net/minecraft/client/gui/Font	drawInBatch	same	
 net/minecraft/client/gui/Font	fonts	Ljava/util/function/Function;	net/minecraft/client/gui/Font	fonts	same	
 net/minecraft/client/gui/Font	getFontSet	(Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/gui/font/FontSet;	net/minecraft/client/gui/Font	getFontSet	same	
 net/minecraft/client/gui/Font$PreparedTextBuilder	*		net/minecraft/client/gui/Font$StringRenderOutput	*	class_moved	

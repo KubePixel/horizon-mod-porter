@@ -127,12 +127,14 @@ net/minecraft/client/MouseHandler	ypos		net/minecraft/client/MouseHandler	ypos	s
 net/minecraft/client/Options	*		net/minecraft/client/Options	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options	darkMojangStudiosBackground		net/minecraft/client/Options	darkMojangStudiosBackground	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options	getMenuBackgroundBlurriness		net/minecraft/client/Options	getMenuBackgroundBlurriness	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/Options	glintSpeed		net/minecraft/client/Options	glintSpeed	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options	load		net/minecraft/client/Options	load	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options	renderDistance		net/minecraft/client/Options	renderDistance	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options	smoothCamera		net/minecraft/client/Options	smoothCamera	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options	updateResourcePacks		net/minecraft/client/Options	updateResourcePacks	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/Options$FieldAccess	*		net/minecraft/client/Options$FieldAccess	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Font	*		net/minecraft/client/gui/Font	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/Font	drawInBatch		net/minecraft/client/gui/Font	drawInBatch	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Font	fonts		net/minecraft/client/gui/Font	fonts	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Font	getFontSet		net/minecraft/client/gui/Font	getFontSet	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/Font$StringRenderOutput	*		net/minecraft/client/gui/Font$StringRenderOutput	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

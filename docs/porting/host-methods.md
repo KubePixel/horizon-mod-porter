@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `93d8834f0a31fa1143c181d172a9cf0a671a6f88` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `4ed532294e660e02c6118438965e3924630aa85c` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -111,6 +111,7 @@ Generated from Horizon `93d8834f0a31fa1143c181d172a9cf0a671a6f88` by `python too
 | `set_render_distance` | client | Sets the Render Distance option to `chunks` (`Options.renderDistance().set`), applied at once as the Video Settings slider applies it: |
 | `open_link` | client | Opens a web page in the player's browser, for a button on a mod's own screen (`Util.getPlatform().openUri`). |
 | `open_config_file` | client | Opens one of the calling mod's own config files in the player's editor for it, for an "Edit manually" button (`Util.getPlatform().openFile`). |
+| `glint_speed` | client | The Glint Speed accessibility option (`Options.glintSpeed`), 0 to 1, 0.5 unless changed: |
 
 ## client_render
 
@@ -378,6 +379,7 @@ Generated from Horizon `93d8834f0a31fa1143c181d172a9cf0a671a6f88` by `python too
 | `item_quads` |  | The quads [`item`](Self::item) (no owner, seed 0), or [`item_held`](Self::item_held) with a `holder`, would draw `stack` with, in their order: |
 | `item_quad` |  | Draws one item quad under `draw`'s pose as an item's own quads draw: |
 | `sprite_quad` |  | Draws a quad of any texture the packs have (`particle/flame`, `mymod:particle/glow`, `item/apple`; up to 1024x512, an animated one playing) with `corners` and `uv` as [`quad`](Self::quad) takes them, times `argb` (`0xAAR |
+| `text_on` |  | [`text`](Self::text) without an outline, over a box of the `0xAARRGGBB` `background` (`Font.drawInBatch`'s `backgroundColor`; a name tag's is `0x3F000000`): |
 | `quad` |  | A quad of corners `corners` in solid `argb`. |
 | `sprite` |  | A quad of corners `corners` showing sprite `name` of the game's 2D atlas (`block/fire_1`, `misc/underwater`), with `uv` the texture coordinates of each corner in sprite units (0 to 1 is the sprite once; beyond that it re |
 | `draw_instance_group` |  | Draw a retained group once per view, with per-view culling and the batch route rules. |
