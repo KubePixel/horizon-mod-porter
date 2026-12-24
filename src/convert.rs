@@ -550,6 +550,11 @@ fn complement_assets(jar: &Path, dir: &Path, own: &[String]) -> Vec<String> {
             && fs::create_dir_all(to.parent().unwrap()).is_ok()
             && fs::write(&to, bytes).is_ok()
         {
+            // The carry may have left the same file aside.
+            let outside = dir.join("outside");
+            let _ = fs::remove_file(outside.join(name));
+            let left = outside.join(name);
+            left.ancestors().skip(1).take_while(|d| d.starts_with(&outside)).all(|d| fs::remove_dir(d).is_ok());
             n += 1;
         }
     }
@@ -1058,6 +1063,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
         libraries,
         horizon_rev: String::new(),
         library,
+        client_only: meta.client_only && !dir.join("data").is_dir(),
         recipe_types: findings.recipe_own.keys().cloned().collect(),
         config,
         config_src: config_src.code,

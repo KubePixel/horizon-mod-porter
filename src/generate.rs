@@ -37,6 +37,8 @@ pub struct Plan {
     pub config_src: String,
     /// A pure library: no blocks or items, other mods depend on it. Its entry point sits behind a `standalone` default feature.
     pub library: bool,
+    /// The original runs on the client only (`fabric.mod.json` `"environment": "client"`) and the crate has no `data/`.
+    pub client_only: bool,
     /// Hooks found by other means (vanilla overrides, Mixin targets, menus): hook -> why.
     pub extra_stubs: BTreeMap<String, Vec<String>>,
     /// The Horizon commit `Cargo.toml` and `[native]` pin: a local checkout's HEAD (`checkout_rev`); empty means the compiled-in rev.
@@ -319,9 +321,11 @@ pub fn manifest(plan: &Plan) -> String {
     if link(&plan.issues) {
         out += &format!("issues = {}\n", quote(&plan.issues));
     }
-    out += &format!("api = {}\nside = \"both\"\n", quote(horizon_mod_package::manifest::API));
+    let content = !(plan.content.blocks.is_empty() && plan.content.items.is_empty() && plan.recipe_types.is_empty());
+    let side = if plan.client_only && !content { "client" } else { "both" };
+    out += &format!("api = {}\nside = \"{side}\"\n", quote(horizon_mod_package::manifest::API));
     // A mod with no content of its own (a client-only listener) leaves the capability out: Horizon accepts that since 6330da5817.
-    if !(plan.content.blocks.is_empty() && plan.content.items.is_empty() && plan.recipe_types.is_empty()) {
+    if content {
         out += "# registries: \"May add blocks, items, mob effects and entity types to your worlds\".\ncapabilities = [\"registries\"]\n";
     }
     if !plan.namespaces.is_empty() {
@@ -797,6 +801,19 @@ mod tests {
     fn the_client_only_boot_scenario_parses() {
         let steps = crate::script::parse(BOOT_SERVER).unwrap();
         assert!(!steps.is_empty());
+    }
+
+    #[test]
+    fn a_client_only_mod_without_content_is_a_client_side_mod() {
+        let side = |p: &Plan| horizon_mod_package::manifest::Manifest::parse(&manifest(p)).unwrap().side;
+        use horizon_mod_package::manifest::Side;
+        let mut p = plan();
+        p.client_only = true;
+        assert_eq!(side(&p), Side::Both, "a block must be on the server too");
+        p.content = Content::default();
+        assert_eq!(side(&p), Side::Client);
+        p.client_only = false;
+        assert_eq!(side(&p), Side::Both);
     }
 
     #[test]

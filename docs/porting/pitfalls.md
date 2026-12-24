@@ -48,6 +48,7 @@ Each entry: the symptom, the cause, the habit that avoids it. Many were found on
     or mod-specific. Do not hand-copy NeoForge's tag data.
 21. **Client + server must carry the same mod** (`side = "both"` in `horizon-mod.toml`); a server-only mod may not declare content. A bot or client
     that does not announce the mod list is refused at join: use the real client, or a bot that answers the mod-list challenge.
+    `convert` writes `side = "client"` for a client-only original without content: change it to `"both"` when the port answers server hooks.
 
 ## Saved data and persistence
 
@@ -324,5 +325,11 @@ Since Horizon 8c23898201: NeoForge's 94 `c:` biome tags are built in (a mod no l
     - `convert` writes `scenarios/worldgen.server` for a data-only mod: it finds and places the structures in their dimension and drops the loot tables (24 of each), on seed 4242. `/place structure` needs all of the structure's box loaded: force 16 x 16 chunks around it, the most one command takes. It says "That position is not loaded" otherwise.
 110. **Drawing calls that fail without a word (holdmyitems, 2026-12-23).**
     - `render_hand` comes once per hand the game draws. It does not come for a hand the game hides (vanilla's `evaluateWhichHandsToRender`: the other hand while a bow or crossbow is drawn, the off hand beside a loaded crossbow): an animation that must go on there keeps its state in `client_tick_post` or `render_frame_pre`, not in `render_hand`.
-    - `draw.quad` and `draw.model_part` name a vanilla sprite without its namespace (`block/stone`, `entity/zombie/zombie`) and a mod's with it (`mymod:block/casing`). `minecraft:block/stone` draws nothing: the call answers `false`, so check the answer at least in a test. A baked model quad's `sprite` comes with the prefix: `sprite.strip_prefix("minecraft:").unwrap_or(sprite)`. `quad` looks in the blocks' atlas alone; an item's texture is there only when a model in `standalone_models` names it.
+    - `draw.quad` and `draw.model_part` name a vanilla sprite without its namespace (`block/stone`, `entity/zombie/zombie`) and a mod's with it (`mymod:block/casing`). `minecraft:block/stone` (before Horizon 93d8834f0a) draws nothing: the call answers `false`, so check the answer at least in a test. A baked model quad's `sprite` comes with the prefix: `sprite.strip_prefix("minecraft:").unwrap_or(sprite)`. `quad` looks in the blocks' atlas alone; an item's texture is there only when a model in `standalone_models` names it.
     - Client code calls the handle too: `entity.kind(host)`, `level.block_state(host, pos)`, `player.level(host)`. `host.entity_kind(..)`, `host.level_block_state(..)`, `host.block_metadata_name(..)` are the game's side of them (`EntitiesBackend`, `LevelsBackend`, `BlockStatesBackend`, hidden from the docs) and may change or go without notice. `horizon-mod-porter api <name>` says `game side, not callable from mods` and names the handle's method. Older rows of these tables still show the hidden names.
+    - `gui_paint` looks for `<mod>:gui/sprites/<name>`: create the dynamic texture with that id. With another id nothing is drawn and nothing is logged.
+111. **Client screens (VANILLA ETERNAL round 5, 2026-12-24).**
+    - `client_disconnecting` does not fire when a single-player world is left: `render_frame_pre` without a local player tells it.
+    - A mount's screen has the id `inventory` and no `menu`: `host.screen_entity()` tells it apart from the player's own.
+    - A level's `tick_count` is the server's and stands still in a client mod: count in `client_tick_pre`.
+    - `convert` drops a language file from `outside/` when it carried the same one from the jar.
