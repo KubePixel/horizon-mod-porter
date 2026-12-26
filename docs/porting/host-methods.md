@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `64518c8103ababcbe24f8c00d341ced687c965fe` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -146,6 +146,7 @@ Generated from Horizon `64518c8103ababcbe24f8c00d341ced687c965fe` by `python too
 | `player_skin_sprite` | client | For a client mod drawing another player with that player's skin (`BlockEntityDrawContext::model_part`, as `local_player_arm_skin` gives this window's own): |
 | `skin_pixels` | client | For a client mod building geometry from a skin (`NativeImage.getPixel` of a player's `SkinTextureDownloader` image; 3D skin layers): |
 | `head_item_skin` | client | The atlas sprite of the skin the player head `stack` is drawn with (`PlayerHeadSpecialRenderer.extractArgument`): |
+| `item_pixels` | client | The picture of `stack` as a slot draws it (`GuiGraphicsExtractor.item`), read back: |
 
 ## client_text
 
@@ -172,6 +173,9 @@ Generated from Horizon `64518c8103ababcbe24f8c00d341ced687c965fe` by `python too
 | `smooth_camera` | client | Whether the cinematic camera is on (`Options.smoothCamera`, which its key toggles). |
 | `set_smooth_camera` | client | Turns the cinematic camera on or off (`Options.smoothCamera = on`), as its key does, from the next mouse turn. |
 | `show_action_bar` | client | Show styled `line` in this client's action bar, replacing the previous overlay message and restarting its normal 60-tick lifetime. |
+| `prove_identity` | client | Proves the player's identity to a web service of the mod's, as vanilla does to a server (`MinecraftSessionService.joinServer(uuid, accessToken, serverId)`): |
+| `identity_proof` | client | How the calling mod's last `prove_identity` went. |
+| `show_toast` | client | `SystemToast.addOrUpdate`: |
 | `camera_type` | client | The window's camera type (`Options.getCameraType`), including its latest pending request. |
 | `set_camera_type` | client | Request the window's camera type without cycling, also from shared-host callbacks. |
 | `is_paused` | client | The applied client pause state, not whether a pause screen is open. |
@@ -202,6 +206,7 @@ Generated from Horizon `64518c8103ababcbe24f8c00d341ced687c965fe` by `python too
 | `creative_selected_tab` | client | The creative screen's selected tab (`CreativeModeInventoryScreen.selectedTab`) as the tab's id (`minecraft:inventory` for the survival inventory tab, `minecraft:search`, a mod tab's registered id). |
 | `creative_search_items` | client | Every stack of the creative search tab, in its order (`CreativeModeTabs.searchTab() .getDisplayItems()`), with the stacks mods add to the tabs and the player's own permissions (`tryRebuildTabContents`). |
 | `creative_select_tab` | client | Selects creative tab `tab` of the open creative screen (`CreativeModeInventoryScreen.selectTab`), as a click on it does: |
+| `rebuild_creative_tabs` | client | Builds the creative tabs again (`CreativeModeTabs.buildAllTabContents`), so that `build_creative_mode_tab_contents` is asked for its stacks anew, as after a change of the mod's settings. |
 | `creative_page` | client | The page of tabs the open creative screen shows, from 0 (Fabric's `FabricCreativeModeInventoryScreen.getCurrentPage`). |
 | `creative_page_count` | client | How many pages of tabs the open creative screen has (`getPageCount`): |
 | `creative_set_page` | client | Shows page `page` of the open creative screen (`switchToPage`), as its page buttons do: |

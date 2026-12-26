@@ -95,6 +95,7 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/item/ItemRenderer	render	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	setQuads	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	setTransform	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	submit	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/rendertype/RenderTypes	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/rendertype/RenderTypes	armorCutoutNoCull	missing	absent in the canonical mappings
@@ -426,6 +427,8 @@ net/minecraft/client/gui/components/tabs/TabNavigationBar	tabManager	Lnet/minecr
 net/minecraft/client/gui/components/tabs/TabNavigationBar	tabs	Lcom/google/common/collect/ImmutableList;	net/minecraft/client/gui/components/tabs/TabNavigationBar	tabs	same	
 net/minecraft/client/gui/components/toasts/AdvancementToast	*		net/minecraft/client/gui/components/toasts/AdvancementToast	*	same	
 net/minecraft/client/gui/components/toasts/AdvancementToast	advancement	Lnet/minecraft/advancements/AdvancementHolder;	net/minecraft/client/gui/components/toasts/AdvancementToast	advancement	same	
+net/minecraft/client/gui/components/toasts/SystemToast	*		net/minecraft/client/gui/components/toasts/SystemToast	*	same	
+net/minecraft/client/gui/components/toasts/SystemToast	addOrUpdate	(Lnet/minecraft/client/gui/components/toasts/ToastManager;Lnet/minecraft/client/gui/components/toasts/SystemToast$SystemToastId;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V	net/minecraft/client/gui/components/toasts/SystemToast	addOrUpdate	same	
 net/minecraft/client/gui/components/toasts/ToastManager	*		net/minecraft/client/gui/components/toasts/ToastComponent	*	class_moved	
 net/minecraft/client/gui/components/toasts/ToastManager	addToast	(Lnet/minecraft/client/gui/components/toasts/Toast;)V	net/minecraft/client/gui/components/toasts/ToastComponent	addToast	class_moved	
 net/minecraft/client/gui/components/toasts/TutorialToast	*		net/minecraft/client/gui/components/toasts/TutorialToast	*	same	
@@ -527,6 +530,7 @@ net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen	slotClick
 net/minecraft/client/gui/screens/inventory/InventoryScreen			net/minecraft/client/gui/screens/inventory/InventoryScreen	extractEntityInInventoryFollowsMouse	missing	member absent in the canonical mappings
 net/minecraft/client/gui/screens/inventory/InventoryScreen	*		net/minecraft/client/gui/screens/inventory/InventoryScreen	*	same	
 net/minecraft/client/gui/screens/inventory/InventoryScreen	renderBg	(Lnet/minecraft/client/gui/GuiGraphics;FII)V	net/minecraft/client/gui/screens/inventory/InventoryScreen	renderBg	same	
+net/minecraft/client/gui/screens/inventory/InventoryScreen	renderEntityInInventory	(Lnet/minecraft/client/gui/GuiGraphics;FFFLorg/joml/Vector3f;Lorg/joml/Quaternionf;Lorg/joml/Quaternionf;Lnet/minecraft/world/entity/LivingEntity;)V	net/minecraft/client/gui/screens/inventory/InventoryScreen	renderEntityInInventory	same	
 net/minecraft/client/gui/screens/inventory/InventoryScreen	xMouse	F	net/minecraft/client/gui/screens/inventory/InventoryScreen	xMouse	same	
 net/minecraft/client/gui/screens/inventory/InventoryScreen	yMouse	F	net/minecraft/client/gui/screens/inventory/InventoryScreen	yMouse	same	
 net/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipComponent	*		net/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipComponent	*	same	
@@ -616,6 +620,8 @@ net/minecraft/client/multiplayer/ClientChunkCache$Storage	*		net/minecraft/clien
 net/minecraft/client/multiplayer/ClientChunkCache$Storage	chunks	Ljava/util/concurrent/atomic/AtomicReferenceArray;	net/minecraft/client/multiplayer/ClientChunkCache$Storage	chunks	same	
 net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterX	I	net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterX	same	
 net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterZ	I	net/minecraft/client/multiplayer/ClientChunkCache$Storage	viewCenterZ	same	
+net/minecraft/client/multiplayer/ClientHandshakePacketListenerImpl	*		net/minecraft/client/multiplayer/ClientHandshakePacketListenerImpl	*	same	
+net/minecraft/client/multiplayer/ClientHandshakePacketListenerImpl	authenticateServer	(Ljava/lang/String;)Lnet/minecraft/network/chat/Component;	net/minecraft/client/multiplayer/ClientHandshakePacketListenerImpl	authenticateServer	same	
 net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/ClientLevel	addBreakingBlockEffect	missing	member absent in the canonical mappings
 net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/ClientLevel	addParticle	missing	`addParticle` absent in V's mappings
 net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/ClientLevel	getSeaLevel	missing	member absent in the canonical mappings
@@ -634,6 +640,7 @@ net/minecraft/client/multiplayer/ClientLevel$ClientLevelData	setDayTime	(J)V	net
 net/minecraft/client/multiplayer/ClientPacketListener			net/minecraft/client/multiplayer/ClientPacketListener	recipeManager	missing	`recipeManager` absent in V's mappings
 net/minecraft/client/multiplayer/ClientPacketListener	*		net/minecraft/client/multiplayer/ClientPacketListener	*	same	
 net/minecraft/client/multiplayer/ClientPacketListener	<init>	(Lnet/minecraft/client/Minecraft;Lnet/minecraft/network/Connection;Lnet/minecraft/client/multiplayer/CommonListenerCookie;)V	net/minecraft/client/multiplayer/ClientPacketListener	<init>	same	
+net/minecraft/client/multiplayer/ClientPacketListener	handleContainerSetSlot	(Lnet/minecraft/network/protocol/game/ClientboundContainerSetSlotPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleContainerSetSlot	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion	(Lnet/minecraft/network/protocol/game/ClientboundExplodePacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleExplosion	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	(Lnet/minecraft/network/protocol/game/ClientboundLoginPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleLogin	same	
 net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn	(Lnet/minecraft/network/protocol/game/ClientboundRespawnPacket;)V	net/minecraft/client/multiplayer/ClientPacketListener	handleRespawn	same	
@@ -1362,6 +1369,7 @@ net/minecraft/world/entity/Leashable	getLeashHolder	(Lnet/minecraft/world/entity
 net/minecraft/world/entity/LightningBolt	*		net/minecraft/world/entity/LightningBolt	*	same	
 net/minecraft/world/entity/LightningBolt	getStrikePosition	()Lnet/minecraft/core/BlockPos;	net/minecraft/world/entity/LightningBolt	getStrikePosition	same	
 net/minecraft/world/entity/LightningBolt	powerLightningRod	()V	net/minecraft/world/entity/LightningBolt	powerLightningRod	same	
+net/minecraft/world/entity/LivingEntity			net/minecraft/world/entity/LivingEntity	getTicksSinceLastKineticHitFeedback	missing	member absent in the canonical mappings
 net/minecraft/world/entity/LivingEntity			net/minecraft/world/entity/LivingEntity	hurt	missing	`hurt` absent in V's mappings
 net/minecraft/world/entity/LivingEntity			net/minecraft/world/entity/LivingEntity	triggerItemUseEffects	missing	`triggerItemUseEffects` absent in V's mappings
 net/minecraft/world/entity/LivingEntity	*		net/minecraft/world/entity/LivingEntity	*	same	
@@ -1526,6 +1534,7 @@ net/minecraft/world/inventory/AbstractContainerMenu	containerId	I	net/minecraft/
 net/minecraft/world/inventory/AbstractContainerMenu	containerListeners	Ljava/util/List;	net/minecraft/world/inventory/AbstractContainerMenu	containerListeners	same	
 net/minecraft/world/inventory/AbstractContainerMenu	doClick	(IILnet/minecraft/world/inventory/ClickType;Lnet/minecraft/world/entity/player/Player;)V	net/minecraft/world/inventory/AbstractContainerMenu	doClick	same	
 net/minecraft/world/inventory/AbstractContainerMenu	getCarried	()Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/inventory/AbstractContainerMenu	getCarried	same	
+net/minecraft/world/inventory/AbstractContainerMenu	getType	()Lnet/minecraft/world/inventory/MenuType;	net/minecraft/world/inventory/AbstractContainerMenu	getType	same	
 net/minecraft/world/inventory/AbstractContainerMenu	lastSlots	Lnet/minecraft/core/NonNullList;	net/minecraft/world/inventory/AbstractContainerMenu	lastSlots	same	
 net/minecraft/world/inventory/AbstractContainerMenu	menuType	Lnet/minecraft/world/inventory/MenuType;	net/minecraft/world/inventory/AbstractContainerMenu	menuType	same	
 net/minecraft/world/inventory/AbstractContainerMenu	remoteSlots	Lnet/minecraft/core/NonNullList;	net/minecraft/world/inventory/AbstractContainerMenu	remoteSlots	same	
@@ -1534,6 +1543,8 @@ net/minecraft/world/inventory/AbstractContainerMenu	stateId	I	net/minecraft/worl
 net/minecraft/world/inventory/AbstractContainerMenu	synchronizeSlotToRemote	(ILnet/minecraft/world/item/ItemStack;Ljava/util/function/Supplier;)V	net/minecraft/world/inventory/AbstractContainerMenu	synchronizeSlotToRemote	same	
 net/minecraft/world/inventory/AbstractContainerMenu	triggerSlotListeners	(ILnet/minecraft/world/item/ItemStack;Ljava/util/function/Supplier;)V	net/minecraft/world/inventory/AbstractContainerMenu	triggerSlotListeners	same	
 net/minecraft/world/inventory/AbstractContainerMenu	updateDataSlotListeners	(II)V	net/minecraft/world/inventory/AbstractContainerMenu	updateDataSlotListeners	same	
+net/minecraft/world/inventory/AbstractFurnaceMenu	*		net/minecraft/world/inventory/AbstractFurnaceMenu	*	same	
+net/minecraft/world/inventory/AbstractFurnaceMenu	getLitProgress	()F	net/minecraft/world/inventory/AbstractFurnaceMenu	getLitProgress	same	
 net/minecraft/world/inventory/ItemCombinerMenu	*		net/minecraft/world/inventory/ItemCombinerMenu	*	same	
 net/minecraft/world/inventory/ItemCombinerMenu	player	Lnet/minecraft/world/entity/player/Player;	net/minecraft/world/inventory/ItemCombinerMenu	player	same	
 net/minecraft/world/inventory/MenuType	*		net/minecraft/world/inventory/MenuType	*	same	
@@ -1565,6 +1576,9 @@ net/minecraft/world/item/CreativeModeTab	displayItems	Ljava/util/Collection;	net
 net/minecraft/world/item/CreativeModeTab	displayItemsSearchTab	Ljava/util/Set;	net/minecraft/world/item/CreativeModeTab	displayItemsSearchTab	same	
 net/minecraft/world/item/CreativeModeTab	displayName	Lnet/minecraft/network/chat/Component;	net/minecraft/world/item/CreativeModeTab	displayName	same	
 net/minecraft/world/item/CreativeModeTab	getDisplayItems	()Ljava/util/Collection;	net/minecraft/world/item/CreativeModeTab	getDisplayItems	same	
+net/minecraft/world/item/CreativeModeTab$Builder	*		net/minecraft/world/item/CreativeModeTab$Builder	*	same	
+net/minecraft/world/item/CreativeModeTab$Builder	type	(Lnet/minecraft/world/item/CreativeModeTab$Type;)Lnet/minecraft/world/item/CreativeModeTab$Builder;	net/minecraft/world/item/CreativeModeTab$Builder	type	same	
+net/minecraft/world/item/CreativeModeTab$Builder	type	Lnet/minecraft/world/item/CreativeModeTab$Type;	net/minecraft/world/item/CreativeModeTab$Builder	type	same	
 net/minecraft/world/item/CreativeModeTab$Output	*		net/minecraft/world/item/CreativeModeTab$Output	*	same	
 net/minecraft/world/item/CreativeModeTab$TabVisibility	*		net/minecraft/world/item/CreativeModeTab$TabVisibility	*	same	
 net/minecraft/world/item/CreativeModeTabs	*		net/minecraft/world/item/CreativeModeTabs	*	same	
@@ -1582,6 +1596,7 @@ net/minecraft/world/item/CreativeModeTabs	REDSTONE_BLOCKS	Lnet/minecraft/resourc
 net/minecraft/world/item/CreativeModeTabs	SEARCH	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/item/CreativeModeTabs	SEARCH	same	
 net/minecraft/world/item/CreativeModeTabs	SPAWN_EGGS	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/item/CreativeModeTabs	SPAWN_EGGS	same	
 net/minecraft/world/item/CreativeModeTabs	TOOLS_AND_UTILITIES	Lnet/minecraft/resources/ResourceKey;	net/minecraft/world/item/CreativeModeTabs	TOOLS_AND_UTILITIES	same	
+net/minecraft/world/item/CreativeModeTabs	tryRebuildTabContents	(Lnet/minecraft/world/flag/FeatureFlagSet;ZLnet/minecraft/core/HolderLookup$Provider;)Z	net/minecraft/world/item/CreativeModeTabs	tryRebuildTabContents	same	
 net/minecraft/world/item/CrossbowItem	*		net/minecraft/world/item/CrossbowItem	*	same	
 net/minecraft/world/item/CrossbowItem	getPowerForTime	(ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)F	net/minecraft/world/item/CrossbowItem	getPowerForTime	same	
 net/minecraft/world/item/HangingEntityItem	*		net/minecraft/world/item/HangingEntityItem	*	same	
@@ -1596,6 +1611,7 @@ net/minecraft/world/item/Item	getPlayerPOVHitResult	(Lnet/minecraft/world/level/
 net/minecraft/world/item/Item	use	(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;	net/minecraft/world/item/Item	use	same	
 net/minecraft/world/item/ItemCooldowns	*		net/minecraft/world/item/ItemCooldowns	*	same	
 net/minecraft/world/item/ItemCooldowns	cooldowns	Ljava/util/Map;	net/minecraft/world/item/ItemCooldowns	cooldowns	same	
+net/minecraft/world/item/ItemCooldowns	getCooldownPercent	(Lnet/minecraft/world/item/ItemStack;F)F	net/minecraft/world/item/ItemCooldowns	getCooldownPercent	same	
 net/minecraft/world/item/ItemCooldowns	tickCount	I	net/minecraft/world/item/ItemCooldowns	tickCount	same	
 net/minecraft/world/item/ItemCooldowns$CooldownInstance			net/minecraft/world/item/ItemCooldowns$CooldownInstance	startTime	missing	`startTime` absent in V's mappings
 net/minecraft/world/item/ItemCooldowns$CooldownInstance	*		net/minecraft/world/item/ItemCooldowns$CooldownInstance	*	same	

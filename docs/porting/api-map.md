@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `64518c8103ababcbe24f8c00d341ced687c965fe` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1057 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1062 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -826,6 +826,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla AbstractHorse.mobInteract; NeoForge adds no event for it)` | `mount_interact` | server | global | The acting player right-clicks the horse, donkey, mule, llama, trader llama, zombie horse or tamed skeleton horse `entity` of type `kind` with `hand`, holding `stack` (none in an empty hand), and the click reached the sh |
 | `none (vanilla AbstractWidget.onClick` | `button_pressed` | client | global | An active button of one of the game's own screens was pressed (`AbstractWidget.onClick`, and `AbstractButton.keyPressed` returning true): |
 | `none (vanilla AnvilScreen.onNameChanged)` | `anvil_name_changed` | client | global | The open anvil screen's name box changed (`AnvilScreen.onNameChanged`, at RETURN): |
+| `none (vanilla AvatarRenderer.extractRenderState)` | `player_cape_textures` | client | global | The cape and the wings of a player this frame (`AvatarRenderState.skin` and `showCape`, as `AvatarRenderer.extractRenderState` leaves them): |
 | `none (vanilla Block.affectNeighborsAfterRemoval; NeoForge adds no event or extension for it)` | `affect_neighbors_after_removal` | server | block | `Block.affectNeighborsAfterRemoval` for a mod's block: |
 | `none (vanilla Block.animateTick; NeoForge adds no event for it)` | `block_animate_tick` | client | global | The client's random display tick picked the block `state` at `pos` (vanilla's `Block.animateTick` of any block, vanilla's included: |
 | `none (vanilla Block.bounceOn; IBlockExtension.getBounceRestitution only returns a factor)` | `bounce_on` | server | block | An entity bounced off a block state this part is attached to (`Block.bounceOn`), after falling `event.fall_distance` blocks. |
@@ -897,6 +898,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla Fluid.animateTick)` | `fluid_animate_tick` | client | global | `Fluid.animateTick`: the client's random display tick reached a block with a fluid in it, `fluid` at `pos`: |
 | `none (vanilla FramerateLimitTracker.getFramerateLimit fires no event)` | `framerate_limit` | client | global | The frame rate this window is about to be held to: |
 | `none (vanilla Gui.setOverlayMessage; NeoForge adds no event for it)` | `overlay_message` | client | global | The client is about to show `message` above the hotbar (`Gui.setOverlayMessage`), whoever sent it: |
+| `none (vanilla GuiGraphicsExtractor.blit)` | `screen_texture` | client | global | The game is about to draw a stock screen's own texture (`GuiGraphicsExtractor.blit` in `extractBackground`): |
 | `none (vanilla GuiGraphicsExtractor.componentHoverEffect; NeoForge adds no event)` | `component_hover` | client | global | `GuiGraphicsExtractor.componentHoverEffect`: |
 | `none (vanilla GuiMessage.Line; NeoForge adds no event for it)` | `chat_line_added` | client | global | A chat message was split into a display line (vanilla builds a `GuiMessage.Line` for each, which Fabric mods patch with Mixin to attach the sender or a timer per line): |
 | `none (vanilla hanging entity breaking; NeoForge adds no event or extension for it); AttackEntityEvent fires for players only` | `hanging_break` | server | global | An item frame (`minecraft:item_frame`, `minecraft:glow_item_frame`) or a painting (`minecraft:painting`), `kind` its entity type and `pos` the block it hangs in of the level `dimension` (a `&str`), is about to break: |
@@ -941,6 +943,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla Player.isStayingOnGroundSurface; NeoForge adds no event or extension for it)` | `player_stays_on_ground_surface` | both | global |  |
 | `none (vanilla Player.updatePlayerPose)` | `player_pose` | both | global | The pose a player takes at the end of its tick (`Player.updatePlayerPose`): |
 | `none (vanilla PlayerModel.setupAnim)` | `player_model_pose` | client | global | The pose of a player's model this frame, written by a mod after vanilla's animation (`PlayerModel.setupAnim`'s return, as Player Animation Library animates every player): |
+| `none (vanilla Screen.extractRenderStateWithTooltipAndSubtitles)` | `screen_offset` | client | global | How far the open screen is moved this frame (a pose translation around `Screen.extractRenderStateWithTooltipAndSubtitles`): |
 | `none (vanilla ServerGamePacketListenerImpl.handleSetCreativeModeSlot; NeoForge adds no event or extension for it)` | `creative_slot` | server | global | A creative-mode player sets a slot of their inventory from the creative screen (`ServerGamePacketListenerImpl.handleSetCreativeModeSlot`): |
 | `none (vanilla ServerLevel.tickBlock; NeoForge adds no event for it)` | `tick_block_post` | server | global | An authoritative server's `ServerLevel.tickBlock` just ran for the block at `pos`: |
 | `none (vanilla ServerPlayer.die death message; Fabric mods redirect its showDeathMessages)` | `player_death_message` | server | global | `ServerPlayer.die` with `show_death_messages` on, once the player's death message is built and before anyone is sent it: |
@@ -1191,6 +1194,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | (Horizon only) | `camera_submersion` | client | global | Camera submersion fog type (`Camera.getFluidInCamera`), checked before fog and camera fluid effects are set up. |
 | (Horizon only) | `chat_history_capacity` | client | global | Extend the three local chat histories: |
 | (Horizon only) | `client_connection_phase` | client | global | This client's connection to a server reached `phase` (`ClientConnectionPhase`): |
+| (Horizon only) | `client_item_used` | client | global | A use click of this client's player acted: |
 | (Horizon only) | `client_message_canceled` | client | global | A mod cancelled a message (`kind`): |
 | (Horizon only) | `client_title_received` | client | global | The server set this client's title, or its subtitle when `subtitle` is set (`ClientPacketListener.setTitleText` / `setSubtitleText`; Fabric's `ClientReceiveMessageEvents` title and subtitle events). |
 | (Horizon only) | `client_titles_cleared` | client | global | The server cleared this client's title and subtitle (`ClientPacketListener.handleTitlesClear`; Fabric's `ClientReceiveMessageEvents.CLEAR_TITLES`), after they are gone. |
@@ -1208,6 +1212,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | (Horizon only) | `register_block_model_emitters` | client | global | Native quads made while a block meshes (Fabric's `FabricBlockStateModelPart.emitQuads` with a `QuadEmitter`): |
 | (Horizon only) | `render_first_person_body` | client | global | Decide whether the local player has a world-view body in plain first person. |
 | (Horizon only) | `render_frame` | client | global | Before preparing an in-world frame, after `render_frame_pre`. |
+| (Horizon only) | `screen_slot_changed` | client | global | Slot `slot` of the client's open menu holds another stack than the listeners were last told (vanilla's `ContainerListener.slotChanged`, which `AnvilScreen` and mods' screens add to their menu). |
 | (Horizon only) | `server_list_row_decorations` | client | global | Draw over one visible saved server row, after the list draws its entries and before its tooltips. |
 | (Horizon only) | `tab_list_latency_draw` | client | global | Draw at a visible player's latency icon paint slot. |
 | (Horizon only) | `tab_list_latency_width` | client | global | Before the visible player list is laid out, request the width it allots to each entry's latency column. |

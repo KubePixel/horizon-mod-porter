@@ -589,9 +589,6 @@ fn porter_route(class: &str, method: &str, at: &str) -> Option<MixinRoute> {
         // A mod adding packs to the server's repository: data_pack_files pushes the files into each load (partial: data only,
         // no pack entry in /datapack, no resource packs); add_pack_finders is NeoForge's event name, not this route.
         ("ServerPacksSource", "createPackRepository") => Some(MixinRoute::Hooks(vec!["data_pack_files"])),
-        ("AbstractContainerScreen", "renderFloatingItem") => Some(MixinRoute::Gap(
-            "no hook draws the stack a container screen carries under the cursor or animates back to a slot; `gui_draw_item_with` only draws a stack where the mod asks".into(),
-        )),
         _ => None,
     }
 }
@@ -1544,8 +1541,8 @@ mod mixin_table_tests {
 
     #[test]
     fn a_native_row_gives_the_target_path_for_a_native_mixin() {
-        let target = "horizon_client::game::inventory_slots::Game<'_>::draw_slot_item";
-        match mixin_route("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "renderSlot", "HEAD") {
+        let target = "horizon_client::game::inventory_slots::Game<'_>::slot_at";
+        match mixin_route("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "isHovering", "HEAD") {
             MixinRoute::Native { target: t, .. } => assert_eq!(t, target),
             other => panic!("expected a native route, got {other:?}"),
         }
@@ -1555,7 +1552,7 @@ mod mixin_table_tests {
     fn minecraft_tick_at_head_is_client_tick_pre_and_at_tail_post() {
         assert_eq!(mixin_route("net/minecraft/client/gui/Gui", "render", "HEAD"), MixinRoute::Hooks(vec!["register_gui_layers", "gui_layer_draw", "gui_layer_pre"]));
         assert_eq!(mixin_route("net/minecraft/server/packs/repository/ServerPacksSource", "createPackRepository", "RETURN"), MixinRoute::Hooks(vec!["data_pack_files"]));
-        assert!(matches!(mixin_route("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "renderFloatingItem", "HEAD"), MixinRoute::Gap(_)));
+        assert_eq!(mixin_route("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "renderFloatingItem", "HEAD"), MixinRoute::Hooks(vec!["container_item_draw"]));
         // batch M: vanilla projectile, falling-block and TNT renderers and the stuck-arrow layer name the closest hooks
         for (c, m) in [("entity/ArrowRenderer", "submit"), ("entity/FallingBlockRenderer", "extractRenderState"), ("entity/TntRenderer", "submit"), ("entity/layers/StuckInBodyLayer", "submitStuckItem")] {
             match mixin_route(&format!("net/minecraft/client/renderer/{c}"), m, "HEAD") {
