@@ -672,8 +672,11 @@ fn type_lines(c: &str) -> String {
             out += &format!("{}\n", protect_snbt(&format!("type {seg}")));
         }
     }
-    out + "key key.keyboard.end tap\n"
+    out + TYPED_KEY + "\n"
 }
+
+/// The key tap [`type_lines`] adds after a text.
+const TYPED_KEY: &str = "key key.keyboard.end tap";
 
 /// A `command` or `chat` line goes to the game as text, so there a double-quoted string keeps its quotes and all in it
 /// (`command title @p actionbar "Mana  11"`); in any other line it is one argument (`click-button "Key Binds"`).
@@ -941,7 +944,14 @@ pub fn failed_replies(answers: &[String]) -> Vec<String> {
                     }
                 }
             }
-            None => left.push((a, a.split_once(" -> ").map_or(a.as_str(), |x| x.1).to_owned())),
+            None => {
+                let reply = a.split_once(" -> ").map_or(a.as_str(), |x| x.1);
+                // the kit's own key after a `type` ([`type_lines`]): the title screen refuses every key
+                let kits = a.starts_with(&format!("{TYPED_KEY} -> ")) && left.last().is_some_and(|(b, _)| b.starts_with("type "));
+                if !(kits && crate::verify::refused(reply)) {
+                    left.push((a, reply.to_owned()));
+                }
+            }
         }
     }
     left.into_iter().filter(|(_, reply)| crate::verify::looks_failed(reply)).map(|(a, _)| a.clone()).collect()
@@ -1222,6 +1232,9 @@ mod tests {
         assert_eq!(run(refused), [refused]);
         assert_eq!(run(&format!("{refused}\n# @expect ok")).len(), 1);
         assert!(run(&format!("{refused}\n# @expect no world open")).is_empty());
+        let typed = "key key.keyboard.end tap -> {\"error\":\"no world open; use: open WORLD\",\"line\":19}";
+        assert!(run(&format!("type ab -> {{\"ok\":true}}\n{typed}")).is_empty(), "the kit's own key after a text");
+        assert_eq!(run(typed), [typed], "the scenario's own key");
         assert_eq!(run("script failed: no socket"), ["script failed: no socket"]);
     }
 
