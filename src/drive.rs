@@ -1178,6 +1178,23 @@ fn start_client_bots(s: &Settings, p: &Project, ctl_exe: &Path, socket: &Path, c
     Err(format!("not all {n} bots joined within 45 s; {}", tail(&read_lines_lossy(&out), 10)))
 }
 
+/// Quits a game that a run left with an error: it would hold its log and the next run's client.
+struct QuitOnDrop<'a> {
+    ctl_exe: &'a Path,
+    socket: &'a Path,
+    cwd: &'a Path,
+    home: &'a Path,
+}
+
+impl Drop for QuitOnDrop<'_> {
+    fn drop(&mut self) {
+        // a game that has exited took its socket with it
+        if self.socket.exists() {
+            let _ = ctl(self.ctl_exe, self.socket, self.cwd, self.home, &["quit"], Duration::from_secs(60));
+        }
+    }
+}
+
 /// Launches the real client offscreen in a fresh creative world, runs `steps` through
 /// `horizon-ctl script`, saves screenshots into `shots`, and returns the client log.
 pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Result<ClientRun, String> {
@@ -1185,6 +1202,12 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let ctl_exe = s.ctl()?;
     if !p.exe().is_file() {
         return Err(format!("{} is missing: run `horizon-mod-porter build {}` first", p.exe().display(), p.dir.display()));
+    }
+    // `@bots` splits a client script (and `@open-mod-config`, which needs the game's answers between its commands).
+    let split = |x: &Step| matches!(x, Step::Bots(..) | Step::OpenModConfig(_));
+    // a step no client script takes is told before the game starts
+    for part in steps.split(split) {
+        script::ctl_script_scaled(part, shots, 1)?;
     }
     let _lock = run_lock(p)?;
     let _client = client_lock()?;
@@ -1218,6 +1241,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
             home.join("logs/.lock").display()
         ));
     }
+    let _quit = QuitOnDrop { ctl_exe: &ctl_exe, socket: &socket, cwd: &cwd, home: &home };
     let launch = ctl(&ctl_exe, &socket, &cwd, &home, &["--timeout", "300", "launch", "--game", &exe, "--wait", "--world", world, "--creative", "--offscreen", "--resources", &res], t)?;
     let boot = start.elapsed();
     // The window's real size (a screenshot's reply says it) gives the GUI scale `@click-ui` divides by.
@@ -1226,9 +1250,6 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let _ = fs::remove_file(&probe);
     let (window, gui_scale) = window_and_scale(probed);
     let mut run = ClientRun { boot, log: launch, gui_scale, window, ..ClientRun::default() };
-    // `@bots`: the world is opened to LAN (`publish`) once, then the bots join it between two parts of the script.
-    // `@open-mod-config` needs the game's answers between its commands: it splits the script the same way.
-    let split = |x: &Step| matches!(x, Step::Bots(..) | Step::OpenModConfig(_));
     let call = |a: &[&str]| ctl(&ctl_exe, &socket, &cwd, &home, a, Duration::from_secs(60));
     // A part's lines, waiting where the client must first show what a `give` or an `xp` did.
     let play = |text: &str, run: &mut ClientRun| -> Result<(), String> {
@@ -1280,6 +1301,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         Ok(())
     };
     let bot_steps: Vec<&Step> = steps.iter().filter(|x| split(x)).collect();
+    // `@bots`: the world is opened to LAN (`publish`) once, then the bots join it between two parts of the script.
     let (mut bots, mut lan): (Vec<Child>, Option<String>) = (vec![], None);
     for (i, part) in steps.split(split).enumerate() {
         let mut ctl_script = script::ctl_script_scaled(part, &shots, gui_scale)?;
