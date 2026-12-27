@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `d9f92d6ee94fe8349c002ec7ecf64124ce9c4622` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -112,6 +112,8 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `open_link` | client | Opens a web page in the player's browser, for a button on a mod's own screen (`Util.getPlatform().openUri`). |
 | `open_config_file` | client | Opens one of the calling mod's own config files in the player's editor for it, for an "Edit manually" button (`Util.getPlatform().openFile`). |
 | `glint_speed` | client | The Glint Speed accessibility option (`Options.glintSpeed`), 0 to 1, 0.5 unless changed: |
+| `source_volume` | client | The volume option of one sound source, 0 to 1 (`Options.getSoundSourceVolume`): |
+| `text_background_color` | client | `Options.getBackgroundColor(float)`: |
 
 ## client_render
 
@@ -130,6 +132,7 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `create_dynamic_texture` | client | Vanilla's `TextureManager.register(id, new DynamicTexture(...))`, without a resource reload: |
 | `update_dynamic_texture` | client | Vanilla's `DynamicTexture.upload` of new pixels: |
 | `free_dynamic_texture` | client | Vanilla's `TextureManager.release`: |
+| `set_title_panorama` | client | Shows your own cube behind the title and its screens (`PanoramaRenderer`): |
 | `dynamic_texture_budget` | client | What the calling mod may still create: |
 | `block_tint_color` | client | For a client mod drawing a block's faces itself (a copycat drawing its material's, from `block_sprites`): |
 | `block_sprites` | client | Published asset/data read: |
@@ -147,6 +150,9 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `skin_pixels` | client | For a client mod building geometry from a skin (`NativeImage.getPixel` of a player's `SkinTextureDownloader` image; 3D skin layers): |
 | `head_item_skin` | client | The atlas sprite of the skin the player head `stack` is drawn with (`PlayerHeadSpecialRenderer.extractArgument`): |
 | `item_pixels` | client | The picture of `stack` as a slot draws it (`GuiGraphicsExtractor.item`), read back: |
+| `update_dynamic_texture_part` | client | Vanilla's `CommandEncoder.writeToTexture` of a part of a `DynamicTexture`: |
+| `set_skin_meshes` | client | Draws `meshes` in place of cubes on every model that wears the skin sprite `skin` (`player_skin_sprite`'s, or [`Self::head_item_skin`]'s for a player head), as a mod does that swaps `ModelPart.render` of a skin's outer l |
+| `set_terrain_shader` | client | Give the terrain's shader functions of this mod's own, in WGSL, from the next frame on; `None` takes them back. |
 
 ## client_text
 
@@ -173,6 +179,7 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `smooth_camera` | client | Whether the cinematic camera is on (`Options.smoothCamera`, which its key toggles). |
 | `set_smooth_camera` | client | Turns the cinematic camera on or off (`Options.smoothCamera = on`), as its key does, from the next mouse turn. |
 | `show_action_bar` | client | Show styled `line` in this client's action bar, replacing the previous overlay message and restarting its normal 60-tick lifetime. |
+| `account` | client | The name and UUID the player joins worlds with (`Minecraft.getUser().getName()` and `getProfileId()`), on the title screen too: |
 | `prove_identity` | client | Proves the player's identity to a web service of the mod's, as vanilla does to a server (`MinecraftSessionService.joinServer(uuid, accessToken, serverId)`): |
 | `identity_proof` | client | How the calling mod's last `prove_identity` went. |
 | `show_toast` | client | `SystemToast.addOrUpdate`: |
@@ -188,6 +195,7 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `project` | client | World point `at` projected on this frame's screen (`GameRenderer.projectPointToScreen`): |
 | `local_item_use` | client | The local player's item use as the client sees it: |
 | `set_local_rotation` | client | Turns the local player's view to `yaw` and `pitch` (degrees), as `setYRot` and `setXRot` store them: |
+| `set_local_position` | client | Moves the local player's feet to `position` (`Entity.setPos`), through blocks as vanilla's does: |
 | `camera_entity` | client | The entity the view follows (`Minecraft.getCameraEntity`): |
 | `client_surface_heights` | client | Each column's height by `heightmap` in the world this window shows (`LevelReader.getHeight(type, x, z)` on a client level): |
 | `client_surface_columns` | client | The surface of each requested `(x, z)` column, in input order (including repeats). |
@@ -225,6 +233,10 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `set_use_delay` | client | Sets `Minecraft.rightClickDelay`, as a mod that places for the player does after its own placement (Bridging Mod's `delayPostBridging`). |
 | `set_use_target_block` | client | Replaces `Minecraft.hitResult` for the use key alone, as a mod's Mixin on `startUseItem` turning a miss into its own block hit does (Bridging Mod's assisted placement): |
 | `local_inventory_slot` | client | What slot `slot` of the local player's inventory holds, as this client has it (`Inventory.getItem`): |
+| `firework_rocket_angled` | client | Whether the firework rocket `entity` was shot at an angle, from a crossbow or a dispenser (`FireworkRocketEntity.isShotAtAngle`), and so is drawn along its flight; one that flies straight up is not. |
+| `horse_variant` | client | The coat of a horse, or the kind of a llama or trader llama (`Horse.getVariant`, `Llama.getVariant`), by its serialized name: |
+| `horse_markings` | client | A horse's markings (`Horse.getMarkings`): |
+| `drawing_on_screen` | client | Asked from `held_item_draw`: |
 
 ## config
 
@@ -351,6 +363,8 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `hotbar_origin` |  | The stock HUD hotbar panel's top-left in absolute GUI pixels. |
 | `gui_draw_item_decorations_with` |  | Draw only the normal bar, cooldown shade and count for a non-empty stack at `at` (its icon's top-left in GUI pixels). |
 | `pipeline_vertices` |  | Draw `vertices` with the mod pipeline `pipeline`, atomically, as a GUI element of its own (vanilla's `GuiGraphics` with a `RenderPipeline`): |
+| `request_cursor` |  | `GuiGraphicsExtractor.requestCursor`: |
+| `text_highlight` |  | `GuiGraphicsExtractor.textHighlight` over `rect` (`[x, y, w, h]` in GUI pixels), the selection of a text box: |
 | `push` |  | `PoseStack.pushPose`: |
 | `pop` |  | `PoseStack.popPose`; the block's own pose is never popped. |
 | `translate` |  | Moves what is drawn next by `by`, in blocks. |
@@ -385,6 +399,10 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `item_quad` |  | Draws one item quad under `draw`'s pose as an item's own quads draw: |
 | `sprite_quad` |  | Draws a quad of any texture the packs have (`particle/flame`, `mymod:particle/glow`, `item/apple`; up to 1024x512, an animated one playing) with `corners` and `uv` as [`quad`](Self::quad) takes them, times `argb` (`0xAAR |
 | `text_on` |  | [`text`](Self::text) without an outline, over a box of the `0xAARRGGBB` `background` (`Font.drawInBatch`'s `backgroundColor`; a name tag's is `0x3F000000`): |
+| `to_model` |  | Moves the pose to where vanilla's `RenderLayer.submit` finds it, in a living entity's own draw (an entity layer, `render_living_post`, `render_player_post`): |
+| `smooth_quad` |  | [`quad`](Self::quad) for a bent surface, blended (`RenderTypes.entityTranslucent`): |
+| `mul_pose` |  | Moves what is drawn next by `matrix`, a row-major 3x4 one in blocks (`PoseStack.mulPose`): |
+| `block_state` |  | Draws `state` whole, as `BlockRenderDispatcher.renderSingleBlock` does: |
 | `quad` |  | A quad of corners `corners` in solid `argb`. |
 | `sprite` |  | A quad of corners `corners` showing sprite `name` of the game's 2D atlas (`block/fire_1`, `misc/underwater`), with `uv` the texture coordinates of each corner in sprite units (0 to 1 is the sprite once; beyond that it re |
 | `draw_instance_group` |  | Draw a retained group once per view, with per-view culling and the batch route rules. |
@@ -401,12 +419,20 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `draw_text` |  | Draw `text` in the game's font with its styles in the transform's x-y plane, one unit a font pixel, y down, its left end at the origin (`BlockEntityDrawContext::text`); the 0xRRGGBB `color` colours unstyled spans, and `o |
 | `draw_entity` |  | Draw a living entity as `DrawContext::entity` does (its type's renderer or a mod's, with layers), standing in `view.rect` in this context's x-y coordinates, `view.size` units a block, turned as `view.look` says, lit by t |
 | `draw_block_entity` |  | Draw at `pos`, lit by the level there, what the block-entity renderer of a block in `state` draws of one just placed (`BlockEntityRenderDispatcher.submit` of an entity the level does not hold): |
+| `draw_model_lit` |  | Draw one copy of the resolved `model` in the world, writing depth, as a block that moves is drawn: |
+| `draw_item_lit` |  | Draw `stack` in the world as a dropped or framed item is: |
+| `draw_sprite_lit` |  | Draw a quad of [`Self::draw_sprite`] in the world as an entity's model is: |
+| `quads_lit` |  | [`Self::quads`] at `light`: |
+| `text_lit` |  | [`Self::text`] at `light`, as [`Self::quads_lit`] lights quads: |
+| `textured_quads` |  | Draw world quads textured with `texture`, the id of a dynamic texture (`create_dynamic_texture`) or a sprite `DrawContext::sprite` takes: |
+| `draw_block_lit` |  | [`Self::draw_model_lit`] of the model a block in `state` rests with at `pos`: |
 
 ## effects
 
 | Method | Side | What |
 |---|---|---|
 | `muffle_sounds` |  | Muffles the game's sounds for a while, as ears ringing after a close blast hear them: |
+| `set_reverb` | client | Puts one reverb on the sound output (OpenAL's one EAX reverb slot that every source sends to), or takes it away with `None`: |
 | `flame_particle` | client | A small local vanilla particle; caller should rate-limit emission. |
 | `set_lid_open` | client | Opens or closes the lid of the chest at `pos` as this player sees it (`ChestLidController.shouldBeOpen`: |
 | `play_local_sound` | client | Plays `sound` for this player only (`SoundPlay`'s event: |
@@ -422,6 +448,8 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `sound_events` |  | Every sound event the client's resources have (`SoundManager.getAvailableSounds`). |
 | `audio_devices` | client | The output devices sound can play on (`SoundEngine.getAvailableSoundDevices`). |
 | `audio_device` | client | The output device the options ask for (`Options.soundDevice`). |
+| `set_dynamic_lights` | client | Sets the lights this mod shows that are no block's, in place of the ones it set last: |
+| `block_shows_beam` | client | Whether the block at `pos` of the level this client shows draws a beam now: |
 
 ## entities
 
@@ -940,6 +968,7 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `server_permission_in` | server | [`server_permission`](Self::server_permission) with the query's `contexts` (`PermissionAPI.getOfflinePermission`'s dynamic contexts): |
 | `server_set_max_players` | server | Sets the player limit from the next login and server list ping on (Paper's `Server.setMaxPlayers`); players already on stay, even when they are more than the new limit. |
 | `mod_command_raw` | server | The text of the mod command whose `run_mod_command` listeners are running, as submitted and without its leading slash; for `execute … run` and `return run`, the leaf command after `run`. |
+| `mod_command_executor` | server | The entity the mod command whose `run_mod_command` listeners are running executes as (`CommandSourceStack.getEntity`), after `execute as`: |
 | `server_player_inventory` | server | Read a real player's inventory by UUID. |
 | `server_move_inventory_stack` | server | Move the exact stack an inventory snapshot showed. |
 | `server_define_terrain_view` | server | Define or replace a view owned by the calling mod. |
@@ -960,6 +989,8 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `set_local_player_velocity` | client | For a client mod: sets the local player's velocity, in blocks a tick, without sending any network packet (for predicted pushes such as conveyor belts and hover boots, typically called from `player_tick_pre`). |
 | `set_local_vehicle_velocity` | client | For a client mod: sets the velocity, in blocks a tick, of the vehicle the local player is steering (the boat or mount whose position this client owns), without sending any packet: |
 | `set_local_player_on_ground` | client | For a client mod: sets the local player's on-ground flag without sending any network packet (for predicted movement such as hover boots or conveyor lifts, typically called from `player_tick_pre`). |
+| `set_local_attack_strength_ticker` | client | For a client mod: sets `attackStrengthTicker` of the local player, the ticks since its last attack, which the indicators and a vanilla attack's checks here read (0 is `resetOnlyAttackStrengthTicker`). |
+| `predict_attack` | client | For a client mod: `Player.attack(target)` on this client alone, for a blow the mod's server half strikes with `PlayerRef::attack`: |
 | `player_request_recipe_book_settings` | client | Request a new pair for the local player's negotiated book. |
 | `player_set_recipe_book_settings` | server | Set a registered custom book's authoritative pair and synchronize an accepted change. |
 | `player_tell` |  | Refuses text deeper than 512 component nodes before applying any changes. |
@@ -1048,6 +1079,8 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `player_set_view_distance` | server | Sets how many chunks around the player the server sends and keeps them (Paper's `Player.setViewDistance`), from 2 up to the server's view distance; a value outside is clamped, as `ChunkMap.getPlayerViewDistance` clamps w |
 | `player_select_entities` | server | Resolves the selector `token` (`@a`, `@e[type=villager]`, `@p`, a player name) as a command the player ran would: |
 | `player_try_pick_item` | server | `ServerGamePacketListenerImpl.tryPickItem`: |
+| `player_attack` | server | The player attacks `target` with the stack in `hand`: |
+| `player_lunge_forward` | server | `LivingEntity.lungeForwardMaybe`: |
 
 ## projectiles
 
@@ -1129,12 +1162,24 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `replay_read_mod_data` | client | Reads this mod's one opaque entry in the open replay, bound to its package id by the host. |
 | `replay_write_mod_data` | client | Atomically replaces this mod's opaque entry in the open replay. |
 
+## resource_packs
+
+| Method | Side | What |
+|---|---|---|
+| `reload_resource_packs` | client | Loads the client's resources again before the next frame, as F3+T does (`Minecraft.reloadResourcePacks`): |
+| `selected_resource_packs` | client | The ids of the player's selected resource packs, the lowest first, as options.txt has them (`PackRepository.getSelectedIds` without the packs a server put on top): |
+| `set_selected_resource_packs` | client | Selects the resource packs `ids`, the lowest first, before the next frame (`PackRepository.setSelected`): |
+| `available_resource_packs` | client | The ids of every resource pack the player can select, selected or not (`PackRepository.getAvailableIds`): |
+| `resource_pack_bytes` | client | The bytes of file `path` of resource pack `pack`, selected or not, as the pack ships it (`PackResources.getRootResource`, `getResource`): |
+| `pack_screen_dir` | client | The folder of the pack screen that is up (`PackSelectionScreen.packDir`), where a pack put down shows in its list: |
+
 ## resources
 
 | Method | Side | What |
 |---|---|---|
 | `resource` | both | The winning bytes of resource `id` in `pack_type`'s stack, as `ResourceManager.getResource` answers it: |
 | `resource_pack` | both | The pack the winning [`resource`](Self::resource) of `identifier` comes from, as Fabric's `Resource.getFabricPackSource` answers it: |
+| `resource_stack` | both | Every selected pack's copy of resource `identifier`, the lowest first, each with its pack's id (`ResourceManager.getResourceStack`): |
 
 ## scoreboard
 
@@ -1180,6 +1225,8 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `editor_overlay` |  | Copies the active book or sign overlay's client-visible contents. |
 | `mod_screen` | client | The mod whose own screen is open, if one is (Escape, or another screen replacing it, closes it). |
 | `options_page` | client | Name of the active Options page (`"key_binds"`, `"controls"`, `"main"`, etc.) when `Screen::Options` is open, or `None` when another screen is active. |
+| `choose_file` | client | Opens the desktop's own dialog to open or save a file, as `TinyFileDialogs`' does, and returns at once: |
+| `open_options_page` | client | Opens a page of Options by the name `options_page` gives it (`"key_binds"`, `"video"`, `"skin"`, `"main"`...), as `setScreen(new KeyBindsScreen(parent, options))` does, over the title screen or in a world. |
 | `screen_title` | client | The open menu's title (the block's name, or the one it was given), as plain text. |
 | `window_focused` | client | The last window focus state reported by the window system. |
 | `observed_screen_id` | client | The visible screen's identifier, as used by its render and input hooks. |
@@ -1218,6 +1265,7 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | `client_frame_stats` | client | Existing local frame counters; None outside a logged-in client world. |
 | `refresh_commands` | server | A mod changed the commands it registers (`register_commands`): |
 | `feedback` | server | A command's success feedback, routed to its originating source using vanilla's silence, send-command-feedback and block/cart track-output rules. |
+| `feedback_logged` | server | [`feedback`](Self::feedback) with `CommandSourceStack.sendSuccess`'s second argument: |
 | `run_command` | server | Runs `line` (no slash) as the server's console does: |
 | `run_command_with_output` | server | `run_command` with its feedback kept: |
 | `detach_reply` | server | Keeps the source of the mod command whose `run_mod_command` listener is running, so the mod can answer it after the command has returned (`reply_later`): |
@@ -1273,6 +1321,7 @@ Generated from Horizon `e489f8e0c0481e6454cd957bde79eaca0476690e` by `python too
 | Method | Side | What |
 |---|---|---|
 | `request_title` | client | Asks the title for what its main page's buttons do, for a mod that draws its own page there (it cancels `screen_render_pre` on the `title` screen and takes the clicks in the screen input hooks): |
+| `refresh_title_lists` | client | Fills the open world or server list again at the title's next frame, in the order `world_list_order` or `server_list_order` gives it then; the selection stays on its row. |
 
 ## window_icon
 
