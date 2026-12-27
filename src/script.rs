@@ -932,8 +932,13 @@ pub fn failed_replies(answers: &[String]) -> Vec<String> {
     for a in answers {
         match a.strip_prefix(CLIENT_EXPECT) {
             Some(text) => {
-                if let Some((_, reply)) = left.iter_mut().rev().find(|(a, _)| !passive(a)).filter(|_| crate::verify::looks_failed(text)) {
-                    *reply = reply.replace(text, "").replace(&text.replace('"', "\\\""), "");
+                let quoted = text.replace('"', "\\\"");
+                if let Some((_, reply)) = left.iter_mut().rev().find(|(a, _)| !passive(a)) {
+                    if crate::verify::refused(reply) && (reply.contains(text) || reply.contains(&quoted)) {
+                        reply.clear();
+                    } else if crate::verify::looks_failed(text) {
+                        *reply = reply.replace(text, "").replace(&quoted, "");
+                    }
                 }
             }
             None => left.push((a, a.split_once(" -> ").map_or(a.as_str(), |x| x.1).to_owned())),
@@ -1213,6 +1218,10 @@ mod tests {
         assert_eq!(run(&format!("{answer}\n{answer}\n# @expect Test failed")).len(), 1, "only the command before it");
         assert_eq!(run("say x -> {\"chat\":[\"Test failed\",\"Unknown item 'm:x'\"],\"ok\":true}\n# @expect Test failed").len(), 1);
         assert!(run("give m:x -> {\"error\":\"Unknown item \\\"m:x\\\"\"}\n# @expect Unknown item \"m:x\"").is_empty());
+        let refused = "key down tap -> {\"error\":\"no world open; use: open WORLD\",\"line\":18}";
+        assert_eq!(run(refused), [refused]);
+        assert_eq!(run(&format!("{refused}\n# @expect ok")).len(), 1);
+        assert!(run(&format!("{refused}\n# @expect no world open")).is_empty());
         assert_eq!(run("script failed: no socket"), ["script failed: no socket"]);
     }
 

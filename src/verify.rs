@@ -60,10 +60,18 @@ fn some(v: &[String], n: usize) -> String {
     s
 }
 
+/// The client did not run the command: `{"error":"no world open; ..."}`, whatever its words.
+pub fn refused(reply: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(reply.trim()).is_ok_and(|v| v["error"].is_string())
+}
+
 /// A console or horizon-ctl answer that says the command did not work.
 pub fn looks_failed(line: &str) -> bool {
     // A JSON reply says itself: `ok:false` fails; `ok:true` fails only through its `chat` lines (a command error is
     // answered as chat). `options-get` echoes keys such as `key.keyboard.unknown`, which are no failure.
+    if refused(line) {
+        return true;
+    }
     if let Ok(serde_json::Value::Object(o)) = serde_json::from_str::<serde_json::Value>(line.trim()) {
         if let Some(ok) = o.get("ok").and_then(|v| v.as_bool()) {
             let mut chat = String::new();
@@ -405,6 +413,7 @@ mod tests {
     fn failure_words_and_regions() {
         assert!(looks_failed("Unknown block type 'tm:x'"));
         assert!(looks_failed("{\"ok\":false}"));
+        assert!(looks_failed(r#"{"error":"no world open; use: open WORLD [SEED] [creative]","line":17}"#));
         assert!(!looks_failed(r#"{"path":"C:/x/logs/latest.log","text":"[ERROR] Unknown block type\nfailed to load\n"}"#), "a `logs` reply");
         assert!(!looks_failed("{\"decode_errors\":0,\"state\":\"in game\"}"), "a key name is no failure");
         assert!(looks_failed("{\"state\":\"Unknown screen\"}"));
