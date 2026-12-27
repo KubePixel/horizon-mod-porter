@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `d9f92d6ee94fe8349c002ec7ecf64124ce9c4622` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `157f24a0ebc962619ed0f5370c71c1b1a2b33c1e` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -125,6 +125,8 @@ Generated from Horizon `d9f92d6ee94fe8349c002ec7ecf64124ce9c4622` by `python too
 | `instance_group_destroy` |  | Retire retained model copies; use [`InstanceGroupRef::destroy`]. |
 | `refresh_render_visibility` | client | Asks `block_render_visibility` again for every state and, when the answers differ from those in use, remeshes every loaded section with them. |
 | `refresh_biome_colors` | client | Asks `biome_colors` again for every biome and, when the colours differ from those in use, rebuilds every loaded section and the far terrain with them (`LevelRenderer.allChanged`, as changing Biome Blend does). |
+| `rebuild_terrain` | client | Vanilla's `LevelRenderer.allChanged`, as F3+A: |
+| `display_light_override` | client | `Display.getBrightnessOverride` of a display this client is told of: |
 | `request_model_data_update` | client | NeoForge's `IBlockEntityExtension.requestModelDataUpdate`: |
 | `set_blocks_dirty` | client | Vanilla's `LevelExtractor.setBlocksDirty(x0, y0, z0, x1, y1, z1)`: |
 | `level_model_data` | client | NeoForge's `ILevelExtension.getModelDataManager().getAt(pos)`: |
@@ -153,6 +155,7 @@ Generated from Horizon `d9f92d6ee94fe8349c002ec7ecf64124ce9c4622` by `python too
 | `update_dynamic_texture_part` | client | Vanilla's `CommandEncoder.writeToTexture` of a part of a `DynamicTexture`: |
 | `set_skin_meshes` | client | Draws `meshes` in place of cubes on every model that wears the skin sprite `skin` (`player_skin_sprite`'s, or [`Self::head_item_skin`]'s for a player head), as a mod does that swaps `ModelPart.render` of a skin's outer l |
 | `set_terrain_shader` | client | Give the terrain's shader functions of this mod's own, in WGSL, from the next frame on; `None` takes them back. |
+| `terrain_section_seen` | client | Seconds since the section whose lowest corner is `origin` (`TerrainSection::origin`) was first in view, for land that comes in when the player first looks at it. |
 
 ## client_text
 
