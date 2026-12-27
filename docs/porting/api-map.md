@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `157f24a0ebc962619ed0f5370c71c1b1a2b33c1e` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `b9c9fcdf6d0ed70ecfcdd88cb02c3eb9fdb726ec` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -888,7 +888,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla DispenserBlock.getDispenseMethod; NeoForge adds no event or extension for it)` | `dispense_method` | server | block | `DispenserBlock.getDispenseMethod`, before the item's `dispense_item`: |
 | `none (vanilla DispenserBlock.getDispenseMethod; NeoForge adds no event or extension for it)` | `dispenser_acts` | server | global | A dispenser at `pos` in `dimension`, facing `facing`, is about to act on `stack` (`DispenserBlock.getDispenseMethod`), once per dispenser action on the authoritative server (not droppers). |
 | `none (vanilla Entity.canBeCollidedWith)` | `entity_solid` | both | entity | Whether the general entity `entity` of type `kind` stops what walks into it (`Entity.canBeCollidedWith`; `Registrar::declare_general_entity`): |
-| `none (vanilla Entity.doWaterSplashEffect)` | `entity_water_splash` | client | global | A living entity `entity` of type `kind` splashed into water on this client (`Entity.doWaterSplashEffect`, where the bubble and splash particles play): |
+| `none (vanilla Entity.doWaterSplashEffect)` | `entity_water_splash` | client | global | An entity `entity` of type `kind` splashed into water on this client (`Entity.doWaterSplashEffect`, where the bubble and splash particles play): |
 | `none (vanilla Entity.handleEntityEvent; NeoForge adds no event for it)` | `client_entity_event` | client | global | The client is about to handle entity event `event` of `entity`, of type `kind` (vanilla's `Entity.handleEntityEvent` and its overrides, such as `Snowball` and `ThrownEgg`'s event 3 crumbs, which Fabric mods such as Subtl |
 | `none (vanilla Entity.isPickable)` | `entity_pickable` | both | entity | Whether the crosshair picks the general entity `entity` of type `kind` (`Entity.isPickable`; `Registrar::declare_general_entity`): |
 | `none (vanilla Entity.load; NeoForge adds no event)` | `entity_load_data` | server | global | An entity is about to load in `dimension` from a saved record (`Entity.load`, before `readAdditionalSaveData`), one read from disk or a `/summon`'s: |
@@ -1181,7 +1181,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `ServerChatEvent` | `server_chat` | server | global | NeoForge's `ServerChatEvent`: |
 | `ServerStartedEvent` | `server_started` | server | global | The server has opened its worlds and is about to run its tick loop (NeoForge's `ServerStartedEvent`): |
 | `ServerStartedEvent` | `world_lifecycle` | server | global | The world's phases, read-only; `error_text` carries the engine's own open-failure text, empty otherwise. |
-| `ServerStartingEvent` | `server_starting` | server | global | Fired once immediately after `server_about_to_start`, before the server accepts play, on both integrated and dedicated servers. |
+| `ServerStartingEvent` | `server_starting` | server | global | Fired once after `server_about_to_start`, when the data packs are read (reload listeners and `tags_updated` ran) and no level is open yet, before the server accepts play, on both integrated and dedicated servers. |
 | `ServerStartingEvent` | `world_lifecycle` | server | global | The world's phases, read-only; `error_text` carries the engine's own open-failure text, empty otherwise. |
 | `ServerStoppedEvent` | `server_stopped` | server | global | Fired once at the end of server teardown, after `server_stopping` and the final save attempt and storage release. |
 | `ServerStoppedEvent` | `world_lifecycle` | server | global | The world's phases, read-only; `error_text` carries the engine's own open-failure text, empty otherwise. |
