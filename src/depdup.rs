@@ -140,6 +140,7 @@ pub fn notes(o: &Outcome) -> Vec<String> {
 pub const LIBRARY_ALIASES: &[(&str, &[&str])] = &[
     ("cloth_config", &["cloth-config", "cloth-config2", "cloth_config2", "me/shedaniel/clothconfig2/", "me/shedaniel/autoconfig/"]),
     ("yet_another_config_lib_v3", &["yet-another-config-lib", "yet_another_config_lib", "yacl", "yacl3", "dev/isxander/yacl3/"]),
+    ("midnightlib", &["midnight-lib", "midnight_lib", "eu/midnightdust/lib/"]),
     ("forgeconfigapiport", &["forge-config-api-port", "forgeconfigapiport-fabric", "forgeconfigapiport-neoforge", "fuzs/forgeconfigapiport/"]),
 ];
 
@@ -202,6 +203,7 @@ mod tests {
         assert_eq!(library_of_class("me/shedaniel/autoconfig/AutoConfig"), Some("cloth_config"));
         assert_eq!(library_of_class("me/shedaniel/clothconfig2/api/ConfigBuilder"), Some("cloth_config"));
         assert_eq!(library_of_class("fuzs/forgeconfigapiport/fabric/api/v5/ConfigRegistry"), Some("forgeconfigapiport"));
+        assert_eq!(library_of_class("eu/midnightdust/lib/config/MidnightConfig"), Some("midnightlib"));
         assert_eq!(library_of_class("me/shedaniel/math/Point"), None);
     }
 

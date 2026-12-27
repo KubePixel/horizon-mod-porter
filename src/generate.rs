@@ -46,6 +46,8 @@ pub struct Plan {
     /// Dependencies with a ported library crate (`libraries.md`): mod id, Cargo `path` from this crate, Cargo package name, and
     /// whether it is optional (only recommended or suggested: a Cargo feature and an optional manifest dependency).
     pub libraries: Vec<(String, String, String, bool)>,
+    /// Config files not named after the mod (`extras::foreign_config_names`).
+    pub config_files: Vec<String>,
     /// The mod's own text resources its Java reads through `ResourceManager` (`assets/<ns>/config/x.json`): `src/data.rs` embeds them.
     pub data_files: Vec<String>,
     /// A client entry point reads the config folder (`extras::client_config_read`): `client_tick_pre` is generated live,
@@ -330,6 +332,9 @@ pub fn manifest(plan: &Plan) -> String {
     }
     if !plan.namespaces.is_empty() {
         out += &format!("namespaces = [{}]\n", list(&plan.namespaces));
+    }
+    if !plan.config_files.is_empty() {
+        out += &format!("config_files = [{}]\n", list(&plan.config_files));
     }
     // The original, so its licence travels with the port; Horizon requires its page as a link.
     if link(&plan.url) {
@@ -959,8 +964,11 @@ mod tests {
         // A client-only mod with no blocks, items or recipe types declares no capability.
         let mut p = plan();
         p.content = Content::default();
+        p.config_files = vec!["rubies.json".into()];
         let m = manifest(&p);
-        assert!(horizon_mod_package::manifest::Manifest::parse(&m).unwrap().capabilities.is_empty() && !m.contains("capabilities"), "{m}");
+        let parsed = horizon_mod_package::manifest::Manifest::parse(&m).unwrap();
+        assert!(parsed.capabilities.is_empty() && !m.contains("capabilities"), "{m}");
+        assert_eq!(parsed.config_files, ["rubies.json"]);
     }
 
     #[test]

@@ -166,8 +166,8 @@ fn section(o: &mut String, title: &str, intro: &str, lines: &[String]) {
     }
 }
 
-/// One checklist line per config name Horizon refuses: crystalglow kept the Java's `crystal_fx.json` and filed the refusal
-/// as an engine gap; the rename is port work.
+/// One checklist line per config name Horizon refuses even in the manifest's `config_files`: the rename is port work,
+/// not an engine gap.
 fn refused_config_checklist(refused: &[String]) -> String {
     refused.iter().map(|r| format!("- [ ] Config file renamed (Horizon refuses the Java's name; a port step, not a gap): {}\n", r.replace(char::is_control, " "))).collect()
 }
@@ -347,7 +347,7 @@ pub fn porting_md(plan: &Plan, check: &Check, logic: &Logic, outside: &[String],
         "Each override with where it goes in Horizon (hooks are stubbed, commented out, in `src/lib.rs`):",
         &f.overrides,
     );
-    section(&mut o, "Config file names Horizon refuses", "A mod may only write `<id>.<ext>`, `<id>-<rest>`, `<id>_<digits>[.<ext>]` or files under `<id>/` in `config/` (`ConfigPath::owned_by`, `<id>` being the Horizon id: dashes become `_`); rename each file as shown, in the port (it is not an engine gap; the checklist repeats each), and read the old name nowhere (URLs and resource ids such as `id(\"config/x.json\")` are not listed):", &f.refused_configs);
+    section(&mut o, "Config file names Horizon refuses", "A mod may only write `<id>.<ext>`, `<id>-<rest>`, `<id>_<digits>[.<ext>]`, files under `<id>/` in `config/` (`ConfigPath::owned_by`, `<id>` being the Horizon id: dashes become `_`) and the plain file names its manifest lists in `config_files`; rename each of these as shown, in the port (it is not an engine gap; the checklist repeats each), and read the old name nowhere (URLs and resource ids such as `id(\"config/x.json\")` are not listed):", &f.refused_configs);
     section(
         &mut o,
         "Built-in packs",
@@ -596,8 +596,8 @@ mod built_in_tests {
 
     #[test]
     fn each_refused_config_name_is_a_checklist_step() {
-        let v = crate::extras::refused_config_names(&["P = FabricLoader.getInstance().getConfigDir().resolve(\"crystal_fx.json\");".to_owned()], "crystalglow");
-        assert_eq!(super::refused_config_checklist(&v), "- [ ] Config file renamed (Horizon refuses the Java's name; a port step, not a gap): `crystal_fx.json` (a string in the Java): Horizon's ConfigPath refuses it for `crystalglow`; use `crystalglow/crystal_fx.json`\n");
+        let (_, v) = crate::extras::foreign_config_names(&["P = FabricLoader.getInstance().getConfigDir().resolve(\"fx/crystal.json\");".to_owned()], "crystalglow");
+        assert_eq!(super::refused_config_checklist(&v), "- [ ] Config file renamed (Horizon refuses the Java's name; a port step, not a gap): `fx/crystal.json` (a string in the Java): Horizon's ConfigPath refuses it for `crystalglow`; use `crystalglow/fx/crystal.json`\n");
     }
 }
 

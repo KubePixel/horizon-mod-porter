@@ -1062,16 +1062,24 @@ pub fn jar_packs(jar: &Path, dir: &Path, id: &str, java: &[String]) -> Result<(V
     Ok((out, lines))
 }
 
-/// Config file names Horizon's `ConfigPath::owned_by` would refuse to give the mod, each with the name to use: a name
-/// must be `<id>.<ext>`, `<id>-<rest>`, `<id>_<digits>[.<ext>]` or under `<id>/` (the id matched without regard to
+/// The mod's config files not named after it: those the manifest's `config_files` lists, so the port keeps the Java's
+/// names, and those Horizon refuses even so (in a folder of another name), each with the name to use. A name needs no
+/// listing when it is `<id>.<ext>`, `<id>-<rest>`, `<id>_<digits>[.<ext>]` or under `<id>/` (the id matched without regard to
 /// ASCII case). From the Java's string literals ending in a config extension, and names built from a stem
 /// (`resolve(name + ".json")` in a class built as `new Helper("stem", ..)`). `java` is the mod's own code, no packed jar's.
-pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
+pub fn foreign_config_names(java: &[String], mod_id: &str) -> (Vec<String>, Vec<String>) {
     const EXT: [&str; 8] = [".properties", ".toml", ".json", ".json5", ".cfg", ".conf", ".yml", ".yaml"];
-    let mut out = BTreeSet::new();
+    let (mut listed, mut refused) = (BTreeSet::new(), BTreeSet::new());
     let mut flag = |name: &str, how: &str| {
-        if name.len() > 4 && !name.contains([' ', '%', '{', '\\']) && !config_owned(name, mod_id) {
-            out.insert(format!("`{name}` ({how}): Horizon's ConfigPath refuses it for `{mod_id}`; use `{}`", config_name_for(name, mod_id)));
+        if name.len() <= 4 || name.contains([' ', '%', '{', '\\']) || config_owned(name, mod_id) {
+            return;
+        }
+        // What `Manifest::parse` takes in `config_files`.
+        let plain = name.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)) && !name.to_ascii_lowercase().starts_with("horizon");
+        if plain && (listed.contains(name) || listed.len() < horizon_mod_package::manifest::MAX_CONFIG_FILES) {
+            listed.insert(name.to_owned());
+        } else {
+            refused.insert(format!("`{name}` ({how}): Horizon's ConfigPath refuses it for `{mod_id}`; use `{}`", config_name_for(name, mod_id)));
         }
     };
     for src in java {
@@ -1104,7 +1112,7 @@ pub fn refused_config_names(java: &[String], mod_id: &str) -> Vec<String> {
             }
         }
     }
-    out.into_iter().collect()
+    (listed.into_iter().collect(), refused.into_iter().collect())
 }
 
 /// Whether the statement a string literal sits in (the Java before its opening quote) builds a resource id with it.
@@ -1346,32 +1354,34 @@ not an at line
     }
 
     #[test]
-    fn config_names_horizon_refuses_are_flagged() {
+    fn config_files_not_named_after_the_mod_are_listed_or_refused() {
         let java = vec![
             "a(\"bv_extra.toml\"); b(\"bv-client.toml\"); c(\"bv.json5\"); d(\"bv/a.json\"); e(\"config/other.cfg\"); f(\"bvx/a.json\"); g(\"bv_1.properties\"); h(\"BV.cfg\");".to_owned(),
         ];
-        let v = refused_config_names(&java, "bv");
-        assert_eq!(v, [
-            "`bv_extra.toml` (a string in the Java): Horizon's ConfigPath refuses it for `bv`; use `bv-extra.toml`",
-            "`bvx/a.json` (a string in the Java): Horizon's ConfigPath refuses it for `bv`; use `bv/bvx/a.json`",
-            "`other.cfg` (a string in the Java): Horizon's ConfigPath refuses it for `bv`; use `bv/other.cfg`",
-        ]);
+        let (listed, refused) = foreign_config_names(&java, "bv");
+        assert_eq!(listed, ["bv_extra.toml", "other.cfg"]);
+        assert_eq!(refused, ["`bvx/a.json` (a string in the Java): Horizon's ConfigPath refuses it for `bv`; use `bv/bvx/a.json`"]);
+        // The game keeps `horizon*` for itself, and a manifest lists so many files at most.
+        assert!(foreign_config_names(&["f(\"horizon-x.json\");".to_owned()], "bv").1[0].ends_with("use `bv/horizon-x.json`"));
+        let many: String = (0..20).map(|i| format!("f(\"file{i:02}.json\");")).collect();
+        let (listed, refused) = foreign_config_names(&[many], "bv");
+        assert_eq!((listed.len(), refused.len()), (16, 4));
         // animated_mojang_logo (the jar's id has dashes) and fallingleaves (a stem passed to a helper class)
-        let v = refused_config_names(&["x.resolve(\"animated-mojang-logo.json\")".to_owned()], "animated_mojang_logo");
-        assert!(v[0].ends_with("use `animated_mojang_logo.json`"), "{v:?}");
+        let listed = |java: &[String], id: &str| foreign_config_names(java, id).0;
+        assert_eq!(listed(&["x.resolve(\"animated-mojang-logo.json\")".to_owned()], "animated_mojang_logo"), ["animated-mojang-logo.json"]);
         let java = vec![
             "public class GsonConfigHelper { GsonConfigHelper(String configName) { p = dir.resolve(configName + \".json\"); } }".to_owned(),
             "a = new GsonConfigHelper(\"fallingleaves2\", GSON); b = new GsonConfigHelper(\"fallingleaves\", GSON);".to_owned(),
         ];
-        assert_eq!(refused_config_names(&java, "fallingleaves"), ["`fallingleaves2.json` (`new GsonConfigHelper(\"fallingleaves2\")` + `.json` in the Java): Horizon's ConfigPath refuses it for `fallingleaves`; use `fallingleaves-2.json`"]);
+        assert_eq!(listed(&java, "fallingleaves"), ["fallingleaves2.json"]);
         // presencefootsteps: resource ids and a URL are no config files
         let java = vec!["Path dir = getConfigDir().resolve(\"presencefootsteps\"); c = new C(dir.resolve(\"userconfig.json\"));".to_owned()];
-        assert!(refused_config_names(&java, "presencefootsteps").is_empty());
-        assert_eq!(refused_config_names(&["x.resolve(\"userconfig.json\")".to_owned()], "presencefootsteps").len(), 1);
+        assert!(listed(&java, "presencefootsteps").is_empty());
+        assert_eq!(listed(&["x.resolve(\"userconfig.json\")".to_owned()], "presencefootsteps"), ["userconfig.json"]);
         let java = vec![
             "static final Identifier MAP = PresenceFootsteps.id(\"config/blockmap.json\"); String U = \"https://x.org/latest.json\"; a = ResourceLocation.fromNamespaceAndPath(ID,\n \"acoustics.json\"); c(\"pf.toml\");".to_owned(),
         ];
-        assert_eq!(refused_config_names(&java, "presencefootsteps"), ["`pf.toml` (a string in the Java): Horizon's ConfigPath refuses it for `presencefootsteps`; use `presencefootsteps/pf.toml`"]);
+        assert_eq!(listed(&java, "presencefootsteps"), ["pf.toml"]);
     }
 
     #[test]
@@ -1389,8 +1399,7 @@ not an at line
         }
         let (java, own) = crate::registry::own_then_packed(&t.0);
         assert_eq!((java.len(), own), (3, 2));
-        let v = refused_config_names(&java[..own], "skinlayers3d");
-        assert!(v.len() == 1 && v[0].starts_with("`skinlayers.json`"), "{v:?}");
+        assert_eq!(foreign_config_names(&java[..own], "skinlayers3d"), (vec!["skinlayers.json".to_owned()], vec![]));
     }
 
     #[test]

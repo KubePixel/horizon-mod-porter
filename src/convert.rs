@@ -935,7 +935,11 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     let own_java = &java_texts[..own];
     findings.builtin_packs = extras::builtin_packs(&dir, &java_texts);
     findings.fixes.extend(own_minecraft_data(&dir, &id)?);
-    findings.refused_configs = extras::refused_config_names(own_java, &id);
+    let config_files;
+    (config_files, findings.refused_configs) = extras::foreign_config_names(own_java, &id);
+    if !config_files.is_empty() {
+        findings.config.push(format!("`horizon-mod.toml`: `config_files` lists `{}`, so the port keeps the Java's file names. Take out what is no file of the config folder.", config_files.join("`, `")));
+    }
     let replaced = crate::structfix::override_kinds(&dir, &id);
     if !replaced.is_empty() {
         findings.fixes.push(format!("files that replace vanilla's (`minecraft/`) and the mod's terrain ({}) are the data and resource pack `data/{id}/{}/`, always on and below the player's packs: `add_pack_finders` in `src/lib.rs`. Horizon refuses or ignores them in the mod's own `data/` and `assets/`", replaced.join(", "), crate::structfix::OVERRIDES));
@@ -1061,6 +1065,7 @@ pub fn convert(jar_in: &Path, source: Option<&Path>, opts: &Options) -> Result<R
     }
     let mut plan = Plan {
         libraries,
+        config_files,
         horizon_rev: String::new(),
         library,
         client_only: meta.client_only && !dir.join("data").is_dir(),
