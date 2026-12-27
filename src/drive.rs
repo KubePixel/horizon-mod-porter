@@ -868,6 +868,21 @@ fn scenario_config(p: &Project, steps: &[Step], game_dir: &Path) -> Result<(), S
     Ok(())
 }
 
+/// Empties the kit's client folder but for the game's caches and its player: worlds, packs and files an earlier run or
+/// its mod left would show in this one.
+fn fresh_client(cwd: &Path) -> Result<(), String> {
+    const KEPT: [&str; 5] = [".horizon-cache", "horizon-graphics.txt", "horizon-player.txt", "horizon-mods", "logs"];
+    for e in fs::read_dir(cwd).map_err(|e| format!("{}: {e}", cwd.display()))?.flatten() {
+        if KEPT.iter().any(|k| e.file_name() == *k) {
+            continue;
+        }
+        let path = e.path();
+        let gone = if e.file_type().is_ok_and(|t| t.is_dir()) { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+        gone.map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(())
+}
+
 /// Turns the tutorial off in a client's `options.txt`, unless the scenario's own says otherwise: its toast (`Move with W, A, S
 /// and D`) covers a corner of every screenshot.
 fn no_tutorial(game_dir: &Path) -> Result<(), String> {
@@ -1213,8 +1228,8 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
     let _client = client_lock()?;
     let (cwd, home) = (p.test().join("client"), p.test().join("home"));
     let world = "porter-test";
-    let _ = fs::remove_dir_all(cwd.join("saves").join(world));
     fs::create_dir_all(&cwd).map_err(|e| e.to_string())?;
+    fresh_client(&cwd)?;
     scenario_config(p, steps, &cwd)?;
     no_tutorial(&cwd)?;
     fs::create_dir_all(shots).map_err(|e| e.to_string())?;
@@ -1813,6 +1828,19 @@ mod boot_timeout_tests {
             no_tutorial(&t.0).unwrap();
             assert_eq!(fs::read_to_string(&options).unwrap(), want);
         }
+    }
+
+    #[test]
+    fn a_client_run_starts_without_what_earlier_ones_left() {
+        let t = crate::convert::Scratch::new("fresh").unwrap();
+        for f in ["saves/other/level.dat", "resourcepacks/x.rpo", ".horizon-cache/a", "horizon-player.txt", "servers.dat"] {
+            fs::create_dir_all(t.0.join(f).parent().unwrap()).unwrap();
+            fs::write(t.0.join(f), "x").unwrap();
+        }
+        fresh_client(&t.0).unwrap();
+        let mut left: Vec<_> = fs::read_dir(&t.0).unwrap().flatten().map(|e| e.file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, [".horizon-cache", "horizon-player.txt"]);
     }
 
     #[test]
