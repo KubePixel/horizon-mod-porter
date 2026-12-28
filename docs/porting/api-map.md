@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `b13ecc84f3208df175ae11166fbd76fb89d9dc56` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `c3a015d842be6f00434165db092dd1c7cdc1f525` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1103 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1106 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -938,6 +938,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla LeavesBlock.makeFallingLeavesParticles; NeoForge adds no event or extension for it)` | `leaf_particle_chance` | client | global | The chance that the leaves `state` at `pos` drop a falling-leaf particle on this display tick pick (vanilla's `LeavesBlock.makeFallingLeavesParticles`, in 26.3 `FallingParticlesLeavesBlock`; Fabric mods such as Falling L |
 | `none (vanilla Level.removeBlock; no NeoForge event covers this call)` | `remove_block` | server | block | Choose the state left by removing your block. |
 | `none (vanilla LevelRenderer.renderBlockDestroyAnimation` | `block_overlay_pose` | client | global | The pose the breaking crack (`destroy_stage_0`..`9`, ours and the other players') and the hit outline of the block at `pos` are drawn under this frame, the block's state `state`: |
+| `none (vanilla LightningBoltRenderer.submit)` | `render_lightning_bolt` | client | global | The lightning bolt of entity `id` at `pos` is about to be drawn (`LightningBoltRenderer.submit`). |
 | `none (vanilla LightTexture.updateLightTexture; NeoForge adds no event for it)` | `lightmap_colors` | client | global | The lightmap was just built (vanilla's `LightTexture.updateLightTexture`, in 26.3 `Lightmap.render`, which Fabric mods such as Polytone and Wakes patch with Mixin): |
 | `none (vanilla LivingEntity.getFlyingSpeed; NeoForge adds no event or extension for it)` | `living_flying_speed` | both | global | A living entity's airborne acceleration (`LivingEntity.getFlyingSpeed`) is about to be used by its travel. |
 | `none (vanilla LivingEntity.getItemBySlot)` | `player_offhand_hidden` | both | global | Whether the player `player` (an entity id) wears nothing in the off hand although the inventory keeps `offhand` there, as a two-handed weapon in `main` makes it: |
@@ -984,6 +985,8 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla SkullBlockRenderer.submitSkull)` | `skull_draw` | client | global | A skull or head was drawn (`SkullBlockRenderer.submitSkull`): |
 | `none (vanilla SkyRenderer.buildStars)` | `build_stars` | client | global | The engine's deterministic `SkyRenderer.buildStars` positions, as a non-indexed triangle list, before they are uploaded to the GPU. |
 | `none (vanilla SkyRenderer.renderStars)` | `render_stars` | client | global | Before the renderer submits a nonempty stock or `core/stars` draw for the main world view. |
+| `none (vanilla SkyRenderer.renderSun` | `sky_body` | client | global | The sun or the moon is about to be placed in this frame's sky (`SkyRenderer.renderSun` and `renderMoon`). |
+| `none (vanilla SkyRenderer.renderSunMoonAndStars)` | `render_sky_backdrop` | client | global | Draw on the sky, under the sun, the moon and the stars: |
 | `none (vanilla Slot.mayPickup; NeoForge adds no event or extension for it)` | `menu_slot_pickup` | both | menu | Whether a slot of a registered vanilla or mod menu gives up the stack it holds (vanilla's `Slot.mayPickup`, which a mod overrides). |
 | `none (vanilla Slot.mayPlace and mayPickup; NeoForge adds no event or extension for it)` | `menu_slot_rules` | both | menu | Slot placement and stack limits for registered vanilla and mod menus; mounts use `horizon:mount_inventory`, while player inventory and the creative picker have no registered type. |
 | `none (vanilla SpriteSource.run of a type RegisterSpriteSourcesEvent registers; NeoForge adds no event for it)` | `sprite_source` | client | global | An entry of an atlas definition whose `type` a mod registered (`register_sprite_sources`, vanilla's `SpriteSource.run`), asked at the entry's place in the definition's `sources`, each time the atlas is loaded or reloaded |
@@ -1152,6 +1155,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `RenderLevelStageEvent.AfterSky / .AfterOpaqueBlocks / .AfterOpaqueFeatures / .AfterTranslucentFeatures / .AfterTranslucentBlocks / .AfterTranslucentParticles / .OitTranslucent / .AfterWeather` | `render_level_stage` | client | global |  |
 | `RenderLivingEvent.Post` | `render_living_post` | client | global | After a living entity is drawn (NeoForge's `RenderLivingEvent.Post`): |
 | `RenderLivingEvent.Pre` | `render_living_pre` | client | global | Before a living entity is drawn (NeoForge's `RenderLivingEvent.Pre`): |
+| `renderMoon and renderSunriseAndSunset)` | `sky_body` | client | global | The sun or the moon is about to be placed in this frame's sky (`SkyRenderer.renderSun` and `renderMoon`). |
 | `RenderNameTagEvent.CanRender / .DoRender` | `render_name_tag` | client | global | Name tag visibility and optional replacement text. |
 | `RenderPlayerEvent.Post` | `render_player_post` | client | global | After a player is drawn (NeoForge's `RenderPlayerEvent.Post`): |
 | `RenderPlayerEvent.Pre` | `render_player_pre` | client | global | Before a player is drawn (NeoForge's `RenderPlayerEvent.Pre`): |

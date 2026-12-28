@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `b13ecc84f3208df175ae11166fbd76fb89d9dc56` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `c3a015d842be6f00434165db092dd1c7cdc1f525` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -98,6 +98,8 @@ Generated from Horizon `b13ecc84f3208df175ae11166fbd76fb89d9dc56` by `python too
 |---|---|---|
 | `input_options` | client | A snapshot of the current input preferences. |
 | `graphics_options` | client | A snapshot of the current graphics preferences. |
+| `cloud_status` | client | The player's Clouds option: |
+| `hide_lightning_flashes` | client | The player's Hide Lightning Flashes option, for people whom flashes harm: |
 | `gui_options` | client | A snapshot of the current GUI and accessibility preferences. |
 | `gui_scale` | client | The GUI scale in effect (`Window.getGuiScale`), at least 1; none on a server or when no window exists. |
 | `chat_options` | client | A snapshot of the current chat preferences. |
@@ -432,6 +434,7 @@ Generated from Horizon `b13ecc84f3208df175ae11166fbd76fb89d9dc56` by `python too
 | `text_lit` |  | [`Self::text`] at `light`, as [`Self::quads_lit`] lights quads: |
 | `textured_quads` |  | Draw world quads textured with `texture`, the id of a dynamic texture (`create_dynamic_texture`) or a sprite `DrawContext::sprite` takes: |
 | `draw_block_lit` |  | [`Self::draw_model_lit`] of the model a block in `state` rests with at `pos`: |
+| `pipeline_quads_with` |  | [`Self::pipeline_quads`] with values of the mod's own for the shader, which reads them as `pipeline_params[i]`: |
 
 ## effects
 
@@ -1239,6 +1242,7 @@ Generated from Horizon `b13ecc84f3208df175ae11166fbd76fb89d9dc56` by `python too
 | `options_page` | client | Name of the active Options page (`"key_binds"`, `"controls"`, `"main"`, etc.) when `Screen::Options` is open, or `None` when another screen is active. |
 | `choose_file` | client | Opens the desktop's own dialog to open or save a file, as `TinyFileDialogs`' does, and returns at once: |
 | `open_options_page` | client | Opens a page of Options by the name `options_page` gives it (`"key_binds"`, `"video"`, `"skin"`, `"main"`...), as `setScreen(new KeyBindsScreen(parent, options))` does, over the title screen or in a world. |
+| `open_mod_config_screen` | client | Opens the config screen of mod `mod_id`, any mod that has one of its own (`config_screen`), over the open screen, as `setScreen(factory.create(parent))` does with Mod Menu's or NeoForge's factory. |
 | `screen_title` | client | The open menu's title (the block's name, or the one it was given), as plain text. |
 | `window_focused` | client | The last window focus state reported by the window system. |
 | `observed_screen_id` | client | The visible screen's identifier, as used by its render and input hooks. |
