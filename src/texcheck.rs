@@ -12,7 +12,7 @@ pub struct Rect {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Report {
     pub magenta: usize,
-    /// Crossings of the exact magenta/black checker (a 2x2 pixel block alternating the two colours).
+    /// Crossings of the magenta/black checker (a 4x4 pixel block of four squares alternating the two colours).
     pub checker_edges: usize,
     pub flagged: bool,
 }
@@ -43,13 +43,18 @@ pub fn analyze(width: u32, height: u32, rgb: &[u8], region: Option<Rect>) -> Rep
             if magenta(px(x, y)) {
                 rep.magenta += 1;
             }
-            // A crossing of the checker: this pixel and its diagonal neighbour one way, the two
-            // others the other way (purple art beside black has edges but no such crossing).
-            if x + 1 < x1 && y + 1 < y1 {
-                let (a, b, c, d) = (px(x, y), px(x + 1, y), px(x, y + 1), px(x + 1, y + 1));
-                if (magenta(a) && magenta(d) && black(b) && black(c)) || (black(a) && black(d) && magenta(b) && magenta(c)) {
-                    rep.checker_edges += 1;
-                }
+            // A crossing of the checker: four 2x2 squares, one colour along a diagonal and the other
+            // across it. Purple art beside black has edges but no such crossing, and particles a
+            // pixel wide that touch at a corner have no squares.
+            if x + 3 < x1 && y + 3 < y1 {
+                let checker = |along: fn(&[u8]) -> bool, across: fn(&[u8]) -> bool| {
+                    (0..16).all(|i| {
+                        let (dx, dy) = (i % 4, i / 4);
+                        let is = if (dx < 2) == (dy < 2) { along } else { across };
+                        is(px(x + dx, y + dy))
+                    })
+                };
+                rep.checker_edges += usize::from(checker(magenta, black) || checker(black, magenta));
             }
         }
     }
@@ -118,6 +123,17 @@ mod tests {
         assert!(!analyze(64, 64, &particles, None).flagged);
         let dim = image(64, 64, |x, y| if (x / 8 + y / 8) % 2 == 0 { [124, 0, 124] } else { K });
         assert!(analyze(64, 64, &dim, None).flagged);
+    }
+
+    #[test]
+    fn small_purple_particles_on_black_are_not_a_missing_texture() {
+        // A dragon's trail in a dark sky: the checker's own hue, a pixel wide, touching at corners.
+        let trail = image(64, 64, |x, y| if x % 8 == y % 8 && x % 8 < 5 { [147, 7, 146] } else { K });
+        let r = analyze(64, 64, &trail, None);
+        assert!(r.magenta >= MIN_MAGENTA && !r.flagged, "{r:?}");
+        // An item's 16 pixels still show their one crossing each.
+        let items = image(64, 64, |x, y| if x % 32 < 16 && (x % 16 / 8 + y / 8) % 2 == 0 { [147, 7, 146] } else { K });
+        assert!(analyze(64, 64, &items, None).flagged);
     }
 
     #[test]
