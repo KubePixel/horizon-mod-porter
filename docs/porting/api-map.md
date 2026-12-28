@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `9698c98268088964469c44f4a3c5df27f82d4c61` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `c8463ebd7b4ac7cb553f2443af9ff52b19d50897` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1097 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1099 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -902,6 +902,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla EntityHitboxDebugRenderer.showHitboxes)` | `entity_hitbox` | client | global | An entity's hitbox is about to be drawn, with F3 + B on (`EntityHitboxDebugRenderer.showHitboxes`): |
 | `none (vanilla EntityModelSet.vanilla)` | `replace_layer_definitions` | client | global | Vanilla entity model layers a mod builds anew (vanilla's `EntityModelSet.vanilla`, where `LayerDefinitions.createRoots` fills the model set): |
 | `none (vanilla EntityRenderDispatcher.submit)` | `entity_draw` | client | global | Before a vanilla entity is drawn, whatever draws it (`EntityRenderDispatcher.submit` with the pose stack moved first, and `EntityRenderer.submit` canceled or replaced): |
+| `none (vanilla EquipmentLayerRenderer.renderLayers)` | `armor_trim_light` | client | global | The light the trim of the worn `stack` is drawn in, on players, mobs, armour stands and in screen previews, the armour under it left as it is (`EquipmentLayerRenderer.renderLayers`' trim submit, whose packed light a mod |
 | `none (vanilla ExperienceOrb.canMerge; NeoForge adds no event or extension for it)` | `experience_orb_can_merge` | server | global | Whether the experience orb `into` takes the orb `from` in (vanilla's `ExperienceOrb.canMerge`): |
 | `none (vanilla ExperienceOrb.tryMergeToExisting; NeoForge adds no event or extension for it)` | `experience_orb_merge` | server | global |  |
 | `none (vanilla FenceBlock.connectsTo / WallBlock.connectsTo / IronBarsBlock.attachsTo)` | `connects_to` | server | block | Whether a fence, wall, or iron bars or pane of yours connects a side: |
@@ -944,6 +945,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla LivingEntity.swing)` | `living_swing_client` | client | global | A living entity `entity` of type `kind` is about to start a swing of `hand` on this client (`LivingEntity.swing`): |
 | `none (vanilla LivingEntity.travel; NeoForge adds no event for it)` | `mob_travel` | server | global | A mob is about to travel (the head of vanilla's `LivingEntity.travel`, which a mob's own travel override reaches too): |
 | `none (vanilla LoadingOverlay.extractRenderState)` | `loading_overlay_render` | client | global | A frame of the branded loading overlay (`LoadingOverlay.extractRenderState`) is about to be drawn, for a mod that animates it. |
+| `none (vanilla LoomMenu and SmithingMenu; NeoForge adds no event for their results)` | `menu_result` | both | menu | The result a loom (`minecraft:loom`) or a smithing table (`minecraft:smithing`) shows for its inputs, to change (vanilla's `LoomMenu.setupResultSlot` and `SmithingMenu.createResult`, which a mod injects into). |
 | `none (vanilla ManageServerScreen.onAdd)` | `server_edited` | client | global | Done was pressed in Edit Server Info (`ManageServerScreen.onAdd`) and the server is saved: |
 | `none (vanilla MapItemSavedData.<init>; NeoForge adds no event for it)` | `map_created` | server | global | A new map's data was made as map `id` (vanilla's `MapItemSavedData` constructor through `createFresh`, which Fabric mods such as Map Distance Fix and MoreCulling patch with Mixin): |
 | `none (vanilla Minecraft.disconnectFromWorld)` | `world_leaving` | client | global | The player leaves the world or server on purpose, and nothing of it is gone yet (`Minecraft.disconnectFromWorld`): |

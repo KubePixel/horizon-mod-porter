@@ -1674,6 +1674,9 @@ net/minecraft/world/inventory/AbstractFurnaceMenu	*		net/minecraft/world/invento
 net/minecraft/world/inventory/AbstractFurnaceMenu	getLitProgress	()F	net/minecraft/world/inventory/AbstractFurnaceMenu	getLitProgress	same	
 net/minecraft/world/inventory/ItemCombinerMenu	*		net/minecraft/world/inventory/ItemCombinerMenu	*	same	
 net/minecraft/world/inventory/ItemCombinerMenu	player	Lnet/minecraft/world/entity/player/Player;	net/minecraft/world/inventory/ItemCombinerMenu	player	same	
+net/minecraft/world/inventory/LoomMenu	*		net/minecraft/world/inventory/LoomMenu	*	same	
+net/minecraft/world/inventory/LoomMenu	setupResultSlot	(Lnet/minecraft/core/Holder;)V	net/minecraft/world/inventory/LoomMenu	setupResultSlot	same	
+net/minecraft/world/inventory/LoomMenu	slotsChanged	(Lnet/minecraft/world/Container;)V	net/minecraft/world/inventory/LoomMenu	slotsChanged	same	
 net/minecraft/world/inventory/MenuType	*		net/minecraft/world/inventory/MenuType	*	same	
 net/minecraft/world/inventory/MenuType	<init>	(Lnet/minecraft/world/inventory/MenuType$MenuSupplier;Lnet/minecraft/world/flag/FeatureFlagSet;)V	net/minecraft/world/inventory/MenuType	<init>	same	
 net/minecraft/world/inventory/MenuType$MenuSupplier	*		net/minecraft/world/inventory/MenuType$MenuSupplier	*	same	
@@ -1685,6 +1688,7 @@ net/minecraft/world/inventory/Slot	slot	I	net/minecraft/world/inventory/Slot	slo
 net/minecraft/world/inventory/Slot	x	I	net/minecraft/world/inventory/Slot	x	same	
 net/minecraft/world/inventory/Slot	y	I	net/minecraft/world/inventory/Slot	y	same	
 net/minecraft/world/inventory/SmithingMenu	*		net/minecraft/world/inventory/SmithingMenu	*	same	
+net/minecraft/world/inventory/SmithingMenu	createResult	()V	net/minecraft/world/inventory/SmithingMenu	createResult	same	
 net/minecraft/world/inventory/SmithingMenu	selectedRecipe	Lnet/minecraft/world/item/crafting/RecipeHolder;	net/minecraft/world/inventory/SmithingMenu	selectedRecipe	same	
 net/minecraft/world/inventory/TransientCraftingContainer	*		net/minecraft/world/inventory/TransientCraftingContainer	*	same	
 net/minecraft/world/inventory/TransientCraftingContainer	items	Lnet/minecraft/core/NonNullList;	net/minecraft/world/inventory/TransientCraftingContainer	items	same	

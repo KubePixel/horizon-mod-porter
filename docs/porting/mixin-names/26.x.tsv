@@ -1528,6 +1528,9 @@ net/minecraft/world/inventory/AbstractFurnaceMenu	*		net/minecraft/world/invento
 net/minecraft/world/inventory/AbstractFurnaceMenu	getLitProgress		net/minecraft/world/inventory/AbstractFurnaceMenu	getLitProgress	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/ItemCombinerMenu	*		net/minecraft/world/inventory/ItemCombinerMenu	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/ItemCombinerMenu	player		net/minecraft/world/inventory/ItemCombinerMenu	player	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/inventory/LoomMenu	*		net/minecraft/world/inventory/LoomMenu	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/inventory/LoomMenu	setupResultSlot		net/minecraft/world/inventory/LoomMenu	setupResultSlot	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/inventory/LoomMenu	slotsChanged		net/minecraft/world/inventory/LoomMenu	slotsChanged	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/MenuType	*		net/minecraft/world/inventory/MenuType	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/MenuType	<init>		net/minecraft/world/inventory/MenuType	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/MenuType$MenuSupplier	*		net/minecraft/world/inventory/MenuType$MenuSupplier	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1539,6 +1542,7 @@ net/minecraft/world/inventory/Slot	slot		net/minecraft/world/inventory/Slot	slot
 net/minecraft/world/inventory/Slot	x		net/minecraft/world/inventory/Slot	x	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/Slot	y		net/minecraft/world/inventory/Slot	y	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/SmithingMenu	*		net/minecraft/world/inventory/SmithingMenu	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/inventory/SmithingMenu	createResult		net/minecraft/world/inventory/SmithingMenu	createResult	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/SmithingMenu	selectedRecipe		net/minecraft/world/inventory/SmithingMenu	selectedRecipe	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/TransientCraftingContainer	*		net/minecraft/world/inventory/TransientCraftingContainer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/inventory/TransientCraftingContainer	items		net/minecraft/world/inventory/TransientCraftingContainer	items	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
