@@ -1329,7 +1329,7 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         let mut ctl_script = script::ctl_script_scaled(part, &shots, gui_scale)?;
         let next = bot_steps.get(i);
         if let Some(Step::OpenModConfig(id)) = next {
-            let name = if *id == p.id && !p.name.is_empty() { p.name.clone() } else { id.replace(['_', '-'], " ") };
+            let name = shown_name(p, id);
             play(&ctl_script, &mut run)?;
             let lines = open_mod_config(id, &name, call);
             run.answers.extend(lines.iter().cloned());
@@ -1481,6 +1481,13 @@ fn settle(sync: &Sync, before: &mut BTreeMap<String, i64>, last: &str, call: imp
     Ok(())
 }
 
+/// The name the Mods screen shows for `id`: this crate's, or that of a mod in the pack; else a guess from the id.
+fn shown_name(p: &Project, id: &str) -> String {
+    let in_pack = || Project::open(&p.run().join("horizon-native-mods").join(id)).ok().map(|m| m.name);
+    let own = (id == p.id && !p.name.is_empty()).then(|| p.name.clone());
+    own.or_else(in_pack).unwrap_or_else(|| id.replace(['_', '-'], " "))
+}
+
 /// `@open-mod-config ID`: Options > Mods, the search box (found through `ui`) given `name`, so the lone match is
 /// selected, then its Config button. One `<command> -> <reply>` line per step; a step that cannot run says `failed`.
 fn open_mod_config(id: &str, name: &str, call: impl Fn(&[&str]) -> Result<Vec<String>, String>) -> Vec<String> {
@@ -1584,6 +1591,18 @@ mod boot_timeout_tests {
         assert_eq!(asked, ["execute as @e[type=villager] run data get entity @s UUID"]);
         assert_eq!(out, ["--goto", "0,80,0", "--interact-after", "2", "--interact", "00000001-ffff-fffe-0000-0003fffffffc,Steve"]);
         assert!(resolve_interact(&extra, |_| Ok(vec![])).unwrap_err().contains("matched no entity"));
+    }
+
+    #[test]
+    fn a_mod_in_a_pack_is_searched_by_its_shown_name() {
+        let t = crate::convert::Scratch::new("shown").unwrap();
+        let p = crate::pack::project(&t.0);
+        let of = p.run().join("horizon-native-mods/obe");
+        fs::create_dir_all(&of).unwrap();
+        fs::write(of.join("horizon-mod.toml"), "id = \"obe\"\nname = \"Optimized Things\"\n").unwrap();
+        assert_eq!(shown_name(&p, "obe"), "Optimized Things");
+        assert_eq!(shown_name(&p, "not_there"), "not there");
+        assert_eq!(shown_name(&p, "pack"), "Pack");
     }
 
     #[test]
