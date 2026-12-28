@@ -387,18 +387,17 @@ net/minecraft/client/gui/components/AbstractButton			net/minecraft/client/gui/co
 net/minecraft/client/gui/components/AbstractButton	*		net/minecraft/client/gui/components/AbstractButton	*	same	
 net/minecraft/client/gui/components/AbstractButton	keyPressed	(III)Z	net/minecraft/client/gui/components/AbstractButton	keyPressed	same	
 net/minecraft/client/gui/components/AbstractButton	renderWidget	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/AbstractButton	renderWidget	same	
-net/minecraft/client/gui/components/AbstractSelectionList			net/minecraft/client/gui/components/AbstractSelectionList	extractItem	missing	member absent in the canonical mappings
 net/minecraft/client/gui/components/AbstractSelectionList	*		net/minecraft/client/gui/components/AbstractSelectionList	*	same	
 net/minecraft/client/gui/components/AbstractSelectionList	children	()Ljava/util/List;	net/minecraft/client/gui/components/AbstractSelectionList	children	same	
 net/minecraft/client/gui/components/AbstractSelectionList	children	Ljava/util/List;	net/minecraft/client/gui/components/AbstractSelectionList	children	same	
 net/minecraft/client/gui/components/AbstractSelectionList	getEntryAtPosition	(DD)Lnet/minecraft/client/gui/components/AbstractSelectionList$Entry;	net/minecraft/client/gui/components/AbstractSelectionList	getEntryAtPosition	same	
+net/minecraft/client/gui/components/AbstractSelectionList	renderItem	(Lnet/minecraft/client/gui/GuiGraphics;IIFIIIII)V	net/minecraft/client/gui/components/AbstractSelectionList	renderItem	same	
 net/minecraft/client/gui/components/AbstractSelectionList$Entry	*		net/minecraft/client/gui/components/AbstractSelectionList$Entry	*	same	
 net/minecraft/client/gui/components/AbstractSliderButton	*		net/minecraft/client/gui/components/AbstractSliderButton	*	same	
 net/minecraft/client/gui/components/AbstractSliderButton	canChangeValue	Z	net/minecraft/client/gui/components/AbstractSliderButton	canChangeValue	same	
 net/minecraft/client/gui/components/AbstractSliderButton	renderWidget	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/AbstractSliderButton	renderWidget	same	
 net/minecraft/client/gui/components/AbstractSliderButton	value	D	net/minecraft/client/gui/components/AbstractSliderButton	value	same	
 net/minecraft/client/gui/components/AbstractWidget			net/minecraft/client/gui/components/AbstractWidget	clicked	missing	`clicked` absent in V's mappings
-net/minecraft/client/gui/components/AbstractWidget			net/minecraft/client/gui/components/AbstractWidget	extractRenderState	missing	member absent in the canonical mappings
 net/minecraft/client/gui/components/AbstractWidget	*		net/minecraft/client/gui/components/AbstractWidget	*	same	
 net/minecraft/client/gui/components/AbstractWidget	active	Z	net/minecraft/client/gui/components/AbstractWidget	active	same	
 net/minecraft/client/gui/components/AbstractWidget	alpha	F	net/minecraft/client/gui/components/AbstractWidget	alpha	same	
@@ -504,7 +503,6 @@ net/minecraft/client/gui/screens/MenuScreens	*		net/minecraft/client/gui/screens
 net/minecraft/client/gui/screens/MenuScreens	register	(Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;)V	net/minecraft/client/gui/screens/MenuScreens	register	same	
 net/minecraft/client/gui/screens/MenuScreens$ScreenConstructor	*		net/minecraft/client/gui/screens/MenuScreens$ScreenConstructor	*	same	
 net/minecraft/client/gui/screens/Screen			net/minecraft/client/gui/screens/Screen	deferredTooltipRendering	missing	`deferredTooltipRendering` absent in V's mappings
-net/minecraft/client/gui/screens/Screen			net/minecraft/client/gui/screens/Screen	extractRenderStateWithTooltipAndSubtitles	missing	member absent in the canonical mappings
 net/minecraft/client/gui/screens/Screen			net/minecraft/client/gui/screens/Screen	renderWithTooltipAndSubtitles	missing	member absent in the canonical mappings
 net/minecraft/client/gui/screens/Screen	*		net/minecraft/client/gui/screens/Screen	*	same	
 net/minecraft/client/gui/screens/Screen	INWORLD_MENU_BACKGROUND	Lnet/minecraft/resources/ResourceLocation;	net/minecraft/client/gui/screens/Screen	INWORLD_MENU_BACKGROUND	same	
@@ -533,6 +531,9 @@ net/minecraft/client/gui/screens/Screen	width	I	net/minecraft/client/gui/screens
 net/minecraft/client/gui/screens/TitleScreen	*		net/minecraft/client/gui/screens/TitleScreen	*	same	
 net/minecraft/client/gui/screens/TitleScreen	init	()V	net/minecraft/client/gui/screens/TitleScreen	init	same	
 net/minecraft/client/gui/screens/TitleScreen	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/screens/TitleScreen	render	same	
+net/minecraft/client/gui/screens/advancements/AdvancementTab	*		net/minecraft/client/gui/screens/advancements/AdvancementTab	*	same	
+net/minecraft/client/gui/screens/advancements/AdvancementTab	drawIcon	(Lnet/minecraft/client/gui/GuiGraphics;II)V	net/minecraft/client/gui/screens/advancements/AdvancementTab	drawIcon	same	
+net/minecraft/client/gui/screens/advancements/AdvancementTab	drawTab	(Lnet/minecraft/client/gui/GuiGraphics;IIZ)V	net/minecraft/client/gui/screens/advancements/AdvancementTab	drawTab	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen			net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	findSlot	missing	`findSlot` absent in V's mappings
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen			net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	renderContents	missing	member absent in the canonical mappings
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen			net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackEnd	missing	`snapbackEnd` absent in V's mappings
@@ -628,6 +629,8 @@ net/minecraft/client/gui/screens/packs/TransferableSelectionList$PackEntry	rende
 net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	*		net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	*	same	
 net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	recipeBookPage	Lnet/minecraft/client/gui/screens/recipebook/RecipeBookPage;	net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	recipeBookPage	same	
 net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	tabButtons	Ljava/util/List;	net/minecraft/client/gui/screens/recipebook/RecipeBookComponent	tabButtons	same	
+net/minecraft/client/gui/screens/recipebook/RecipeButton	*		net/minecraft/client/gui/screens/recipebook/RecipeButton	*	same	
+net/minecraft/client/gui/screens/recipebook/RecipeButton	renderWidget	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/screens/recipebook/RecipeButton	renderWidget	same	
 net/minecraft/client/gui/screens/worldselection/CreateWorldScreen			net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	openCreateWorldScreen	missing	member absent in the canonical mappings
 net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	*		net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	*	same	
 net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	init	()V	net/minecraft/client/gui/screens/worldselection/CreateWorldScreen	init	same	
