@@ -798,6 +798,7 @@ Hooks	server_status_received	client	server_status_received.rs			fn server_status
 Hooks	server_tick_rate_changed	server	server_tick_rate_changed.rs			fn server_tick_rate_changed(&self, host: &mut dyn ServerHost, event: &mut ServerTickRateChangedEvent) { let _ = host;let _ = event;  }
 Hooks	should_cause_reequip_animation_in_slot	client	should_cause_reequip_animation_in_slot.rs		IItemExtension.shouldCauseReequipAnimation	fn should_cause_reequip_animation_in_slot(&self, host: &dyn ClientHost, event: &mut ShouldCauseReequipAnimationInSlotEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	skull_draw	client	skull_draw.rs			fn skull_draw(&self, host: &dyn ClientHost, event: &mut SkullDrawEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	sky_attributes	client	sky_attributes.rs			fn sky_attributes(&self, host: &dyn ClientHost, event: &mut SkyAttributesEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	sky_environment	client	sky_environment.rs			fn sky_environment(&self, host: &dyn ClientHost, event: &mut SkyEnvironmentEvent) { let _ = host;let _ = event;  }
 Hooks	sleeping_direction	server	sleeping_direction.rs			fn sleeping_direction(&self, host: &dyn Host, event: &mut SleepingDirectionEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	play_sound	client	sound_events.rs		PlaySoundEvent	fn play_sound(&self, context: &dyn LoopContext, event: &mut PlaySoundEvent<'_>) { let _ = context;let _ = event;  }

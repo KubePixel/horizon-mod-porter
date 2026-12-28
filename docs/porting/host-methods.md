@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `c8463ebd7b4ac7cb553f2443af9ff52b19d50897` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `5e88b11c037c24aa20d865b24647735cb18e1081` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -1175,6 +1175,10 @@ Generated from Horizon `c8463ebd7b4ac7cb553f2443af9ff52b19d50897` by `python too
 | `available_resource_packs` | client | The ids of every resource pack the player can select, selected or not (`PackRepository.getAvailableIds`): |
 | `resource_pack_bytes` | client | The bytes of file `path` of resource pack `pack`, selected or not, as the pack ships it (`PackResources.getRootResource`, `getResource`): |
 | `pack_screen_dir` | client | The folder of the pack screen that is up (`PackSelectionScreen.packDir`), where a pack put down shows in its list: |
+| `pack_screen_packs` | client | The packs of the pack screen that is up, Resource Packs or Create World's Data Packs, selected or not (`PackSelectionScreen.repository`). |
+| `pack_screen_selection` | client | The ids selected on the pack screen that is up, the lowest first. |
+| `set_pack_screen_selection` | client | Selects the packs `ids`, the lowest first, on the pack screen that is up: |
+| `pack_screen_bytes` | client | As `resource_pack_bytes`, for a pack of the pack screen that is up: |
 
 ## resources
 

@@ -115,6 +115,7 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/util/Util$OS	openFile	missing	absent in the canonical mappings
 			net/minecraft/util/Util$OS	openUri	missing	absent in the canonical mappings
 			net/minecraft/world/attribute/EnvironmentAttributeSystem	*	missing	absent in the canonical mappings
+			net/minecraft/world/attribute/EnvironmentAttributeSystem	addPositionalLayer	missing	absent in the canonical mappings
 			net/minecraft/world/attribute/EnvironmentAttributeSystem	getValue	missing	absent in the canonical mappings
 			net/minecraft/world/entity/Leashable	*	missing	class absent in V's mappings
 			net/minecraft/world/entity/Leashable	getLeashHolder	missing	class absent in V's mappings
@@ -598,6 +599,7 @@ net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEnt
 net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	serverData	Lnet/minecraft/client/multiplayer/ServerData;	net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	serverData	same	
 net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	swap	(II)V	net/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry	swap	same	
 net/minecraft/client/gui/screens/packs/PackSelectionScreen	*		net/minecraft/client/gui/screens/packs/PackSelectionScreen	*	same	
+net/minecraft/client/gui/screens/packs/PackSelectionScreen	<init>	(Lnet/minecraft/server/packs/repository/PackRepository;Ljava/util/function/Consumer;Ljava/nio/file/Path;Lnet/minecraft/network/chat/Component;)V	net/minecraft/client/gui/screens/packs/PackSelectionScreen	<init>	same	
 net/minecraft/client/gui/screens/packs/PackSelectionScreen	model	Lnet/minecraft/client/gui/screens/packs/PackSelectionModel;	net/minecraft/client/gui/screens/packs/PackSelectionScreen	model	same	
 net/minecraft/client/gui/screens/packs/PackSelectionScreen	packDir	Ljava/nio/file/Path;	net/minecraft/client/gui/screens/packs/PackSelectionScreen	packDir	same	
 net/minecraft/client/gui/screens/packs/PackSelectionScreen	repositionElements	()V	net/minecraft/client/gui/screens/packs/PackSelectionScreen	repositionElements	same	
@@ -1333,6 +1335,8 @@ net/minecraft/server/packs/PathPackResources	*		net/minecraft/server/packs/PathP
 net/minecraft/server/packs/PathPackResources	root	Ljava/nio/file/Path;	net/minecraft/server/packs/PathPackResources	root	same	
 net/minecraft/server/packs/VanillaPackResources	*		net/minecraft/server/packs/VanillaPackResources	*	same	
 net/minecraft/server/packs/VanillaPackResources	pathsForType	Ljava/util/Map;	net/minecraft/server/packs/VanillaPackResources	pathsForType	same	
+net/minecraft/server/packs/repository/FolderRepositorySource	*		net/minecraft/server/packs/repository/FolderRepositorySource	*	same	
+net/minecraft/server/packs/repository/FolderRepositorySource	discoverPacks	(Ljava/nio/file/Path;Lnet/minecraft/world/level/validation/DirectoryValidator;Ljava/util/function/BiConsumer;)V	net/minecraft/server/packs/repository/FolderRepositorySource	discoverPacks	same	
 net/minecraft/server/packs/repository/PackRepository	*		net/minecraft/server/packs/repository/PackRepository	*	same	
 net/minecraft/server/packs/repository/PackRepository	<init>	([Lnet/minecraft/server/packs/repository/RepositorySource;)V	net/minecraft/server/packs/repository/PackRepository	<init>	same	
 net/minecraft/server/packs/repository/PackRepository	openAllSelected	()Ljava/util/List;	net/minecraft/server/packs/repository/PackRepository	openAllSelected	same	
