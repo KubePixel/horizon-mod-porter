@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `3a024aff1c837293f357a2e07f97acd305e8450a` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `fb0163d7b836616ec371c14596778a1ebed52365` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1101 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1102 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -945,6 +945,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla LivingEntity.handleDamageEvent)` | `living_hurt_client` | client | global | The client played the hurt animation of entity `entity` of type `kind` (`minecraft:player` for the window's own player) from the server's damage event packet (`ClientPacketListener.handleDamageEvent`, which runs `LivingE |
 | `none (vanilla LivingEntity.swing)` | `living_swing_client` | client | global | A living entity `entity` of type `kind` is about to start a swing of `hand` on this client (`LivingEntity.swing`): |
 | `none (vanilla LivingEntity.travel; NeoForge adds no event for it)` | `mob_travel` | server | global | A mob is about to travel (the head of vanilla's `LivingEntity.travel`, which a mob's own travel override reaches too): |
+| `none (vanilla LivingEntityRenderer.scale)` | `mob_model_transform` | client | global | Moves a mob's whole model and every layer drawn on it (saddle, armour, wool, held items) this frame, as a mod moves the pose stack where `LivingEntityRenderer.submit` calls `scale`. |
 | `none (vanilla LoadingOverlay.extractRenderState)` | `loading_overlay_render` | client | global | A frame of the branded loading overlay (`LoadingOverlay.extractRenderState`) is about to be drawn, for a mod that animates it. |
 | `none (vanilla LoomMenu and SmithingMenu; NeoForge adds no event for their results)` | `menu_result` | both | menu | The result a loom (`minecraft:loom`) or a smithing table (`minecraft:smithing`) shows for its inputs, to change (vanilla's `LoomMenu.setupResultSlot` and `SmithingMenu.createResult`, which a mod injects into). |
 | `none (vanilla ManageServerScreen.onAdd)` | `server_edited` | client | global | Done was pressed in Edit Server Info (`ManageServerScreen.onAdd`) and the server is saved: |

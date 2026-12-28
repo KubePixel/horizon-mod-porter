@@ -116,8 +116,12 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/world/attribute/EnvironmentAttributeSystem	*	missing	absent in the canonical mappings
 			net/minecraft/world/attribute/EnvironmentAttributeSystem	addPositionalLayer	missing	absent in the canonical mappings
 			net/minecraft/world/attribute/EnvironmentAttributeSystem	getValue	missing	absent in the canonical mappings
+			net/minecraft/world/entity/animal/chicken/Chicken	*	missing	absent in the canonical mappings
+			net/minecraft/world/entity/animal/chicken/Chicken	getVariant	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/equine/Horse	*	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/equine/Horse	getVariant	missing	absent in the canonical mappings
+			net/minecraft/world/entity/animal/sheep/Sheep	*	missing	absent in the canonical mappings
+			net/minecraft/world/entity/animal/sheep/Sheep	getColor	missing	absent in the canonical mappings
 			net/minecraft/world/entity/projectile/throwableitemprojectile/Snowball	*	missing	absent in the canonical mappings
 			net/minecraft/world/entity/projectile/throwableitemprojectile/Snowball	handleEntityEvent	missing	absent in the canonical mappings
 			net/minecraft/world/entity/vehicle/AbstractBoat	*	missing	absent in the canonical mappings
@@ -1038,6 +1042,7 @@ net/minecraft/client/renderer/entity/LivingEntityRenderer	isShaking	(Lnet/minecr
 net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	Ljava/util/List;	net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	render	(Lnet/minecraft/world/entity/Entity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/LivingEntityRenderer	render	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	render	(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V	net/minecraft/client/renderer/entity/LivingEntityRenderer	render	same	
+net/minecraft/client/renderer/entity/LivingEntityRenderer	scale	(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;F)V	net/minecraft/client/renderer/entity/LivingEntityRenderer	scale	same	
 net/minecraft/client/renderer/entity/LivingEntityRenderer	setupRotations	(Lnet/minecraft/world/entity/LivingEntity;Lcom/mojang/blaze3d/vertex/PoseStack;FFFF)V	net/minecraft/client/renderer/entity/LivingEntityRenderer	setupRotations	same	
 net/minecraft/client/renderer/entity/PaintingRenderer			net/minecraft/client/renderer/entity/PaintingRenderer	submit	missing	member absent in the canonical mappings
 net/minecraft/client/renderer/entity/PaintingRenderer	*		net/minecraft/client/renderer/entity/PaintingRenderer	*	same	
@@ -1602,6 +1607,8 @@ net/minecraft/world/entity/monster/EnderMan	aiStep	()V	net/minecraft/world/entit
 net/minecraft/world/entity/monster/EnderMan	getCarriedBlock	()Lnet/minecraft/world/level/block/state/BlockState;	net/minecraft/world/entity/monster/EnderMan	getCarriedBlock	same	
 net/minecraft/world/entity/monster/EnderMan	isLookingAtMe	(Lnet/minecraft/world/entity/player/Player;)Z	net/minecraft/world/entity/monster/EnderMan	isLookingAtMe	same	
 net/minecraft/world/entity/monster/EnderMan	setTarget	(Lnet/minecraft/world/entity/LivingEntity;)V	net/minecraft/world/entity/monster/EnderMan	setTarget	same	
+net/minecraft/world/entity/monster/Witch	*		net/minecraft/world/entity/monster/Witch	*	same	
+net/minecraft/world/entity/monster/Witch	isDrinkingPotion	()Z	net/minecraft/world/entity/monster/Witch	isDrinkingPotion	same	
 net/minecraft/world/entity/monster/piglin/PiglinAi	*		net/minecraft/world/entity/monster/piglin/PiglinAi	*	same	
 net/minecraft/world/entity/monster/piglin/PiglinAi	isWearingGold	(Lnet/minecraft/world/entity/LivingEntity;)Z	net/minecraft/world/entity/monster/piglin/PiglinAi	isWearingGold	same	
 net/minecraft/world/entity/npc/Villager	*		net/minecraft/world/entity/npc/Villager	*	same	

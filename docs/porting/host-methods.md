@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `3a024aff1c837293f357a2e07f97acd305e8450a` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `fb0163d7b836616ec371c14596778a1ebed52365` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -238,6 +238,9 @@ Generated from Horizon `3a024aff1c837293f357a2e07f97acd305e8450a` by `python too
 | `local_inventory_slot` | client | What slot `slot` of the local player's inventory holds, as this client has it (`Inventory.getItem`): |
 | `firework_rocket_angled` | client | Whether the firework rocket `entity` was shot at an angle, from a crossbow or a dispenser (`FireworkRocketEntity.isShotAtAngle`), and so is drawn along its flight; one that flies straight up is not. |
 | `horse_variant` | client | The coat of a horse, or the kind of a llama or trader llama (`Horse.getVariant`, `Llama.getVariant`), by its serialized name: |
+| `mob_variant` | client | The kind of a mob its server tells every client. |
+| `sheep_wool` | client | The dye colour of a sheep's wool, by its name (`light_blue`), and whether it is shorn (`Sheep.getColor`, `Sheep.isSheared`). |
+| `witch_drinking` | client | Whether a witch drinks a potion (`Witch.isDrinkingPotion`), which is no use of an item: |
 | `horse_markings` | client | A horse's markings (`Horse.getMarkings`): |
 | `drawing_on_screen` | client | Asked from `held_item_draw`: |
 
@@ -1178,6 +1181,7 @@ Generated from Horizon `3a024aff1c837293f357a2e07f97acd305e8450a` by `python too
 | `pack_screen_packs` | client | The packs of the pack screen that is up, Resource Packs or Create World's Data Packs, selected or not (`PackSelectionScreen.repository`). |
 | `pack_screen_selection` | client | The ids selected on the pack screen that is up, the lowest first. |
 | `set_pack_screen_selection` | client | Selects the packs `ids`, the lowest first, on the pack screen that is up: |
+| `apply_pack_screen_selection` | client | Applies what the Resource Packs screen that is up has selected and leaves it up: |
 | `pack_screen_bytes` | client | As `resource_pack_bytes`, for a pack of the pack screen that is up: |
 
 ## resources

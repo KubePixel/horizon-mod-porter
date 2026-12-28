@@ -897,6 +897,7 @@ net/minecraft/client/renderer/entity/LivingEntityRenderer	extractRenderState		ne
 net/minecraft/client/renderer/entity/LivingEntityRenderer	isShaking		net/minecraft/client/renderer/entity/LivingEntityRenderer	isShaking	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/LivingEntityRenderer	layers		net/minecraft/client/renderer/entity/LivingEntityRenderer	layers	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/LivingEntityRenderer	render		net/minecraft/client/renderer/entity/LivingEntityRenderer	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/renderer/entity/LivingEntityRenderer	scale		net/minecraft/client/renderer/entity/LivingEntityRenderer	scale	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/LivingEntityRenderer	setupRotations		net/minecraft/client/renderer/entity/LivingEntityRenderer	setupRotations	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/PaintingRenderer	*		net/minecraft/client/renderer/entity/PaintingRenderer	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/renderer/entity/PaintingRenderer	submit		net/minecraft/client/renderer/entity/PaintingRenderer	submit	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1418,11 +1419,15 @@ net/minecraft/world/entity/animal/Wolf	*		net/minecraft/world/entity/animal/Wolf
 net/minecraft/world/entity/animal/Wolf	setCollarColor		net/minecraft/world/entity/animal/Wolf	setCollarColor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/armadillo/Armadillo	*		net/minecraft/world/entity/animal/armadillo/Armadillo	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/armadillo/Armadillo	scuteTime		net/minecraft/world/entity/animal/armadillo/Armadillo	scuteTime	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/animal/chicken/Chicken	*		net/minecraft/world/entity/animal/chicken/Chicken	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/animal/chicken/Chicken	getVariant		net/minecraft/world/entity/animal/chicken/Chicken	getVariant	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/equine/Horse	*		net/minecraft/world/entity/animal/equine/Horse	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/equine/Horse	getVariant		net/minecraft/world/entity/animal/equine/Horse	getVariant	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/horse/AbstractHorse	*		net/minecraft/world/entity/animal/horse/AbstractHorse	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/horse/AbstractHorse	isStanding		net/minecraft/world/entity/animal/horse/AbstractHorse	isStanding	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/animal/horse/AbstractHorse	mobInteract		net/minecraft/world/entity/animal/horse/AbstractHorse	mobInteract	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/animal/sheep/Sheep	*		net/minecraft/world/entity/animal/sheep/Sheep	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/animal/sheep/Sheep	getColor		net/minecraft/world/entity/animal/sheep/Sheep	getColor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/boss/enderdragon/EndCrystal	*		net/minecraft/world/entity/boss/enderdragon/EndCrystal	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/boss/enderdragon/EndCrystal	time		net/minecraft/world/entity/boss/enderdragon/EndCrystal	time	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/decoration/BlockAttachedEntity	*		net/minecraft/world/entity/decoration/BlockAttachedEntity	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -1456,6 +1461,8 @@ net/minecraft/world/entity/monster/EnderMan	aiStep		net/minecraft/world/entity/m
 net/minecraft/world/entity/monster/EnderMan	getCarriedBlock		net/minecraft/world/entity/monster/EnderMan	getCarriedBlock	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/monster/EnderMan	isLookingAtMe		net/minecraft/world/entity/monster/EnderMan	isLookingAtMe	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/monster/EnderMan	setTarget		net/minecraft/world/entity/monster/EnderMan	setTarget	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/monster/Witch	*		net/minecraft/world/entity/monster/Witch	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/monster/Witch	isDrinkingPotion		net/minecraft/world/entity/monster/Witch	isDrinkingPotion	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/monster/piglin/PiglinAi	*		net/minecraft/world/entity/monster/piglin/PiglinAi	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/monster/piglin/PiglinAi	isWearingGold		net/minecraft/world/entity/monster/piglin/PiglinAi	isWearingGold	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/npc/Villager	*		net/minecraft/world/entity/npc/Villager	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
