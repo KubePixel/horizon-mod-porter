@@ -18,6 +18,7 @@ com/mojang/blaze3d/platform/NativeImage	writeToChannel		com/mojang/blaze3d/platf
 com/mojang/blaze3d/platform/Window	*		com/mojang/blaze3d/platform/Window	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/platform/Window	<init>		com/mojang/blaze3d/platform/Window	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/platform/Window	handle		com/mojang/blaze3d/platform/Window	handle	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+com/mojang/blaze3d/platform/Window	selectCursor		com/mojang/blaze3d/platform/Window	selectCursor	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/platform/Window	setMode		com/mojang/blaze3d/platform/Window	setMode	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/systems/RenderSystem	*		com/mojang/blaze3d/systems/RenderSystem	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 com/mojang/blaze3d/systems/RenderSystem	flipFrame		com/mojang/blaze3d/systems/RenderSystem	flipFrame	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -197,6 +198,7 @@ net/minecraft/client/gui/components/AbstractScrollArea	renderScrollbar		net/mine
 net/minecraft/client/gui/components/AbstractScrollArea	setScrollAmount		net/minecraft/client/gui/components/AbstractScrollArea	setScrollAmount	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractSelectionList	*		net/minecraft/client/gui/components/AbstractSelectionList	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractSelectionList	children		net/minecraft/client/gui/components/AbstractSelectionList	children	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/components/AbstractSelectionList	extractItem		net/minecraft/client/gui/components/AbstractSelectionList	extractItem	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractSelectionList	getEntryAtPosition		net/minecraft/client/gui/components/AbstractSelectionList	getEntryAtPosition	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractSelectionList$Entry	*		net/minecraft/client/gui/components/AbstractSelectionList$Entry	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractSliderButton	*		net/minecraft/client/gui/components/AbstractSliderButton	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -207,6 +209,7 @@ net/minecraft/client/gui/components/AbstractWidget	*		net/minecraft/client/gui/c
 net/minecraft/client/gui/components/AbstractWidget	active		net/minecraft/client/gui/components/AbstractWidget	active	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	alpha		net/minecraft/client/gui/components/AbstractWidget	alpha	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	clicked		net/minecraft/client/gui/components/AbstractWidget	clicked	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/components/AbstractWidget	extractRenderState		net/minecraft/client/gui/components/AbstractWidget	extractRenderState	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	getX		net/minecraft/client/gui/components/AbstractWidget	getX	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	getY		net/minecraft/client/gui/components/AbstractWidget	getY	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	height		net/minecraft/client/gui/components/AbstractWidget	height	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
@@ -320,6 +323,7 @@ net/minecraft/client/gui/screens/Screen	addRenderableWidget		net/minecraft/clien
 net/minecraft/client/gui/screens/Screen	addWidget		net/minecraft/client/gui/screens/Screen	addWidget	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/Screen	children		net/minecraft/client/gui/screens/Screen	children	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/Screen	deferredTooltipRendering		net/minecraft/client/gui/screens/Screen	deferredTooltipRendering	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/screens/Screen	extractRenderStateWithTooltipAndSubtitles		net/minecraft/client/gui/screens/Screen	extractRenderStateWithTooltipAndSubtitles	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/Screen	font		net/minecraft/client/gui/screens/Screen	font	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/Screen	height		net/minecraft/client/gui/screens/Screen	height	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/screens/Screen	init		net/minecraft/client/gui/screens/Screen	init	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

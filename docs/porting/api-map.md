@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `b9c9fcdf6d0ed70ecfcdd88cb02c3eb9fdb726ec` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `2ebf49e093ec036f313b04954e788e357615709c` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1094 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1097 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -828,6 +828,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla AbstractScrollArea.extractScrollbar)` | `scroll_area_scroller` | client | global | The scrollbar of a list is about to be drawn (`AbstractScrollArea.extractScrollbar`). |
 | `none (vanilla AbstractScrollArea.mouseScrolled)` | `scroll_area_scrolled` | client | global | The wheel turned over a list (`AbstractScrollArea.mouseScrolled` calling `setScrollAmount`). |
 | `none (vanilla AbstractScrollArea.scrollAmount)` | `scroll_area_frame` | client | global | A list that can scroll (`AbstractScrollArea`) is about to be drawn: |
+| `none (vanilla AbstractWidget.extractRenderState)` | `widget_draw` | client | global | A piece of one of the game's own screens is about to be drawn (`AbstractWidget.extractRenderState`, `AbstractSelectionList.extractItem`), for an opening animation for example: |
 | `none (vanilla AbstractWidget.onClick` | `button_pressed` | client | global | An active button of one of the game's own screens was pressed (`AbstractWidget.onClick`, and `AbstractButton.keyPressed` returning true): |
 | `none (vanilla AdvancementToast.extractRenderState)` | `advancement_toast_item` | client | global | How the item of an advancement's toast is drawn this frame (`AdvancementToast`'s `graphics.fakeItem`): |
 | `none (vanilla AnvilScreen.onNameChanged)` | `anvil_name_changed` | client | global | The open anvil screen's name box changed (`AnvilScreen.onNameChanged`, at RETURN): |
@@ -910,6 +911,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla FramerateLimitTracker.getFramerateLimit fires no event)` | `framerate_limit` | client | global | The frame rate this window is about to be held to: |
 | `none (vanilla GameRenderer.bobView)` | `view_bob` | client | global | The walking bob of a frame (`GameRenderer.bobView`), once for both the world and the first-person hand, while View Bobbing is on and the player's steps move the view. |
 | `none (vanilla Gui.setOverlayMessage; NeoForge adds no event for it)` | `overlay_message` | client | global | The client is about to show `message` above the hotbar (`Gui.setOverlayMessage`), whoever sent it: |
+| `none (vanilla GuiGraphicsExtractor.applyCursor)` | `pointer_shape` | client | global | What the mouse pointer shows after a frame (`GuiGraphicsExtractor.applyCursor`): |
 | `none (vanilla GuiGraphicsExtractor.blit)` | `screen_texture` | client | global | The game is about to draw a stock screen's own texture (`GuiGraphicsExtractor.blit` in `extractBackground`): |
 | `none (vanilla GuiGraphicsExtractor.componentHoverEffect; NeoForge adds no event)` | `component_hover` | client | global | `GuiGraphicsExtractor.componentHoverEffect`: |
 | `none (vanilla GuiMessage.Line; NeoForge adds no event for it)` | `chat_line_added` | client | global | A chat message was split into a display line (vanilla builds a `GuiMessage.Line` for each, which Fabric mods patch with Mixin to attach the sender or a timer per line): |
@@ -965,6 +967,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla PlayerModel.setupAnim)` | `player_model_pose` | client | global | The pose of a player's model this frame, written by a mod after vanilla's animation (`PlayerModel.setupAnim`'s return, as Player Animation Library animates every player): |
 | `none (vanilla PlayerTabOverlay.getNameForDisplay)` | `tab_list_name` | client | global | The player list is about to show a player's name (`PlayerTabOverlay.getNameForDisplay`), once a frame for each listed player while it is held open: |
 | `none (vanilla Screen.extractRenderStateWithTooltipAndSubtitles)` | `screen_offset` | client | global | How far the open screen is moved this frame (a pose translation around `Screen.extractRenderStateWithTooltipAndSubtitles`): |
+| `none (vanilla Screen.extractRenderStateWithTooltipAndSubtitles)` | `screen_transform` | client | global | The open screen was drawn and is about to be shown (a pose and an opacity around `Screen.extractRenderStateWithTooltipAndSubtitles`), for an opening animation for example. |
 | `none (vanilla Screen.onFilesDrop)` | `mod_screen_file_dropped` | client | global | The player dropped a file from the desktop on `mod_id`'s own screen (`Screen.onFilesDrop`), over the title screen too: |
 | `none (vanilla SelectWorldScreen.updateButtonStatus)` | `world_selected` | client | global | Select World shows a world as selected, by the mouse or a key (`SelectWorldScreen.updateButtonStatus`): |
 | `none (vanilla ServerCommonPacketListenerImpl.send)` | `waypoint_tracked` | server | global | The server is about to show the player `waypoint` on the locator bar of the player `viewer`, or to tell where they moved (`ClientboundTrackedWaypointPacket`, tracked and updated): |

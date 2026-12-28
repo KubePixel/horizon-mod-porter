@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `b9c9fcdf6d0ed70ecfcdd88cb02c3eb9fdb726ec` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `2ebf49e093ec036f313b04954e788e357615709c` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -1212,6 +1212,7 @@ Generated from Horizon `b9c9fcdf6d0ed70ecfcdd88cb02c3eb9fdb726ec` by `python too
 | `screen_hovered_item` | client | The id of the item in the slot under the pointer on the open container screen (`AbstractContainerScreen.getHoveredSlot().getItem()`), None over no slot or an empty one. |
 | `apply_screen_blur` | client | Requests vanilla's menu background blur for this frame, with a per-frame guard so blur is applied at most once per frame. |
 | `menu_blur_radius` | client | The user's configured menu background blur radius (`menuBackgroundBlurriness` in options.txt, usually 0.0 to 10.0; default 5.0). |
+| `set_cursor_image` | client | Shows `image` for the mouse pointer whenever it has the shape `shape`, whichever screen, widget or mod asks for it, or the system's own cursor again with `None`. |
 | `menu_dragging_stack` | client | The stack a quick-craft drag is spreading over slots right now, as the open inventory screen draws it at the cursor (`AbstractContainerScreen.draggingItem` in the drag-split gesture): |
 | `mod_screen_open` | client | Opens a screen of mod `mod_id`'s own over the world: |
 | `mod_screen_set_pauses` | client | Makes mod `mod_id`'s own screen, while it is open, pause a single-player game as the pause menu does (`Screen.isPauseScreen`; `false` is the default, how it opens). |

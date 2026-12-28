@@ -229,6 +229,7 @@ com/mojang/blaze3d/platform/NativeImage	getPixelABGR	(II)I	com/mojang/blaze3d/pl
 com/mojang/blaze3d/platform/NativeImage	pixels	J	com/mojang/blaze3d/platform/NativeImage	pixels	same	
 com/mojang/blaze3d/platform/NativeImage	writeToChannel	(Ljava/nio/channels/WritableByteChannel;)Z	com/mojang/blaze3d/platform/NativeImage	writeToChannel	same	
 com/mojang/blaze3d/platform/Window			com/mojang/blaze3d/platform/Window	handle	missing	member absent in the canonical mappings
+com/mojang/blaze3d/platform/Window			com/mojang/blaze3d/platform/Window	selectCursor	missing	member absent in the canonical mappings
 com/mojang/blaze3d/platform/Window	*		com/mojang/blaze3d/platform/Window	*	same	
 com/mojang/blaze3d/platform/Window	<init>	(Lcom/mojang/blaze3d/platform/WindowEventHandler;Lcom/mojang/blaze3d/platform/ScreenManager;Lcom/mojang/blaze3d/platform/DisplayData;Ljava/lang/String;Ljava/lang/String;)V	com/mojang/blaze3d/platform/Window	<init>	same	
 com/mojang/blaze3d/platform/Window	setMode	()V	com/mojang/blaze3d/platform/Window	setMode	same	
@@ -431,6 +432,7 @@ net/minecraft/client/gui/components/AbstractButton			net/minecraft/client/gui/co
 net/minecraft/client/gui/components/AbstractButton	*		net/minecraft/client/gui/components/AbstractButton	*	same	
 net/minecraft/client/gui/components/AbstractButton	keyPressed	(Lnet/minecraft/client/input/KeyEvent;)Z	net/minecraft/client/gui/components/AbstractButton	keyPressed	same	
 net/minecraft/client/gui/components/AbstractButton	renderWidget	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/AbstractButton	renderWidget	same	
+net/minecraft/client/gui/components/AbstractSelectionList			net/minecraft/client/gui/components/AbstractSelectionList	extractItem	missing	member absent in the canonical mappings
 net/minecraft/client/gui/components/AbstractSelectionList	*		net/minecraft/client/gui/components/AbstractSelectionList	*	same	
 net/minecraft/client/gui/components/AbstractSelectionList	children	()Ljava/util/List;	net/minecraft/client/gui/components/AbstractSelectionList	children	same	
 net/minecraft/client/gui/components/AbstractSelectionList	children	Ljava/util/List;	net/minecraft/client/gui/components/AbstractSelectionList	children	same	
@@ -441,6 +443,7 @@ net/minecraft/client/gui/components/AbstractSliderButton	canChangeValue	Z	net/mi
 net/minecraft/client/gui/components/AbstractSliderButton	renderWidget	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/AbstractSliderButton	renderWidget	same	
 net/minecraft/client/gui/components/AbstractSliderButton	value	D	net/minecraft/client/gui/components/AbstractSliderButton	value	same	
 net/minecraft/client/gui/components/AbstractWidget			net/minecraft/client/gui/components/AbstractWidget	clicked	missing	`clicked` absent in V's mappings
+net/minecraft/client/gui/components/AbstractWidget			net/minecraft/client/gui/components/AbstractWidget	extractRenderState	missing	member absent in the canonical mappings
 net/minecraft/client/gui/components/AbstractWidget			net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	missing	`renderScrollingString` absent in V's mappings
 net/minecraft/client/gui/components/AbstractWidget	*		net/minecraft/client/gui/components/AbstractWidget	*	same	
 net/minecraft/client/gui/components/AbstractWidget	active	Z	net/minecraft/client/gui/components/AbstractWidget	active	same	
@@ -544,6 +547,7 @@ net/minecraft/client/gui/screens/MenuScreens	*		net/minecraft/client/gui/screens
 net/minecraft/client/gui/screens/MenuScreens	register	(Lnet/minecraft/world/inventory/MenuType;Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;)V	net/minecraft/client/gui/screens/MenuScreens	register	same	
 net/minecraft/client/gui/screens/MenuScreens$ScreenConstructor	*		net/minecraft/client/gui/screens/MenuScreens$ScreenConstructor	*	same	
 net/minecraft/client/gui/screens/Screen			net/minecraft/client/gui/screens/Screen	deferredTooltipRendering	missing	`deferredTooltipRendering` absent in V's mappings
+net/minecraft/client/gui/screens/Screen			net/minecraft/client/gui/screens/Screen	extractRenderStateWithTooltipAndSubtitles	missing	member absent in the canonical mappings
 net/minecraft/client/gui/screens/Screen			net/minecraft/client/gui/screens/Screen	renderWithTooltipAndSubtitles	missing	member absent in the canonical mappings
 net/minecraft/client/gui/screens/Screen	*		net/minecraft/client/gui/screens/Screen	*	same	
 net/minecraft/client/gui/screens/Screen	INWORLD_MENU_BACKGROUND	Lnet/minecraft/resources/Identifier;	net/minecraft/client/gui/screens/Screen	INWORLD_MENU_BACKGROUND	same	

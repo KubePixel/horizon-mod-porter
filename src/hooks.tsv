@@ -671,6 +671,7 @@ Hooks	player_teleport_cause	server	player_teleport_cause.rs			fn player_teleport
 Hooks	player_turn	client	player_turn.rs			fn player_turn(&self, host: &dyn ClientHost, event: &mut PlayerTurnEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	player_xp_change	server	player_xp_change.rs		PlayerXpEvent.XpChange	fn player_xp_change(&self, host: &mut dyn ServerHost, event: &mut PlayerXpChangeEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	player_xp_level_change	server	player_xp_level_change.rs		PlayerXpEvent.LevelChange	fn player_xp_level_change(&self, host: &mut dyn ServerHost, event: &mut PlayerXpLevelChangeEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
+Hooks	pointer_shape	client	pointer_shape.rs			fn pointer_shape(&self, host: &dyn ClientHost, event: &mut PointerShapeEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	portal_spawn	server	portal_spawn.rs		BlockEvent.PortalSpawnEvent	fn portal_spawn(&self, level: &dyn LevelHost, event: &mut PortalSpawnEvent) -> Flow { let _ = level;let _ = event; Flow::Continue }
 Hooks	potion_brew_post	server	potion_brew_post.rs		PotionBrewEvent.Post	fn potion_brew_post(&self, host: &mut dyn ServerHost, event: &mut PotionBrewPostEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	potion_brew_pre	server	potion_brew_pre.rs		PotionBrewEvent.Pre	fn potion_brew_pre(&self, host: &mut dyn ServerHost, event: &mut PotionBrewPreEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
@@ -779,6 +780,7 @@ Hooks	screen_render_foreground	client	screen_render_stages.rs		ScreenEvent.Rende
 Hooks	screen_room	client	screen_room.rs			fn screen_room(&self, host: &dyn ClientHost, event: &mut ScreenRoomEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	screen_slot_changed	client	screen_slot_changed.rs			fn screen_slot_changed(&self, host: &mut dyn ClientHost, event: &mut ScreenSlotChangedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	screen_texture	client	screen_texture.rs			fn screen_texture(&self, host: &dyn ClientHost, event: &mut ScreenTextureEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	screen_transform	client	screen_transform.rs			fn screen_transform(&self, host: &dyn ClientHost, event: &mut ScreenTransformEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	screen_transparent_background	client	screen_transparent_background.rs		ScreenEvent.Render.Pre	fn screen_transparent_background(&self, host: &dyn ClientHost, event: &mut ScreenTransparentBackgroundEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	screenshot	client	screenshot.rs		ScreenshotEvent	fn screenshot(&self, host: &mut dyn ClientHost, event: &mut ScreenshotEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	scroll_area_frame	client	scroll_area_frame.rs			fn scroll_area_frame(&self, event: &mut ScrollAreaFrameEvent) { let _ = event;  }
@@ -845,6 +847,7 @@ Hooks	vehicle_riding_jump	server	vehicle_riding_jump.rs			fn vehicle_riding_jump
 Hooks	view_bob	client	view_bob.rs			fn view_bob(&self, host: &dyn ClientHost, event: &mut ViewBobEvent) { let _ = host;let _ = event;  }
 Hooks	viewed_level_sound	client	viewed_level_sound.rs			fn viewed_level_sound(&self, host: &mut dyn ClientHost, event: &mut ViewedLevelSoundEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	waypoint_tracked	server	waypoint_tracked.rs			fn waypoint_tracked(&self, host: &mut dyn ServerHost, event: &mut WaypointTrackedEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
+Hooks	widget_draw	client	widget_draw.rs			fn widget_draw(&self, event: &mut WidgetDrawEvent<'_>) { let _ = event;  }
 Hooks	wind_burst	server	wind_burst.rs			fn wind_burst(&self, host: &mut dyn ServerHost, event: &mut WindBurstEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	window_resize	client	window_resize.rs		WindowResizeEvent	fn window_resize(&self, host: &mut dyn ClientHost, event: &mut WindowResizeEvent) { let _ = host;let _ = event;  }
 Hooks	wither_skull_check_spawn	server	wither_skull_check_spawn.rs			fn wither_skull_check_spawn(&self, host: &mut dyn ServerHost, event: &mut WitherSkullCheckSpawnEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
