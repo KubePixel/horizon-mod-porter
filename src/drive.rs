@@ -792,10 +792,17 @@ fn own_bots(p: &Project, exe: &Path) -> Result<PathBuf, String> {
     let copy = p.test().join(exe.file_name().unwrap_or_default());
     let err = |e| format!("{} -> {}: {e}", exe.display(), copy.display());
     // The scenario's earlier bots may be running from this copy, and a running executable cannot be written.
-    if fs::read(&copy).ok() != Some(fs::read(exe).map_err(err)?) {
-        fs::copy(exe, &copy).map_err(err)?;
+    // Another run's build, or a virus scan, may hold either file for a moment.
+    let mut tries = 0;
+    loop {
+        let done = fs::read(exe).and_then(|new| if fs::read(&copy).ok() == Some(new) { Ok(()) } else { fs::copy(exe, &copy).map(drop) });
+        match done {
+            Ok(()) => return Ok(copy),
+            Err(e) if tries == 20 || e.kind() == std::io::ErrorKind::NotFound => return Err(err(e)),
+            Err(_) => tries += 1,
+        }
+        std::thread::sleep(Duration::from_millis(500));
     }
-    Ok(copy)
 }
 
 /// Starts `n` bots against the running server and waits until the server logged their joins
@@ -1948,6 +1955,19 @@ mod tests {
         #[allow(clippy::permissions_set_readonly_false)]
         perm.set_readonly(false);
         fs::set_permissions(&copy, perm).unwrap();
+        // Another run holds the shared one for a moment.
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            fs::write(&shared, "newer").unwrap();
+            let held = fs::OpenOptions::new().read(true).share_mode(0).open(&shared).unwrap();
+            let run = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(300));
+                drop(held);
+            });
+            assert_eq!(fs::read_to_string(own_bots(&p, &shared).unwrap()).unwrap(), "newer");
+            run.join().unwrap();
+        }
     }
 
     #[test]
