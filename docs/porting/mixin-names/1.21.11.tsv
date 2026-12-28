@@ -461,6 +461,7 @@ net/minecraft/client/gui/components/AbstractWidget	isHovered	Z	net/minecraft/cli
 net/minecraft/client/gui/components/AbstractWidget	mouseClicked	(Lnet/minecraft/client/input/MouseButtonEvent;Z)Z	net/minecraft/client/gui/components/AbstractWidget	mouseClicked	same	
 net/minecraft/client/gui/components/AbstractWidget	onClick	(Lnet/minecraft/client/input/MouseButtonEvent;Z)V	net/minecraft/client/gui/components/AbstractWidget	onClick	same	
 net/minecraft/client/gui/components/AbstractWidget	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/AbstractWidget	render	same	
+net/minecraft/client/gui/components/AbstractWidget	setX	(I)V	net/minecraft/client/gui/components/AbstractWidget	setX	same	
 net/minecraft/client/gui/components/AbstractWidget	tooltip	Lnet/minecraft/client/gui/components/WidgetTooltipHolder;	net/minecraft/client/gui/components/AbstractWidget	tooltip	same	
 net/minecraft/client/gui/components/AbstractWidget	x	I	net/minecraft/client/gui/components/AbstractWidget	x	same	
 net/minecraft/client/gui/components/AbstractWidget	y	I	net/minecraft/client/gui/components/AbstractWidget	y	same	

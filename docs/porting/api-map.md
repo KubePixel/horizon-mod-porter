@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `fb0163d7b836616ec371c14596778a1ebed52365` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `b13ecc84f3208df175ae11166fbd76fb89d9dc56` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1102 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1103 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -544,6 +544,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (a Mixin target in NeoForge: StructureTemplate.placeInWorld)` | `structure_template_placing` | server | global | `StructureTemplate.placeInWorld` is about to place `template` (its id; empty for a template read from elsewhere) at `origin`, turned by `rotation` and `mirror`: |
 | `none (a mod's own vanilla LevelTicks; NeoForge adds no event for it)` | `mod_block_tick` | server | global | A tick a mod scheduled for the block at `pos` with `LevelRef::schedule_mod_tick` (or a level host's `schedule_mod_tick`) is due: |
 | `none (a NeoForge mod reads AbstractContainerScreen.leftPos and cannot move it)` | `screen_room` | client | global | Room for a mod's own panel right of the open container screen's window, in GUI pixels: |
+| `none (AbstractWidget's setters in ScreenEvent.Init.Post)` | `widget_layout` | client | global | The title or the pause screen places one of its buttons, for a mod that lays the menu out its own way (a listener of `ScreenEvent.Init.Post` that calls `setX`, `setWidth`, `visible`, `active` and `setMessage` on the scre |
 | `none (an armor stand is a LivingEntity there; Horizon's is not)` | `entity_damaged_detail` | server | global | An entity that `living_damage_post` never hears, today an armor stand, was hit by damage of `damage_type` (`minecraft:player_attack`, `minecraft:explosion`...) from the entity `causing` (its network id; the victim's own |
 | `none (BaseFlowingFluid.getTickDelay` | `fluid_rules` | server | fluid | How a mod's world fluid flows at `pos`, starting from what it declared (NeoForge's `BaseFlowingFluid` and `FluidType` getters: |
 | `none (Block.updateEntityAfterFallOn; dropped-item contact)` | `item_after_vertical_collision` | both | block | `native_item_after_vertical_collision` lends a dropped item's active stack after vertical collision response, before block effects, merging and pickup. |

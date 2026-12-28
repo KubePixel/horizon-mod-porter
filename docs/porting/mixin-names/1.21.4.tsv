@@ -412,6 +412,7 @@ net/minecraft/client/gui/components/AbstractWidget	render	(Lnet/minecraft/client
 net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;II)V	net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	same	
 net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIII)V	net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	same	
 net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIIII)V	net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	same	
+net/minecraft/client/gui/components/AbstractWidget	setX	(I)V	net/minecraft/client/gui/components/AbstractWidget	setX	same	
 net/minecraft/client/gui/components/AbstractWidget	tooltip	Lnet/minecraft/client/gui/components/WidgetTooltipHolder;	net/minecraft/client/gui/components/AbstractWidget	tooltip	same	
 net/minecraft/client/gui/components/AbstractWidget	x	I	net/minecraft/client/gui/components/AbstractWidget	x	same	
 net/minecraft/client/gui/components/AbstractWidget	y	I	net/minecraft/client/gui/components/AbstractWidget	y	same	

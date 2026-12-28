@@ -217,6 +217,7 @@ net/minecraft/client/gui/components/AbstractWidget	mouseClicked		net/minecraft/c
 net/minecraft/client/gui/components/AbstractWidget	onClick		net/minecraft/client/gui/components/AbstractWidget	onClick	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	render		net/minecraft/client/gui/components/AbstractWidget	render	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	renderScrollingString		net/minecraft/client/gui/components/AbstractWidget	renderScrollingString	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/gui/components/AbstractWidget	setX		net/minecraft/client/gui/components/AbstractWidget	setX	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	tooltip		net/minecraft/client/gui/components/AbstractWidget	tooltip	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	x		net/minecraft/client/gui/components/AbstractWidget	x	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/gui/components/AbstractWidget	y		net/minecraft/client/gui/components/AbstractWidget	y	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
