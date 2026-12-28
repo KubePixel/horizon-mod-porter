@@ -849,6 +849,7 @@ Hooks	vehicle_riding_jump	server	vehicle_riding_jump.rs			fn vehicle_riding_jump
 Hooks	view_bob	client	view_bob.rs			fn view_bob(&self, host: &dyn ClientHost, event: &mut ViewBobEvent) { let _ = host;let _ = event;  }
 Hooks	viewed_level_sound	client	viewed_level_sound.rs			fn viewed_level_sound(&self, host: &mut dyn ClientHost, event: &mut ViewedLevelSoundEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	waypoint_tracked	server	waypoint_tracked.rs			fn waypoint_tracked(&self, host: &mut dyn ServerHost, event: &mut WaypointTrackedEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
+Hooks	weather_column	client	weather_column.rs			fn weather_column(&self, host: &dyn ClientHost, event: &mut WeatherColumnEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	widget_draw	client	widget_draw.rs			fn widget_draw(&self, event: &mut WidgetDrawEvent<'_>) { let _ = event;  }
 Hooks	wind_burst	server	wind_burst.rs			fn wind_burst(&self, host: &mut dyn ServerHost, event: &mut WindBurstEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	window_resize	client	window_resize.rs		WindowResizeEvent	fn window_resize(&self, host: &mut dyn ClientHost, event: &mut WindowResizeEvent) { let _ = host;let _ = event;  }

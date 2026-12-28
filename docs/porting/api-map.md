@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `5e88b11c037c24aa20d865b24647735cb18e1081` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `3a024aff1c837293f357a2e07f97acd305e8450a` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1100 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1101 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -995,6 +995,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla TransferableSelectionList.PackEntry has no such button)` | `pack_button_icon` | client | global | The picture of the button `mod_id` put on `pack`'s row of the Resource Packs screen (`pack_button`), asked right after it: |
 | `none (vanilla TransferableSelectionList.PackEntry.mouseClicked)` | `pack_button_pressed` | client | global | The button `mod_id` put on `pack`'s row of the Resource Packs screen (`pack_button`) was pressed. |
 | `none (vanilla UnbakedGeometry.bake of a loader ModelEvent.RegisterLoaders registers; NeoForge adds no event for it)` | `bake_model_loader` | client | global | A model whose `loader` a mod registered (`register_model_loaders`) is baked: |
+| `none (vanilla WeatherEffectRenderer.extractRenderState)` | `weather_column` | client | global | One column of rain or snow (`snow`) is about to be drawn, its lower end at the block `pos` (vanilla's `WeatherEffectRenderer.ColumnInstance`, whose quad is drawn white). |
 | `none (vanilla WeatherEffectRenderer.tickRainParticles; NeoForge adds no event for it)` | `rain_particle` | client | global | The weather is about to spawn one rain splash at `position` (vanilla's `WeatherEffectRenderer.tickRainParticles`, in 26.3 `ClientLevel.tickWeatherEffects`, which Fabric mods such as Cool Rain, Particular and Subtle Effec |
 | `none (vanilla wind-charge block interaction; NeoForge adds no event)` | `wind_burst` | server | global | Before a wind burst interacts with blocks, `wind_burst(dimension, center, blocks)` receives the shuffled candidate positions. |
 | `none (vanilla WitherSkullBlock.checkSpawn; NeoForge adds no event for it)` | `wither_skull_check_spawn` | server | global | A wither skeleton skull was just placed at `pos` in `level` and the game is about to look for a wither there (`WitherSkullBlock.checkSpawn`, HEAD): |

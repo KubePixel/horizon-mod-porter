@@ -93,6 +93,7 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/SubmitNodeCollector	submitText	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/WeatherEffectRenderer	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/WeatherEffectRenderer	extractRenderState	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/WeatherEffectRenderer	prepareInstances	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/WeatherEffectRenderer	tickRainParticles	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/blockentity/AbstractSignRenderer	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/blockentity/AbstractSignRenderer	getTextOffset	missing	absent in the canonical mappings
