@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `6b5da376585550df66b4b0c6272a05d8702e338a` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `6a685cc38811511e6c6cc83b25fc41e191a23206` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -204,6 +204,7 @@ Generated from Horizon `6b5da376585550df66b4b0c6272a05d8702e338a` by `python too
 | `project` | client | World point `at` projected on this frame's screen (`GameRenderer.projectPointToScreen`): |
 | `local_item_use` | client | The local player's item use as the client sees it: |
 | `set_local_rotation` | client | Turns the local player's view to `yaw` and `pitch` (degrees), as `setYRot` and `setXRot` store them: |
+| `send_local_rotation` | client | Sends the local player's look to the server now (`ServerboundMovePlayerPacket.Rot`), as a mod that turns the player right before a use does: |
 | `set_local_position` | client | Moves the local player's feet to `position` (`Entity.setPos`), through blocks as vanilla's does: |
 | `camera_entity` | client | The entity the view follows (`Minecraft.getCameraEntity`): |
 | `client_surface_heights` | client | Each column's height by `heightmap` in the world this window shows (`LevelReader.getHeight(type, x, z)` on a client level): |
@@ -236,6 +237,7 @@ Generated from Horizon `6b5da376585550df66b4b0c6272a05d8702e338a` by `python too
 | `map_decorations` | client | What map `id` marks as this client has it (`MapItemSavedData.getDecorations`), in drawing order: |
 | `advancement_progress` | client | How far the local player is through advancement `id`, as the client knows it (`ClientAdvancements.progress`, from the server's `ClientboundUpdateAdvancements`; the player's own state in single player): |
 | `set_crosshair_block` | client | Replaces this client tick's crosshair block (`Minecraft.hitResult`) with one the mod traced itself, as a mod handing `GameRenderer.pick` its own `BlockHitResult` does (a block only the mod knows, such as an overlay drawn |
+| `set_crosshair_ray` | client | Replaces the ray that finds what the crosshair is on (`GameRenderer.pick`), for a camera that aims from beside the player: |
 | `destroy_delay` | client | `MultiPlayerGameMode.destroyDelay`: |
 | `set_destroy_delay` | client | Sets `MultiPlayerGameMode.destroyDelay`, as a mod breaking its own crosshair block from a held attack does: |
 | `use_delay` | client | `Minecraft.rightClickDelay`: |
