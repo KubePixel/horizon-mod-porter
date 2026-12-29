@@ -553,6 +553,7 @@ Hooks	jigsaw_pool_expanded	server	jigsaw_pool_expanded.rs			fn jigsaw_pool_expan
 Hooks	key_mapping_pre	client	key_mapping_pre.rs		InputEvent.InteractionKeyMappingTriggered,InputEvent.Key	fn key_mapping_pre(&self, host: &mut dyn ClientHost, event: &mut KeyMappingPreEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	keybinds_list_filter	client	keybinds_list_filter.rs			fn keybinds_list_filter(&self, host: &dyn ClientHost, event: &mut KeybindsListFilterEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	leaf_particle_chance	client	leaf_particle_chance.rs			fn leaf_particle_chance(&self, context: &dyn LoopContext, event: &mut LeafParticleChanceEvent) { let _ = context;let _ = event;  }
+Hooks	leave_bed_button	client	leave_bed_button.rs			fn leave_bed_button(&self, host: &dyn ClientHost, event: &mut LeaveBedButtonEvent) { let _ = host;let _ = event;  }
 Hooks	left_click_empty	client	left_click_empty.rs		PlayerInteractEvent.LeftClickEmpty	fn left_click_empty(&self, host: &mut dyn ClientHost, event: &mut LeftClickEmptyEvent) { let _ = host;let _ = event;  }
 Hooks	level_event_play	server	level_event_play.rs			fn level_event_play(&self, host: &mut dyn ServerHost, event: &mut LevelEventPlayEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	level_save	server	level_save.rs		LevelEvent.Save	fn level_save(&self, host: &mut dyn ServerHost, event: &mut LevelSaveEvent<'_>) { let _ = host;let _ = event;  }
@@ -616,6 +617,7 @@ Hooks	mod_mismatch	both	mod_mismatch.rs		ModMismatchEvent	fn mod_mismatch(&self,
 Hooks	mod_screen_file_dropped	client	mod_screen_file_dropped.rs			fn mod_screen_file_dropped(&self, host: &mut dyn ClientHost, event: &mut ModScreenFileDroppedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	mod_slot_changed	server	mod_slot_changed.rs			fn mod_slot_changed(&self, host: &dyn Host, event: &mut ModSlotChangedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	mod_slot_will_change	server	mod_slot_will_change.rs			fn mod_slot_will_change(&self, host: &dyn Host, event: &mut ModSlotWillChangeEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
+Hooks	mod_toast_draw	client	mod_toast_draw.rs			fn mod_toast_draw(&self, host: &dyn ClientHost, event: &mut ModToastDrawEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	model_baking_completed	client	model_baking_completed.rs		ModelEvent.BakingCompleted	fn model_baking_completed(&self, host: &mut dyn ClientHost, event: &mut ModelBakingCompletedEvent) { let _ = host;let _ = event;  }
 Hooks	model_element_bounds	client	model_element_bounds.rs			fn model_element_bounds(&self, context: &RegistrationContext, event: &mut ModelElementBoundsEvent) { let _ = context;let _ = event;  }
 Hooks	modify_baked_item_model	client	modify_baked_item_model.rs		ModelEvent.ModifyBakingResult	fn modify_baked_item_model(&self, context: &RegistrationContext, event: &mut ModifyBakedItemModelEvent<'_, '_>) { let _ = context;let _ = event;  }
@@ -624,10 +626,12 @@ Hooks	modify_dimension_attributes	server	modify_dimension_attributes.rs			fn mod
 Hooks	mount_interact	server	mount_interact.rs			fn mount_interact(&self, host: &mut dyn ServerHost, event: &mut MountInteractEvent<'_>) -> Option < mod_api :: InteractionResult > { let _ = host;let _ = event; None }
 Hooks	mouse_look_delta	client	mouse_look_delta.rs			fn mouse_look_delta(&self, host: &dyn ClientHost, event: &mut MouseLookDeltaEvent) { let _ = host;let _ = event;  }
 Hooks	movement_input	client	movement_input.rs		MovementInputUpdateEvent	fn movement_input(&self, host: &dyn ClientHost, event: &mut MovementInputEvent) { let _ = host;let _ = event;  }
+Hooks	name_tag_offset	client	name_tag_offset.rs			fn name_tag_offset(&self, host: &dyn ClientHost, event: &mut NameTagOffsetEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	note_block_change	server	native_note_block_change.rs		NoteBlockEvent.Change	fn note_block_change(&self, level: &dyn LevelHost, event: &mut NoteBlockChangeEvent<'_>) -> Flow { let _ = level;let _ = event; Flow::Continue }
 Hooks	potential_spawns	server	native_potential_spawns.rs		LevelEvent.PotentialSpawns	fn potential_spawns(&self, host: &dyn Host, event: &mut PotentialSpawnsEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	village_siege	server	native_village_siege.rs		VillageSiegeEvent	fn village_siege(&self, host: &mut dyn ServerHost, event: &mut VillageSiegeEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	neighbor_notify	server	neighbor_notify.rs		BlockEvent.NeighborNotifyEvent	fn neighbor_notify(&self, level: &dyn LevelHost, event: &mut NeighborNotifyEvent) -> Flow { let _ = level;let _ = event; Flow::Continue }
+Hooks	night_vision_scale	client	night_vision_scale.rs			fn night_vision_scale(&self, host: &dyn ClientHost, event: &mut NightVisionScaleEvent) { let _ = host;let _ = event;  }
 Hooks	note_block_play	server	note_block_play.rs		NoteBlockEvent.Play	fn note_block_play(&self, level: &dyn LevelHost, event: &mut NoteBlockPlayEvent<'_>) -> Flow { let _ = level;let _ = event; Flow::Continue }
 Hooks	overlay_message	client	overlay_message.rs			fn overlay_message(&self, host: &mut dyn ClientHost, event: &mut OverlayMessageEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	pack_added_files	both	pack_added_files.rs			fn pack_added_files(&self, context: &RegistrationContext, event: &mut PackAddedFilesEvent<'_>) { let _ = context;let _ = event;  }

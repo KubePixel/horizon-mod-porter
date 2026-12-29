@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `ac6bd921aeb567d6c8ada126205d4cc51b7901d3` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `100e6f8220d4529b274c175f0520f117e8bd4c8c` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1108 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1112 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -904,6 +904,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla EntityHitboxDebugRenderer.showHitboxes)` | `entity_hitbox` | client | global | An entity's hitbox is about to be drawn, with F3 + B on (`EntityHitboxDebugRenderer.showHitboxes`): |
 | `none (vanilla EntityModelSet.vanilla)` | `replace_layer_definitions` | client | global | Vanilla entity model layers a mod builds anew (vanilla's `EntityModelSet.vanilla`, where `LayerDefinitions.createRoots` fills the model set): |
 | `none (vanilla EntityRenderDispatcher.submit)` | `entity_draw` | client | global | Before a vanilla entity is drawn, whatever draws it (`EntityRenderDispatcher.submit` with the pose stack moved first, and `EntityRenderer.submit` canceled or replaced): |
+| `none (vanilla EntityRenderState.nameTagAttachment)` | `name_tag_offset` | client | global | Where the name tag of `entity`, of type `kind`, is drawn this frame, once it is known to show (after `render_name_tag`): |
 | `none (vanilla EnvironmentAttributeSystem.addPositionalLayer)` | `sky_attributes` | client | global | What this frame's sky, fog and clouds are drawn with, `partial` ticks past the last tick and seen from `camera`: |
 | `none (vanilla EquipmentLayerRenderer.renderLayers)` | `armor_trim_light` | client | global | The light the trim of the worn `stack` is drawn in, on players, mobs, armour stands and in screen previews, the armour under it left as it is (`EquipmentLayerRenderer.renderLayers`' trim submit, whose packed light a mod |
 | `none (vanilla ExperienceOrb.canMerge; NeoForge adds no event or extension for it)` | `experience_orb_can_merge` | server | global | Whether the experience orb `into` takes the orb `from` in (vanilla's `ExperienceOrb.canMerge`): |
@@ -914,6 +915,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla Fluid.animateTick)` | `fluid_animate_tick` | client | global | `Fluid.animateTick`: the client's random display tick reached a block with a fluid in it, `fluid` at `pos`: |
 | `none (vanilla FramerateLimitTracker.getFramerateLimit fires no event)` | `framerate_limit` | client | global | The frame rate this window is about to be held to: |
 | `none (vanilla GameRenderer.bobView)` | `view_bob` | client | global | The walking bob of a frame (`GameRenderer.bobView`), once for both the world and the first-person hand, while View Bobbing is on and the player's steps move the view. |
+| `none (vanilla GameRenderer.nightVisionScale)` | `night_vision_scale` | client | global | How strong the player's Night Vision shows (`GameRenderer.nightVisionScale`), asked for the light and for the fog of each frame while the effect is on. |
 | `none (vanilla Gui.setOverlayMessage; NeoForge adds no event for it)` | `overlay_message` | client | global | The client is about to show `message` above the hotbar (`Gui.setOverlayMessage`), whoever sent it: |
 | `none (vanilla GuiGraphicsExtractor.applyCursor)` | `pointer_shape` | client | global | What the mouse pointer shows after a frame (`GuiGraphicsExtractor.applyCursor`): |
 | `none (vanilla GuiGraphicsExtractor.blit)` | `screen_texture` | client | global | The game is about to draw a stock screen's own texture (`GuiGraphicsExtractor.blit` in `extractBackground`): |
@@ -923,6 +925,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla HangingEntityItem.useOn; NeoForge adds no event or extension for it); PlayerInteractEvent.RightClickBlock fires before it` | `hanging_place` | server | global | A server player places a hanging entity: |
 | `none (vanilla Hud.extractItemHotbar reads LocalPlayer.getAttackStrengthScale)` | `hotbar_attack_indicator_progress` | client | global | Change the hotbar attack indicator's progress for this frame. |
 | `none (vanilla Hud.extractSlot)` | `hotbar_item_draw` | client | global | A hotbar slot is about to draw its item (`Hud.extractSlot`, from `extractItemHotbar`): |
+| `none (vanilla InBedChatScreen.leaveBedButton)` | `leave_bed_button` | client | global | Whether the chat screen of a sleeper has its Leave Bed button (`InBedChatScreen.leaveBedButton.visible`), asked each frame and at each click: |
 | `none (vanilla InventoryChangeTrigger; NeoForge adds no event)` | `inventory_change_trigger` | server | global | `InventoryChangeTrigger.trigger(player, inventory, stack)` is about to test the `inventory_changed` criteria for slot `slot` of the server player `player` (UUID), in `Inventory` numbering: |
 | `none (vanilla InventoryChangeTrigger; NeoForge adds no event)` | `player_inventory_changed` | server | global | `player_inventory_changed(player, stacks)`: |
 | `none (vanilla Item.getUseAnimation; NeoForge adds no event or extension for it)` | `use_animation` | client | item | `Item.getUseAnimation` of `stack` in use, for first- and third-person rendering. |
@@ -996,6 +999,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla StructureTemplate.placeInWorld; NeoForge adds no event for it)` | `structure_template_place` | server | global | A structure template was just placed in `level` with its origin at `at` (`StructureTemplate.placeInWorld`: |
 | `none (vanilla StuckInBodyLayer.submitStuckItem)` | `stuck_in_body_item` | client | global | Before one arrow or bee stinger stuck in a player's body is drawn (`StuckInBodyLayer.submitStuckItem`, of `ArrowLayer` and `BeeStingerLayer`): |
 | `none (vanilla SubmitNodeCollection.submitModel)` | `render_entity_models` | client | global | The models a vanilla entity is about to draw this frame, each as vanilla submits it (`SubmitNodeCollection.submitModel` and `submitModelPart`, drawn by `ModelFeatureRenderer.renderModel` and `ModelPartFeatureRenderer.ren |
+| `none (vanilla SystemToast.extractRenderState)` | `mod_toast_draw` | client | global | A toast of `ClientHost::show_toast` was just drawn: |
 | `none (vanilla TamableAnimal.die owner message; separate from living death)` | `living_death_message` | server | global | `living_death_message` is asked for the death message a tamed mob sends its owner (`TamableAnimal.die`), once the message is built and only when it would be sent (owner online, `show_death_messages` on). |
 | `none (vanilla TemptGoal.stop; NeoForge adds no event for it)` | `tempt_goal_stop` | server | global | A tempt goal of `mob` (a [`MobRef`]) just stopped (vanilla's `TemptGoal.stop`, also its subclasses: |
 | `none (vanilla TransferableSelectionList.PackEntry has no such button)` | `pack_button` | client | global | The Resource Packs screen is about to list `pack` (its id: |
