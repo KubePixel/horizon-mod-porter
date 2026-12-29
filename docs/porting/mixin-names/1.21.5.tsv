@@ -1129,6 +1129,7 @@ net/minecraft/client/renderer/entity/player/PlayerRenderer			net/minecraft/clien
 net/minecraft/client/renderer/entity/player/PlayerRenderer	*		net/minecraft/client/renderer/entity/player/PlayerRenderer	*	same	
 net/minecraft/client/renderer/entity/player/PlayerRenderer	getArmPose	(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/client/model/HumanoidModel$ArmPose;	net/minecraft/client/renderer/entity/player/PlayerRenderer	getArmPose	same	
 net/minecraft/client/renderer/entity/player/PlayerRenderer	renderHand	(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/model/geom/ModelPart;Z)V	net/minecraft/client/renderer/entity/player/PlayerRenderer	renderHand	same	
+net/minecraft/client/renderer/texture/DynamicTexture			net/minecraft/client/renderer/texture/DynamicTexture	<init>	missing	`<init>` absent in V's mappings
 net/minecraft/client/renderer/texture/DynamicTexture	*		net/minecraft/client/renderer/texture/DynamicTexture	*	same	
 net/minecraft/client/renderer/texture/DynamicTexture	upload	()V	net/minecraft/client/renderer/texture/DynamicTexture	upload	same	
 net/minecraft/client/renderer/texture/SpriteContents	*		net/minecraft/client/renderer/texture/SpriteContents	*	same	

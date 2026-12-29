@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `7554514e1f6315645f4cd8dc797565b39e7aef89` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `277301759a4efab7a75c3aab0b169e0614e7817c` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1118 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1119 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -889,6 +889,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla CompassAngleState)` | `compass_angle` | client | global | The way `entity` faces for the needle of a compass it holds (`CompassAngleState.getWrappedVisualRotationY`): |
 | `none (vanilla Container.canPlaceItem; NeoForge's IItemHandler.isItemValid is the capability counterpart)` | `can_place_item` | server | block_entity | Whether `stack` may be placed into `slot` of the mod container block entity `entity` at `pos` (vanilla's `Container.canPlaceItem`), checked by every shared container insertion path: |
 | `none (vanilla ContainerOpenersCounter; NeoForge adds no event or extension for it); PlayerContainerEvent.Open and Close fire per player` | `mod_container_viewers` | server | global | The number of players with the mod container at `pos` of `dimension` open went from `previous` to `viewers` (vanilla's `ContainerOpenersCounter`, as a barrel keeps it): |
+| `none (vanilla CreateWorldScreen.createDefaultLoadConfig)` | `new_world_data_packs` | client | global | Create New World opens (`CreateWorldScreen.openCreateWorldScreen`): |
 | `none (vanilla CreativeModeInventoryScreen.refreshSearchResults; NeoForge adds no event for it)` | `creative_search_refreshed` | client | global | The creative inventory's search tab worked out its list again for `query` (vanilla's `CreativeModeInventoryScreen.refreshSearchResults`, which Fabric mods patch with Mixin to react to or reorder the results): |
 | `none (vanilla CuboidModelElement.Deserializer.getPosition)` | `model_element_bounds` | client | global | The block and item models are about to be read, at startup and at every resource reload: |
 | `none (vanilla DispenserBlock.getDispenseMethod; NeoForge adds no event or extension for it)` | `dispense_item` | server | item | `DispenserBlock.getDispenseMethod`: |

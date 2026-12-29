@@ -635,6 +635,7 @@ Hooks	note_block_change	server	native_note_block_change.rs		NoteBlockEvent.Chang
 Hooks	potential_spawns	server	native_potential_spawns.rs		LevelEvent.PotentialSpawns	fn potential_spawns(&self, host: &dyn Host, event: &mut PotentialSpawnsEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	village_siege	server	native_village_siege.rs		VillageSiegeEvent	fn village_siege(&self, host: &mut dyn ServerHost, event: &mut VillageSiegeEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	neighbor_notify	server	neighbor_notify.rs		BlockEvent.NeighborNotifyEvent	fn neighbor_notify(&self, level: &dyn LevelHost, event: &mut NeighborNotifyEvent) -> Flow { let _ = level;let _ = event; Flow::Continue }
+Hooks	new_world_data_packs	client	new_world_data_packs.rs			fn new_world_data_packs(&self, event: &mut NewWorldDataPacksEvent<'_>) { let _ = event;  }
 Hooks	night_vision_scale	client	night_vision_scale.rs			fn night_vision_scale(&self, host: &dyn ClientHost, event: &mut NightVisionScaleEvent) { let _ = host;let _ = event;  }
 Hooks	note_block_play	server	note_block_play.rs		NoteBlockEvent.Play	fn note_block_play(&self, level: &dyn LevelHost, event: &mut NoteBlockPlayEvent<'_>) -> Flow { let _ = level;let _ = event; Flow::Continue }
 Hooks	overlay_message	client	overlay_message.rs			fn overlay_message(&self, host: &mut dyn ClientHost, event: &mut OverlayMessageEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }

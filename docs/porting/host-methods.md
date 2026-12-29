@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `7554514e1f6315645f4cd8dc797565b39e7aef89` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `277301759a4efab7a75c3aab0b169e0614e7817c` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -446,6 +446,7 @@ Generated from Horizon `7554514e1f6315645f4cd8dc797565b39e7aef89` by `python too
 | `textured_quads` |  | Draw world quads textured with `texture`, the id of a dynamic texture (`create_dynamic_texture`) or a sprite `DrawContext::sprite` takes: |
 | `draw_block_lit` |  | [`Self::draw_model_lit`] of the model a block in `state` rests with at `pos`: |
 | `pipeline_quads_with` |  | [`Self::pipeline_quads`] with values of the mod's own for the shader, which reads them as `pipeline_params[i]`: |
+| `pipeline_quads_textured` |  | [`Self::pipeline_quads_with`] of a pipeline declared with a texture ([`crate::RenderPipeline::textured`]) that samples `texture` in its place, named as in [`Self::textured_quads`]: |
 
 ## effects
 

@@ -1119,6 +1119,8 @@ net/minecraft/client/renderer/entity/player/PlayerRenderer	setModelProperties	(L
 net/minecraft/client/renderer/item/ItemProperties	*		net/minecraft/client/renderer/item/ItemProperties	*	same	
 net/minecraft/client/renderer/item/ItemProperties	register	(Lnet/minecraft/world/item/Item;Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/renderer/item/ClampedItemPropertyFunction;)V	net/minecraft/client/renderer/item/ItemProperties	register	same	
 net/minecraft/client/renderer/texture/DynamicTexture	*		net/minecraft/client/renderer/texture/DynamicTexture	*	same	
+net/minecraft/client/renderer/texture/DynamicTexture	<init>	(IIZ)V	net/minecraft/client/renderer/texture/DynamicTexture	<init>	same	
+net/minecraft/client/renderer/texture/DynamicTexture	<init>	(Lcom/mojang/blaze3d/platform/NativeImage;)V	net/minecraft/client/renderer/texture/DynamicTexture	<init>	same	
 net/minecraft/client/renderer/texture/DynamicTexture	upload	()V	net/minecraft/client/renderer/texture/DynamicTexture	upload	same	
 net/minecraft/client/renderer/texture/SpriteContents	*		net/minecraft/client/renderer/texture/SpriteContents	*	same	
 net/minecraft/client/renderer/texture/SpriteContents	animatedTexture	Lnet/minecraft/client/renderer/texture/SpriteContents$AnimatedTexture;	net/minecraft/client/renderer/texture/SpriteContents	animatedTexture	same	

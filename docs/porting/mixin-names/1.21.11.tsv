@@ -1119,6 +1119,7 @@ net/minecraft/client/renderer/rendertype/RenderType			net/minecraft/client/rende
 net/minecraft/client/renderer/rendertype/RenderType	*		net/minecraft/client/renderer/RenderType	*	class_moved	
 net/minecraft/client/renderer/rendertype/RenderType	draw	(Lcom/mojang/blaze3d/vertex/MeshData;)V	net/minecraft/client/renderer/RenderType	draw	class_moved	
 net/minecraft/client/renderer/rendertype/RenderType	sortOnUpload	()Z	net/minecraft/client/renderer/RenderType	sortOnUpload	class_moved	
+net/minecraft/client/renderer/texture/DynamicTexture			net/minecraft/client/renderer/texture/DynamicTexture	<init>	missing	`<init>` absent in V's mappings
 net/minecraft/client/renderer/texture/DynamicTexture	*		net/minecraft/client/renderer/texture/DynamicTexture	*	same	
 net/minecraft/client/renderer/texture/DynamicTexture	upload	()V	net/minecraft/client/renderer/texture/DynamicTexture	upload	same	
 net/minecraft/client/renderer/texture/SpriteContents	*		net/minecraft/client/renderer/texture/SpriteContents	*	same	
