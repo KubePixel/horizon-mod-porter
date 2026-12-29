@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `6a685cc38811511e6c6cc83b25fc41e191a23206` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `7554514e1f6315645f4cd8dc797565b39e7aef89` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -115,6 +115,7 @@ Generated from Horizon `6a685cc38811511e6c6cc83b25fc41e191a23206` by `python too
 | `set_render_distance` | client | Sets the Render Distance option to `chunks` (`Options.renderDistance().set`), applied at once as the Video Settings slider applies it: |
 | `open_link` | client | Opens a web page in the player's browser, for a button on a mod's own screen (`Util.getPlatform().openUri`). |
 | `open_config_file` | client | Opens one of the calling mod's own config files in the player's editor for it, for an "Edit manually" button (`Util.getPlatform().openFile`). |
+| `open_config_folder` | client | Shows one of the calling mod's own config folders in the player's file manager, for a button that asks them to drop files in it (`Util.getPlatform().openPath`). |
 | `glint_speed` | client | The Glint Speed accessibility option (`Options.glintSpeed`), 0 to 1, 0.5 unless changed: |
 | `source_volume` | client | The volume option of one sound source, 0 to 1 (`Options.getSoundSourceVolume`): |
 | `text_background_color` | client | `Options.getBackgroundColor(float)`: |
@@ -676,6 +677,7 @@ Generated from Horizon `6a685cc38811511e6c6cc83b25fc41e191a23206` by `python too
 | Method | Side | What |
 |---|---|---|
 | `is_loaded` | both | Whether a mod with the `horizon-mod.toml` id `id` is installed: |
+| `set_jigsaw_pools_distinct` | both | Whether a jigsaw of a structure tries each element of its template pool once, in the order of its first draw, instead of as often as its weight put it in the shuffled list (`StructureTemplatePool.getShuffledTemplates`): |
 | `chunk` | both | Find a loaded chunk in an open server level. |
 | `level_add_water_ticket` | server | Mark the half-open box `min <= pos < max` as watered (`FarmlandWaterManager.addAABBTicket`). |
 | `water_ticket_remove` | server | Remove this watered area, leaving overlapping tickets intact. |
@@ -1206,6 +1208,7 @@ Generated from Horizon `6a685cc38811511e6c6cc83b25fc41e191a23206` by `python too
 |---|---|---|
 | `resource` | both | The winning bytes of resource `id` in `pack_type`'s stack, as `ResourceManager.getResource` answers it: |
 | `resource_pack` | both | The pack the winning [`resource`](Self::resource) of `identifier` comes from, as Fabric's `Resource.getFabricPackSource` answers it: |
+| `resource_list` | both | The files under folder `folder` of `namespace` in `pack_type`'s stack, those of its folders too, sorted, each as [`resource`](Self::resource) takes it (`ResourceManager.listResources`): |
 | `resource_stack` | both | Every selected pack's copy of resource `identifier`, the lowest first, each with its pack's id (`ResourceManager.getResourceStack`): |
 
 ## scoreboard

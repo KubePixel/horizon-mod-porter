@@ -1507,6 +1507,7 @@ net/minecraft/world/entity/Entity	startRiding	(Lnet/minecraft/world/entity/Entit
 net/minecraft/world/entity/Entity	startRiding	(Lnet/minecraft/world/entity/Entity;Z)Z	net/minecraft/world/entity/Entity	startRiding	same	
 net/minecraft/world/entity/Entity	tick	()V	net/minecraft/world/entity/Entity	tick	same	
 net/minecraft/world/entity/Entity	tickCount	I	net/minecraft/world/entity/Entity	tickCount	same	
+net/minecraft/world/entity/Entity	turn	(DD)V	net/minecraft/world/entity/Entity	turn	same	
 net/minecraft/world/entity/Entity	updateFluidHeightAndDoFluidPushing	(Lnet/minecraft/tags/TagKey;D)Z	net/minecraft/world/entity/Entity	updateFluidHeightAndDoFluidPushing	same	
 net/minecraft/world/entity/Entity	vehicle	Lnet/minecraft/world/entity/Entity;	net/minecraft/world/entity/Entity	vehicle	same	
 net/minecraft/world/entity/Entity	wasTouchingWater	Z	net/minecraft/world/entity/Entity	wasTouchingWater	same	

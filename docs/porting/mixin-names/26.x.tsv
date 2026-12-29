@@ -1341,6 +1341,7 @@ net/minecraft/world/entity/Entity	setYRot		net/minecraft/world/entity/Entity	set
 net/minecraft/world/entity/Entity	startRiding		net/minecraft/world/entity/Entity	startRiding	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	tick		net/minecraft/world/entity/Entity	tick	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	tickCount		net/minecraft/world/entity/Entity	tickCount	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/world/entity/Entity	turn		net/minecraft/world/entity/Entity	turn	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	updateFluidHeightAndDoFluidPushing		net/minecraft/world/entity/Entity	updateFluidHeightAndDoFluidPushing	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	vehicle		net/minecraft/world/entity/Entity	vehicle	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/world/entity/Entity	wasTouchingWater		net/minecraft/world/entity/Entity	wasTouchingWater	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

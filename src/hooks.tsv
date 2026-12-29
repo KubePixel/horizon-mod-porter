@@ -665,6 +665,7 @@ Hooks	player_item_smithed	server	player_item_smithed.rs		PlayerEvent.ItemSmithed
 Hooks	player_leaving	server	player_leaving.rs			fn player_leaving(&self, host: &mut dyn ServerHost, event: &mut PlayerLeavingEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_login_profile	server	player_login_profile.rs			fn player_login_profile(&self, event: &mut PlayerLoginProfileEvent<'_>) { let _ = event;  }
 Hooks	player_login_start	server	player_login_start.rs			fn player_login_start(&self, event: &mut PlayerLoginStartEvent<'_>) -> Flow { let _ = event; Flow::Continue }
+Hooks	player_look_turn	client	player_look_turn.rs			fn player_look_turn(&self, host: &dyn ClientHost, event: &mut PlayerLookTurnEvent) { let _ = host;let _ = event;  }
 Hooks	player_model_pose	client	player_model_pose.rs			fn player_model_pose(&self, host: &dyn ClientHost, event: &mut PlayerModelPoseEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_move	server	player_move.rs			fn player_move(&self, host: &mut dyn ServerHost, event: &mut PlayerMoveEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	player_move_packet	server	player_move_packet.rs			fn player_move_packet(&self, host: &mut dyn ServerHost, event: &mut PlayerMovePacketEvent) { let _ = host;let _ = event;  }

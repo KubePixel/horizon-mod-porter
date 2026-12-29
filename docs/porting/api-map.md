@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `6a685cc38811511e6c6cc83b25fc41e191a23206` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `7554514e1f6315645f4cd8dc797565b39e7aef89` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1117 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1118 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -902,6 +902,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla Entity.maxUpStep)` | `boat_step_height` | both | global | How high a boat or raft steps up as it moves (`AbstractBoat.maxUpStep`): |
 | `none (vanilla Entity.startRiding; EntityMountEvent is the server's here)` | `client_riding_changed` | client | global | A server's `ClientboundSetPassengersPacket` changed what an entity rides on this client (`Entity.startRiding`, `Entity.stopRiding`), single player included: |
 | `none (vanilla Entity.tick has no part-scoped counterpart; NeoForge's EntityTickEvent is the global pre/post pair)` | `general_entity_tick` | server | entity | The authoritative tick of one general entity row of type `kind` (`mymod:robot`), with ID `entity`, in the server level's entity phase: |
+| `none (vanilla Entity.turn)` | `player_look_turn` | client | global | The local player's view is about to turn by a look (`Entity.turn` of the `LocalPlayer`), from the mouse or a controller: |
 | `none (vanilla EntityBlock.getTicker with the client level; NeoForge adds no event or extension for it)` | `block_entity_client_ticks` | client | block_entity | Whether block `block`'s block entity ticks on the client (`EntityBlock.getTicker` asked with the client level): |
 | `none (vanilla EntityBlock.getTicker; NeoForge adds no event or extension for it)` | `block_entity_ticks` | server | block_entity | Whether block `block`'s block entity ticks (`EntityBlock.getTicker`): |
 | `none (vanilla EntityBlock.newBlockEntity; NeoForge adds no event or extension for it)` | `block_entity` | both | block_entity | Initial saved data for a declared block entity (`EntityBlock.newBlockEntity`), fired inside the write that creates it (`LevelChunk.setBlockState`), on a server and on a client of one. |
@@ -918,7 +919,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla FlowingFluid.getFlow; NeoForge adds no event or extension for it)` | `fluid_flow` | both | global |  |
 | `none (vanilla Fluid.animateTick)` | `fluid_animate_tick` | client | global | `Fluid.animateTick`: the client's random display tick reached a block with a fluid in it, `fluid` at `pos`: |
 | `none (vanilla FramerateLimitTracker.getFramerateLimit fires no event)` | `framerate_limit` | client | global | The frame rate this window is about to be held to: |
-| `none (vanilla GameRenderer.bobView)` | `view_bob` | client | global | The walking bob of a frame (`GameRenderer.bobView`), once for both the world and the first-person hand, while View Bobbing is on and the player's steps move the view. |
+| `none (vanilla GameRenderer.bobView)` | `view_bob` | client | global | The walking bob of a frame (`GameRenderer.bobView`), once for both the world and the first-person hand, while the player's steps would move the view. |
 | `none (vanilla GameRenderer.nightVisionScale)` | `night_vision_scale` | client | global | How strong the player's Night Vision shows (`GameRenderer.nightVisionScale`), asked for the light and for the fog of each frame while the effect is on. |
 | `none (vanilla Gui.setOverlayMessage; NeoForge adds no event for it)` | `overlay_message` | client | global | The client is about to show `message` above the hotbar (`Gui.setOverlayMessage`), whoever sent it: |
 | `none (vanilla GuiGraphicsExtractor.applyCursor)` | `pointer_shape` | client | global | What the mouse pointer shows after a frame (`GuiGraphicsExtractor.applyCursor`): |
