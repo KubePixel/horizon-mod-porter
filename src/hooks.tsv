@@ -370,6 +370,8 @@ Hooks	chat_line_added	client	chat_line_added.rs			fn chat_line_added(&self, even
 Hooks	chat_line_draw	client	chat_line_draw.rs			fn chat_line_draw(&self, event: &mut ChatLineDrawEvent<'_>) { let _ = event;  }
 Hooks	chat_recipient	server	chat_recipient.rs			fn chat_recipient(&self, host: &mut dyn ServerHost, event: &mut ChatRecipientEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	chat_suggestion_applied	client	chat_suggestion_applied.rs			fn chat_suggestion_applied(&self, host: &dyn ClientHost, event: &mut ChatSuggestionAppliedEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	chat_suggestion_list	client	chat_suggestion_list.rs			fn chat_suggestion_list(&self, event: &mut ChatSuggestionListEvent<'_>) { let _ = event;  }
+Hooks	chat_suggestion_rows	client	chat_suggestion_rows.rs			fn chat_suggestion_rows(&self, host: &dyn ClientHost, event: &mut ChatSuggestionRowsEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	chat_suggestions	client	chat_suggestions.rs			fn chat_suggestions(&self, host: &dyn ClientHost, event: &mut ChatSuggestionsEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	chunk_data_load	server	chunk_data.rs		ChunkDataEvent.Load	fn chunk_data_load(&self, host: &mut dyn ServerHost, event: &mut ChunkDataLoadEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	chunk_data_save	server	chunk_data.rs		ChunkDataEvent.Save	fn chunk_data_save(&self, host: &mut dyn ServerHost, event: &mut ChunkDataSaveEvent<'_>) { let _ = host;let _ = event;  }
@@ -640,6 +642,7 @@ Hooks	pack_button	client	pack_button.rs			fn pack_button(&self, host: &dyn Clien
 Hooks	pack_button_icon	client	pack_button_icon.rs			fn pack_button_icon(&self, host: &dyn ClientHost, event: &mut PackButtonIconEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	pack_button_pressed	client	pack_button_pressed.rs			fn pack_button_pressed(&self, host: &mut dyn ClientHost, event: &mut PackButtonPressedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	particle_created	client	particle_created.rs			fn particle_created(&self, event: &mut ParticleCreatedEvent<'_>) -> Flow { let _ = event; Flow::Continue }
+Hooks	particle_material	client	particle_material.rs			fn particle_material(&self, event: &mut ParticleMaterialEvent<'_>) -> Flow { let _ = event; Flow::Continue }
 Hooks	particle_traits	client	particle_traits.rs			fn particle_traits(&self, event: &mut ParticleTraitsEvent<'_>) { let _ = event;  }
 Hooks	particles_tick_post	client	particles_tick_post.rs			fn particles_tick_post(&self, host: &mut dyn ClientHost, event: &mut ParticlesTickPostEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	passenger_position	both	passenger_position.rs			fn passenger_position(&self, host: &dyn Host, event: &mut PassengerPositionEvent<'_>) { let _ = host;let _ = event;  }

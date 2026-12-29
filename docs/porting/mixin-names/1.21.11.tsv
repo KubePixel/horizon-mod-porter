@@ -143,6 +143,8 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/WeatherEffectRenderer	extractRenderState	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/WeatherEffectRenderer	prepareInstances	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/WeatherEffectRenderer	tickRainParticles	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/block/BlockStateModelSet	*	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/block/BlockStateModelSet	getParticleMaterial	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/blockentity/AbstractSignRenderer	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/blockentity/AbstractSignRenderer	getTextOffset	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/blockentity/AbstractSignRenderer	submitSignText	missing	absent in the canonical mappings
@@ -213,6 +215,7 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/world/entity/animal/golem/CopperGolem	*	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/golem/CopperGolem	getWeatherState	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/panda/Panda	*	missing	absent in the canonical mappings
+			net/minecraft/world/entity/animal/panda/Panda	canPerformAction	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/panda/Panda	isSneezing	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/panda/Panda	isWeak	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/sheep/Sheep	*	missing	absent in the canonical mappings
@@ -493,6 +496,7 @@ net/minecraft/client/gui/components/Checkbox	*		net/minecraft/client/gui/compone
 net/minecraft/client/gui/components/Checkbox	<init>	(IIILnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/Font;ZLnet/minecraft/client/gui/components/Checkbox$OnValueChange;)V	net/minecraft/client/gui/components/Checkbox	<init>	same	
 net/minecraft/client/gui/components/Checkbox	selected	()Z	net/minecraft/client/gui/components/Checkbox	selected	same	
 net/minecraft/client/gui/components/Checkbox	selected	Z	net/minecraft/client/gui/components/Checkbox	selected	same	
+net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList			net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList	extractRenderState	missing	member absent in the canonical mappings
 net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList	*		net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList	*	same	
 net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList	<init>	(Lnet/minecraft/client/gui/components/CommandSuggestions;IIILjava/util/List;Z)V	net/minecraft/client/gui/components/CommandSuggestions$SuggestionsList	<init>	same	
 net/minecraft/client/gui/components/DebugScreenOverlay			net/minecraft/client/gui/components/DebugScreenOverlay	getSystemInformation	missing	`getSystemInformation` absent in V's mappings
@@ -611,6 +615,7 @@ net/minecraft/client/gui/screens/inventory/AbstractContainerScreen			net/minecra
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen			net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	snapbackTime	missing	`snapbackTime` absent in V's mappings
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	*		net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	*	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	clickedSlot	Lnet/minecraft/world/inventory/Slot;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	clickedSlot	same	
+net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	doubleclick	Z	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	doubleclick	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	draggingItem	Lnet/minecraft/world/item/ItemStack;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	draggingItem	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	getMenu	()Lnet/minecraft/world/inventory/AbstractContainerMenu;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	getMenu	same	
 net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	hoveredSlot	Lnet/minecraft/world/inventory/Slot;	net/minecraft/client/gui/screens/inventory/AbstractContainerScreen	hoveredSlot	same	
@@ -838,6 +843,7 @@ net/minecraft/client/particle/ParticleEngine			net/minecraft/client/particle/Par
 net/minecraft/client/particle/ParticleEngine			net/minecraft/client/particle/ParticleEngine	spriteSets	missing	`spriteSets` absent in V's mappings
 net/minecraft/client/particle/ParticleEngine	*		net/minecraft/client/particle/ParticleEngine	*	same	
 net/minecraft/client/particle/ParticleEngine	RENDER_ORDER	Ljava/util/List;	net/minecraft/client/particle/ParticleEngine	RENDER_ORDER	same	
+net/minecraft/client/particle/ParticleEngine	createParticle	(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;	net/minecraft/client/particle/ParticleEngine	createParticle	same	
 net/minecraft/client/particle/ParticleEngine	level	Lnet/minecraft/client/multiplayer/ClientLevel;	net/minecraft/client/particle/ParticleEngine	level	same	
 net/minecraft/client/particle/ParticleEngine	makeParticle	(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)Lnet/minecraft/client/particle/Particle;	net/minecraft/client/particle/ParticleEngine	makeParticle	same	
 net/minecraft/client/particle/ParticleEngine	particles	Ljava/util/Map;	net/minecraft/client/particle/ParticleEngine	particles	same	

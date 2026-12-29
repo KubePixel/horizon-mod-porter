@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `9742fe88f4f94d147a21331fa1f0bb0643616221` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `bd2df857ed736d6c4dfe7a223c81b3f0e4db1e09` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -248,6 +248,8 @@ Generated from Horizon `9742fe88f4f94d147a21331fa1f0bb0643616221` by `python too
 | `sheep_wool` | client | The dye colour of a sheep's wool, by its name (`light_blue`), and whether it is shorn (`Sheep.getColor`, `Sheep.isSheared`). |
 | `witch_drinking` | client | Whether a witch drinks a potion (`Witch.isDrinkingPotion`), which is no use of an item: |
 | `panda_sneezing` | client | Whether a panda is about to sneeze (`Panda.isSneezing`); None for anything else. |
+| `panda_can_act` | client | Whether a panda is free to do something (`Panda.canPerformAction`): |
+| `block_state_particle_sprite` | client | The sprite of a state's model that its crumbs are cut from (`BlockStateModelSet.getParticleMaterial`), `minecraft:block/stone`: |
 | `camel_dashing` | client | Whether a camel or camel husk dashes (`Camel.isDashing`); None for anything else. |
 | `horse_markings` | client | A horse's markings (`Horse.getMarkings`): |
 | `drawing_on_screen` | client | Asked from `held_item_draw`: |
@@ -1241,6 +1243,7 @@ Generated from Horizon `9742fe88f4f94d147a21331fa1f0bb0643616221` by `python too
 | `mod_screen_mouse_motion` | client | The motion the grabbed pointer made over mod `mod_id`'s own screen since that screen opened, summed: |
 | `close_screen` | client | Closes the open screen as its Escape key does: |
 | `open_pause_screen` | client | `Minecraft.setScreen(new PauseScreen(true))`: |
+| `forget_slot_click` | client | Forgets the last click on a container screen's slot (`AbstractContainerScreen`'s `lastClickTime` and `doubleclick`): |
 | `request_respawn` | client | `LocalPlayer.respawn`, as the death screen's Respawn button: |
 | `request_client_quit` |  | Queues the primary window's normal Quit Game action after the current hook dispatch. |
 | `preview_loading_overlay` |  | Shows the branded loading overlay over the current screen for `desired_ms` milliseconds starting with its first frame. |

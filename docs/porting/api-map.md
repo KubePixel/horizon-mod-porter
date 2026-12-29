@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `9742fe88f4f94d147a21331fa1f0bb0643616221` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `bd2df857ed736d6c4dfe7a223c81b3f0e4db1e09` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1113 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1116 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -883,6 +883,8 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla ClientPacketListener.handleTakeItemEntity)` | `take_item_entity` | client | global | The client saw an entity picked up (`ClientPacketListener.handleTakeItemEntity`, as pickup notifiers such as Loot Journal hook it): |
 | `none (vanilla CloudRenderer.render; NeoForge adds no event for it)` | `cloud_time` | client | global | The clouds are about to be drawn (`CloudRenderer.render`): |
 | `none (vanilla command suggestions; NeoForge adds no event)` | `chat_suggestion_applied` | client | global | `chat_suggestion_applied(original, start, end, suggestion, input)` reports a chat completion after Tab or a click. |
+| `none (vanilla CommandSuggestions.SuggestionsList; NeoForge adds no event for it)` | `chat_suggestion_list` | client | global | The chat box's list of suggestions is about to open with `entries`, in its order (`CommandSuggestions.SuggestionsList`). |
+| `none (vanilla CommandSuggestions.SuggestionsList; NeoForge adds no event for it)` | `chat_suggestion_rows` | client | global | The chat box's list of suggestions was just drawn, showing `entries`, the top one first (`CommandSuggestions.SuggestionsList.extractRenderState`). |
 | `none (vanilla CompassAngleState)` | `compass_angle` | client | global | The way `entity` faces for the needle of a compass it holds (`CompassAngleState.getWrappedVisualRotationY`): |
 | `none (vanilla Container.canPlaceItem; NeoForge's IItemHandler.isItemValid is the capability counterpart)` | `can_place_item` | server | block_entity | Whether `stack` may be placed into `slot` of the mod container block entity `entity` at `pos` (vanilla's `Container.canPlaceItem`), checked by every shared container insertion path: |
 | `none (vanilla ContainerOpenersCounter; NeoForge adds no event or extension for it); PlayerContainerEvent.Open and Close fire per player` | `mod_container_viewers` | server | global | The number of players with the mod container at `pos` of `dimension` open went from `previous` to `viewers` (vanilla's `ContainerOpenersCounter`, as a barrel keeps it): |
@@ -972,6 +974,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla PackResources.listResources)` | `pack_added_files` | both | global | The files a pack gets besides its own, as it is opened: |
 | `none (vanilla Particle.getLightCoords and setLifetime)` | `particle_traits` | client | global | A particle was made and `particle_created` kept it: |
 | `none (vanilla ParticleEngine.createParticle; NeoForge adds no event for it)` | `particle_created` | client | global | A particle was just made (vanilla's `ParticleEngine.createParticle`, the `makeParticle` that Fabric mods such as Polytone and Particle Effects patch with Mixin): |
+| `none (vanilla ParticleEngine.createParticle; NeoForge adds no event for it)` | `particle_material` | client | global | A particle that carries a block or an item was just made (`BlockParticleOption`, `ItemParticleOption` in `ParticleEngine.createParticle`): |
 | `none (vanilla ParticleEngine.tick; NeoForge adds no event)` | `particles_tick_post` | client | global | The end of the client's particle tick (`ParticleEngine.tick` TAIL): |
 | `none (vanilla Player.canEat; NeoForge adds no event or extension for it)` | `can_eat` | both | global | `Player.canEat` for `stack`, from `Consumable.canConsume` when eating starts and block interaction eligibility for cake and candle cake. |
 | `none (vanilla Player.isStayingOnGroundSurface; NeoForge adds no event or extension for it)` | `player_stays_on_ground_surface` | both | global |  |
