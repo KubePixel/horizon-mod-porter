@@ -250,7 +250,7 @@ pub fn run(command: &str, args: Vec<String>, gate: &dyn Fn() -> Result<(), Strin
             let st = steps(&a, &p.dir, "@wait 2\n@shot start\n")?;
             let run = drive::run_client(&p, &s, &st, &shots)?;
             run.answers.iter().for_each(|l| println!("{l}"));
-            println!("gui scale {} (window {}x{}): @click and click-at take GUI pixels, @click-ui screen pixels", run.gui_scale, run.window.0, run.window.1);
+            println!("gui scale at the start {} (window {}x{}): @click and click-at take GUI pixels, @click-ui screen pixels", run.gui_scale, run.window.0, run.window.1);
             let mut bad = 0;
             for l in script::failed_replies(&run.answers).iter().chain(&run.failures) {
                 eprintln!("FAIL: {l}");

@@ -720,6 +720,23 @@ pub fn gui_pixel(screen: &str, scale: u32) -> String {
     format!("{v:.1}")
 }
 
+/// The steps with every `@click-ui` as a `@click` in GUI pixels: `scale` is the window's scale at the start (the
+/// largest that fits, as Auto picks), and an `options-set guiScale N` changes it for the clicks after it.
+pub fn gui_clicks(steps: &[Step], scale: u32) -> Vec<Step> {
+    let mut now = scale;
+    let one = |s: &Step| match s {
+        Step::ClickUi(x, y, b) => Step::Click(gui_pixel(x, now), gui_pixel(y, now), b.clone()),
+        Step::Cmd(c) => {
+            if let ["options-set", "guiScale", n] = c.split_whitespace().collect::<Vec<_>>()[..] {
+                now = n.parse().ok().filter(|n| (1..=scale).contains(n)).unwrap_or(scale);
+            }
+            s.clone()
+        }
+        _ => s.clone(),
+    };
+    steps.iter().map(one).collect()
+}
+
 /// The stage prelude: a stone floor at `y` with air above it, the player standing on it.
 fn stage_lines(y: i32) -> String {
     // Server commands: horizon-ctl's own `tp`/`fill` change only the client, and the server player falls through.
@@ -751,7 +768,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
     if let Some(y) = stage {
         out += &stage_lines(y);
     }
-    for s in steps {
+    for s in &gui_clicks(steps, scale) {
         match s {
             Step::Wait(n) => out += &format!("sleep {n}\n"),
             Step::Shot(name) => {
@@ -762,7 +779,6 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
                 out += &if word == "type" { type_lines(c) } else { format!("{}\n", protect_snbt(&map_key_line(c))) }
             }
             Step::Click(x, y, b) => out += &format!("{}\n", format!("click-at {x} {y} {b}").trim_end()),
-            Step::ClickUi(x, y, b) => out += &format!("{}\n", format!("click-at {} {} {b}", gui_pixel(x, scale), gui_pixel(y, scale)).trim_end()),
             Step::Shots(name, n, ticks) => out += &format!("{CLIENT_SHOTS}{name} {n} {ticks}\n"),
             // no turn of the wheel: only the pointer moves
             Step::Hover(x, y) => out += &format!("scroll-at {x} {y} 0\n"),
@@ -781,6 +797,7 @@ pub fn ctl_script_scaled(steps: &[Step], shots: &Path, scale: u32) -> Result<Str
             }
             Step::Stage(_) | Step::AllowError(_) | Step::Config(_) => {}
             Step::World(w) if w == "flat" || w == "normal" => {}
+            Step::ClickUi(..) => unreachable!("gui_clicks made it a Click"),
             // `@bots` splits a client script (`drive::run_client`); it never reaches one part's text.
             Step::Bots(..) | Step::OpenModConfig(_) => return Err("@bots and @open-mod-config must be handled by the client run, not in a ctl script".into()),
             Step::Reject(_) | Step::RejectSince(_) | Step::Restart | Step::Count(_) => {
@@ -1280,6 +1297,9 @@ mod tests {
         assert_eq!(t, "click-at 213.3 120.0\n");
         let t = ctl_script_scaled(&parse("@click-ui 640 360").unwrap(), Path::new("."), 2).unwrap();
         assert_eq!(t, "click-at 320.0 180.0\n");
+        // Another GUI scale set on the way counts from there on; 0 is Auto, and none goes over what fits.
+        let t = ctl_script(&parse("options-set guiScale 2\n@click-ui 640 360\noptions-set guiScale 0\n@click-ui 640 360").unwrap(), Path::new(".")).unwrap();
+        assert_eq!(t, "options-set guiScale 2\nclick-at 320.0 180.0\noptions-set guiScale 0\nclick-at 213.3 120.0\n");
         let t = ctl_script(&parse("@look-block 3 64 -2").unwrap(), Path::new(".")).unwrap();
         assert!(t.starts_with("look-at 3.5 64.5 -1.5\n") && t.ends_with("looking-at\n"));
         let t = ctl_script(&parse("give a:b 1\nselect a:b\n@wait 1\ngive a:c 1\nselect 0").unwrap(), Path::new(".")).unwrap();

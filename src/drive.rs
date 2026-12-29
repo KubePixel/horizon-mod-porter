@@ -1322,6 +1322,8 @@ pub fn run_client(p: &Project, s: &Settings, steps: &[Step], shots: &Path) -> Re
         }
         Ok(())
     };
+    // Before the split: a GUI scale set in one part holds in the next.
+    let steps = &script::gui_clicks(steps, gui_scale)[..];
     let bot_steps: Vec<&Step> = steps.iter().filter(|x| split(x)).collect();
     // `@bots`: the world is opened to LAN (`publish`) once, then the bots join it between two parts of the script.
     let (mut bots, mut lan): (Vec<Child>, Option<String>) = (vec![], None);
