@@ -510,6 +510,7 @@ Hooks	feature_placing	server	feature_placing.rs			fn feature_placing(&self, cont
 Hooks	file_chosen	client	file_chosen.rs			fn file_chosen(&self, host: &mut dyn ClientHost, event: &mut FileChosenEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	finalize_spawn	server	finalize_spawn.rs		FinalizeSpawnEvent	fn finalize_spawn(&self, host: &dyn Host, event: &mut FinalizeSpawnEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	first_person_arm_rotation	client	first_person_arm_rotation.rs			fn first_person_arm_rotation(&self, host: &dyn ClientHost, event: &mut FirstPersonArmRotationEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	first_person_hud	client	first_person_hud.rs			fn first_person_hud(&self, host: &dyn ClientHost, event: &mut FirstPersonHudEvent) { let _ = host;let _ = event;  }
 Hooks	fishing_line	client	fishing_line.rs			fn fishing_line(&self, host: &dyn ClientHost, event: &mut FishingLineEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	flip_frame	client	flip_frame.rs		FlipFrameEvent	fn flip_frame(&self, host: &mut dyn ClientHost, event: &mut FlipFrameEvent) { let _ = host;let _ = event;  }
 Hooks	fluid_animate_tick	client	fluid_animate_tick.rs			fn fluid_animate_tick(&self, host: &mut dyn ClientHost, event: &mut FluidAnimateTickEvent) { let _ = host;let _ = event;  }

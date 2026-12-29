@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `e0c490dd74259058e81807e2061f4af69d9ee35d` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `6b5da376585550df66b4b0c6272a05d8702e338a` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1116 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1117 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -870,6 +870,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla BonemealableBlock.isValidBonemealTarget; NeoForge adds no event or extension for it); BonemealEvent fires when meal is used` | `is_valid_bonemeal_target` | both | block | A block nothing in Horizon knows a `BonemealableBlock` for is about to take bone meal: |
 | `none (vanilla BonemealableBlock.performBonemeal; NeoForge adds no event or extension for it)` | `perform_bonemeal` | server | block | `BonemealableBlock.performBonemeal` for a block that answered `is_valid_bonemeal_target` and whose `is_bonemeal_success` said yes: |
 | `none (vanilla BucketItem.emptyContents; NeoForge has no matching event)` | `bucket_empty` | server | global | A server player empties a bucket at `pos` (`fluid`: |
+| `none (vanilla CameraType.isFirstPerson in Hud; NeoForge adds no event for it)` | `first_person_hud` | client | global | Which of the HUD's first-person parts show, for a camera that aims from elsewhere (`Hud.extractCrosshair`, `Hud.extractCameraOverlays` and `GameRenderer.render3dHud` ask `CameraType.isFirstPerson`). |
 | `none (vanilla CampfireBlock.isSmokeSource; NeoForge adds no event or extension for it)` | `smoke_source` | server | block | On an authoritative server, `CampfireBlock.isSmokeSource` for the block `state` under a campfire, as the campfire is placed or the block under it changes: |
 | `none (vanilla ChatComponent.forEachLine; NeoForge adds no event for it)` | `chat_line_draw` | client | global | A line of the chat is about to be drawn, once a frame for each line in view, the newest last (`ChatComponent.forEachLine`): |
 | `none (vanilla ChatScreen.render; NeoForge adds no event for it)` | `chat_input_offset` | client | global | The chat screen is about to draw its input box and the band behind it (`ChatScreen.render`): |
