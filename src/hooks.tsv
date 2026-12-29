@@ -635,6 +635,7 @@ Hooks	pack_button	client	pack_button.rs			fn pack_button(&self, host: &dyn Clien
 Hooks	pack_button_icon	client	pack_button_icon.rs			fn pack_button_icon(&self, host: &dyn ClientHost, event: &mut PackButtonIconEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	pack_button_pressed	client	pack_button_pressed.rs			fn pack_button_pressed(&self, host: &mut dyn ClientHost, event: &mut PackButtonPressedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	particle_created	client	particle_created.rs			fn particle_created(&self, event: &mut ParticleCreatedEvent<'_>) -> Flow { let _ = event; Flow::Continue }
+Hooks	particle_traits	client	particle_traits.rs			fn particle_traits(&self, event: &mut ParticleTraitsEvent<'_>) { let _ = event;  }
 Hooks	particles_tick_post	client	particles_tick_post.rs			fn particles_tick_post(&self, host: &mut dyn ClientHost, event: &mut ParticlesTickPostEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	passenger_position	both	passenger_position.rs			fn passenger_position(&self, host: &dyn Host, event: &mut PassengerPositionEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	permissions_changed	server	permissions_changed.rs		PermissionsChangedEvent	fn permissions_changed(&self, host: &mut dyn ServerHost, event: &mut PermissionsChangedEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
@@ -804,6 +805,7 @@ Hooks	skull_draw	client	skull_draw.rs			fn skull_draw(&self, host: &dyn ClientHo
 Hooks	sky_attributes	client	sky_attributes.rs			fn sky_attributes(&self, host: &dyn ClientHost, event: &mut SkyAttributesEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	sky_body	client	sky_body.rs			fn sky_body(&self, host: &dyn ClientHost, event: &mut SkyBodyEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	sky_environment	client	sky_environment.rs			fn sky_environment(&self, host: &dyn ClientHost, event: &mut SkyEnvironmentEvent) { let _ = host;let _ = event;  }
+Hooks	sky_flash	client	sky_flash.rs			fn sky_flash(&self, host: &dyn ClientHost, event: &mut SkyFlashEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	sleeping_direction	server	sleeping_direction.rs			fn sleeping_direction(&self, host: &dyn Host, event: &mut SleepingDirectionEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	play_sound	client	sound_events.rs		PlaySoundEvent	fn play_sound(&self, context: &dyn LoopContext, event: &mut PlaySoundEvent<'_>) { let _ = context;let _ = event;  }
 Hooks	play_sound_source	client	sound_events.rs		PlaySoundSourceEvent	fn play_sound_source(&self, context: &dyn LoopContext, event: &mut PlaySoundSourceEvent<'_>) { let _ = context;let _ = event;  }

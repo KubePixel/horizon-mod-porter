@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `c3a015d842be6f00434165db092dd1c7cdc1f525` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `ac6bd921aeb567d6c8ada126205d4cc51b7901d3` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1106 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1108 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -874,6 +874,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla ChatScreen.render; NeoForge adds no event for it)` | `chat_input_offset` | client | global | The chat screen is about to draw its input box and the band behind it (`ChatScreen.render`): |
 | `none (vanilla ChestLidController.getOpenness)` | `lid_openness` | client | global | How far open a vanilla chest, ender chest or shulker box is drawn this frame (`ChestLidController.getOpenness`, `ShulkerBoxBlockEntity.getProgress`): |
 | `none (vanilla ClientLevel.blockEvent / BlockState.triggerEvent on the client; NeoForge adds no event for it)` | `client_block_triggered` | client | global | The client ran a block event the server sent (`ClientboundBlockEventPacket` reaching `ClientLevel.blockEvent`, which runs `BlockState.triggerEvent` on the client's copy): |
+| `none (vanilla ClientLevel.getSkyFlashTime)` | `sky_flash` | client | global | Lightning lights the sky this frame (`ClientLevel.getSkyFlashTime` above 0): |
 | `none (vanilla ClientLevel.levelEvent / LevelEventHandler.levelEvent; NeoForge adds no event for it)` | `client_level_event` | client | global | The client is about to play level event `kind` at `pos` with `data` (`ClientLevel.levelEvent` reaching `LevelEventHandler.levelEvent`; `LevelEvent` lists the ids): |
 | `none (vanilla ClientLevel.sendBlockUpdated)` | `client_block_changed` | client | global | The block at `pos` of this client's level went from `old` to `new`, after the write (`ClientLevel.sendBlockUpdated`): |
 | `none (vanilla ClientPacketListener.handleExplosion; NeoForge adds no event for it)` | `client_explosion` | client | global | The client is about to draw an explosion (vanilla's `ClientPacketListener.handleExplosion`, which Fabric mods such as Explosive Enhancement patch with Mixin): |
@@ -965,6 +966,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla PackResources reads)` | `data_pack_file` | server | global | `resource_pack_file` for a world's data packs: |
 | `none (vanilla PackResources reads)` | `resource_pack_file` | client | global | A file of a client resource pack as the resources load or reload (vanilla's `PackResources.getResource` and `listResources` as the pack stack opens them): |
 | `none (vanilla PackResources.listResources)` | `pack_added_files` | both | global | The files a pack gets besides its own, as it is opened: |
+| `none (vanilla Particle.getLightCoords and setLifetime)` | `particle_traits` | client | global | A particle was made and `particle_created` kept it: |
 | `none (vanilla ParticleEngine.createParticle; NeoForge adds no event for it)` | `particle_created` | client | global | A particle was just made (vanilla's `ParticleEngine.createParticle`, the `makeParticle` that Fabric mods such as Polytone and Particle Effects patch with Mixin): |
 | `none (vanilla ParticleEngine.tick; NeoForge adds no event)` | `particles_tick_post` | client | global | The end of the client's particle tick (`ParticleEngine.tick` TAIL): |
 | `none (vanilla Player.canEat; NeoForge adds no event or extension for it)` | `can_eat` | both | global | `Player.canEat` for `stack`, from `Consumable.canConsume` when eating starts and block interaction eligibility for cake and candle cake. |

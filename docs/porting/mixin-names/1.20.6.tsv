@@ -125,6 +125,10 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/world/entity/animal/chicken/Chicken	getVariant	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/equine/Horse	*	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/equine/Horse	getVariant	missing	absent in the canonical mappings
+			net/minecraft/world/entity/animal/feline/Cat	*	missing	absent in the canonical mappings
+			net/minecraft/world/entity/animal/feline/Cat	isLying	missing	absent in the canonical mappings
+			net/minecraft/world/entity/animal/fox/Fox	*	missing	absent in the canonical mappings
+			net/minecraft/world/entity/animal/fox/Fox	isSleeping	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/sheep/Sheep	*	missing	absent in the canonical mappings
 			net/minecraft/world/entity/animal/sheep/Sheep	getColor	missing	absent in the canonical mappings
 			net/minecraft/world/entity/decoration/BlockAttachedEntity	*	missing	class absent in V's mappings
@@ -701,6 +705,7 @@ net/minecraft/client/multiplayer/ClientLevel	addParticle	(Lnet/minecraft/core/pa
 net/minecraft/client/multiplayer/ClientLevel	doAnimateTick	(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos$MutableBlockPos;)V	net/minecraft/client/multiplayer/ClientLevel	doAnimateTick	same	
 net/minecraft/client/multiplayer/ClientLevel	entityStorage	Lnet/minecraft/world/level/entity/TransientEntitySectionManager;	net/minecraft/client/multiplayer/ClientLevel	entityStorage	same	
 net/minecraft/client/multiplayer/ClientLevel	getEntities	()Lnet/minecraft/world/level/entity/LevelEntityGetter;	net/minecraft/client/multiplayer/ClientLevel	getEntities	same	
+net/minecraft/client/multiplayer/ClientLevel	getSkyFlashTime	()I	net/minecraft/client/multiplayer/ClientLevel	getSkyFlashTime	same	
 net/minecraft/client/multiplayer/ClientLevel	playLocalSound	(DDDLnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FFZ)V	net/minecraft/client/multiplayer/ClientLevel	playLocalSound	same	
 net/minecraft/client/multiplayer/ClientLevel	playLocalSound	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V	net/minecraft/client/multiplayer/ClientLevel	playLocalSound	same	
 net/minecraft/client/multiplayer/ClientLevel	sendBlockUpdated	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;I)V	net/minecraft/client/multiplayer/ClientLevel	sendBlockUpdated	same	
@@ -747,6 +752,8 @@ net/minecraft/client/particle/DripParticle$DripLandParticle	<init>	(Lnet/minecra
 net/minecraft/client/particle/DripParticle$FallAndLandParticle	*		net/minecraft/client/particle/DripParticle$FallAndLandParticle	*	same	
 net/minecraft/client/particle/DripParticle$FallAndLandParticle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDLnet/minecraft/world/level/material/Fluid;Lnet/minecraft/core/particles/ParticleOptions;)V	net/minecraft/client/particle/DripParticle$FallAndLandParticle	<init>	same	
 net/minecraft/client/particle/DripParticle$FallAndLandParticle	postMoveUpdate	()V	net/minecraft/client/particle/DripParticle$FallAndLandParticle	postMoveUpdate	same	
+net/minecraft/client/particle/FlameParticle	*		net/minecraft/client/particle/FlameParticle	*	same	
+net/minecraft/client/particle/FlameParticle	getLightColor	(F)I	net/minecraft/client/particle/FlameParticle	getLightColor	same	
 net/minecraft/client/particle/Particle	*		net/minecraft/client/particle/Particle	*	same	
 net/minecraft/client/particle/Particle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDD)V	net/minecraft/client/particle/Particle	<init>	same	
 net/minecraft/client/particle/Particle	<init>	(Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDD)V	net/minecraft/client/particle/Particle	<init>	same	
@@ -1567,6 +1574,8 @@ net/minecraft/world/entity/ai/sensing/SensorType	*		net/minecraft/world/entity/a
 net/minecraft/world/entity/ai/sensing/SensorType	<init>	(Ljava/util/function/Supplier;)V	net/minecraft/world/entity/ai/sensing/SensorType	<init>	same	
 net/minecraft/world/entity/ai/village/poi/PoiTypes	*		net/minecraft/world/entity/ai/village/poi/PoiTypes	*	same	
 net/minecraft/world/entity/ai/village/poi/PoiTypes	TYPE_BY_STATE	Ljava/util/Map;	net/minecraft/world/entity/ai/village/poi/PoiTypes	TYPE_BY_STATE	same	
+net/minecraft/world/entity/ambient/Bat	*		net/minecraft/world/entity/ambient/Bat	*	same	
+net/minecraft/world/entity/ambient/Bat	isResting	()Z	net/minecraft/world/entity/ambient/Bat	isResting	same	
 net/minecraft/world/entity/animal/IronGolem	*		net/minecraft/world/entity/animal/IronGolem	*	same	
 net/minecraft/world/entity/animal/Wolf	*		net/minecraft/world/entity/animal/Wolf	*	same	
 net/minecraft/world/entity/animal/Wolf	setCollarColor	(Lnet/minecraft/world/item/DyeColor;)V	net/minecraft/world/entity/animal/Wolf	setCollarColor	same	
@@ -1603,11 +1612,14 @@ net/minecraft/world/entity/item/PrimedTnt	owner	Lnet/minecraft/world/entity/Livi
 net/minecraft/world/entity/monster/Creeper	*		net/minecraft/world/entity/monster/Creeper	*	same	
 net/minecraft/world/entity/monster/Creeper	explodeCreeper	()V	net/minecraft/world/entity/monster/Creeper	explodeCreeper	same	
 net/minecraft/world/entity/monster/Creeper	getSwelling	(F)F	net/minecraft/world/entity/monster/Creeper	getSwelling	same	
+net/minecraft/world/entity/monster/Creeper	isIgnited	()Z	net/minecraft/world/entity/monster/Creeper	isIgnited	same	
 net/minecraft/world/entity/monster/EnderMan	*		net/minecraft/world/entity/monster/EnderMan	*	same	
 net/minecraft/world/entity/monster/EnderMan	aiStep	()V	net/minecraft/world/entity/monster/EnderMan	aiStep	same	
 net/minecraft/world/entity/monster/EnderMan	getCarriedBlock	()Lnet/minecraft/world/level/block/state/BlockState;	net/minecraft/world/entity/monster/EnderMan	getCarriedBlock	same	
 net/minecraft/world/entity/monster/EnderMan	isLookingAtMe	(Lnet/minecraft/world/entity/player/Player;)Z	net/minecraft/world/entity/monster/EnderMan	isLookingAtMe	same	
 net/minecraft/world/entity/monster/EnderMan	setTarget	(Lnet/minecraft/world/entity/LivingEntity;)V	net/minecraft/world/entity/monster/EnderMan	setTarget	same	
+net/minecraft/world/entity/monster/Vex	*		net/minecraft/world/entity/monster/Vex	*	same	
+net/minecraft/world/entity/monster/Vex	isCharging	()Z	net/minecraft/world/entity/monster/Vex	isCharging	same	
 net/minecraft/world/entity/monster/Witch	*		net/minecraft/world/entity/monster/Witch	*	same	
 net/minecraft/world/entity/monster/Witch	isDrinkingPotion	()Z	net/minecraft/world/entity/monster/Witch	isDrinkingPotion	same	
 net/minecraft/world/entity/monster/piglin/PiglinAi	*		net/minecraft/world/entity/monster/piglin/PiglinAi	*	same	

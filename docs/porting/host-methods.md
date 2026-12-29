@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `c3a015d842be6f00434165db092dd1c7cdc1f525` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `ac6bd921aeb567d6c8ada126205d4cc51b7901d3` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -110,6 +110,8 @@ Generated from Horizon `c3a015d842be6f00434165db092dd1c7cdc1f525` by `python too
 | `controller_input_glyph` | client | The glyph for a physical button on this player's controller, using the selected artwork family. |
 | `fullbright` | client | Whether fullbright is on as the player sees it: |
 | `set_fullbright` | client | Turns fullbright on or off, saved with the rest of the settings as the Video settings' switch does; the next frame draws it. |
+| `block_entity_cache` | client | Whether block entities of `kind` that stand still are drawn with the chunk (Video Settings, Block Entities) and not each frame. |
+| `set_block_entity_cache` | client | Turns that on or off for `kind`, saved with the rest of the settings as the Video settings' switch does; the next frame draws it. |
 | `set_render_distance` | client | Sets the Render Distance option to `chunks` (`Options.renderDistance().set`), applied at once as the Video Settings slider applies it: |
 | `open_link` | client | Opens a web page in the player's browser, for a button on a mod's own screen (`Util.getPlatform().openUri`). |
 | `open_config_file` | client | Opens one of the calling mod's own config files in the player's editor for it, for an "Edit manually" button (`Util.getPlatform().openFile`). |
@@ -612,6 +614,7 @@ Generated from Horizon `c3a015d842be6f00434165db092dd1c7cdc1f525` by `python too
 | `bucket_entity_type` | both | `MobBucketItem.type`: |
 | `item_bucket_fluid` | both | `BucketItem.content` (`BucketItem.getContent`; Fabric mods read the field through an accessor): |
 | `item_from_snbt` | both | The stack an SNBT item compound stands for, read as `ItemStack.CODEC` reads a saved item: |
+| `creative_tabs` | server | The tabs of the creative inventory that list items, in order, with vanilla's stacks and those of the content mods' tabs (`CreativeModeTabs.tabs()` after `buildAllTabContents`); `operator` asks for the operator items too |
 | `dispense_default` | server | Drop one item as DefaultDispenseItemBehavior does. |
 | `scratch_stack` | server | Holds `stack` outside the world, in the open transaction `tx` (`ItemAccess.forStack`): |
 | `scratch_take` | server | Takes the stack out of scratch place `place`, in `tx`, ending the place: |
@@ -767,6 +770,7 @@ Generated from Horizon `c3a015d842be6f00434165db092dd1c7cdc1f525` by `python too
 | Method | Side | What |
 |---|---|---|
 | `living` | both | The entity as a living entity (vanilla's `LivingEntity`: |
+| `mob_effect_color` | both | The colour of effect `id` (`minecraft:speed`, or a mod's), `0xRRGGBB` (`MobEffect.getColor`), after the resource packs and mods that change it. |
 | `living_set_client_attribute_base` | client | `living_set_attribute_base` from a client hook: |
 | `living_set_attack_strength_ticker` | server | Sets a player's `Player.attackStrengthTicker`, the ticks since its last swing that `player_attack_strength_scale` reads (0 is a fresh swing, a full charge is the weapon's attack delay: |
 | `living_apply_consume_effect` | server | Apply one loaded consumable effect without consuming the item. |
