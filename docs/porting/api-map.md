@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `100e6f8220d4529b274c175f0520f117e8bd4c8c` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `9742fe88f4f94d147a21331fa1f0bb0643616221` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1112 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1113 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -834,6 +834,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla AdvancementToast.extractRenderState)` | `advancement_toast_item` | client | global | How the item of an advancement's toast is drawn this frame (`AdvancementToast`'s `graphics.fakeItem`): |
 | `none (vanilla AnvilScreen.onNameChanged)` | `anvil_name_changed` | client | global | The open anvil screen's name box changed (`AnvilScreen.onNameChanged`, at RETURN): |
 | `none (vanilla AvatarRenderer.extractRenderState)` | `player_cape_textures` | client | global | The cape and the wings of a player this frame (`AvatarRenderState.skin` and `showCape`, as `AvatarRenderer.extractRenderState` leaves them): |
+| `none (vanilla AvatarRenderer.renderHand)` | `first_person_arm_rotation` | client | global | How this window's player's empty first-person `left` or right arm is turned (`AvatarRenderer.renderHand`, after `resetPose`): |
 | `none (vanilla Block.affectNeighborsAfterRemoval; NeoForge adds no event or extension for it)` | `affect_neighbors_after_removal` | server | block | `Block.affectNeighborsAfterRemoval` for a mod's block: |
 | `none (vanilla Block.animateTick; NeoForge adds no event for it)` | `block_animate_tick` | client | global | The client's random display tick picked the block `state` at `pos` (vanilla's `Block.animateTick` of any block, vanilla's included: |
 | `none (vanilla Block.bounceOn; IBlockExtension.getBounceRestitution only returns a factor)` | `bounce_on` | server | block | An entity bounced off a block state this part is attached to (`Block.bounceOn`), after falling `event.fall_distance` blocks. |

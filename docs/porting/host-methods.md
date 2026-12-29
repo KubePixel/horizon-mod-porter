@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `100e6f8220d4529b274c175f0520f117e8bd4c8c` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `9742fe88f4f94d147a21331fa1f0bb0643616221` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -191,6 +191,7 @@ Generated from Horizon `100e6f8220d4529b274c175f0520f117e8bd4c8c` by `python too
 | `identity_proof` | client | How the calling mod's last `prove_identity` went. |
 | `show_toast` | client | `SystemToast.addOrUpdate`: |
 | `hide_toast` | client | `SystemToast.forceHide`: |
+| `toggle_debug_entry` | client | `DebugScreenEntryList.toggleStatus(id)`, as F3+B does for the hitboxes: |
 | `camera_type` | client | The window's camera type (`Options.getCameraType`), including its latest pending request. |
 | `set_camera_type` | client | Request the window's camera type without cycling, also from shared-host callbacks. |
 | `is_paused` | client | The applied client pause state, not whether a pause screen is open. |

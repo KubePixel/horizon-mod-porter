@@ -14,6 +14,8 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/gui/components/AbstractScrollArea	mouseScrolled	missing	absent in the canonical mappings
 			net/minecraft/client/gui/components/AbstractScrollArea	renderScrollbar	missing	absent in the canonical mappings
 			net/minecraft/client/gui/components/AbstractScrollArea	setScrollAmount	missing	absent in the canonical mappings
+			net/minecraft/client/gui/components/debug/DebugScreenEntryList	*	missing	absent in the canonical mappings
+			net/minecraft/client/gui/components/debug/DebugScreenEntryList	toggleStatus	missing	absent in the canonical mappings
 			net/minecraft/client/gui/components/toasts/ToastManager	*	missing	absent in the canonical mappings
 			net/minecraft/client/gui/components/toasts/ToastManager	clear	missing	absent in the canonical mappings
 			net/minecraft/client/gui/render/GuiRenderer	*	missing	absent in the canonical mappings
@@ -89,6 +91,7 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/entity/player/AvatarRenderer	<init>	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/entity/player/AvatarRenderer	<init>*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/entity/player/AvatarRenderer	extractRenderState	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/entity/player/AvatarRenderer	renderHand	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/entity/player/AvatarRenderer	submitNameTag	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/feature/FeatureRenderDispatcher	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/feature/FeatureRenderDispatcher	renderAllFeatures	missing	absent in the canonical mappings
