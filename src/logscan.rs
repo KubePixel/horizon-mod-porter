@@ -40,6 +40,8 @@ const CONTENT: &[&str] = &[
     "unknown item",
     "not applied",
     "which every client must have",
+    // The listener that made the call did nothing.
+    "refused out-of-phase mod call",
 ];
 /// Lines the vanilla data produces without a full pack; they count only when they name the mod.
 const NOISY: &[&str] = &["couldn't load tag", "unresolved required"];
@@ -205,6 +207,8 @@ mod tests {
 
     #[test]
     fn ignore_excuses_a_line() {
+        let phase = "[Render thread/WARN]: Horizon: refused out-of-phase mod call: mod 'm' called 'config_files' during Setup phase";
+        assert_eq!(scan(&[phase.to_owned()], &["m".into()], &[])[0].kind, Kind::Content);
         let l = vec!["Horizon: using the missing texture for a:b".to_owned()];
         assert!(scan(&l, &[], &["MISSING texture".into()]).is_empty());
     }
