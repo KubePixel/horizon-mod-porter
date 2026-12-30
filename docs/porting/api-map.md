@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `277301759a4efab7a75c3aab0b169e0614e7817c` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `aee5871692cec881beff2451f63ca572bd056451` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1119 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1120 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -1160,6 +1160,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `RenderGuiLayerEvent.Pre` | `health_hearts` | client | global | The local player's heart row, once a frame the HUD draws the health rows (not under F1, in creative or spectator mode, or when `health_hud` answered), on the client: |
 | `RenderGuiLayerEvent.Pre` | `health_hud` | client | global | The player-health HUD rows, once a frame the HUD draws them (`HealthHud::layout`, not under F1): |
 | `RenderGuiLayerEvent.Pre` | `toast_render_pre` | client | global | Side: client. The toasts of family `kind` are about to draw this frame (Horizon's per-frame cancel of `ToastManager.extractRenderState`, which mods wrap per toast). |
+| `RenderGuiLayerEvent.Pre (its pose)` | `gui_layer_offset` | client | global | Where HUD layer `layer` goes, once per frame for each layer that drew something: |
 | `RenderHandEvent` | `hand_drawn` | client | global | The first-person hand is drawn (see [`HandDrawn`]), on every frame [`world_drawn`] runs, with no hand too. |
 | `RenderHandEvent` | `render_hand` | client | global | Before one first-person hand of this window's player is drawn (`RenderHandEvent`, client): |
 | `renderHitOutline)` | `block_overlay_pose` | client | global | The pose the breaking crack (`destroy_stage_0`..`9`, ours and the other players') and the hit outline of the block at `pos` are drawn under this frame, the block's state `state`: |

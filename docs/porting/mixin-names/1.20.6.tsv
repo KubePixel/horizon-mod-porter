@@ -6,6 +6,8 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/gui/GuiGraphicsExtractor	*	missing	absent in the canonical mappings
 			net/minecraft/client/gui/GuiGraphicsExtractor	blitSprite	missing	absent in the canonical mappings
 			net/minecraft/client/gui/GuiGraphicsExtractor	textHighlight	missing	absent in the canonical mappings
+			net/minecraft/client/gui/Hud	*	missing	absent in the canonical mappings
+			net/minecraft/client/gui/Hud	extractPlayerHealth	missing	absent in the canonical mappings
 			net/minecraft/client/gui/components/AbstractScrollArea	*	missing	absent in the canonical mappings
 			net/minecraft/client/gui/components/AbstractScrollArea	mouseScrolled	missing	absent in the canonical mappings
 			net/minecraft/client/gui/components/AbstractScrollArea	renderScrollbar	missing	absent in the canonical mappings
@@ -2280,9 +2282,12 @@ net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isPlac
 net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isStructureChunk	(Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;II)Z	net/minecraft/world/level/levelgen/structure/placement/StructurePlacement	isStructureChunk	same	
 net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	*		net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	*	same	
 net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	feature	Lnet/minecraft/core/Holder;	net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement	feature	same	
+net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$Placer	*		net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$Placer	*	same	
+net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$Placer	tryPlacingChildren	(Lnet/minecraft/world/level/levelgen/structure/PoolElementStructurePiece;Lorg/apache/commons/lang3/mutable/MutableObject;IZLnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/structure/pools/alias/PoolAliasLookup;)V	net/minecraft/world/level/levelgen/structure/pools/JigsawPlacement$Placer	tryPlacingChildren	same	
 net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	*		net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	*	same	
 net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	elements	Ljava/util/List;	net/minecraft/world/level/levelgen/structure/pools/ListPoolElement	elements	same	
 net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	*		net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	*	same	
+net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	getShuffledJigsawBlocks	(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/util/RandomSource;)Ljava/util/List;	net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	getShuffledJigsawBlocks	same	
 net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	getTemplate	(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;)Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate;	net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	getTemplate	same	
 net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	processors	Lnet/minecraft/core/Holder;	net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	processors	same	
 net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	template	Lcom/mojang/datafixers/util/Either;	net/minecraft/world/level/levelgen/structure/pools/SinglePoolElement	template	same	

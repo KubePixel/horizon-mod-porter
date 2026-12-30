@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `277301759a4efab7a75c3aab0b169e0614e7817c` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `aee5871692cec881beff2451f63ca572bd056451` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -679,6 +679,8 @@ Generated from Horizon `277301759a4efab7a75c3aab0b169e0614e7817c` by `python too
 |---|---|---|
 | `is_loaded` | both | Whether a mod with the `horizon-mod.toml` id `id` is installed: |
 | `set_jigsaw_pools_distinct` | both | Whether a jigsaw of a structure tries each element of its template pool once, in the order of its first draw, instead of as often as its weight put it in the shuffled list (`StructureTemplatePool.getShuffledTemplates`): |
+| `set_jigsaws_shuffled_by_priority` | both | Whether the jigsaws of a structure's piece are shuffled one `selection_priority` at a time (the priorities in the order they first appear in the template), then joined from the highest priority to the lowest, instead of |
+| `set_blocked_jigsaws_skipped` | both | Whether a `rigid` piece is not tried at a jigsaw whose front block is outside the structure's bounds or in a piece already placed. |
 | `chunk` | both | Find a loaded chunk in an open server level. |
 | `level_add_water_ticket` | server | Mark the half-open box `min <= pos < max` as watered (`FarmlandWaterManager.addAABBTicket`). |
 | `water_ticket_remove` | server | Remove this watered area, leaving overlapping tickets intact. |
