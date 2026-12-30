@@ -45,8 +45,9 @@ const CONTENT: &[&str] = &[
 const NOISY: &[&str] = &["couldn't load tag", "unresolved required"];
 
 /// Log lines known to be harmless in the kit's default test server, in lower case; `--ignore` adds more.
-/// The flat generator of the kit's `server.properties` logs the first one on every boot.
-pub const DEFAULT_IGNORE: &[&str] = &["no key layers in maplike"];
+/// The flat generator of the kit's `server.properties` logs the first one on every boot; the game logs the second,
+/// as vanilla does, when the internet is out while it starts.
+pub const DEFAULT_IGNORE: &[&str] = &["no key layers in maplike", "failed to request minecraft services public key"];
 
 /// True for a line `DEFAULT_IGNORE` excuses: `@reject` skips these, so `@reject "ERROR"` does not trip on them.
 pub fn is_default_ignored(line: &str) -> bool {
@@ -180,6 +181,7 @@ mod tests {
     #[test]
     fn reject_skips_the_default_ignored_line() {
         assert!(is_default_ignored("[x/ERROR]: No key layers in MapLike[{}]"));
+        assert!(is_default_ignored("[Services keys/ERROR]: Horizon: Failed to request Minecraft Services public key"));
         assert!(!is_default_ignored("[x/ERROR]: other"));
     }
 
