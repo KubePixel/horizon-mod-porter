@@ -667,6 +667,7 @@ Hooks	player_harvest_check	both	player_harvest_check.rs		PlayerEvent.HarvestChec
 Hooks	player_heart_type	client	player_heart_type.rs		PlayerHeartTypeEvent	fn player_heart_type(&self, host: &mut dyn ClientHost, event: &mut PlayerHeartTypeEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_inventory_changed	server	player_inventory_changed.rs			fn player_inventory_changed(&self, host: &mut dyn ServerHost, event: &mut PlayerInventoryChangedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_item_smithed	server	player_item_smithed.rs		PlayerEvent.ItemSmithedEvent	fn player_item_smithed(&self, host: &mut dyn ServerHost, event: &mut PlayerItemSmithedEvent<'_>) { let _ = host;let _ = event;  }
+Hooks	player_item_used	server	player_item_used.rs			fn player_item_used(&self, host: &mut dyn ServerHost, event: &mut PlayerItemUsedEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_leaving	server	player_leaving.rs			fn player_leaving(&self, host: &mut dyn ServerHost, event: &mut PlayerLeavingEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	player_login_profile	server	player_login_profile.rs			fn player_login_profile(&self, event: &mut PlayerLoginProfileEvent<'_>) { let _ = event;  }
 Hooks	player_login_start	server	player_login_start.rs			fn player_login_start(&self, event: &mut PlayerLoginStartEvent<'_>) -> Flow { let _ = event; Flow::Continue }

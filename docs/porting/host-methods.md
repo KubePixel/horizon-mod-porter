@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `28f49fed1a1a80f85bde31cf4b044b8dbdfb58ae` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `bbcb8336bdf95a231f304cb2e6857c226c9b0b1b` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -75,7 +75,8 @@ Generated from Horizon `28f49fed1a1a80f85bde31cf4b044b8dbdfb58ae` by `python too
 | `set_key_context` | client | `KeyMapping.setKeyConflictContext`: |
 | `playing` | client | Playing, with nothing over the world: |
 | `pointer_grabbed` | client | `MouseHandler.isMouseGrabbed` (the `mouseGrabbed` field Fabric mods read through an accessor): |
-| `mapping` | client | A vanilla mapping (`key.forward`, `key.jump`, `key.attack`…): |
+| `spectator_menu_open` | client | `SpectatorGui.isMenuActive`: |
+| `mapping` | client | A vanilla mapping (`key.forward`, `key.playerlist`, `key.attack`…): |
 | `all_keybinds` | client | Every registered key mapping across Minecraft vanilla controls, Horizon built-ins, and loaded mods, with translated labels, current/default keys, modifiers, and conflict scenes. |
 | `input_keys` | client | Every input key the game knows (`InputConstants.Key.NAME_MAP`): |
 | `set_keybind` | client | Rebinds a mapping (`owner == ""` for Vanilla/Horizon id like `"key.forward"`; non-empty `owner` for a mod's registration id), saves settings, and syncs live bindings. |
@@ -193,6 +194,7 @@ Generated from Horizon `28f49fed1a1a80f85bde31cf4b044b8dbdfb58ae` by `python too
 | `show_toast` | client | `SystemToast.addOrUpdate`: |
 | `hide_toast` | client | `SystemToast.forceHide`: |
 | `toggle_debug_entry` | client | `DebugScreenEntryList.toggleStatus(id)`, as F3+B does for the hitboxes: |
+| `debug_entry_shown` | client | `DebugScreenEntryList.isCurrentlyEnabled(id)`: |
 | `camera_type` | client | The window's camera type (`Options.getCameraType`), including its latest pending request. |
 | `set_camera_type` | client | Request the window's camera type without cycling, also from shared-host callbacks. |
 | `is_paused` | client | The applied client pause state, not whether a pause screen is open. |
@@ -252,6 +254,7 @@ Generated from Horizon `28f49fed1a1a80f85bde31cf4b044b8dbdfb58ae` by `python too
 | `horse_variant` | client | The coat of a horse, or the kind of a llama or trader llama (`Horse.getVariant`, `Llama.getVariant`), by its serialized name: |
 | `mob_variant` | client | The kind of a mob its server tells every client. |
 | `sheep_wool` | client | The dye colour of a sheep's wool, by its name (`light_blue`), and whether it is shorn (`Sheep.getColor`, `Sheep.isSheared`). |
+| `main_arm_left` | client | Whether the main arm of a player or a mob is the left one (`LivingEntity.getMainArm`), the window's own player's by its setting. |
 | `witch_drinking` | client | Whether a witch drinks a potion (`Witch.isDrinkingPotion`), which is no use of an item: |
 | `panda_sneezing` | client | Whether a panda is about to sneeze (`Panda.isSneezing`); None for anything else. |
 | `panda_can_act` | client | Whether a panda is free to do something (`Panda.canPerformAction`): |

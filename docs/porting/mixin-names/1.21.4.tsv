@@ -90,6 +90,7 @@ v_class	v_member	v_descriptor	canonical_class	canonical_member	how	note
 			net/minecraft/client/renderer/chunk/ChunkSectionsToRender	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/chunk/ChunkSectionsToRender	renderGroup	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/debug/EntityHitboxDebugRenderer	*	missing	absent in the canonical mappings
+			net/minecraft/client/renderer/debug/EntityHitboxDebugRenderer	emitGizmos	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/debug/EntityHitboxDebugRenderer	showHitboxes	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/entity/layers/EquipmentLayerRenderer	*	missing	absent in the canonical mappings
 			net/minecraft/client/renderer/entity/layers/EquipmentLayerRenderer	renderLayers	missing	absent in the canonical mappings
@@ -493,6 +494,8 @@ net/minecraft/client/gui/components/WidgetTooltipHolder	*		net/minecraft/client/
 net/minecraft/client/gui/components/WidgetTooltipHolder	createTooltipPositioner	(Lnet/minecraft/client/gui/navigation/ScreenRectangle;ZZ)Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;	net/minecraft/client/gui/components/WidgetTooltipHolder	createTooltipPositioner	same	
 net/minecraft/client/gui/components/events/ContainerEventHandler	*		net/minecraft/client/gui/components/events/ContainerEventHandler	*	same	
 net/minecraft/client/gui/components/events/ContainerEventHandler	getFocused	()Lnet/minecraft/client/gui/components/events/GuiEventListener;	net/minecraft/client/gui/components/events/ContainerEventHandler	getFocused	same	
+net/minecraft/client/gui/components/spectator/SpectatorGui	*		net/minecraft/client/gui/components/spectator/SpectatorGui	*	same	
+net/minecraft/client/gui/components/spectator/SpectatorGui	isMenuActive	()Z	net/minecraft/client/gui/components/spectator/SpectatorGui	isMenuActive	same	
 net/minecraft/client/gui/components/tabs/TabNavigationBar	*		net/minecraft/client/gui/components/tabs/TabNavigationBar	*	same	
 net/minecraft/client/gui/components/tabs/TabNavigationBar	render	(Lnet/minecraft/client/gui/GuiGraphics;IIF)V	net/minecraft/client/gui/components/tabs/TabNavigationBar	render	same	
 net/minecraft/client/gui/components/tabs/TabNavigationBar	tabManager	Lnet/minecraft/client/gui/components/tabs/TabManager;	net/minecraft/client/gui/components/tabs/TabNavigationBar	tabManager	same	
@@ -1335,6 +1338,7 @@ net/minecraft/server/level/ServerPlayer	tick	()V	net/minecraft/server/level/Serv
 net/minecraft/server/level/ServerPlayer	triggerDimensionChangeTriggers	(Lnet/minecraft/server/level/ServerLevel;)V	net/minecraft/server/level/ServerPlayer	triggerDimensionChangeTriggers	same	
 net/minecraft/server/level/ServerPlayerGameMode	*		net/minecraft/server/level/ServerPlayerGameMode	*	same	
 net/minecraft/server/level/ServerPlayerGameMode	destroyBlock	(Lnet/minecraft/core/BlockPos;)Z	net/minecraft/server/level/ServerPlayerGameMode	destroyBlock	same	
+net/minecraft/server/level/ServerPlayerGameMode	useItem	(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;	net/minecraft/server/level/ServerPlayerGameMode	useItem	same	
 net/minecraft/server/network/ServerCommonPacketListenerImpl	*		net/minecraft/server/network/ServerCommonPacketListenerImpl	*	same	
 net/minecraft/server/network/ServerCommonPacketListenerImpl	connection	Lnet/minecraft/network/Connection;	net/minecraft/server/network/ServerCommonPacketListenerImpl	connection	same	
 net/minecraft/server/network/ServerCommonPacketListenerImpl	send	(Lnet/minecraft/network/protocol/Packet;)V	net/minecraft/server/network/ServerCommonPacketListenerImpl	send	same	
@@ -1544,6 +1548,7 @@ net/minecraft/world/entity/LivingEntity	getEffect	(Lnet/minecraft/core/Holder;)L
 net/minecraft/world/entity/LivingEntity	getItemBySlot	(Lnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/LivingEntity	getItemBySlot	same	
 net/minecraft/world/entity/LivingEntity	getItemInHand	(Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/LivingEntity	getItemInHand	same	
 net/minecraft/world/entity/LivingEntity	getKnockback	(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/damagesource/DamageSource;)F	net/minecraft/world/entity/LivingEntity	getKnockback	same	
+net/minecraft/world/entity/LivingEntity	getMainArm	()Lnet/minecraft/world/entity/HumanoidArm;	net/minecraft/world/entity/LivingEntity	getMainArm	same	
 net/minecraft/world/entity/LivingEntity	getUseItem	()Lnet/minecraft/world/item/ItemStack;	net/minecraft/world/entity/LivingEntity	getUseItem	same	
 net/minecraft/world/entity/LivingEntity	getUseItemRemainingTicks	()I	net/minecraft/world/entity/LivingEntity	getUseItemRemainingTicks	same	
 net/minecraft/world/entity/LivingEntity	handleDamageEvent	(Lnet/minecraft/world/damagesource/DamageSource;)V	net/minecraft/world/entity/LivingEntity	handleDamageEvent	same	

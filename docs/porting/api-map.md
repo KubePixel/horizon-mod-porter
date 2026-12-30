@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `28f49fed1a1a80f85bde31cf4b044b8dbdfb58ae` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `bbcb8336bdf95a231f304cb2e6857c226c9b0b1b` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1123 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1124 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -995,6 +995,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla ServerGamePacketListenerImpl.handleSetCreativeModeSlot; NeoForge adds no event or extension for it)` | `creative_slot` | server | global | A creative-mode player sets a slot of their inventory from the creative screen (`ServerGamePacketListenerImpl.handleSetCreativeModeSlot`): |
 | `none (vanilla ServerLevel.tickBlock; NeoForge adds no event for it)` | `tick_block_post` | server | global | An authoritative server's `ServerLevel.tickBlock` just ran for the block at `pos`: |
 | `none (vanilla ServerPlayer.die death message; Fabric mods redirect its showDeathMessages)` | `player_death_message` | server | global | `ServerPlayer.die` with `show_death_messages` on, once the player's death message is built and before anyone is sent it: |
+| `none (vanilla ServerPlayerGameMode.useItem)` | `player_item_used` | server | global | `ServerPlayerGameMode.useItem` answered a result that consumes the action (`InteractionResult.consumesAction`): |
 | `none (vanilla ServerSelectionList.OnlineServerEntry.swap)` | `server_list_swap` | client | global | The player moves a saved server one row in the Multiplayer list (`ServerSelectionList.OnlineServerEntry.swap`): |
 | `none (vanilla ServerSelectionList.updateOnlineServers)` | `server_list_order` | client | global | The Multiplayer screen's saved servers are about to be listed (`ServerSelectionList.updateOnlineServers`): |
 | `none (vanilla SkullBlockRenderer.submitSkull)` | `skull_draw` | client | global | A skull or head was drawn (`SkullBlockRenderer.submitSkull`): |
