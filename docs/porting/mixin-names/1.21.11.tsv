@@ -776,6 +776,7 @@ net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/
 net/minecraft/client/multiplayer/ClientLevel			net/minecraft/client/multiplayer/ClientLevel	getSeaLevel	missing	member absent in the canonical mappings
 net/minecraft/client/multiplayer/ClientLevel	*		net/minecraft/client/multiplayer/ClientLevel	*	same	
 net/minecraft/client/multiplayer/ClientLevel	<init>	(Lnet/minecraft/client/multiplayer/ClientPacketListener;Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/Holder;IILnet/minecraft/client/renderer/LevelRenderer;ZJI)V	net/minecraft/client/multiplayer/ClientLevel	<init>	same	
+net/minecraft/client/multiplayer/ClientLevel	addDestroyBlockEffect	(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V	net/minecraft/client/multiplayer/ClientLevel	addDestroyBlockEffect	same	
 net/minecraft/client/multiplayer/ClientLevel	addEntity	(Lnet/minecraft/world/entity/Entity;)V	net/minecraft/client/multiplayer/ClientLevel	addEntity	same	
 net/minecraft/client/multiplayer/ClientLevel	addParticle	(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V	net/minecraft/client/multiplayer/ClientLevel	addParticle	same	
 net/minecraft/client/multiplayer/ClientLevel	doAnimateTick	(IIIILnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/core/BlockPos$MutableBlockPos;)V	net/minecraft/client/multiplayer/ClientLevel	doAnimateTick	same	

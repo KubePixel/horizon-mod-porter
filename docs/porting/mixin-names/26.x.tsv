@@ -533,6 +533,7 @@ net/minecraft/client/multiplayer/ClientHandshakePacketListenerImpl	authenticateS
 net/minecraft/client/multiplayer/ClientLevel	*		net/minecraft/client/multiplayer/ClientLevel	*	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	<init>		net/minecraft/client/multiplayer/ClientLevel	<init>	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	addBreakingBlockEffect		net/minecraft/client/multiplayer/ClientLevel	addBreakingBlockEffect	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
+net/minecraft/client/multiplayer/ClientLevel	addDestroyBlockEffect		net/minecraft/client/multiplayer/ClientLevel	addDestroyBlockEffect	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	addEntity		net/minecraft/client/multiplayer/ClientLevel	addEntity	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	addParticle		net/minecraft/client/multiplayer/ClientLevel	addParticle	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against
 net/minecraft/client/multiplayer/ClientLevel	doAddParticle		net/minecraft/client/multiplayer/ClientLevel	doAddParticle	same?	unverified: 26.x is unobfuscated, there are no mappings to check the name against

@@ -339,6 +339,8 @@ Hooks	baby_entity_spawn	server	baby_entity_spawn.rs		BabyEntitySpawnEvent	fn bab
 Hooks	bake_model_loader	client	bake_model_loader.rs			fn bake_model_loader(&self, context: &RegistrationContext, event: &mut BakeModelLoaderEvent<'_>) { let _ = context;let _ = event;  }
 Hooks	bed_occupation	server	bed_occupation.rs			fn bed_occupation(&self, host: &mut dyn ServerHost, event: &mut BedOccupationEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	block_animate_tick	client	block_animate_tick.rs			fn block_animate_tick(&self, event: &mut BlockAnimateTickEvent) -> Flow { let _ = event; Flow::Continue }
+Hooks	block_hit_particles	client	block_break_particles.rs			fn block_hit_particles(&self, host: &mut dyn ClientHost, event: &mut BlockHitParticlesEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
+Hooks	block_destroy_particles	client	block_break_particles.rs			fn block_destroy_particles(&self, host: &mut dyn ClientHost, event: &mut BlockDestroyParticlesEvent) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	block_drops	server	block_drops.rs		BlockDropsEvent	fn block_drops(&self, level: &dyn LevelHost, event: &mut BlockDropsEvent<'_>) -> Flow { let _ = level;let _ = event; Flow::Continue }
 Hooks	block_entity_pose	client	block_entity_pose.rs			fn block_entity_pose(&self, host: &dyn ClientHost, event: &mut BlockEntityPoseEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	block_entity_type_add_blocks	both	block_entity_type_add_blocks.rs		BlockEntityTypeAddBlocksEvent	fn block_entity_type_add_blocks(&self, context: &RegistrationContext, event: &mut BlockEntityTypeAddBlocksEvent<'_>) { let _ = context;let _ = event;  }
@@ -423,6 +425,7 @@ Hooks	client_tick_pre	client	client_tick_pre.rs		ClientTickEvent.Pre	fn client_t
 Hooks	client_title_received	client	client_title_received.rs	ClientReceiveMessageEvents.ALLOW_TITLE,ClientReceiveMessageEvents.MODIFY_TITLE,ClientReceiveMessageEvents.TITLE,ClientReceiveMessageEvents.ALLOW_SUBTITLE,ClientReceiveMessageEvents.MODIFY_SUBTITLE,ClientReceiveMessageEvents.SUBTITLE		fn client_title_received(&self, host: &mut dyn ClientHost, event: &mut ClientTitleReceivedEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }
 Hooks	client_titles_cleared	client	client_titles_cleared.rs			fn client_titles_cleared(&self, host: &mut dyn ClientHost, event: &mut ClientTitlesClearedEvent) { let _ = host;let _ = event;  }
 Hooks	closing_save_screen_draw	client	closing_save_screen_draw.rs			fn closing_save_screen_draw(&self, host: &dyn ClientHost, event: &mut ClosingSaveScreenDrawEvent<'_>) -> Option < () > { let _ = host;let _ = event; None }
+Hooks	cloud_shape	client	cloud_shape.rs			fn cloud_shape(&self, host: &dyn ClientHost, event: &mut CloudShapeEvent<'_>) { let _ = host;let _ = event;  }
 Hooks	cloud_time	client	cloud_time.rs			fn cloud_time(&self, host: &dyn ClientHost, event: &mut CloudTimeEvent) { let _ = host;let _ = event;  }
 Hooks	compass_angle	client	compass_angle.rs			fn compass_angle(&self, host: &dyn ClientHost, event: &mut CompassAngleEvent) { let _ = host;let _ = event;  }
 Hooks	component_hover	client	component_hover.rs			fn component_hover(&self, host: &dyn ClientHost, event: &mut ComponentHoverEvent<'_>) -> Flow { let _ = host;let _ = event; Flow::Continue }

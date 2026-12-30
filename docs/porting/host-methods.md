@@ -1,6 +1,6 @@
 # Horizon host methods
 
-Generated from Horizon `aee5871692cec881beff2451f63ca572bd056451` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
+Generated from Horizon `28f49fed1a1a80f85bde31cf4b044b8dbdfb58ae` by `python tools/gen_api_map.py`; do not edit. Every method of the `Host` traits a mod can call, by area (file of `crates/horizon-mod-vocab/src/host/`). `side` is where it works (`both`, `server`, `client`). Reach them through the `host` argument of a hook (`ServerHost`, `ClientHost`, `Host`). Full signatures: `grep -n "fn <name>" crates/horizon-mod-vocab/src/host/<area>.rs`.
 
 
 ## advancements
@@ -205,6 +205,7 @@ Generated from Horizon `aee5871692cec881beff2451f63ca572bd056451` by `python too
 | `project` | client | World point `at` projected on this frame's screen (`GameRenderer.projectPointToScreen`): |
 | `local_item_use` | client | The local player's item use as the client sees it: |
 | `set_local_rotation` | client | Turns the local player's view to `yaw` and `pitch` (degrees), as `setYRot` and `setXRot` store them: |
+| `ease_local_rotation` | client | `set_local_rotation` without moving the last tick's angles, as a mod that calls `setYRot` and `setXRot` alone: |
 | `send_local_rotation` | client | Sends the local player's look to the server now (`ServerboundMovePlayerPacket.Rot`), as a mod that turns the player right before a use does: |
 | `set_local_position` | client | Moves the local player's feet to `position` (`Entity.setPos`), through blocks as vanilla's does: |
 | `camera_entity` | client | The entity the view follows (`Minecraft.getCameraEntity`): |
@@ -234,6 +235,8 @@ Generated from Horizon `aee5871692cec881beff2451f63ca572bd056451` by `python too
 | `set_screen_post_effect` | client | Has the world drawn through the post chain `effect` (`post_effect/<path>.json` of a resource pack, as the server's `ClientboundPostEffects` and a spectated creeper name theirs; `GameRenderer.postEffect` with `effectActiv |
 | `screen_post_effect` | client | The chain `set_screen_post_effect` set (`GameRenderer.postEffect`), None when none is set. |
 | `set_screen_post_effect_uniforms` | client | Writes the uniform block `block` of the post chains drawn from the next frame on, as a Java mod writes a `PostPass`'s `customUniforms` buffer every frame (Kairos Vibrance's sliders): |
+| `set_frame_post_effect` | client | Has every finished frame drawn through the post chain `effect`, the HUD, the screens and the title included, as a mod does that runs one at the end of `GameRenderer.render`; None stops it. |
+| `set_frame_post_effect_uniforms` | client | `set_screen_post_effect_uniforms` for the chain of `set_frame_post_effect`: |
 | `map_colors` | client | The colour bytes of map `id` as this client has them (`MapItemSavedData.colors`, what `MapRenderer.MapInstance.data` holds): |
 | `map_decorations` | client | What map `id` marks as this client has it (`MapItemSavedData.getDecorations`), in drawing order: |
 | `advancement_progress` | client | How far the local player is through advancement `id`, as the client knows it (`ClientAdvancements.progress`, from the server's `ClientboundUpdateAdvancements`; the player's own state in single player): |

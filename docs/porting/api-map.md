@@ -1,6 +1,6 @@
 # API map: Java (NeoForge 26.3 and vanilla) to Horizon
 
-The generated parts (sections 2 to 4) come from Horizon `aee5871692cec881beff2451f63ca572bd056451` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
+The generated parts (sections 2 to 4) come from Horizon `28f49fed1a1a80f85bde31cf4b044b8dbdfb58ae` by `python tools/gen_api_map.py <horizon-src>`; do not edit them by hand. Section 1 is hand-written (`tools/api-map-hand.md`). Names only: no Java code is reproduced. To look something up fast: `grep -n "Block.animateTick" docs/porting/api-map.md`.
 
 How to read a row: a **hook** is a method of `mod_api::Hooks` (global, every mod hears it and filters); a **Part method** (scope `block`, `item`, `block_entity`, `menu`, `entity`...) runs only for the objects the mod attached its Part to in `register`. **side** is where it runs (`server`, `client`, `both`). Host methods are in [host-methods.md](host-methods.md). Details of any hook: `crates/horizon-mod-vocab/src/hooks/<fn>.rs` in Horizon.
 
@@ -95,7 +95,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 
 ## 2. NeoForge event or method label to Horizon hook
 
-1120 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
+1123 hooks. The label is what the hook's `neoforge =` says it answers (several labels = one hook answers all).
 
 | NeoForge | Horizon hook | Side | Scope | When / what |
 |---|---|---|---|---|
@@ -875,6 +875,8 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla ChatComponent.forEachLine; NeoForge adds no event for it)` | `chat_line_draw` | client | global | A line of the chat is about to be drawn, once a frame for each line in view, the newest last (`ChatComponent.forEachLine`): |
 | `none (vanilla ChatScreen.render; NeoForge adds no event for it)` | `chat_input_offset` | client | global | The chat screen is about to draw its input box and the band behind it (`ChatScreen.render`): |
 | `none (vanilla ChestLidController.getOpenness)` | `lid_openness` | client | global | How far open a vanilla chest, ender chest or shulker box is drawn this frame (`ChestLidController.getOpenness`, `ShulkerBoxBlockEntity.getProgress`): |
+| `none (vanilla ClientLevel.addBreakingBlockEffect)` | `block_hit_particles` | client | global | `add_hit_effects` for every block, whether or not a part is on it: |
+| `none (vanilla ClientLevel.addDestroyBlockEffect)` | `block_destroy_particles` | client | global | `add_destroy_effects` for every block, whether or not a part is on it: |
 | `none (vanilla ClientLevel.blockEvent / BlockState.triggerEvent on the client; NeoForge adds no event for it)` | `client_block_triggered` | client | global | The client ran a block event the server sent (`ClientboundBlockEventPacket` reaching `ClientLevel.blockEvent`, which runs `BlockState.triggerEvent` on the client's copy): |
 | `none (vanilla ClientLevel.getSkyFlashTime)` | `sky_flash` | client | global | Lightning lights the sky this frame (`ClientLevel.getSkyFlashTime` above 0): |
 | `none (vanilla ClientLevel.levelEvent / LevelEventHandler.levelEvent; NeoForge adds no event for it)` | `client_level_event` | client | global | The client is about to play level event `kind` at `pos` with `data` (`ClientLevel.levelEvent` reaching `LevelEventHandler.levelEvent`; `LevelEvent` lists the ids): |
@@ -882,6 +884,7 @@ a `ClientHost` (client) or a `HostSide` enum for hooks that run on both (`let Ho
 | `none (vanilla ClientPacketListener.handleExplosion; NeoForge adds no event for it)` | `client_explosion` | client | global | The client is about to draw an explosion (vanilla's `ClientPacketListener.handleExplosion`, which Fabric mods such as Explosive Enhancement patch with Mixin): |
 | `none (vanilla ClientPacketListener.handleMovePlayer)` | `client_player_position` | client | global | The server put this window's player somewhere (`ClientPacketListener.handleMovePlayer`): |
 | `none (vanilla ClientPacketListener.handleTakeItemEntity)` | `take_item_entity` | client | global | The client saw an entity picked up (`ClientPacketListener.handleTakeItemEntity`, as pickup notifiers such as Loot Journal hook it): |
+| `none (vanilla CloudRenderer.buildMesh)` | `cloud_shape` | client | global | The shape of the clouds' cells (`CloudRenderer`), each frame. |
 | `none (vanilla CloudRenderer.render; NeoForge adds no event for it)` | `cloud_time` | client | global | The clouds are about to be drawn (`CloudRenderer.render`): |
 | `none (vanilla command suggestions; NeoForge adds no event)` | `chat_suggestion_applied` | client | global | `chat_suggestion_applied(original, start, end, suggestion, input)` reports a chat completion after Tab or a click. |
 | `none (vanilla CommandSuggestions.SuggestionsList; NeoForge adds no event for it)` | `chat_suggestion_list` | client | global | The chat box's list of suggestions is about to open with `entries`, in its order (`CommandSuggestions.SuggestionsList`). |

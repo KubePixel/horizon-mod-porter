@@ -14,9 +14,9 @@ publish = false
 #   [patch."https://github.com/KubePixel/kuberizon"]
 #   horizon-port-pack = { path = "../horizon-src/crates/horizon-port-pack" }
 #   horizon-mod-package = { path = "../horizon-src/crates/horizon-mod-package" }
-horizon-port-pack = { git = "https://github.com/KubePixel/kuberizon", rev = "aee5871692cec881beff2451f63ca572bd056451" }
+horizon-port-pack = { git = "https://github.com/KubePixel/kuberizon", rev = "28f49fed1a1a80f85bde31cf4b044b8dbdfb58ae" }
 # path = "../horizon-src/crates/horizon-port-pack"
-horizon-mod-package = { git = "https://github.com/KubePixel/kuberizon", rev = "aee5871692cec881beff2451f63ca572bd056451", default-features = false }
+horizon-mod-package = { git = "https://github.com/KubePixel/kuberizon", rev = "28f49fed1a1a80f85bde31cf4b044b8dbdfb58ae", default-features = false }
 # path = "../horizon-src/crates/horizon-mod-package"
 serde_json = "1"
 # Already in the tree through zip: structure templates are gzipped NBT.
