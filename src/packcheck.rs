@@ -107,7 +107,8 @@ fn read(dir: &Path) -> Result<Mod, String> {
     for f in rs {
         let s = fs::read_to_string(&f).unwrap_or_default();
         for (pat, kind) in [("block_key(", "block"), ("item_key(", "item"), ("entity_type_key(", "entity_type"), ("entity_key(", "entity_type")] {
-            m.entries.extend(literals_after(&s, pat).into_iter().map(|id| format!("{kind} {id}")));
+            // A vanilla id is only looked up.
+            m.entries.extend(literals_after(&s, pat).into_iter().filter(|id| !id.starts_with("minecraft:")).map(|id| format!("{kind} {id}")));
         }
         for pat in ["register_recipe_type(", "register_raw_recipe_serializer(", "register_recipe_serializer("] {
             m.recipe_ids.extend(literals_after(&s, pat));
@@ -283,13 +284,13 @@ mod tests {
     fn finds_the_conflicts_of_the_first_integration_run() {
         let t = crate::convert::Scratch::new("pcheck").unwrap();
         let a = krate(&t.0, "a", "", &[
-            ("src/content.rs", "pub const RECIPE_TYPES: &[&str] = &[\n    \"create:mixing\",\n];\nfn f(r: &mut R) { r.block_key(\"a:x\"); }"),
+            ("src/content.rs", "pub const RECIPE_TYPES: &[&str] = &[\n    \"create:mixing\",\n];\nfn f(r: &mut R) { r.block_key(\"a:x\"); r.block_key(\"minecraft:water\"); }"),
             ("data/a/horizon/block/x.json", "{}"),
             ("data/shared/lang/en.json", "{}"),
             ("data/minecraft/tags/block/t.json", "{}"),
         ]);
         let b = krate(&t.0, "b", "namespaces = [\"a\"]", &[
-            ("src/lib.rs", "r.register_raw_recipe_serializer(\"create:mixing\", \"create:mixing\");"),
+            ("src/lib.rs", "r.register_raw_recipe_serializer(\"create:mixing\", \"create:mixing\"); r.block_key(\"minecraft:water\");"),
             ("data/a/horizon/block/x.json", "{}"),
             ("data/shared/lang/en.json", "{}"),
             ("data/minecraft/tags/block/t.json", "{}"),
@@ -302,6 +303,7 @@ mod tests {
         assert!(all.contains("data file `data/shared/lang/en.json` is in a, b"), "{all}");
         assert!(all.contains("b: file name refused by the packer: `data/b/horizon/menu/auto$1.json`"), "{all}");
         assert!(!all.contains("tags"), "tags merge: {all}");
+        assert!(!all.contains("minecraft:water"), "looked up, not registered: {all}");
         assert_eq!(r.info.len(), 1);
         assert!(r.info[0].contains("namespace `a` is claimed by a, b"), "{:?}", r.info);
     }
